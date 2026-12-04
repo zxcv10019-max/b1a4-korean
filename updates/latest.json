@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1029,
-  "version": "2026.12.04.1029",
+  "versionCode": 1030,
+  "version": "2026.12.04.1030",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1029-2026.12.04.1029.zip",
-  "bytes": 15128530,
-  "sha256": "1ce135001ddbb314f485cc73f1fd0275908813fefdc08067323f0e32381ac0a5",
-  "notes": "新增直接填寫的變化對照表：共用原形與中文、多排說法、可調欄位及改色，舊句型可整理成表格並保留原稿。"
+  "bundleUrl": "bana-web-1030-2026.12.04.1030.zip",
+  "bytes": 15128640,
+  "sha256": "b60b444dfb84b1a44e301b1594d12beea0d601080c7df5733334feb4bd6f4fe8",
+  "notes": "變化表原形與中文縮為單行高度，移除使用條件欄及原有內容備查區，補充統一放在規則說明。"
 }
