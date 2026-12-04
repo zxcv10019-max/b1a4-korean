@@ -38,6 +38,7 @@ jobs:
           python3 web-patches/apply-example-chain.py index.html
           python3 web-patches/apply-compact-rule-editor.py index.html
           python3 web-patches/apply-batch-change-examples.py index.html
+          python3 web-patches/apply-change-sheets.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -60,7 +61,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.04.'+str(code),'句型例句可批次新增多組獨立變化，每行一組，支援向右或向下排列並保留原有例句。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.04.'+str(code),'新增直接填寫的變化對照表：共用原形與中文、多排說法、可調欄位及改色，舊句型可整理成表格並保留原稿。')
           PY
       - name: Publish website and app update
         run: |
