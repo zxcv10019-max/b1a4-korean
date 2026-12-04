@@ -41,6 +41,8 @@ jobs:
           python3 web-patches/apply-change-sheets.py index.html
           python3 web-patches/apply-compact-sheet-fields.py index.html
           python3 web-patches/apply-clean-sheet-view.py index.html
+          python3 web-patches/apply-stable-colorbar.py index.html
+          python3 web-patches/apply-sheet-group-rules.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -63,7 +65,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.04.'+str(code),'變化表原形與中文縮為單行高度，移除使用條件欄及原有內容備查區，補充統一放在規則說明。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.04.'+str(code),'文字色票改為固定共用工具列；每個單字組可獨立填寫規則，規則顯示在表格上方，移除擁擠的窄欄。')
           PY
       - name: Publish website and app update
         run: |

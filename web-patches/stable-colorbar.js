@@ -1,0 +1,11 @@
+(function(){'use strict';
+function attach(root){
+ if(!root||root.dataset.stableColorbar||root.classList.contains('cb-compact-rules')&&root.querySelector('.bcs-editor'))return;const source=root.querySelector('.btc-toolbar');if(!source)return;root.dataset.stableColorbar='1';root.classList.add('bana-stable-colors');let active=null;
+ const bar=document.createElement('div');bar.className='bana-stable-colorbar';bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','文字顏色');const row=document.createElement('div');row.className='bana-stable-swatches';const label=document.createElement('span');label.textContent='文字顏色';row.append(label);const status=document.createElement('small');status.className='bana-stable-color-status';status.textContent='選取文字後點色票';status.setAttribute('role','status');const buttons=[];
+ [...source.querySelectorAll('.brc-swatch')].forEach((original,index)=>{const b=original.cloneNode(true);b.disabled=true;b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('mousedown',e=>e.preventDefault());b.onclick=()=>{if(!active?.isConnected)return;const target=active.closest('label')?.querySelectorAll('.btc-toolbar .brc-swatch')[index];if(!target)return;if(active.selectionStart===active.selectionEnd){status.textContent='請先選取要改色的文字';return}target.click();status.textContent='已套用顏色'};buttons.push(b);row.append(b)});bar.append(row,status);
+ const header=root.querySelector(':scope>.cb-block-head');if(header)header.after(bar);else root.prepend(bar);
+ function focus(e){if(bar.contains(e.target))return;const field=e.target.closest('label')?.querySelector('textarea');active=field?.banaColorEditor&&root.contains(field)?field:null;for(const b of buttons)b.disabled=!active;status.textContent=active?'編輯中：'+(active.getAttribute('aria-label')||'選取文字後點色票'):'選取文字後點色票'}root.addEventListener('focusin',focus);
+ document.addEventListener('focusin',function outside(e){if(!root.isConnected){document.removeEventListener('focusin',outside);return}if(root.contains(e.target))return;active=null;for(const b of buttons)b.disabled=true;status.textContent='選取文字後點色票'});
+}
+const old=banaChangeSheets.mount;banaChangeSheets.mount=function(){const result=old.apply(this,arguments);const host=arguments[0];for(const root of host.querySelectorAll('.bcs-editor'))attach(root);return result};window.banaStableColorbar={attach};
+})();
