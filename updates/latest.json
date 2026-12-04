@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1026,
-  "version": "2026.12.04.1026",
+  "versionCode": 1027,
+  "version": "2026.12.04.1027",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1026-2026.12.04.1026.zip",
-  "bytes": 15119308,
-  "sha256": "325236b07ac189109b7b70f8fe74369c0b5174f8942da0bef724db6592d3567e",
-  "notes": "句型公式例句支援多步驟變化，可新增、標註、改色及排序，保留一般例句和問答。"
+  "bundleUrl": "bana-web-1027-2026.12.04.1027.zip",
+  "bytes": 15122017,
+  "sha256": "ecdce705ef260aafdc7487eb589d50459108656ce9ab43ce9449b0aff1e2effc",
+  "notes": "重新整理句型編輯：用法與例句可收合、補充設定按需展開；新增內容分成常用、單字表格及對照補充。"
 }
