@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1030,
-  "version": "2026.12.04.1030",
+  "versionCode": 1031,
+  "version": "2026.12.04.1031",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1030-2026.12.04.1030.zip",
-  "bytes": 15128640,
-  "sha256": "b60b444dfb84b1a44e301b1594d12beea0d601080c7df5733334feb4bd6f4fe8",
-  "notes": "變化表原形與中文縮為單行高度，移除使用條件欄及原有內容備查區，補充統一放在規則說明。"
+  "bundleUrl": "bana-web-1031-2026.12.04.1031.zip",
+  "bytes": 15130821,
+  "sha256": "83de39e4e9b85537101a1f7922afc640dcbcb2ed35d92674a840f26333cd3702",
+  "notes": "文字色票改為固定共用工具列；每個單字組可獨立填寫規則，規則顯示在表格上方，移除擁擠的窄欄。"
 }
