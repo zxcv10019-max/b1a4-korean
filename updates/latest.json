@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1031,
-  "version": "2026.12.04.1031",
+  "versionCode": 1032,
+  "version": "2026.12.04.1032",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1031-2026.12.04.1031.zip",
-  "bytes": 15130821,
-  "sha256": "83de39e4e9b85537101a1f7922afc640dcbcb2ed35d92674a840f26333cd3702",
+  "bundleUrl": "bana-web-1032-2026.12.04.1032.zip",
+  "bytes": 15130851,
+  "sha256": "30a931fa75f5f9248055bcdf1536d675a47d1362c48e5540c3f8a0df25060dbb",
   "notes": "文字色票改為固定共用工具列；每個單字組可獨立填寫規則，規則顯示在表格上方，移除擁擠的窄欄。"
 }
