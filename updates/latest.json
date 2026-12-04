@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1025,
-  "version": "2026.11.27.1025",
+  "versionCode": 1026,
+  "version": "2026.12.04.1026",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1025-2026.11.27.1025.zip",
-  "bytes": 15118673,
-  "sha256": "c9ec183475013cc4404acc89614a8889cc58fa74ae29f1d5d96347df923fb43b",
-  "notes": "小叮嚀批次貼上自動辨識韓文與中文，不需手動加入分隔符號，保留原有批次格式。"
+  "bundleUrl": "bana-web-1026-2026.12.04.1026.zip",
+  "bytes": 15119308,
+  "sha256": "325236b07ac189109b7b70f8fe74369c0b5174f8942da0bef724db6592d3567e",
+  "notes": "句型公式例句支援多步驟變化，可新增、標註、改色及排序，保留一般例句和問答。"
 }
