@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1027,
-  "version": "2026.12.04.1027",
+  "versionCode": 1028,
+  "version": "2026.12.04.1028",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1027-2026.12.04.1027.zip",
-  "bytes": 15122017,
-  "sha256": "ecdce705ef260aafdc7487eb589d50459108656ce9ab43ce9449b0aff1e2effc",
-  "notes": "重新整理句型編輯：用法與例句可收合、補充設定按需展開；新增內容分成常用、單字表格及對照補充。"
+  "bundleUrl": "bana-web-1028-2026.12.04.1028.zip",
+  "bytes": 15123488,
+  "sha256": "1160d05c6e947728b18e98f6a3300a73e04e05889facabf79c0adc6ce212cb66",
+  "notes": "句型例句可批次新增多組獨立變化，每行一組，支援向右或向下排列並保留原有例句。"
 }
