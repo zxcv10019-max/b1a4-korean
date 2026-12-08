@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1037,
-  "version": "2026.12.08.1037",
+  "versionCode": 1038,
+  "version": "2026.12.08.1038",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1037-2026.12.08.1037.zip",
-  "bytes": 15137404,
-  "sha256": "45b9b3fd76c439fb6cfb25741f809c40f6857c1dd678657f46a137c7f358f4b6",
-  "notes": "文法內容共用側邊懸浮色票，窄畫面固定底部；句型例句留在原用法內；同義說法共用一句中文，亦可切換分別翻譯。"
+  "bundleUrl": "bana-web-1038-2026.12.08.1038.zip",
+  "bytes": 15137719,
+  "sha256": "bd0ba57b1079775f98afc401ac5ebca47eaa0cf815a41eec209aeb529326ddc4",
+  "notes": "修正向右排列變化例句：各個形式與箭頭保持在同一行，較長內容可左右捲動，保留向下排列與共用翻譯。"
 }

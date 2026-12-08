@@ -4066,6 +4066,29 @@ html:not(.bana-android),html:not(.bana-android) body,html:not(.bana-android) bod
 </style>
 <style id="bana-shared-translations-style">.bstc-translation-controls{margin:7px 0}.bstc-translation-controls>select{font:inherit;font-size:12px;padding:5px 8px;border:1px solid #d7e2ca;border-radius:7px;background:#f4f7ed;color:#71865d;margin-bottom:6px}.bstc-shared-translation{color:#899780;font-size:13px;line-height:1.6;margin:4px 0 9px;white-space:pre-wrap;overflow-wrap:anywhere}.bstc-shared-zh-editor[hidden],.bstc-field[hidden]{display:none!important}#grammarEditorMask#grammarEditorMask .bstc-shared-zh-editor .bn-direct-color-input{min-height:36px!important;height:auto!important;max-height:120px!important;padding:6px 8px!important;font-size:16px!important;line-height:1.5!important}
 </style>
+<style id="bana-horizontal-chain-layout-style">/* Keep every transformation stage beside its right-pointing arrow. */
+#banaGrammarNoteMask .cb-reading .cb-rule-example-kr.cb-example-forms.cb-chain-inline,
+.cb-reading .cb-rule-example-kr.cb-example-forms.cb-chain-inline{
+display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;gap:6px!important;box-sizing:border-box;width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain;white-space:normal!important;padding-bottom:3px!important
+}
+#banaGrammarNoteMask .cb-reading .cb-chain-inline>.cb-chain-node,
+.cb-reading .cb-chain-inline>.cb-chain-node{
+flex:0 0 auto!important;width:auto!important;max-width:none!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important
+}
+#banaGrammarNoteMask .cb-reading .cb-chain-inline>.cb-example-right,
+.cb-reading .cb-chain-inline>.cb-example-right{
+display:block!important;flex:0 0 auto!important;width:auto!important;align-self:center!important;margin:0!important;white-space:nowrap!important
+}
+#banaGrammarNoteMask .cb-reading .cb-chain-inline .cb-example-base-read,
+#banaGrammarNoteMask .cb-reading .cb-chain-inline .cb-example-result,
+#banaGrammarNoteMask .cb-reading .cb-chain-inline .cb-change-step-read,
+.cb-reading .cb-chain-inline .cb-example-base-read,
+.cb-reading .cb-chain-inline .cb-example-result,
+.cb-reading .cb-chain-inline .cb-change-step-read{
+width:auto!important;max-width:none!important;white-space:pre!important;overflow-wrap:normal!important;word-break:normal!important;flex-wrap:nowrap!important;margin:0!important;padding:0!important
+}
+.cb-reading .cb-chain-inline .cb-example-result>span,.cb-reading .cb-chain-inline .cb-change-step-read>div{white-space:pre!important;overflow-wrap:normal!important;word-break:normal!important}
+</style>
 </head>
 <body>
 <div class="app">
