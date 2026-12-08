@@ -45,6 +45,7 @@ jobs:
           python3 web-patches/apply-sheet-group-rules.py index.html
           python3 web-patches/apply-similar-tips.py index.html
           python3 web-patches/apply-rule-similar-examples.py index.html
+          python3 web-patches/apply-floating-palette.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -67,7 +68,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.08.'+str(code),'小叮嚀新增相近用法，句型新增說法對照；可分別填寫兩邊韓中例句、選擇相同相近或互換關係。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.08.'+str(code),'對照符號上下置中；文字色票改為共用懸浮工具列；修正句型轉成變化對照表後未顯示大標題。')
           PY
       - name: Publish website and app update
         run: |
