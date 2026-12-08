@@ -1,0 +1,7 @@
+(function(){'use strict';
+const text=v=>String(v??'').trim(),signature=e=>JSON.stringify([text(e.kr),text(e.zh)]);
+function keys(blocks){const set=new Set();function pair(kr,zh){if(text(kr)||text(zh))set.add(signature({kr,zh}))}function walk(node){if(!node||typeof node!=='object')return;if(Array.isArray(node)){node.forEach(walk);return}for(const e of node.ruleExamples||[]){pair(e.kr,e.zh);if(e.similarPair){pair(e.similarPair.firstKr,e.similarPair.firstZh);pair(e.similarPair.secondKr,e.similarPair.secondZh)}}for(const r of node.rows||[])if(r.example||r.exampleZh)pair(r.example,r.exampleZh);for(const name of ['ruleSections','contents'])walk(node[name])}blocks.filter(b=>b.type!=='examples').forEach(walk);return set}
+function owns(e,blocks){return keys(blocks).has(signature(e))}
+function prune(blocks,examples){const nested=keys(blocks),byId=new Map(examples.map(e=>[e.id,e]));return blocks.flatMap(b=>{if(b.type!=='examples'||b.title&&b.title!=='例句對照'||b.description||b.sections?.some(s=>s.text)||b.exampleContrasts?.length)return[b];const duplicate=id=>{const e=byId.get(id);return e&&nested.has(signature(e))},ids=(b.exampleIds||[]).filter(id=>!duplicate(id));if(ids.length===(b.exampleIds||[]).length)return[b];if(!ids.length)return[];return[{...b,exampleIds:ids,...(b.sections?{sections:b.sections.map(s=>({...s,exampleIds:(s.exampleIds||[]).filter(id=>!duplicate(id))}))}:{})}]})}
+window.banaNestedExamples={owns,prune};
+})();
