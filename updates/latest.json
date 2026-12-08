@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1040,
-  "version": "2026.12.08.1040",
+  "versionCode": 1041,
+  "version": "2026.12.08.1041",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1040-2026.12.08.1040.zip",
-  "bytes": 15139455,
-  "sha256": "3b3e2350a99edf9a406f1ef30b4e197388ff6c85516cb1b1883d0b93f4caa817",
-  "notes": "新增直接改回一般段落的入口；將句型或對照表內容、中文與顏色完整帶回一般文字編輯，保留原內容；修正手機更多選單撐高標題區。"
+  "bundleUrl": "bana-web-1041-2026.12.08.1041.zip",
+  "bytes": 15139111,
+  "sha256": "e1ca9f885ff2a60dc6c455366e4ebbec81e41d93218f70b9def7ea45bf67fee4",
+  "notes": "撤回錯誤的轉文字入口，恢復原本的句型公式、用法與例句欄位；對照表可切回原句型；修復1040誤轉文字的區塊並保留內容與顏色。"
 }
