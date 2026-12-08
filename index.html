@@ -4055,6 +4055,10 @@ html:not(.bana-android),html:not(.bana-android) body,html:not(.bana-android) bod
 .bstc-single>.bstc-heading,.bstc-single>.ghost,.bstc-single .bstc-example-head{display:none!important}.bstc-single .bstc-example-editor{border:0;padding:0;margin:5px 0;background:transparent}.bstc-rule-read .bstc-pair-read{margin:3px 0}.bstc-rule-example .bstc-editor{margin-top:6px}
 </style>
 <style id="bana-rule-similar-example-style">.bstc-rule-example .cb-example-register{width:100%}</style>
+<style id="bana-floating-palette-style">.bana-floating-palette[hidden]{display:none!important}.bana-floating-palette{position:fixed;z-index:100100;transform:translateX(-50%);display:flex;align-items:center;gap:7px;box-sizing:border-box;padding:9px 12px;border:1px solid #d5e0c9;border-radius:24px;background:#fffef9;box-shadow:0 3px 14px #405b3c26;white-space:nowrap}.bana-floating-palette>span{font-size:12px;color:#788d66}.bana-floating-palette .brc-swatch{flex:none;background:var(--swatch,#f2f5ec)!important;border-radius:50%!important;border:2px solid #fff!important;outline:1px solid #dce4d2!important;width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;padding:0!important;margin:0!important;transform:none!important;transition:none!important}.bana-floating-palette .brc-swatch:last-child{width:32px!important;font-size:11px!important}
+#grammarEditorMask.bana-has-floating-palette .btc-toolbar,#grammarEditorMask.bana-has-floating-palette .bana-stable-colorbar{visibility:hidden!important;pointer-events:none!important}#grammarEditorMask.bana-has-floating-palette .bgn-editor-body{padding-bottom:85px!important}
+.bstc-read-relation{align-self:center;justify-self:center;text-align:center}
+</style>
 </head>
 <body>
 <div class="app">
@@ -17193,7 +17197,7 @@ function batch(ctx,b){const isTable=['conjugation','comparison'].includes(b.type
   if(b.owner&&b.section)delete b.section.pasteDraft;else delete b.pasteDraft;
  })}));return details;
 }
-function changeSheetReading(b){return banaChangeSheets.html(b.changeSheet)}
+function changeSheetReading(b){return (b.type==='rules'&&b.title?'<h3 class="bcs-block-title">'+rich(b.title,b.titleHighlights||[])+'</h3>':'')+banaChangeSheets.html(b.changeSheet)}
 function changeSheetEditor(ctx,b,body){banaChangeSheets.mount(body,b,{onChange:()=>changed(ctx),onStructure:run=>structural(ctx,run),registerColor:(field,record,key,rangeHolder)=>{if(rangeHolder){const proxy={text:field.value,textHighlights:rangeHolder[key]||[]};ctx.exampleColors.push({field,record:proxy,key:'text',commit:()=>{record[key]=field.value;rangeHolder[key]=banaTipTextColors.collect(field)}})}else ctx.exampleColors.push({field,record,key})}})}
 function tableEditor(ctx,b,body){if(b.changeSheet&&b.changeSheetEnabled!==false&&window.banaChangeSheets){changeSheetEditor(ctx,b,body);return}const scroll=el('div','cb-table-scroll'),table=el('table'),head=el('thead'),tr=el('tr');
  table.className='cb-edit-table';table.style.minWidth=(b.columns.length*112+84)+'px';const cols=el('colgroup');for(const c of b.columns)cols.append(el('col'));const actions=el('col');actions.style.width='84px';cols.append(actions);table.append(cols);
@@ -19517,6 +19521,17 @@ function ruleExampleHTML(r){return '<div class="cb-rule-example-read bstc-rule-r
 function examplesHTML(x){return (x.similarExamples||[]).filter(filled).map(row=>{const sides=['first','second'].map(side=>{const kr=S(row[side+'Kr']),zh=S(row[side+'Zh']);return kr||zh?'<div class="bstc-read-side">'+(kr?'<div class="bstc-kr" lang="ko">'+rich(kr,row[side+'KrHighlights'])+'</div>':'')+(zh?'<div class="bstc-zh" lang="zh-Hant">'+rich(zh,row[side+'ZhHighlights'])+'</div>':'')+'</div>':''});const relation=Object.hasOwn(relations,row.relation)?row.relation:'=';return '<div class="bstc-pair-read">'+sides[0]+(sides[0]&&sides[1]?'<span class="bstc-read-relation" aria-label="'+esc(relations[relation])+'">'+(relation==='='?'＝':relation)+'</span>':'')+sides[1]+'</div>'}).join('')}
 const previous=window.banaGrammarTipsHtml;window.banaGrammarTipsHtml=function(g){const template=document.createElement('template');template.innerHTML=previous(g);const tips=banaGrammarTipModel.clean(banaGrammarTipModel.fromLegacy(g));[...template.content.querySelectorAll('.bgt-read-card')].forEach((card,i)=>{const x=tips[i];if(x?.kind!=='similar')return;card.classList.add('bstc-read-card');const examples=examplesHTML(x);card.innerHTML='<h4>'+esc(x.title||'相近用法')+'</h4>'+(x.content?'<div class="bstc-explanation">'+rich(x.content,x.contentHighlights)+'</div>':'')+(examples?'<div class="bstc-example-label">【例】</div>'+examples:'')});return template.innerHTML};
 window.banaSimilarTips={mount,examplesHTML,mountRuleExample,ruleExampleHTML};
+})();
+</script>
+<script id="bana-floating-palette-script">(function(){'use strict';
+const mask=document.getElementById('grammarEditorMask');if(!mask)return;
+const dock=document.createElement('div');dock.className='bana-floating-palette';dock.hidden=true;dock.setAttribute('role','toolbar');dock.setAttribute('aria-label','文字顏色');document.body.append(dock);let active=null;
+function position(){const modal=mask.querySelector('.hero-modal');if(!modal)return;const r=modal.getBoundingClientRect();dock.style.left=(r.left+r.width/2)+'px';dock.style.bottom=Math.max(10,innerHeight-r.bottom+10)+'px';dock.style.maxWidth=Math.max(200,Math.min(r.width-24,innerWidth-24))+'px'}
+function hide(){dock.hidden=true;if(mask.classList.contains('bana-has-floating-palette'))mask.classList.remove('bana-has-floating-palette');active=null}
+function show(field){const original=[...field.closest('label').querySelectorAll('.brc-swatch')];if(!original.length){hide();return}active=field;dock.replaceChildren();const label=document.createElement('span');label.textContent='文字顏色';dock.append(label);original.forEach(source=>{const b=source.cloneNode(true);b.disabled=false;b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('mousedown',e=>e.preventDefault());b.onclick=()=>{if(active?.isConnected)source.click()};dock.append(b)});dock.hidden=false;mask.classList.add('bana-has-floating-palette');position()}
+document.addEventListener('focusin',e=>{if(dock.contains(e.target))return;if(!mask.contains(e.target)){hide();return}const field=e.target.closest('label')?.querySelector('textarea');if(field?.banaColorEditor)show(field);else hide()});
+new MutationObserver(()=>{if(getComputedStyle(mask).display==='none')hide()}).observe(mask,{attributes:true,attributeFilter:['style','class']});
+window.addEventListener('resize',position);document.addEventListener('scroll',()=>{if(!dock.hidden)position()},true);
 })();
 </script>
 </body>

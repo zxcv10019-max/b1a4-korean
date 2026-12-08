@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1033,
-  "version": "2026.12.08.1033",
+  "versionCode": 1034,
+  "version": "2026.12.08.1034",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1033-2026.12.08.1033.zip",
-  "bytes": 15133769,
-  "sha256": "ecc168f29d1854e6b2da6aac622b321cad24b6eab1d39f1934f1cc2c0bd39d73",
-  "notes": "小叮嚀新增相近用法，句型新增說法對照；可分別填寫兩邊韓中例句、選擇相同相近或互換關係。"
+  "bundleUrl": "bana-web-1034-2026.12.08.1034.zip",
+  "bytes": 15134544,
+  "sha256": "01db1812b8fe57e4fc84aeeeff36432728ebc8057c36635b90eb674ee5b72885",
+  "notes": "對照符號上下置中；文字色票改為共用懸浮工具列；修正句型轉成變化對照表後未顯示大標題。"
 }
