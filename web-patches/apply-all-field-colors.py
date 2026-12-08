@@ -11,15 +11,13 @@ def apply(path):
  change("card.querySelectorAll('[data-tip-field]').forEach(input=>x[input.dataset.tipField]=input.value);","card.querySelectorAll('[data-tip-field]').forEach(input=>{const key=input.dataset.tipField;x[key]=input.value;if(input.banaColorEditor)x[key+'Highlights']=banaTipTextColors.collect(input)});")
  change("banaTipTextColors.mount(card.querySelector('[data-tip-field=\"content\"]'),rows[i].contentHighlights||[]);","card.querySelectorAll('input[data-tip-field],textarea[data-tip-field]').forEach(f=>banaTipTextColors.mount(f,rows[i][f.dataset.tipField+'Highlights']||[]));")
  change("if(x.kind==='similar'){x.similarExamples=","for(const key of ['title','wrong','right','kr','reading','zh'])if(raw[key+'Highlights'])x[key+'Highlights']=x[key]===raw[key]?raw[key+'Highlights']:banaTipTextColors.trim(raw[key],raw[key+'Highlights']);if(x.kind==='similar'){x.similarExamples=")
- # Formula fields were still plain textareas.
+ # Add colors to the existing controls without changing their layout or field types.
+ a=s.index('function input(ctx');s=s[:a]+"function colorPlainInput(ctx,record,key,field){if(!field||field.banaColorEditor)return;if(['krStageLabel','label'].includes(key))field.dataset.ruleExampleKey=key;banaTipTextColors.mount(field,record[key+'Highlights']||[]);field.banaColorEditor.editor.classList.add('bana-color-single');ctx.exampleColors.push({field,record,key});const keep=()=>{record[key]=field.value;record[key+'Highlights']=banaTipTextColors.collect(field);changed(ctx)};field.addEventListener('input',keep);field.parentElement.addEventListener('click',keep);field.parentElement.addEventListener('keyup',keep)}\n"+s[a:]
  a=s.index("const fields=el('div','cb-formula-fields');");b=s.index('\n const ops=',a)
- s=s[:a]+"const fields=el('div','cb-formula-fields');for(const [key,label]of [['kr','② 韓文句型'],['zh','句型中文意思（選填）']]){const box=equivalentField(ctx,r,key,label),field=box.querySelector('textarea');field.addEventListener('input',promote);box.addEventListener('click',promote);fields.append(box);ctx.exampleColors.push({field,record:r,key})}"+s[b:]
- # All content fields in ordinary lists, plus transformation-stage annotations.
+ s=s[:b]+"\n for(const [i,f]of [...fields.querySelectorAll('textarea')].entries()){colorPlainInput(ctx,r,i===0?'kr':'zh',f);f.parentElement.addEventListener('click',promote)}"+s[b:]
  change("if((['contrast','equivalent'].includes(b.type)||b.type==='examples'&&ctx.kind!=='daily'&&['kr','zh'].includes(key))&&window.banaTipTextColors)","if(ctx.kind!=='daily'&&window.banaTipTextColors)")
- a=s.index("const firstLabel=labeled('第一步標註");b=s.index(';firstLabel.classList',a)
- s=s[:a]+"const firstLabel=coloredField(r,'krStageLabel','第一步標註（選填）')"+s[b:]
- a=s.index("labeled('步驟標註（選填）',input(ctx,step.label");b=s.index(",coloredField(step,'kr'",a)
- s=s[:a]+"coloredField(step,'label','步驟標註（選填）')"+s[b:]
+ change(";firstLabel.classList.add('cb-first-step-label');",";colorPlainInput(ctx,r,'krStageLabel',firstLabel.querySelector('input'));firstLabel.classList.add('cb-first-step-label');")
+ change("chain.append(box)});","colorPlainInput(ctx,step,'label',box.querySelector('input'));chain.append(box)});")
  change('compactRuleExample(e.krStageLabel,[])','compactRuleExample(e.krStageLabel,e.krStageLabelHighlights||[])')
  change('compactRuleExample(step.label,[])','compactRuleExample(step.label,step.labelHighlights||[])')
  # Free text uses the same palette as every other content field.
