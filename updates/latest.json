@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1032,
-  "version": "2026.12.04.1032",
+  "versionCode": 1033,
+  "version": "2026.12.08.1033",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1032-2026.12.04.1032.zip",
-  "bytes": 15130851,
-  "sha256": "30a931fa75f5f9248055bcdf1536d675a47d1362c48e5540c3f8a0df25060dbb",
-  "notes": "文字色票改為固定共用工具列；每個單字組可獨立填寫規則，規則顯示在表格上方，移除擁擠的窄欄。"
+  "bundleUrl": "bana-web-1033-2026.12.08.1033.zip",
+  "bytes": 15133769,
+  "sha256": "ecc168f29d1854e6b2da6aac622b321cad24b6eab1d39f1934f1cc2c0bd39d73",
+  "notes": "小叮嚀新增相近用法，句型新增說法對照；可分別填寫兩邊韓中例句、選擇相同相近或互換關係。"
 }
