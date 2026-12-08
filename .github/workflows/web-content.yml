@@ -48,6 +48,7 @@ jobs:
           python3 web-patches/apply-floating-palette.py index.html
           python3 web-patches/apply-all-field-colors.py index.html
           python3 web-patches/apply-nested-examples.py index.html
+          python3 web-patches/apply-shared-translations.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -70,7 +71,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.08.'+str(code),'所有文法文字欄位共用懸浮色票，寬畫面固定右側；補齊標題、公式、欄名、標註的改色與儲存；句型例句保留在用法內，修正重複產生的例句對照。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.08.'+str(code),'文法內容共用側邊懸浮色票，窄畫面固定底部；句型例句留在原用法內；同義說法共用一句中文，亦可切換分別翻譯。')
           PY
       - name: Publish website and app update
         run: |
