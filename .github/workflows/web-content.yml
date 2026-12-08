@@ -51,7 +51,7 @@ jobs:
           python3 web-patches/apply-shared-translations.py index.html
           python3 web-patches/apply-horizontal-chain-layout.py index.html
           python3 web-patches/apply-vertical-chain-wrap.py index.html
-          python3 web-patches/apply-normal-grammar.py index.html
+          python3 web-patches/apply-restore-rule-mode.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -74,7 +74,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.08.'+str(code),'新增直接改回一般段落的入口；將句型或對照表內容、中文與顏色完整帶回一般文字編輯，保留原內容；修正手機更多選單撐高標題區。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.08.'+str(code),'撤回錯誤的轉文字入口，恢復原本的句型公式、用法與例句欄位；對照表可切回原句型；修復1040誤轉文字的區塊並保留內容與顏色。')
           PY
       - name: Publish website and app update
         run: |
