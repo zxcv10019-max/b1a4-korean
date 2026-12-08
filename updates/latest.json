@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1042,
-  "version": "2026.12.08.1042",
+  "versionCode": 1043,
+  "version": "2026.12.09.1043",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1042-2026.12.08.1042.zip",
-  "bytes": 15139442,
-  "sha256": "93c8d9d938dc6d39a3845a6d13b61040c239b7b21cfe8b00ce05af77e444e40c",
-  "notes": "將對照表切換移到區塊上方收合旁邊，移除下方大型說明區；保留句型與對照表切換及原內容。"
+  "bundleUrl": "bana-web-1043-2026.12.09.1043.zip",
+  "bytes": 15140674,
+  "sha256": "eabb209b63dad2fd259194c1c6b87fc8b5a226f39a59111ff091069eb736dda9",
+  "notes": "句型內新增批次新增一般例句入口；支援韓中同列、Tab或直線分欄、韓文下一行中文，加入目前用法並保留原有例句與顏色。"
 }
