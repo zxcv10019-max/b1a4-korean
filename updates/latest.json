@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1036,
-  "version": "2026.12.08.1036",
+  "versionCode": 1037,
+  "version": "2026.12.08.1037",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1036-2026.12.08.1036.zip",
-  "bytes": 15137389,
-  "sha256": "3b831b0b722f8e771a31008f9e1f72d5ce7d0f74c0ad368c7f541623d4047dfa",
+  "bundleUrl": "bana-web-1037-2026.12.08.1037.zip",
+  "bytes": 15137404,
+  "sha256": "45b9b3fd76c439fb6cfb25741f809c40f6857c1dd678657f46a137c7f358f4b6",
   "notes": "文法內容共用側邊懸浮色票，窄畫面固定底部；句型例句留在原用法內；同義說法共用一句中文，亦可切換分別翻譯。"
 }
