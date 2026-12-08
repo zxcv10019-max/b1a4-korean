@@ -4107,6 +4107,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 </style>
 
 <style id="bana-restore-rule-mode-style">.bana-rule-mode{margin-bottom:8px}</style>
+<style id="bana-header-sheet-style">#grammarEditorMask .cb-block-head>.cb-order{width:auto!important;max-width:100%;margin-left:auto!important;display:flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:5px!important}#grammarEditorMask .cb-block-head .bana-header-sheet{flex:none!important;min-height:30px!important;font-size:12px!important;line-height:1.4!important;padding:5px 8px!important;white-space:nowrap!important;margin:0!important}#grammarEditorMask .cb-block-head{gap:6px}</style>
 </head>
 <body>
 <div class="app">
@@ -17188,7 +17189,7 @@ function ruleColorField(ctx,record,key,label,placeholder){const box=equivalentFi
 function newRuleUse(){return {id:id(),type:'rules',text:'',highlights:[],formulas:[{id:id(),kr:'',zh:''}],rows:[],ruleExamples:[{id:id(),kr:'',zh:''}]}}
 function ruleSectionsEditor(ctx,b,body){
  if(b.changeSheet&&b.changeSheetEnabled!==false&&window.banaChangeSheets){changeSheetEditor(ctx,b,body);return}
- if(window.banaChangeSheets&&!b.normalRuleMode){const help=el('div','bcs-convert-callout');help.append(el('div','','多時態或多種說法，可以放在同一張對照表。'),button(b.changeSheet?'回到變化對照表':'整理成變化對照表',()=>structural(ctx,()=>{if(!b.changeSheet)b.changeSheet=banaChangeSheets.fromRules(b);b.changeSheetEnabled=true})));body.append(help)}
+ if(window.banaChangeSheets){const help=el('div','bcs-convert-callout');help.append(el('div','','多時態或多種說法，可以放在同一張對照表。'),button(b.changeSheet?'回到變化對照表':'整理成變化對照表',()=>structural(ctx,()=>{if(!b.changeSheet)b.changeSheet=banaChangeSheets.fromRules(b);b.changeSheetEnabled=true})));body.append(help)}
  if(!Array.isArray(b.ruleSections))b.ruleSections=[{id:id(),subtitle:'',contents:[{id:id(),type:'rules',text:'',highlights:[],formulas:copy(formulaEntries(b)),rows:copy(b.rows||[]),ruleExamples:copy(b.ruleExamples||[])}]}];
  b.textHighlights??=copy(b.highlights||[]);body.append(ruleColorField(ctx,b,'text','整體提醒（選填）','例如：疑問句往上揚，肯定句往下降'));
  b.ruleSections.forEach((section,i)=>{
@@ -19626,6 +19627,10 @@ function restore(state,index){const source=state.blocks[index],versions=copy(sou
 function recover(b){if(b.type!=='text'||b.changeSheetEnabled!==false||!['rules','conjugation','comparison'].includes(b.previousType)||!cached(b)||!b.changeSheet&&!b.ruleSections)return b;return restore({blocks:[copy(b)],examples:[]},0)}
 function attach(card,b){const select=card.querySelector('.cb-change-type select'),body=card.querySelector('.cb-block-body');if(!select||!body||!['rules','conjugation','comparison','text'].includes(select.value))return;if(!b||!canRestore(b)||![...select.options].some(o=>o.value==='rules'))return;const row=document.createElement('div');row.className='bana-rule-mode';const button=document.createElement('button');button.type='button';button.className='cb-button';button.dataset.restoreRuleMode='1';button.textContent='回到原本句型';button.onclick=()=>{select.value='rules';select.dispatchEvent(new Event('change',{bubbles:true}))};row.append(button);body.prepend(row)}
 window.banaRuleMode={cached,canRestore,restore,recover,attach};
+})();</script>
+<script id="bana-header-sheet-script">(function(){'use strict';
+function attach(card){const head=card.querySelector(':scope>.cb-block-head'),actions=head?.querySelector(':scope>.cb-order'),toggle=actions?.querySelector(':scope>button[aria-expanded]'),callout=card.querySelector('.bcs-convert-callout'),restore=card.querySelector('[data-restore-rule-mode]'),button=callout?.querySelector('button')||restore;if(!actions||!toggle||!button)return;const returning=button===restore,full=button.getAttribute('aria-label')||button.textContent;button.setAttribute('aria-label',full);button.title=full;button.textContent=returning?'原本句型':'對照表';button.classList.add('bana-header-sheet');button.dataset.headerSheet=returning?'rules':'sheet';toggle.after(button);callout?.remove();for(const row of card.querySelectorAll('.bana-rule-mode'))if(!row.querySelector('button'))row.remove()}
+const original=banaRuleMode.attach;banaRuleMode.attach=function(card){const result=original.apply(this,arguments);attach(card);return result};window.banaHeaderSheet={attach};
 })();</script>
 </body>
 </html>

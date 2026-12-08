@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1041,
-  "version": "2026.12.08.1041",
+  "versionCode": 1042,
+  "version": "2026.12.08.1042",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1041-2026.12.08.1041.zip",
-  "bytes": 15139111,
-  "sha256": "e1ca9f885ff2a60dc6c455366e4ebbec81e41d93218f70b9def7ea45bf67fee4",
-  "notes": "撤回錯誤的轉文字入口，恢復原本的句型公式、用法與例句欄位；對照表可切回原句型；修復1040誤轉文字的區塊並保留內容與顏色。"
+  "bundleUrl": "bana-web-1042-2026.12.08.1042.zip",
+  "bytes": 15139442,
+  "sha256": "93c8d9d938dc6d39a3845a6d13b61040c239b7b21cfe8b00ce05af77e444e40c",
+  "notes": "將對照表切換移到區塊上方收合旁邊，移除下方大型說明區；保留句型與對照表切換及原內容。"
 }
