@@ -53,6 +53,7 @@ jobs:
           python3 web-patches/apply-vertical-chain-wrap.py index.html
           python3 web-patches/apply-restore-rule-mode.py index.html
           python3 web-patches/apply-header-sheet.py index.html
+          python3 web-patches/apply-plain-rule-batch.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -75,7 +76,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.08.'+str(code),'將對照表切換移到區塊上方收合旁邊，移除下方大型說明區；保留句型與對照表切換及原內容。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.09.'+str(code),'句型內新增批次新增一般例句入口；支援韓中同列、Tab或直線分欄、韓文下一行中文，加入目前用法並保留原有例句與顏色。')
           PY
       - name: Publish website and app update
         run: |
