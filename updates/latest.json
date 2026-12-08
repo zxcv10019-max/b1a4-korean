@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1038,
-  "version": "2026.12.08.1038",
+  "versionCode": 1039,
+  "version": "2026.12.08.1039",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1038-2026.12.08.1038.zip",
-  "bytes": 15137719,
-  "sha256": "bd0ba57b1079775f98afc401ac5ebca47eaa0cf815a41eec209aeb529326ddc4",
-  "notes": "修正向右排列變化例句：各個形式與箭頭保持在同一行，較長內容可左右捲動，保留向下排列與共用翻譯。"
+  "bundleUrl": "bana-web-1039-2026.12.08.1039.zip",
+  "bytes": 15137872,
+  "sha256": "2c7e34545a70682da19c9ecc4099ef10aa42be70ceb588b3e298c4af41024227",
+  "notes": "向下排列會自動換行，長句依卡片寬度折行；向右排列維持橫向捲動。包含目前所有改色與句型編輯更新。"
 }
