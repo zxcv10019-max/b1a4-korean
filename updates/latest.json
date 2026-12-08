@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1034,
-  "version": "2026.12.08.1034",
+  "versionCode": 1035,
+  "version": "2026.12.08.1035",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1034-2026.12.08.1034.zip",
-  "bytes": 15134544,
-  "sha256": "01db1812b8fe57e4fc84aeeeff36432728ebc8057c36635b90eb674ee5b72885",
+  "bundleUrl": "bana-web-1035-2026.12.08.1035.zip",
+  "bytes": 15134540,
+  "sha256": "af8171447250a12dcc68d84ee436c65cf644e2546f061933b937c2316c9c584e",
   "notes": "對照符號上下置中；文字色票改為共用懸浮工具列；修正句型轉成變化對照表後未顯示大標題。"
 }
