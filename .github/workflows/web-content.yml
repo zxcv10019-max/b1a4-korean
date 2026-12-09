@@ -54,6 +54,7 @@ jobs:
           python3 web-patches/apply-restore-rule-mode.py index.html
           python3 web-patches/apply-header-sheet.py index.html
           python3 web-patches/apply-plain-rule-batch.py index.html
+          python3 web-patches/apply-daily-vocabulary-and-visible-fields.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -64,6 +65,7 @@ jobs:
           mkdir -p work
           npm install --no-save playwright
           node web-patches/test-colloquial.cjs
+          node web-patches/test-daily-vocabulary-and-visible-fields.cjs
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -78,7 +80,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.09.'+str(code),'句型內新增批次新增一般例句入口；支援韓中同列、Tab或直線分欄、韓文下一行中文，加入目前用法並保留原有例句與顏色。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.09.'+str(code),'日常用語可補充韓文單字與中文意思；用法刪除按鈕及用法說明固定顯示，句型移至使用條件上方。')
           PY
       - name: Publish website and app update
         run: |
