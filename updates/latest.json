@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1046,
-  "version": "2026.12.09.1046",
+  "versionCode": 1047,
+  "version": "2026.12.09.1047",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1046-2026.12.09.1046.zip",
-  "bytes": 15141959,
-  "sha256": "b86092d562fa98d3e70693f5a80a543b6746ae8c0a8dc9a379c2d20f1bef1b2e",
-  "notes": "日常用語可補充韓文單字與中文意思；用法刪除按鈕及用法說明固定顯示，句型移至使用條件上方。"
+  "bundleUrl": "bana-web-1047-2026.12.09.1047.zip",
+  "bytes": 15143212,
+  "sha256": "d50bf7b15944612ceab2b9cf439da35bd47ac13e7fef6aace339583879b4b690",
+  "notes": "補充單字支援批次新增；箭頭方向縮成固定小按鈕，點一下切換往下或往右，網站、桌面版與 App 同步。"
 }
