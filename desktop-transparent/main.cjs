@@ -58,7 +58,8 @@ else{
   app.on('second-instance',()=>{if(win){win.show();win.focus();}});
   app.whenReady().then(async()=>{
     startupLog('Ready');
-    win=new BrowserWindow({width:560,height:800,minWidth:400,minHeight:400,show:!smoke,title:'BANA Forest',frame:false,transparent:true,opacity:1,backgroundColor:'#fffef7',hasShadow:false,thickFrame:false,icon:path.join(__dirname,'logo.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
+    win=new BrowserWindow({width:560,height:800,minWidth:400,minHeight:400,show:!smoke,title:'BANA Forest',frame:false,transparent:true,opacity:1,backgroundColor:'#fffef7',hasShadow:false,thickFrame:false,icon:path.join(__dirname,'logo.png'),webPreferences:{preload:path.join(__dirname,fs.existsSync(path.join(__dirname,'preload-bundle.cjs'))?'preload-bundle.cjs':'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
+    win.webContents.on('did-navigate',(_event,url)=>{if(url.startsWith(SITE))clearTimeout(loadTimer);});
     prefsFile=path.join(app.getPath('userData'),'manual-opacity.json');let initial=100;
     if(!smoke)try{initial=JSON.parse(fs.readFileSync(prefsFile,'utf8')).opacityPercent;}catch{}
     opacityControls=require('./opacity-controls.cjs').createOpacityControls({win,initial,save:saveOpacity,onChange:value=>{win.webContents.send('bana-opacity',value);queueTray();}});
@@ -83,7 +84,7 @@ async function runSmoke(){
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const evaluate=async source=>{const result=await win.webContents.executeJavaScript('(async()=>{try{return {ok:true,value:await eval('+JSON.stringify(source)+')}}catch(error){return {ok:false,error:error.stack}}})()');if(!result.ok)throw Error(result.error);return result.value;};
   try{
-    await win.loadFile(path.join(__dirname,'fixture.html'));await evaluate(fs.readFileSync(path.join(__dirname,'skin.js'),'utf8'));await wait(150);
+    await win.loadFile(path.join(__dirname,'fixture.html'));await evaluate(fs.readFileSync(path.join(__dirname,'skin.js'),'utf8'));win.showInactive();await wait(300);
     if(opacityControls.current()!==100||Math.abs(win.getOpacity()-1)>.01)throw Error('Default must be 100%');
     const original=await evaluate(`(()=>{const card=document.getElementById('card'),nested=document.getElementById('nested');const result={text:getComputedStyle(document.getElementById('text')).color,card:getComputedStyle(card).backgroundColor,nested:getComputedStyle(nested).backgroundColor,outline:getComputedStyle(card).outlineWidth,outlineStyle:getComputedStyle(card).outlineStyle};if(result.text!=='rgb(30, 70, 40)'||result.card!=='rgb(230, 240, 220)'||result.nested!=='rgb(250, 240, 220)'||result.outlineStyle!=='none')throw Error(JSON.stringify(result));return result})()`);
     const layoutCheck=await evaluate(fs.readFileSync(path.join(__dirname,'layout-check.js'),'utf8'));
@@ -93,7 +94,7 @@ async function runSmoke(){
     if(opacityControls.current()!==70||Math.abs(win.getOpacity()-.7)>.01)throw Error('Slider must control native opacity');
     const expanded=win.getBounds();windowControls.toggleCollapse();await wait(150);
     if(win.getBounds().height!==40||!await evaluate("document.documentElement.classList.contains('bana-desktop-collapsed')&&getComputedStyle(document.getElementById('card')).visibility==='hidden'&&document.getElementById('bana-desktop-tools').getBoundingClientRect().left>=0"))throw Error('Toolbar collapse');
-    win.showInactive();await wait(100);windowControls.togglePin();await wait(100);if(!win.isAlwaysOnTop())throw Error('Always on top');
+    windowControls.togglePin();if(!win.isAlwaysOnTop())throw Error('Always on top');
     fs.writeFileSync(path.join(__dirname,'smoke-toolbar.png'),(await win.webContents.capturePage()).toPNG());
     windowControls.expand();await wait(100);if(win.getBounds().width!==Math.min(expanded.width,screen.getDisplayMatching(win.getBounds()).workArea.width))throw Error('Restore size');windowControls.togglePin();
     windowControls.toggleAutoHide();windowControls.leave();await wait(400);if(!windowControls.state().collapsed)throw Error('Mouse leave auto hide');

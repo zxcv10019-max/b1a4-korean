@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-if(window.banaDesktopToolbar)return;
+if(window.banaDesktopToolbar||document.getElementById('bana-desktop-tools'))return;
 const style=document.createElement('style');style.id='bana-desktop-toolbar-style';
 style.textContent=`
 #bana-desktop-tools{position:fixed!important;top:2px!important;right:8px!important;z-index:2147483647!important;display:flex!important;align-items:center;gap:4px;padding:3px;border-radius:10px;-webkit-app-region:no-drag;color:#405b3c}
