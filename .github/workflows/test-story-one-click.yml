@@ -1,0 +1,23 @@
+name: Test story one-click changes
+on:
+  push:
+    branches: ['codex/story-one-click']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply story changes to test copy
+        run: python3 web-patches/apply-story-one-click.py index.html
+      - name: Test automatic completion and failure reasons
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          npm install --no-save playwright
+          node web-patches/test-story-one-click.cjs
