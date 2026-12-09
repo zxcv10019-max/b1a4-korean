@@ -19,7 +19,7 @@ body{padding-top:40px!important}
 `;
 document.head.append(style);
 const tools=document.createElement('div');tools.id='bana-desktop-tools';
-tools.innerHTML='<span style="font:11px sans-serif">v0.2.8</span><button id="bana-desktop-drag" title="拖曳移動視窗">⠿ 移動</button><input type="range" min="10" max="100" step="5" value="100" aria-label="整體不透明度" title="整體不透明度"><output>100%</output><button data-action="autoHide" title="開啟：滑鼠移出隱藏主體" aria-label="開啟：滑鼠移出隱藏主體" aria-pressed="false">自動藏</button><button data-action="pin" title="置頂" aria-label="置頂" aria-pressed="false">釘</button><button data-action="collapse" title="收合主體，只保留工具列" aria-label="收合主體" aria-expanded="true">▴</button><button data-action="minimize" title="最小化">−</button><button data-action="close" title="關閉">×</button>';
+tools.innerHTML='<span style="font:11px sans-serif">v0.2.9</span><button id="bana-desktop-drag" title="拖曳移動視窗">⠿ 移動</button><input type="range" min="10" max="100" step="5" value="100" aria-label="整體不透明度" title="整體不透明度"><output>100%</output><button data-action="autoHide" title="開啟：滑鼠移出隱藏主體" aria-label="開啟：滑鼠移出隱藏主體" aria-pressed="false">自動藏</button><button data-action="pin" title="置頂" aria-label="置頂" aria-pressed="false">釘</button><button data-action="collapse" title="收合主體，只保留工具列" aria-label="收合主體" aria-expanded="true">▴</button><button data-action="minimize" title="最小化">−</button><button data-action="close" title="關閉">×</button>';
 document.body.append(tools);
 function dockLayout(roots){
   const candidates=new Set(),updates=[];
@@ -59,5 +59,5 @@ document.documentElement.addEventListener('mouseleave',()=>{inside=false;if(!dra
 window.addEventListener('pointerdown',()=>{dragging=true;bridge?.mouseEnter?.();},true);
 window.addEventListener('pointerup',()=>{dragging=false;if(!inside)bridge?.mouseLeave?.();},true);
 window.addEventListener('blur',()=>{dragging=false;});
-window.banaDesktopToolbar=Object.freeze({version:'0.2.8'});
+window.banaDesktopToolbar=Object.freeze({version:'0.2.9'});
 })();

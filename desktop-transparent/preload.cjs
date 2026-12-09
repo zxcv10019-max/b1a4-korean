@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('banaDesktop',Object.freeze({
+  retryStartup:()=>ipcRenderer.send('bana-retry'),
   close:()=>ipcRenderer.send('bana-close'),minimize:()=>ipcRenderer.send('bana-minimize'),login:()=>ipcRenderer.invoke('bana-login'),
   setOpacity:value=>ipcRenderer.invoke('bana-opacity',value),opacity:()=>ipcRenderer.invoke('bana-opacity-current'),
   onOpacity:callback=>{if(typeof callback==='function')ipcRenderer.on('bana-opacity',(_event,value)=>callback(value));},

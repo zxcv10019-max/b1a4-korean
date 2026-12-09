@@ -1,8 +1,19 @@
 const {app,BrowserWindow,Tray,Menu,ipcMain,shell,nativeImage,screen}=require('electron');
 const fs=require('fs'),path=require('path');
+function startupLog(message){try{const file=path.join(__dirname,'startup.log');if(fs.existsSync(file)&&fs.statSync(file).size>65536)fs.writeFileSync(file,'');fs.appendFileSync(file,new Date().toISOString()+' '+message+'\n');}catch{}}
+startupLog('Starting '+process.pid);
+process.on('uncaughtException',error=>startupLog('Uncaught: '+error.stack));
+process.on('unhandledRejection',error=>startupLog('Rejected: '+(error?.stack||error)));
 const SITE='https://zxcv10019-max.github.io/b1a4-korean/',smoke=process.argv.includes('--smoke-test');
 if(smoke){const p=path.join(app.getPath('temp'),'bana-smoke-'+process.pid);fs.mkdirSync(p,{recursive:true});app.setPath('userData',p);}
-let win,tray,windowControls,opacityControls,pendingLogin,prefsFile,saveTimer,trayTimer,prefsDirty=false;
+let win,tray,windowControls,opacityControls,pendingLogin,prefsFile,saveTimer,trayTimer,loadTimer,loadAttempt=0,prefsDirty=false;
+function loadSite(){
+  const attempt=++loadAttempt;
+  clearTimeout(loadTimer);
+  loadTimer=setTimeout(()=>{if(win&&!win.isDestroyed()&&attempt===loadAttempt){++loadAttempt;startupLog('Site startup timed out');win.webContents.stop();win.loadFile(path.join(__dirname,'startup.html'),{query:{failed:'1'}}).catch(error=>startupLog(error.message));win.show();}},30000);
+  win.loadURL(SITE+'desktop.html?desktopOpacity=1').catch(error=>{if(attempt!==loadAttempt||error.code==='ERR_ABORTED'||error.errno===-3)return;startupLog('Site load: '+error.message);clearTimeout(loadTimer);if(win&&!win.isDestroyed()){win.loadFile(path.join(__dirname,'startup.html'),{query:{failed:'1'}}).catch(error=>startupLog(error.message));win.show();}});
+}
+ipcMain.on('bana-retry',event=>{if(fromWindow(event)&&event.senderFrame.url.startsWith(require('url').pathToFileURL(path.join(__dirname,'startup.html')).href))loadSite();});
 function queueTray(){if(trayTimer)return;trayTimer=setTimeout(()=>{trayTimer=null;renderTray();},100);}
 function writePrefs(){if(smoke||!prefsDirty||!prefsFile)return;try{fs.writeFileSync(prefsFile,JSON.stringify({opacityPercent:opacityControls.current()}));prefsDirty=false;}catch(error){console.warn('Cannot save desktop opacity:',error.message);}}
 function saveOpacity(){if(smoke)return;prefsDirty=true;clearTimeout(saveTimer);saveTimer=setTimeout(writePrefs,250);}
@@ -39,11 +50,15 @@ ipcMain.handle('bana-login',async event=>{
   try{const {port,state}=await handoff.ready;await shell.openExternal(SITE+'?desktopOpacity=1&desktopAuthPort='+port+'&desktopAuthState='+state);return await handoff.result;}
   catch(error){handoff.cancel();throw error;}finally{pendingLogin=null;}
 });
-if(!app.requestSingleInstanceLock())app.quit();
+const gotInstanceLock=app.requestSingleInstanceLock();startupLog('Instance lock: '+gotInstanceLock);
+app.on('will-finish-launching',()=>startupLog('Will finish launching'));
+app.on('before-quit',()=>startupLog('Before quit'));
+if(!gotInstanceLock)app.quit();
 else{
   app.on('second-instance',()=>{if(win){win.show();win.focus();}});
   app.whenReady().then(async()=>{
-    win=new BrowserWindow({width:560,height:800,minWidth:400,minHeight:400,show:false,frame:false,transparent:true,opacity:1,backgroundColor:'#00000000',hasShadow:false,thickFrame:false,icon:path.join(__dirname,'logo.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
+    startupLog('Ready');
+    win=new BrowserWindow({width:560,height:800,minWidth:400,minHeight:400,show:!smoke,title:'BANA Forest',frame:false,transparent:true,opacity:1,backgroundColor:'#fffef7',hasShadow:false,thickFrame:false,icon:path.join(__dirname,'logo.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
     prefsFile=path.join(app.getPath('userData'),'manual-opacity.json');let initial=100;
     if(!smoke)try{initial=JSON.parse(fs.readFileSync(prefsFile,'utf8')).opacityPercent;}catch{}
     opacityControls=require('./opacity-controls.cjs').createOpacityControls({win,initial,save:saveOpacity,onChange:value=>{win.webContents.send('bana-opacity',value);queueTray();}});
@@ -51,14 +66,17 @@ else{
     opacityControls.setPercent(opacityControls.current(),{persist:false});win.setMenu(null);
     win.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith('https://'))shell.openExternal(url);return {action:'deny'};});
     win.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith(SITE)){event.preventDefault();if(url.startsWith('https://'))shell.openExternal(url);}});
-    win.webContents.on('did-fail-load',(_event,code,description,_url,mainFrame)=>{if(mainFrame&&code!==-3){win.show();require('electron').dialog.showErrorBox('BANA Forest 載入失敗',description+'\n請確認網路後，從右下角圖示重新載入。');}});
+    win.webContents.on('did-fail-load',(_event,code,description,_url,mainFrame)=>{if(mainFrame&&code!==-3)startupLog('Page load failed: '+code+' '+description);});
     if(smoke){win.webContents.on('preload-error',(_event,file,error)=>console.error('Preload error:',file,error.message));win.webContents.on('console-message',(event,_level,message)=>console.error('Renderer:',message||event.message||''));}
-    win.webContents.on('dom-ready',async()=>{try{await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'skin.js'),'utf8'));if(!smoke)await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'login.js'),'utf8'));windowControls.publish();win.webContents.send('bana-opacity',opacityControls.current());if(!smoke)win.show();}catch(error){console.error(error);if(smoke)app.exit(1);}});
+    win.webContents.on('dom-ready',async()=>{const remote=win.webContents.getURL().startsWith(SITE);if(remote){clearTimeout(loadTimer);win.setBackgroundColor('#00000000');}try{await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'skin.js'),'utf8'));if(!smoke&&remote)await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'login.js'),'utf8'));windowControls.publish();win.webContents.send('bana-opacity',opacityControls.current());}catch(error){startupLog('Injection: '+error.stack);if(smoke)app.exit(1);}finally{if(!smoke&&!win.isDestroyed())win.show();}});
+    win.webContents.on('render-process-gone',(_event,details)=>startupLog('Renderer gone: '+JSON.stringify(details)));
+    win.on('show',()=>startupLog('Window shown'));
     if(smoke){await runSmoke();return;}
     tray=new Tray(nativeImage.createFromPath(path.join(__dirname,'logo.png')).resize({width:24,height:24}));tray.on('double-click',()=>{windowControls.expand();win.show();win.focus();});renderTray();
-    win.on('closed',()=>app.quit());await win.loadURL(SITE+'?desktopOpacity=1');
+    win.on('closed',()=>app.quit());
+    await win.loadFile(path.join(__dirname,'startup.html'));loadSite();
   });
-  app.on('before-quit',()=>{clearTimeout(saveTimer);clearTimeout(trayTimer);writePrefs();windowControls?.dispose();if(tray)tray.destroy();if(pendingLogin)pendingLogin.cancel();});
+  app.on('before-quit',()=>{clearTimeout(loadTimer);clearTimeout(saveTimer);clearTimeout(trayTimer);writePrefs();windowControls?.dispose();if(tray)tray.destroy();if(pendingLogin)pendingLogin.cancel();});
   app.on('window-all-closed',()=>app.quit());
 }
 async function runSmoke(){
@@ -75,7 +93,7 @@ async function runSmoke(){
     if(opacityControls.current()!==70||Math.abs(win.getOpacity()-.7)>.01)throw Error('Slider must control native opacity');
     const expanded=win.getBounds();windowControls.toggleCollapse();await wait(150);
     if(win.getBounds().height!==40||!await evaluate("document.documentElement.classList.contains('bana-desktop-collapsed')&&getComputedStyle(document.getElementById('card')).visibility==='hidden'&&document.getElementById('bana-desktop-tools').getBoundingClientRect().left>=0"))throw Error('Toolbar collapse');
-    windowControls.togglePin();if(!win.isAlwaysOnTop())throw Error('Always on top');
+    win.showInactive();await wait(100);windowControls.togglePin();await wait(100);if(!win.isAlwaysOnTop())throw Error('Always on top');
     fs.writeFileSync(path.join(__dirname,'smoke-toolbar.png'),(await win.webContents.capturePage()).toPNG());
     windowControls.expand();await wait(100);if(win.getBounds().width!==Math.min(expanded.width,screen.getDisplayMatching(win.getBounds()).workArea.width))throw Error('Restore size');windowControls.togglePin();
     windowControls.toggleAutoHide();windowControls.leave();await wait(400);if(!windowControls.state().collapsed)throw Error('Mouse leave auto hide');
