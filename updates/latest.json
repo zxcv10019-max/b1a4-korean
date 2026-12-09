@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1045,
-  "version": "2026.12.09.1045",
+  "versionCode": 1046,
+  "version": "2026.12.09.1046",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1045-2026.12.09.1045.zip",
-  "bytes": 15140674,
-  "sha256": "ce49c31ae64195d90f4bd7cb8d7e426d91d3c30d6b580995bcdd1b6cf6781ae0",
-  "notes": "句型內新增批次新增一般例句入口；支援韓中同列、Tab或直線分欄、韓文下一行中文，加入目前用法並保留原有例句與顏色。"
+  "bundleUrl": "bana-web-1046-2026.12.09.1046.zip",
+  "bytes": 15141959,
+  "sha256": "b86092d562fa98d3e70693f5a80a543b6746ae8c0a8dc9a379c2d20f1bef1b2e",
+  "notes": "日常用語可補充韓文單字與中文意思；用法刪除按鈕及用法說明固定顯示，句型移至使用條件上方。"
 }
