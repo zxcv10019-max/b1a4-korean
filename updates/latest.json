@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1047,
-  "version": "2026.12.09.1047",
+  "versionCode": 1048,
+  "version": "2026.12.09.1048",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1047-2026.12.09.1047.zip",
-  "bytes": 15143212,
-  "sha256": "d50bf7b15944612ceab2b9cf439da35bd47ac13e7fef6aace339583879b4b690",
-  "notes": "補充單字支援批次新增；箭頭方向縮成固定小按鈕，點一下切換往下或往右，網站、桌面版與 App 同步。"
+  "bundleUrl": "bana-web-1048-2026.12.09.1048.zip",
+  "bytes": 15144471,
+  "sha256": "cc14a1f01a62ed06ce2802ef09f32e29eadc922635ee845ffa88d0ae68f35f8b",
+  "notes": "單字故事一鍵自動完成整批、背景補寫與逾時處理；逐篇列出未完成原因，保留已完成故事及可用草稿。"
 }
