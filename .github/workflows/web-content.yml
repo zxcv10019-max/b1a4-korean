@@ -55,6 +55,7 @@ jobs:
           python3 web-patches/apply-header-sheet.py index.html
           python3 web-patches/apply-plain-rule-batch.py index.html
           python3 web-patches/apply-daily-vocabulary-and-visible-fields.py index.html
+          python3 web-patches/apply-daily-vocabulary-batch.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -80,7 +81,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.09.'+str(code),'日常用語可補充韓文單字與中文意思；用法刪除按鈕及用法說明固定顯示，句型移至使用條件上方。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.09.'+str(code),'日常用語的補充單字支援批次新增：貼上韓文與中文兩欄，多筆一次加入，保留既有單字與用語。')
           PY
       - name: Publish website and app update
         run: |

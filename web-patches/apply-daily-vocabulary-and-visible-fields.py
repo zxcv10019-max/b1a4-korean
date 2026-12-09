@@ -5,6 +5,8 @@ REPLACEMENTS=json.loads(r'''[["  if(order)compactFold(ctx,[order],'用法排序�
 def apply(filename):
     p=Path(filename)
     text=p.read_text(encoding='utf-8')
+    if 'id="bana-daily-vocabulary-style"' in text and 'function collectDailyVocabulary(){' in text and 'cb-use-delete' in text:
+        return
     for old,new in REPLACEMENTS:
         if old == '</head>' and new.split('>',1)[0] in text:
             continue
