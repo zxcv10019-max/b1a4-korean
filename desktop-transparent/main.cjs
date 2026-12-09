@@ -60,6 +60,7 @@ else{
     startupLog('Ready');
     win=new BrowserWindow({width:560,height:800,minWidth:400,minHeight:400,show:!smoke,title:'BANA Forest',frame:false,transparent:true,opacity:1,backgroundColor:'#fffef7',hasShadow:false,thickFrame:false,icon:path.join(__dirname,'logo.png'),webPreferences:{preload:path.join(__dirname,fs.existsSync(path.join(__dirname,'preload-bundle.cjs'))?'preload-bundle.cjs':'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
     win.webContents.on('did-navigate',(_event,url)=>{if(url.startsWith(SITE))clearTimeout(loadTimer);});
+    win.once('close',()=>{++loadAttempt;clearTimeout(loadTimer);});
     prefsFile=path.join(app.getPath('userData'),'manual-opacity.json');let initial=100;
     if(!smoke)try{initial=JSON.parse(fs.readFileSync(prefsFile,'utf8')).opacityPercent;}catch{}
     opacityControls=require('./opacity-controls.cjs').createOpacityControls({win,initial,save:saveOpacity,onChange:value=>{win.webContents.send('bana-opacity',value);queueTray();}});
@@ -75,7 +76,11 @@ else{
     if(smoke){await runSmoke();return;}
     tray=new Tray(nativeImage.createFromPath(path.join(__dirname,'logo.png')).resize({width:24,height:24}));tray.on('double-click',()=>{windowControls.expand();win.show();win.focus();});renderTray();
     win.on('closed',()=>app.quit());
-    await win.loadFile(path.join(__dirname,'startup.html'));loadSite();
+    await win.loadFile(path.join(__dirname,'startup.html'));
+    // A stale offline worker can stall navigation even with a cached response.
+    // Remove registrations only; keep IndexedDB, local storage and user notes.
+    await win.webContents.session.clearStorageData({origin:new URL(SITE).origin,storages:['serviceworkers']});
+    startupLog('Desktop offline worker reset');loadSite();
   });
   app.on('before-quit',()=>{clearTimeout(loadTimer);clearTimeout(saveTimer);clearTimeout(trayTimer);writePrefs();windowControls?.dispose();if(tray)tray.destroy();if(pendingLogin)pendingLogin.cancel();});
   app.on('window-all-closed',()=>app.quit());
