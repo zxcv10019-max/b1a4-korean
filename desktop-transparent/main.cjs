@@ -11,7 +11,7 @@ function loadSite(){
   const attempt=++loadAttempt;
   clearTimeout(loadTimer);
   loadTimer=setTimeout(()=>{if(win&&!win.isDestroyed()&&attempt===loadAttempt){++loadAttempt;startupLog('Site startup timed out');win.webContents.stop();win.loadFile(path.join(__dirname,'startup.html'),{query:{failed:'1'}}).catch(error=>startupLog(error.message));win.show();}},30000);
-  win.loadURL(SITE+'desktop.html?desktopOpacity=1').catch(error=>{if(attempt!==loadAttempt||error.code==='ERR_ABORTED'||error.errno===-3)return;startupLog('Site load: '+error.message);clearTimeout(loadTimer);if(win&&!win.isDestroyed()){win.loadFile(path.join(__dirname,'startup.html'),{query:{failed:'1'}}).catch(error=>startupLog(error.message));win.show();}});
+  win.loadURL(SITE+'desktop.html?desktopOpacity=1&desktopBuild='+encodeURIComponent(app.getVersion())).catch(error=>{if(attempt!==loadAttempt||error.code==='ERR_ABORTED'||error.errno===-3)return;startupLog('Site load: '+error.message);clearTimeout(loadTimer);if(win&&!win.isDestroyed()){win.loadFile(path.join(__dirname,'startup.html'),{query:{failed:'1'}}).catch(error=>startupLog(error.message));win.show();}});
 }
 ipcMain.on('bana-retry',event=>{if(fromWindow(event)&&event.senderFrame.url.startsWith(require('url').pathToFileURL(path.join(__dirname,'startup.html')).href))loadSite();});
 function queueTray(){if(trayTimer)return;trayTimer=setTimeout(()=>{trayTimer=null;renderTray();},100);}
