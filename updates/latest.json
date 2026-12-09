@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1044,
-  "version": "2026.12.09.1044",
+  "versionCode": 1045,
+  "version": "2026.12.09.1045",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1044-2026.12.09.1044.zip",
+  "bundleUrl": "bana-web-1045-2026.12.09.1045.zip",
   "bytes": 15140674,
-  "sha256": "58eb87657c082a033c9b3409da17b44f9faa6e5e16b708db8c0b0d78b89e36d4",
+  "sha256": "ce49c31ae64195d90f4bd7cb8d7e426d91d3c30d6b580995bcdd1b6cf6781ae0",
   "notes": "句型內新增批次新增一般例句入口；支援韓中同列、Tab或直線分欄、韓文下一行中文，加入目前用法並保留原有例句與顏色。"
 }
