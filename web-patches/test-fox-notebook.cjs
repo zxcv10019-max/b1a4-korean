@@ -303,6 +303,25 @@ const { pathToFileURL } = require('node:url');
     assert.equal(await page.locator('#foxStage details p:visible').count(), 10);
     assert.ok((await page.locator('#foxStage details').textContent()).includes('我在學第 5 個單字'));
     assert.ok(await answer('播放整篇故事').isVisible());
+    const beforeReview = await savedQuiz();
+    const misses = page.locator('#foxMistakes');
+    const journal = page.locator('#foxMistakeBook');
+    assert.equal(await misses.textContent(),'錯題本 3');
+    await misses.click();
+    assert.ok(await journal.isVisible());
+    assert.equal(await page.locator('#foxStage').isVisible(),false);
+    for (const label of ['聽力默寫','單字翻譯','故事句意']) {
+      assert.equal(await journal.locator('.fox-mistake-row').filter({hasText:label}).count(),1);
+    }
+    await journal.locator('.fox-mistake-row').filter({hasText:'故事句意'}).getByRole('button',{name:'重做',exact:true}).click();
+    await journal.getByRole('button',{name:'我在學第 1 個單字',exact:true}).click();
+    assert.equal(await journal.getByRole('status').textContent(),'正確，已移到已複習。');
+    await journal.getByRole('button',{name:'回錯題列表',exact:true}).click();
+    await journal.getByRole('button',{name:'已複習 1',exact:true}).click();
+    assert.equal(await journal.locator('.fox-mistake-row').count(),1);
+    await page.locator('#foxBack').click();
+    assert.equal(await journal.isVisible(),false);
+    assert.deepEqual(await savedQuiz(),beforeReview);
     await nav.locator('[data-tab="home"]').click();
     assert.equal(await home.locator('strong').textContent(),'今天背 10 個');
     await nav.locator('[data-tab="flash"]').click();
@@ -329,10 +348,31 @@ const { pathToFileURL } = require('node:url');
     assert.match(await page.locator('#foxStage .fox-dim').textContent(), /第 3／10/);
     await answer('播放韓文').click();
     assert.ok(await page.evaluate(() => window.foxAudio.includes('단어13')));
+    assert.equal(await misses.textContent(),'錯題本 2');
     await nav.locator('[data-tab="profile"]').click();
     await page.getByRole('button',{name:'學習進度',exact:true}).click();
     assert.ok(await page.locator('#progressHub').isVisible());
-    console.log('Workbook passed: source-order study, shuffled quiz and retries, preserved progress, full story playback before questions, and right/wrong-only feedback.');
+    await page.evaluate(() => {
+      const bankId='four-groups-test', key='bana_fox_workbook_v2', data=JSON.parse(localStorage.getItem(key));
+      const cards=Array.from({length:88},(_,i)=>['한국'+(i+1),'翻譯'+(i+1)]);
+      folders.push({name:'韓國40音',languageFolderId:bankId,content:cards.map(pair=>pair.join('\t')).join('\n')});
+      ensureGraduationRecord(folders.length-1).viewed.push(...cards.slice(0,10).map(pair=>pair[0]));
+      saveStorage();
+      for(let group=0;group<4;group++){
+        const id=bankId+':'+group, keys=cards.slice(group*10,group*10+10).map(pair=>JSON.stringify(pair));
+        data.sessions[id]={id,bankId,group,keys,phase:'complete',passed:Object.fromEntries(keys.map((_,i)=>[i,{spell:true,translate:true}]))};
+      }
+      delete data.mistakeBookIntroduced;
+      data.sessions['historical-story']={id:'historical-story',bankId,phase:'complete',keys:[],storyAnswers:{0:1},story:{title:'舊故事',sentences:[{kr:'안녕하세요.',zh:'你好。'}],questions:[{sentenceIndex:0,options:['你好。','再見。']}]}};
+      localStorage.setItem(key,JSON.stringify(data));
+    });
+    await page.reload();
+    assert.deepEqual(await page.evaluate(() => {
+      const i=folders.findIndex(f=>f.languageFolderId==='four-groups-test');
+      return [ensureGraduationRecord(i).viewed.length,makeForestFolderCard(folders[i],i).querySelector('.cat-count').textContent];
+    }),[10,'40/88']);
+    assert.equal(await page.evaluate(()=>Object.values(JSON.parse(localStorage.getItem('bana_fox_workbook_v2')).mistakes).filter(e=>e.label==='舊故事'&&!e.reviewed).length),1);
+    console.log('Workbook passed: practice, pronunciation, shuffled quiz, automatic mistakes by type, review, saved history and 40/88 progress.');
   } finally {
     await browser.close();
   }
