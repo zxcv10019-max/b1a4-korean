@@ -22,9 +22,7 @@ const { pathToFileURL } = require('node:url');
     const bank = page.locator('#wordListOverlay');
     assert.equal(await bank.getByRole('heading', {name:'測試題庫',exact:true}).count(), 1);
     assert.equal(await bank.getByRole('heading', {name:'題庫進度',exact:true}).count(), 1);
-    for (const name of ['文法', '對話', '日常用語', '故事']) {
-      assert.equal(await bank.getByRole('button', {name,exact:true}).isVisible(), true);
-    }
+    assert.equal(await bank.locator('.bana-bank-language-actions').count(), 0);
     await bank.getByText('通關規則', {exact:true}).click();
     assert.match(await bank.locator('.wl-progress-rules[open]').textContent(), /80%/);
     const search = bank.getByRole('searchbox', {name:'搜尋單字'});
@@ -66,16 +64,17 @@ const { pathToFileURL } = require('node:url');
     await search.fill('測試意思1');
     await rows.first().waitFor();
     const grammar = page.locator('#grammar');
-    await bank.getByRole('button', {name:'文法',exact:true}).click();
+    await page.evaluate(() => {
+      const index = wlCurrentFolder;
+      closeWordList();
+      banaOpenBankLanguage(index, 'grammar');
+    });
     assert.equal(await grammar.getByRole('heading', {name:'測試題庫 · 文法',exact:true}).isVisible(), true);
     await grammar.getByRole('button', {name:'← 返回單字',exact:true}).click();
     await bank.locator('.bn-compact-word:visible').first().waitFor();
     assert.equal(await search.inputValue(), '測試意思1');
     assert.equal(await bank.getByRole('button', {name:'收藏',exact:true}).getAttribute('aria-pressed'), 'true');
     assert.equal(await bank.locator('.bn-compact-word:visible').count(), 1);
-    await bank.getByRole('button', {name:'文法',exact:true}).click();
-    await page.goBack();
-    await bank.locator('.bn-compact-word:visible').first().waitFor();
     assert.equal(await bank.locator('#wlTitle').textContent(), '測試題庫');
     await first.locator('.bn-open-word').click();
     assert.equal(await page.locator('#bnWordTitle').textContent(), '단어1');

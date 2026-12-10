@@ -100,7 +100,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.10.'+str(code),'同題庫的文法頁可直接返回單字，並保留搜尋、篩選和閱讀位置。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.10.'+str(code),'單字頁移除文法、對話、日常用語和故事的捷徑。同一本題庫的文法頁仍可返回單字。')
           PY
       - name: Publish website and app update
         run: |

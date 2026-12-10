@@ -1,82 +1,49 @@
 from pathlib import Path
+import re
 import sys
 
 page = Path(sys.argv[1])
 source = page.read_text(encoding='utf-8')
-if 'function openGrammarFromBankWords(' in source:
-    raise SystemExit(0)
-
-grammar_header = '''<header class="bl-page-heading"><button type="button" class="ghost" onclick="goPage('library')">← 返回題庫</button><div class="studio-eyebrow">BANA FOREST / GRAMMAR</div>'''
 bank_open = 'window.banaOpenBankLanguage=openBank;'
+heading = 'function heading(type)'
 return_logic = """
-let bankGrammarVisit = null;
-let bankGrammarVisitId = 0;
-
 function updateBankGrammarBack() {
  const button = document.getElementById('bankGrammarBack');
- const fromWords = !!bankGrammarVisit && location?.id === bankGrammarVisit.folder.languageFolderId
-  && history.state?.bankGrammarVisit === bankGrammarVisit.id;
- button.textContent = fromWords ? '← 返回單字' : '← 返回題庫';
- button.onclick = fromWords ? () => history.back() : () => goPage('library');
+ const bank = location?.kind === 'bank'
+  ? folders.find(folder => folder.languageFolderId === location.id) : null;
+ button.textContent = bank ? '← 返回單字' : '← 返回題庫';
+ button.onclick = () => {
+  const index = bank ? folders.indexOf(bank) : -1;
+  if (index >= 0) openWordList(index);
+  else goPage('library');
+ };
 }
-
-function openGrammarFromBankWords(index) {
- const folder = folders[index];
- if (!folder) return;
- const scroll = document.getElementById('wlStudyView').scrollTop;
- closeWordList();
-
- const originState = history.state;
- const id = ++bankGrammarVisitId;
- bankGrammarVisit = {id, folder, scroll, originState, language: location};
- history.replaceState({...originState, bankWordsOrigin:id}, '');
- openBank(index, 'grammar');
- // goPage skips the history entry when the previous underlying page was grammar.
- if (history.state?.bankWordsOrigin === id) history.pushState({page:'grammar'}, '');
- history.replaceState({...history.state, bankGrammarVisit:id}, '');
- updateBankGrammarBack();
-}
-
-window.addEventListener('popstate', event => {
- const visit = bankGrammarVisit;
- if (!visit || event.state?.bankWordsOrigin !== visit.id) return;
- bankGrammarVisit = null;
- const index = folders.indexOf(visit.folder);
- history.replaceState(visit.originState, '');
- if (index < 0) return;
- event.stopImmediatePropagation();
- location = visit.language;
- const previous = isRestoringNav;
- isRestoringNav = true;
- try { goPage(visit.originState?.page || 'library'); }
- finally { isRestoringNav = previous; }
- openWordList(index);
-
- const list = document.getElementById('wlStudyView');
- const button = document.querySelector('#banaWordToolbar [data-bank-grammar]');
- button?.focus({preventScroll:true});
- list.scrollTop = visit.scroll;
- requestAnimationFrame(() => {
-  if (wlCurrentFolder === index) list.scrollTop = visit.scroll;
- });
-}, true);
 """
-edits = (
-    (grammar_header, grammar_header.replace('class="ghost" onclick=', 'class="ghost" id="bankGrammarBack" onclick=', 1)),
-    (bank_open, bank_open + '\n' + return_logic),
-    (
-        "function heading(type){const page=document.getElementById(type)",
-        "function heading(type){if(type==='grammar')updateBankGrammarBack();const page=document.getElementById(type)",
-    ),
-    (
-        "b.onclick=()=>{const i=wlCurrentFolder;closeWordList();openBank(i,type)};line.appendChild(b)",
-        """if(type==='grammar')b.dataset.bankGrammar='';
-b.onclick=()=>{const i=wlCurrentFolder;if(type==='grammar'){openGrammarFromBankWords(i);return}closeWordList();openBank(i,type)};line.appendChild(b)""",
-    ),
-)
-for before, after in edits:
-    if source.count(before) != 1:
-        raise RuntimeError(f'Missing or ambiguous bank grammar navigation marker: {before[:110]}')
-    source = source.replace(before, after, 1)
+
+start = source.index(bank_open) + len(bank_open)
+end = source.index(heading, start)
+source = source[:start] + '\n' + return_logic + source[end:]
+if 'id="bankGrammarBack"' not in source:
+    anchor = '''<header class="bl-page-heading"><button type="button" class="ghost" onclick="goPage('library')">← 返回題庫</button><div class="studio-eyebrow">BANA FOREST / GRAMMAR</div>'''
+    if source.count(anchor) != 1:
+        raise RuntimeError('Missing grammar heading marker')
+    source = source.replace(anchor, anchor.replace('class="ghost" onclick=', 'class="ghost" id="bankGrammarBack" onclick=', 1), 1)
+
+original_heading = "function heading(type){const page=document.getElementById(type)"
+source = source.replace(original_heading, "function heading(type){if(type==='grammar')updateBankGrammarBack();const page=document.getElementById(type)", 1)
+
+toolbar_wrapper = 'const oldWordList=renderWordList;renderWordList=function(){const r=oldWordList.apply(this,arguments);const toolbar='
+if toolbar_wrapper in source:
+    start = source.index(toolbar_wrapper)
+    end = source.index('window.banaDailyExpressionFolder=', start)
+    source = source[:start] + source[end:]
+story_marker = '<style id="bana-wordlist-story-entry-style">'
+if story_marker in source:
+    start = source.index(story_marker)
+    end = source.index('</script>\n', start) + len('</script>\n')
+    source = source[:start] + source[end:]
+
+source = re.sub(r'^#banaWordToolbar \.bana-bank-language-actions[^\n]*\{\n(?:.*\n)*?^\}\n', '', source, flags=re.M)
+source = re.sub(r'^#banaWordToolbar \.bana-bank-language-actions[^\n]*\{[^\n]*\}\n', '', source, flags=re.M)
 
 page.write_text(source, encoding='utf-8')
