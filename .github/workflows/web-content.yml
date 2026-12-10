@@ -59,6 +59,7 @@ jobs:
           python3 web-patches/apply-compact-chain-direction.py index.html
           python3 web-patches/apply-story-one-click.py index.html
           python3 web-patches/apply-story-background.py index.html
+          python3 web-patches/apply-story-sentences.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -73,6 +74,7 @@ jobs:
           node web-patches/test-compact-chain-direction.cjs
           node web-patches/test-story-one-click.cjs
           node web-patches/test-story-background.cjs
+          node web-patches/test-story-sentences.cjs
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -87,7 +89,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.09.'+str(code),'單字故事視窗可收起，App／網頁保持開啟時繼續產生；新增背景進度按鈕，可隨時返回查看完成或失敗原因。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.10.'+str(code),'單字故事改為一句一行，朗讀逐句切換；新故事逐句韓中對照，保留既有故事與測驗紀錄。')
           PY
       - name: Publish website and app update
         run: |
