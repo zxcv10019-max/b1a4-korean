@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1049,
-  "version": "2026.12.09.1049",
+  "versionCode": 1050,
+  "version": "2026.12.10.1050",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1049-2026.12.09.1049.zip",
-  "bytes": 15145025,
-  "sha256": "c3c725057ff34e96833fe36e684d48c25834653d08f4290eee347e3595967fc5",
-  "notes": "單字故事視窗可收起，App／網頁保持開啟時繼續產生；新增背景進度按鈕，可隨時返回查看完成或失敗原因。"
+  "bundleUrl": "bana-web-1050-2026.12.10.1050.zip",
+  "bytes": 15145486,
+  "sha256": "ca93e935667aa2106cc081ec0a0b74b080da1904fd3f0ea2a72dc64224e4d15f",
+  "notes": "單字故事改為一句一行，朗讀逐句切換；新故事逐句韓中對照，保留既有故事與測驗紀錄。"
 }
