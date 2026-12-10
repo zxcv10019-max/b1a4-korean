@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1051,
-  "version": "2026.12.10.1051",
+  "versionCode": 1052,
+  "version": "2026.12.10.1052",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1051-2026.12.10.1051.zip",
-  "bytes": 15146579,
-  "sha256": "d5638225bffe28be928cda2c4f6936765fec3ea6a5bb42a606f20080336afeb7",
-  "notes": "單字故事逐句閱讀與朗讀，新增閱讀筆記，可記錄單字意思、編輯與刪除，保留既有故事與測驗紀錄。"
+  "bundleUrl": "bana-web-1052-2026.12.10.1052.zip",
+  "bytes": 15147886,
+  "sha256": "7c750dd09995d85351a8fe1a22d31c4aef6fd9a8a1cabddf5e00948013a39f1d",
+  "notes": "閱讀小筆記新增單字、文法與其他分類，採用奶油綠手帳頁籤與格線紙樣式，保留既有筆記與故事。"
 }
