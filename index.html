@@ -17532,7 +17532,19 @@ if(typeof renderDailyExpressions==='function')renderDailyExpressions();
 #aiPromptMask{z-index:20045}
 #editorWrap>[data-bws-bank]{margin:0 0 13px;background:#eff5e4;color:#6d8755;border:1px solid #dce6d0;font-size:12px;font-weight:600}
 @media(max-width:600px){#bwsMask{padding:10px}#bwsMask .bws-modal{max-height:94dvh;border-radius:17px}#bwsMask .bws-head{padding:13px 15px}#bwsMask .bws-body{padding:14px 15px 20px}#bwsMask .bws-controls{grid-template-columns:1fr;gap:6px}#bwsMask .bws-controls label:not(:first-child){margin-top:7px}#bwsMask .bws-plan-list{grid-template-columns:1fr}#bwsMask .bws-kr{font-size:16px;line-height:2}#bwsMask .bws-story-title{font-size:19px}}
-</style><script id="bana-word-stories-script">(function(){
+</style><style id="bana-story-notes-style">
+#bwsMask .bws-story-notes{border:1px solid #e2e9d6;background:#fafbf5;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:13px}
+#bwsMask .bws-story-notes summary{cursor:pointer;color:#637a53}
+#bwsMask .bws-note-form{display:grid;gap:8px;margin-top:10px}
+#bwsMask .bws-note-form input,#bwsMask .bws-note-form textarea{box-sizing:border-box;width:100%;min-width:0;font:inherit;padding:8px;border:1px solid #dce4d1;border-radius:8px;background:#fffef9;color:#42523a}
+#bwsMask .bws-note-form textarea{resize:vertical}
+#bwsMask .bws-note-row{border-bottom:1px solid #e2e9d6;padding:10px 0}
+#bwsMask .bws-note-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0;line-height:1.7}
+#bwsMask .bws-note-actions{display:flex;gap:6px;flex-wrap:wrap}
+#bwsMask .bws-note-actions button{font-size:11px;min-height:28px;padding:4px 8px}
+#bwsMask .bws-note-actions [hidden]{display:none}
+</style>
+<script id="bana-word-stories-script">(function(){
 'use strict';
 const $=id=>document.getElementById(id), norm=s=>String(s||'').normalize('NFKC').replace(/\s+/g,' ').trim();
 let currentPlan=null,currentSource=null,viewIndex=null,quiz=null,focusBefore=null,busy=false,audioRun=0,reading=false,backgrounded=false;
@@ -17745,7 +17757,49 @@ async function generateAll(){
  }
 }
 
-function appendKr(parent,text,article){for(const part of tokens(text,article.targets).parts){if(part.id===undefined)parent.append(document.createTextNode(part.text));else{const w=article.targets[part.id],b=button(part.text,()=>{stopAudio();const detail=$('bwsWordDetail');detail.replaceChildren(node('b','',w.term),node('span','',w.definition),button('▶ 發音',()=>speakKorean(w.term)));detail.hidden=false;detail.append(button('×',()=>detail.hidden=true,'bws-lookup-close'))},'bws-word');b.setAttribute('aria-label',part.text+'，查看 '+w.term+' 的意思');parent.append(b)}}}
+function openStoryNote(word='',meaning=''){
+ const panel=$('bwsNotes');if(!panel)return;panel.open=true;
+ if(word){$('bwsNoteWord').value=word;$('bwsNoteMeaning').value=meaning;}
+ $('bwsNoteMeaning').focus();panel.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function storyNotesPanel(article){
+ const panel=node('details','bws-story-notes');panel.id='bwsNotes';
+ const summary=node('summary'),list=node('div','bws-notes-list'),form=node('form','bws-note-form');
+ const word=node('input'),meaning=node('textarea'),status=node('p','bws-help');
+ word.id='bwsNoteWord';word.placeholder='單字（選填）';word.setAttribute('aria-label','筆記單字');
+ meaning.id='bwsNoteMeaning';meaning.placeholder='寫下意思、用法或想記住的內容…';meaning.rows=3;meaning.required=true;meaning.setAttribute('aria-label','筆記內容');
+ status.setAttribute('role','status');let editing=null;
+ const save=button('儲存筆記',()=>{});save.type='submit';
+ const cancel=button('取消編輯',reset);cancel.hidden=true;
+ function reset(){editing=null;word.value='';meaning.value='';save.textContent='儲存筆記';cancel.hidden=true;}
+ function commit(next,success){
+  const previous=article.notes;article.notes=next;
+  try{persist(currentPlan)}catch(error){article.notes=previous;status.textContent=error.message||'儲存失敗，請再試一次。';return false;}
+  render();status.textContent=success;return true;
+ }
+ function render(){
+  list.replaceChildren();const notes=Array.isArray(article.notes)?article.notes:[];
+  summary.textContent='閱讀筆記 · '+notes.length;
+  if(!notes.length)list.append(node('p','bws-help','可以記單字意思、用法或其他補充。'));
+  notes.forEach((note,index)=>{
+   const row=node('section','bws-note-row'),actions=node('div','bws-note-actions');
+   if(note.word)row.append(node('b','',note.word));row.append(node('p','bws-note-text',note.content));
+   actions.append(button('編輯',()=>{editing=index;word.value=note.word||'';meaning.value=note.content;save.textContent='儲存修改';cancel.hidden=false;status.textContent='';meaning.focus();}),
+    button('刪除',()=>{if(commit(notes.filter((_,i)=>i!==index),'筆記已刪除。'))reset();}));
+   row.append(actions);list.append(row);
+  });
+ }
+ form.onsubmit=event=>{
+  event.preventDefault();const content=meaning.value.trim();if(!content){status.textContent='請先填寫筆記內容。';meaning.focus();return;}
+  const notes=Array.isArray(article.notes)?article.notes:[],next=notes.slice(),note={word:word.value.trim(),content,updatedAt:new Date().toISOString()};
+  if(editing===null)next.push(note);else next[editing]=note;
+  if(commit(next,'筆記已儲存。'))reset();
+ };
+ for(const field of [word,meaning])field.addEventListener('input',()=>{status.textContent='編輯中，按「儲存筆記」保留。'});
+ const actions=node('div','bws-note-actions');actions.append(save,cancel);form.append(word,meaning,actions,status);panel.append(summary,list,form);render();return panel;
+}
+
+function appendKr(parent,text,article){for(const part of tokens(text,article.targets).parts){if(part.id===undefined)parent.append(document.createTextNode(part.text));else{const w=article.targets[part.id],b=button(part.text,()=>{stopAudio();const detail=$('bwsWordDetail');detail.replaceChildren(node('b','',w.term),node('span','',w.definition),button('▶ 發音',()=>speakKorean(w.term)),button('記筆記',()=>openStoryNote(w.term,w.definition)));detail.hidden=false;detail.append(button('×',()=>detail.hidden=true,'bws-lookup-close'))},'bws-word');b.setAttribute('aria-label',part.text+'，查看 '+w.term+' 的意思');parent.append(b)}}}
 function stopAudio(){audioRun++;reading=false;if(window.speechSynthesis)window.speechSynthesis.cancel();const b=$('bwsPlay');if(b){b.textContent='▶ 全文朗讀';b.setAttribute('aria-pressed','false')}document.querySelectorAll('#bwsMask .is-speaking').forEach(n=>n.classList.remove('is-speaking'))}
 function splitStorySentences(text,locale='ko'){
  const result=[];
@@ -17774,8 +17828,8 @@ function renderArticle(index){const article=currentPlan.articles[index];if(!arti
 const nav=node('div','bws-reader-nav');nav.append(button('‹ 閱讀安排',renderPlan),node('span','','第 '+(index+1)+' / '+currentPlan.articles.length+' 篇'));host.append(nav);
 if(missing.length){const box=node('section','bws-repair-box');box.append(node('p','bws-missing','尚缺 '+missing.length+' 個詞：'+missing.map(w=>w.term+'（'+w.definition+'）').join('、')),button('補齊剩下單字（'+missing.length+'）',()=>generate(index),'bws-btn primary'));host.append(box)}
 const heading=node('div','bws-reader-heading');heading.append(node('small','bws-eyebrow',(article.theme||'單字短篇')+' · '+article.targets.length+' 個目標單字'),node('h3','bws-story-title',article.story.title),node('p','bws-reading-state',article.quizResult?'測驗紀錄 '+article.quizResult.correct+' / '+article.quizResult.total:article.readAt?'已讀完 · 可以開始測驗':'先讀韓文，遇到不熟的字再點開'));host.append(heading);
-const tools=node('div','bws-reader-tools'),play=button('▶ 全文朗讀',()=>reading?stopAudio():playArticle(article));play.id='bwsPlay';play.setAttribute('aria-pressed','false');const modes=node('div','bws-read-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','閱讀語言');const ko=button('純韓文',()=>setTranslation(false)),bi=button('韓中對照',()=>setTranslation(true));function setTranslation(show){host.classList.toggle('bws-show-zh',show);ko.setAttribute('aria-pressed',String(!show));bi.setAttribute('aria-pressed',String(show));host.querySelectorAll('.bws-inline-zh').forEach(p=>p.hidden=!show)}modes.append(ko,bi);tools.append(play,modes);host.append(tools);host.classList.remove('bws-show-zh');ko.setAttribute('aria-pressed','true');bi.setAttribute('aria-pressed','false');
-const lookup=node('div','bws-lookup');lookup.id='bwsWordDetail';lookup.hidden=true;lookup.setAttribute('role','status');host.append(lookup);
+const tools=node('div','bws-reader-tools'),play=button('▶ 全文朗讀',()=>reading?stopAudio():playArticle(article));play.id='bwsPlay';play.setAttribute('aria-pressed','false');const modes=node('div','bws-read-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','閱讀語言');const ko=button('純韓文',()=>setTranslation(false)),bi=button('韓中對照',()=>setTranslation(true));function setTranslation(show){host.classList.toggle('bws-show-zh',show);ko.setAttribute('aria-pressed',String(!show));bi.setAttribute('aria-pressed',String(show));host.querySelectorAll('.bws-inline-zh').forEach(p=>p.hidden=!show)}modes.append(ko,bi);tools.append(play,modes,button('＋ 筆記',()=>openStoryNote()));host.append(tools);host.classList.remove('bws-show-zh');ko.setAttribute('aria-pressed','true');bi.setAttribute('aria-pressed','false');
+const lookup=node('div','bws-lookup');lookup.id='bwsWordDetail';lookup.hidden=true;lookup.setAttribute('role','status');host.append(lookup);host.append(storyNotesPanel(article));
 const paper=node('article','bws-reading-paper');paper.setAttribute('aria-label','故事內文');storyReadingRows(article.story).forEach((p,i)=>{const section=node('section','bws-paragraph'),kr=node('p','bws-kr');section.id='bwsPara'+i;kr.lang='ko';appendKr(kr,p.kr,article);const paragraphPlay=button(String(i+1).padStart(2,'0'),()=>playArticle(article,i),'bws-paragraph-index');paragraphPlay.title='從這一句開始朗讀';paragraphPlay.setAttribute('aria-label','從第 '+(i+1)+' 句開始朗讀');section.append(paragraphPlay,kr);if(p.zh){const zh=node('p','bws-inline-zh',(p.wholeParagraph?'本段完整翻譯：':'')+p.zh);zh.hidden=true;section.append(zh);}paper.append(section)});host.append(paper);
 const vocab=node('details','bws-vocab');vocab.append(node('summary','','本篇單字 · '+used.size+' / '+article.targets.length+' 已涵蓋'));article.targets.forEach((w,i)=>{const row=node('div','bws-vocab-row');row.append(node('span','',used.has(i)?'✓':'未用'),button(w.term,()=>{stopAudio();speakKorean(w.term)}),node('span','',w.definition));vocab.append(row)});host.append(vocab);
 if(article.story.newWords?.length){const extra=node('details','bws-vocab bws-extra');extra.append(node('summary','','閱讀補充 · '+article.story.newWords.length+' 個詞（不列入測驗）'));for(const w of article.story.newWords){const row=node('div','bws-extra-row');row.append(node('b','',w.kr),node('span','',w.zh));extra.append(row)}host.append(extra)}

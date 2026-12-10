@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1050,
-  "version": "2026.12.10.1050",
+  "versionCode": 1051,
+  "version": "2026.12.10.1051",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1050-2026.12.10.1050.zip",
-  "bytes": 15145486,
-  "sha256": "ca93e935667aa2106cc081ec0a0b74b080da1904fd3f0ea2a72dc64224e4d15f",
-  "notes": "單字故事改為一句一行，朗讀逐句切換；新故事逐句韓中對照，保留既有故事與測驗紀錄。"
+  "bundleUrl": "bana-web-1051-2026.12.10.1051.zip",
+  "bytes": 15146579,
+  "sha256": "d5638225bffe28be928cda2c4f6936765fec3ea6a5bb42a606f20080336afeb7",
+  "notes": "單字故事逐句閱讀與朗讀，新增閱讀筆記，可記錄單字意思、編輯與刪除，保留既有故事與測驗紀錄。"
 }
