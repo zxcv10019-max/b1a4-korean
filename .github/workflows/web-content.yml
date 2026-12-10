@@ -97,7 +97,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.10.'+str(code),'快速記憶新增狐狸的單字練習本，可分頁背單字、遮住中文、標記不熟、記筆記及開始本組測驗。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.10.'+str(code),'重新設計故事閱讀筆記，並更新狐狸的單字練習本，加入分頁進度與韓中並排。')
           PY
       - name: Publish website and app update
         run: |

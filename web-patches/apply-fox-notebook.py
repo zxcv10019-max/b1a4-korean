@@ -3,7 +3,13 @@ import sys
 
 path = Path(sys.argv[1])
 source = path.read_text(encoding='utf-8')
-if '<script id="fox-script">' in source:
+notebook = Path(__file__).with_name('fox-notebook.html').read_text(encoding='utf-8')
+script_marker = '<script id="fox-script">'
+if script_marker in source:
+    start = source.index('<style id="fox-style">')
+    script_start = source.index(script_marker, start)
+    end = source.index('</script>\n', script_start) + len('</script>\n')
+    path.write_text(source[:start] + notebook + source[end:], encoding='utf-8')
     raise SystemExit(0)
 
 edits = [
@@ -26,5 +32,4 @@ for before, after in edits:
 
 if source.count('</body>') != 1:
     raise RuntimeError('Fox notebook needs a single body closing tag')
-notebook = Path(__file__).with_name('fox-notebook.html').read_text(encoding='utf-8')
 path.write_text(source.replace('</body>', notebook + '</body>', 1), encoding='utf-8')

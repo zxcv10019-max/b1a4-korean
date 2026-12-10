@@ -1,28 +1,43 @@
 <style id="fox-style">
-#foxNotebook{max-width:960px;margin:12px auto 24px;padding:clamp(10px,2.5vw,24px);border:1px solid #e6dbc1;border-radius:23px;background:#fffaf0;color:#344535;box-shadow:0 8px 24px #51452a15}
+#foxNotebook{
+  max-width:960px;margin:12px auto 24px;padding:clamp(10px,2vw,20px);
+  border:1px solid #e5e7da;border-radius:20px;background:#f8f6eb;color:#405b46;
+}
+#foxNotebook,#foxNotebook *{font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif!important}
 #foxNotebook [hidden],#foxSheet [hidden]{display:none!important}
-#foxNotebook button,#foxSheet button{min-height:44px;margin:0;padding:5px 10px;border:1px solid #c7ceb8;border-radius:10px;background:#fffdf4;color:#344535;font:inherit;font-weight:700;box-shadow:none}
-#foxNotebook button:disabled{opacity:.5}
+#foxNotebook button,#foxSheet button{min-height:40px;margin:0;padding:4px 10px;border:1px solid #d5dacb;border-radius:10px;background:#fffcf3;color:#405b46;font:inherit;font-weight:600;box-shadow:none}
+#foxNotebook button:disabled{opacity:.55}
 #foxNotebook :focus-visible,#foxSheet :focus-visible{outline:2px solid #517041;outline-offset:2px}
-#foxNotebook header{display:flex;align-items:center;gap:12px;padding:14px;background:linear-gradient(105deg,#e6edd5,#f8eed0);border-radius:16px}
-#foxNotebook .fox-icon{display:grid;place-items:center;flex:none;width:clamp(50px,9vw,70px);aspect-ratio:1;border-radius:50%;background:#fff8e5;font-size:clamp(30px,6vw,44px)}
-#foxNotebook h2{margin:0;font-size:clamp(20px,4.8vw,31px);line-height:1.25;color:inherit}
-#foxNotebook header p{margin:5px 0 0;font-size:13px;overflow-wrap:anywhere}
-#foxNotebook .fox-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:12px 0}
-#foxNotebook label,#foxPage{font-size:13px;font-weight:700}
-#foxGroup{width:auto;max-width:100%;min-height:44px;padding:4px 6px;border:1px solid #c7ceb8;border-radius:10px;background:#fffdf4;color:inherit;font:inherit}
+#foxNotebook header{display:grid;gap:4px;margin:0 0 12px}
+#foxNotebook h2{margin:0;font-size:clamp(19px,5.4vw,29px);font-weight:750;line-height:1.2;color:inherit}
+#foxNotebook #foxBank{margin:0;color:#63725b;font-size:11px;overflow-wrap:anywhere}
+#foxNotebook .fox-milestone{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:10px 12px;padding:11px 12px;background:#e5ebde;border-radius:16px}
+#foxNotebook .fox-mascot{display:grid;place-items:center;width:76px;aspect-ratio:1;border-radius:13px;background:#fdf9ed}
+#foxNotebook .fox-mascot span{width:53px;height:65px;background:var(--bana-friends) left center / auto 100% no-repeat}
+#foxNotebook .fox-milestone strong{display:block;font-size:14px;line-height:1.5}
+#foxNotebook .fox-milestone p{margin:3px 0 0;color:#52654e;font-size:12px;line-height:1.5}
+#foxNotebook .fox-progress{display:flex;gap:5px;grid-column:1/-1}
+#foxNotebook .fox-progress span{height:6px;flex:1;border-radius:999px;background:#ccd8c6}
+#foxNotebook .fox-progress .is-reached{background:#789475}
+#foxNotebook .fox-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:10px 0}
+#foxNotebook label,#foxNotebook .fox-list-title,#foxPage{font-size:12px;font-weight:600}
+#foxNotebook #foxCover{min-height:32px;padding:3px 10px;font-size:12px;border-radius:999px;background:transparent}
+#foxNotebook #foxCover[aria-pressed=true]{background:#e5ebde;border-color:#a6b69c}
+#foxGroup{width:auto;max-width:100%;min-height:36px;padding:4px 6px;border:1px solid #d5dacb;border-radius:9px;background:#fffcf3;color:inherit;font:inherit}
 #foxRows{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:0;margin:0;list-style:none}
-#foxRows li{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;height:54px;min-width:0;background:#e8efd9;border:1px solid #c4d3ad;border-left-width:4px;border-radius:5px 11px 11px 5px;box-shadow:0 2px 3px #64583d12}
-#foxRows li:nth-child(3n + 2){background:#faf0cc;border-color:#e6d69c}
-#foxRows li:nth-child(3n){background:#f7e5dc;border-color:#e3c8bd}
-#foxRows .fox-word{display:grid;grid-template-columns:2ch minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:7px;width:100%;min-width:0;padding:4px 5px 4px 7px;text-align:left;border:0;background:none}
-#foxRows .fox-word>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#foxRows small{font-size:11px}
-#foxRows strong{font-size:clamp(15px,3.8vw,19px)}
-#foxRows .fox-meaning{font-size:clamp(12px,3.4vw,15px);font-weight:500}
-#foxRows .fox-heart{border:0;background:none;padding:0;font-size:23px}
+#foxRows li{display:grid;grid-template-columns:minmax(0,1fr) 40px;align-items:center;min-height:43px;min-width:0;background:#fbf6eb;border:1px solid #e5dbca;border-radius:13px}
+#foxRows li:nth-child(3n + 2){background:#edf1e7;border-color:#dbe4d4}
+#foxRows li:nth-child(3n){background:#f7eee9;border-color:#eaded5}
+#foxRows .fox-word{display:grid;grid-template-columns:2.5ch minmax(0,1fr) minmax(0,1fr);align-items:center;gap:7px;width:100%;min-width:0;padding:6px 4px 6px 10px;text-align:left;border:0;background:none}
+#foxRows .fox-word>*{min-width:0;overflow-wrap:anywhere}
+#foxRows small{font-size:10px;color:#626e5e;text-align:center}
+#foxRows strong{font-size:14px;line-height:1.45;color:#385842}
+#foxRows .fox-meaning{font-size:13px;font-weight:500;color:#536253;line-height:1.45}
+#foxRows .fox-heart{border:0;background:none;padding:0;font-size:18px;color:#647363}
 #foxRows .fox-heart[aria-pressed=true]{color:#a33550}
-#foxNotebook #foxQuiz{display:block;width:100%;background:#476642;border-color:#476642;color:white}
+#foxNotebook .fox-options{border-top:1px solid #e1e5d8;padding-top:10px}
+#foxNotebook .fox-options button,#foxNotebook nav button{font-size:12px}
+#foxNotebook #foxQuiz{display:block;width:100%;background:#476642;border-color:#476642;color:white;font-size:13px}
 #foxStatus:not(:empty),#foxSheetStatus:not(:empty){font-size:13px;margin:8px 0 0}
 #foxSheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,580px);max-width:100%;max-height:86dvh;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:17px 18px max(18px,env(safe-area-inset-bottom));border:1px solid #e6d6ad;border-radius:24px 24px 0 0;background:#fff8df;color:#344535;box-shadow:0 -12px 48px #26312238}
 #foxSheet::backdrop{background:#26312273}
@@ -42,11 +57,33 @@
   const notebook = document.createElement('section');
   notebook.id = 'foxNotebook';
   notebook.setAttribute('aria-labelledby', 'foxTitle');
-  notebook.innerHTML = '<header><span class="fox-icon" aria-hidden="true">🦊</span><div><small>BANA Forest · 快速記憶</small><h2 id="foxTitle">狐狸的單字練習本</h2><p id="foxBank"></p></div></header>' +
-    '<p id="foxEmpty" hidden>先選一本有單字的題庫，就能開始練習。</p><div id="foxPractice" hidden>' +
-    '<div class="fox-bar"><label>練習組別 <select id="foxGroup"></select></label><button type="button" id="foxCover" aria-pressed="false">遮住中文</button></div>' +
-    '<div class="fox-bar"><button type="button" id="foxShuffle" aria-pressed="false">打亂順序</button></div><ol id="foxRows" aria-label="本頁單字"></ol><nav class="fox-bar" aria-label="單字分頁"><button type="button" id="foxPrev">‹ 上一頁</button><span id="foxPage" aria-live="polite"></span><button type="button" id="foxNext">下一頁 ›</button></nav>' +
-    '<button type="button" id="foxQuiz">開始測驗</button></div><p id="foxStatus" role="status"></p>';
+  notebook.innerHTML = `
+    <header>
+      <p id="foxBank"></p>
+      <h2 id="foxTitle">🌱 狐狸的單字練習本</h2>
+    </header>
+    <p id="foxEmpty" hidden>先選一本有單字的題庫，就能開始練習。</p>
+    <div id="foxPractice" hidden>
+      <div class="fox-milestone">
+        <div class="fox-mascot" aria-hidden="true"><span></span></div>
+        <div><strong>今天一起收集單字吧 ♡</strong><p id="foxPageSummary"></p><p id="foxGoal"></p></div>
+        <div class="fox-progress" id="foxProgress" aria-hidden="true"></div>
+      </div>
+      <div class="fox-bar">
+        <span id="foxListTitle" class="fox-list-title"></span>
+        <button type="button" id="foxCover" aria-pressed="false">遮住中文</button>
+      </div>
+      <ol id="foxRows" aria-labelledby="foxListTitle"></ol>
+      <nav class="fox-bar" aria-label="單字分頁">
+        <button type="button" id="foxPrev">‹ 上一頁</button><span id="foxPage" aria-live="polite"></span><button type="button" id="foxNext">下一頁 ›</button>
+      </nav>
+      <div class="fox-bar fox-options">
+        <label>練習組別 <select id="foxGroup"></select></label>
+        <button type="button" id="foxShuffle" aria-pressed="false">打亂順序</button>
+      </div>
+      <button type="button" id="foxQuiz">開始本組測驗</button>
+    </div>
+    <p id="foxStatus" role="status"></p>`;
   const legacy = el('flash').querySelector('.bana-recall-shell');
   legacy.style.setProperty('display', 'none', 'important');
   legacy.after(notebook);
@@ -131,6 +168,15 @@
       };
       rows.append(row);
     }
+    el('foxPageSummary').textContent = '第 ' + (page + 1) + ' 頁 · ' + (last - first) + ' 個單字';
+    el('foxGoal').textContent = '本組目標 ' + count + ' 個 🌿';
+    el('foxListTitle').textContent = '第 ' + (page + 1) + ' 頁的單字';
+    const segments = Array.from({length:pages}, (_, index) => {
+      const segment = document.createElement('span');
+      segment.classList.toggle('is-reached', index <= page);
+      return segment;
+    });
+    el('foxProgress').replaceChildren(...segments);
     el('foxPrev').disabled = page === 0;
     el('foxNext').disabled = page + 1 >= pages;
     el('foxPage').textContent = '第 ' + (page + 1) + '／' + pages + ' 頁 · ' + (first - start() + 1) + '–' + (last - start()) + '／' + count + ' 字';

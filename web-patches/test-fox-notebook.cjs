@@ -22,6 +22,16 @@ const { pathToFileURL } = require('node:url');
     assert.equal(await words.count(), 10);
     assert.equal(await words.first().textContent(), '단어1');
     assert.equal(await layout(), 1);
+    assert.equal(await page.locator('#foxPageSummary').textContent(), '第 1 頁 · 10 個單字');
+    assert.equal(await page.locator('#foxProgress span').count(), 3);
+    assert.equal(await page.locator('.fox-mascot span').evaluate(async node => {
+      const style = getComputedStyle(node);
+      const toURL = value => new URL(value.trim().slice(5, -2), document.baseURI).href;
+      const mascot = new Image();
+      mascot.src = toURL(style.backgroundImage);
+      await mascot.decode();
+      return mascot.src === toURL(style.getPropertyValue('--bana-friends'));
+    }), true);
     await page.locator('#foxCover').click();
     assert.equal(await page.locator('.fox-meaning').first().textContent(), '••••');
     await page.locator('.fox-heart').first().click();
@@ -48,8 +58,10 @@ const { pathToFileURL } = require('node:url');
     assert.equal(await words.first().textContent(), '단어1');
     await page.locator('#foxNext').click();
     assert.equal(await words.first().textContent(), '단어11');
+    assert.equal(await page.locator('#foxProgress .is-reached').count(), 2);
     await page.locator('#foxGroup').selectOption('1');
     assert.equal(await words.count(), 4);
+    assert.equal(await page.locator('#foxPageSummary').textContent(), '第 1 頁 · 4 個單字');
     await page.locator('#foxQuiz').click();
     assert.equal(await page.evaluate(() => testCards.length), 8);
     await page.evaluate(() => {
