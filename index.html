@@ -16239,58 +16239,17 @@ window.banaOpenFolderLanguage=function(kind,id,name,type){location={kind,id,name
 function openBank(i,type){const loc=bankLocation(i);if(loc)banaOpenFolderLanguage(loc.kind,loc.id,loc.name,type)}
 window.banaOpenBankLanguage=openBank;
 
-let bankGrammarVisit = null;
-let bankGrammarVisitId = 0;
-
 function updateBankGrammarBack() {
  const button = document.getElementById('bankGrammarBack');
- const fromWords = !!bankGrammarVisit && location?.id === bankGrammarVisit.folder.languageFolderId
-  && history.state?.bankGrammarVisit === bankGrammarVisit.id;
- button.textContent = fromWords ? '← 返回單字' : '← 返回題庫';
- button.onclick = fromWords ? () => history.back() : () => goPage('library');
+ const bank = location?.kind === 'bank'
+  ? folders.find(folder => folder.languageFolderId === location.id) : null;
+ button.textContent = bank ? '← 返回單字' : '← 返回題庫';
+ button.onclick = () => {
+  const index = bank ? folders.indexOf(bank) : -1;
+  if (index >= 0) openWordList(index);
+  else goPage('library');
+ };
 }
-
-function openGrammarFromBankWords(index) {
- const folder = folders[index];
- if (!folder) return;
- const scroll = document.getElementById('wlStudyView').scrollTop;
- closeWordList();
-
- const originState = history.state;
- const id = ++bankGrammarVisitId;
- bankGrammarVisit = {id, folder, scroll, originState, language: location};
- history.replaceState({...originState, bankWordsOrigin:id}, '');
- openBank(index, 'grammar');
- // goPage skips the history entry when the previous underlying page was grammar.
- if (history.state?.bankWordsOrigin === id) history.pushState({page:'grammar'}, '');
- history.replaceState({...history.state, bankGrammarVisit:id}, '');
- updateBankGrammarBack();
-}
-
-window.addEventListener('popstate', event => {
- const visit = bankGrammarVisit;
- if (!visit || event.state?.bankWordsOrigin !== visit.id) return;
- bankGrammarVisit = null;
- const index = folders.indexOf(visit.folder);
- history.replaceState(visit.originState, '');
- if (index < 0) return;
- event.stopImmediatePropagation();
- location = visit.language;
- const previous = isRestoringNav;
- isRestoringNav = true;
- try { goPage(visit.originState?.page || 'library'); }
- finally { isRestoringNav = previous; }
- openWordList(index);
-
- const list = document.getElementById('wlStudyView');
- const button = document.querySelector('#banaWordToolbar [data-bank-grammar]');
- button?.focus({preventScroll:true});
- list.scrollTop = visit.scroll;
- requestAnimationFrame(() => {
-  if (wlCurrentFolder === index) list.scrollTop = visit.scroll;
- });
-}, true);
-
 function heading(type){if(type==='grammar')updateBankGrammarBack();const page=document.getElementById(type),h=page.querySelector('.bl-page-heading h1'),p=page.querySelector('.bl-page-heading p');h.textContent=location?location.name+' · '+(type==='grammar'?'文法':type==='dialogue'?'對話':'日常用語'):originals[type+'Title'];p.textContent=location?'內容會直接存放在這個題庫資料夾內。':originals[type+'Desc'];page.classList.toggle('bana-folder-bound',!!location)}
 const oldGrammar=renderGrammarList,oldDialogue=renderDialogueList;
 renderGrammarList=function(){heading('grammar');if(!location)return oldGrammar.apply(this,arguments);const q=(document.getElementById('grammarSearchInput').value||'').trim().toLowerCase(),all=grammarPoints.filter(matches),items=all.filter(g=>!q||[g.title,g.meaning,g.rule,g.note].some(v=>String(v||'').toLowerCase().includes(q)));document.getElementById('grammarCardGrid').innerHTML=items.length?'<div class="bana-folder-grammar-grid">'+items.map(makeGrammarCardHtml).join('')+'</div>':'<div class="bana-folder-language-empty"><p>'+(q?'找不到符合的文法。':'這個資料夾還沒有文法。')+'</p><button type="button" class="primary" onclick="openGrammarEditor(null)">＋ 新增這裡的文法</button></div>';document.getElementById('grammarLevelSummary').innerHTML='';document.getElementById('blGrammarCount').textContent=all.length+' 篇文法 · '+location.name;};
@@ -16306,8 +16265,6 @@ function decorate(){
  view.querySelectorAll('.forest-folder-card').forEach(card=>{if(card.querySelector('.bana-bank-language-actions'))return;const menu=card.querySelector('[id^="ffcMenu_"]'),i=menu?Number(menu.id.slice(8)):NaN,f=folders[i];if(!f)return;const line=document.createElement('div');line.className='bana-bank-language-actions';for(const type of ['grammar','dialogue','dailyExpressions']){const b=document.createElement('button');b.type='button';b.textContent=type==='grammar'?'文法':type==='dialogue'?'對話':'日常用語';b.onclick=e=>{e.stopPropagation();openBank(i,type)};line.appendChild(b)}card.appendChild(line)});
 }
 const oldRender=renderFolders;renderFolders=function(){const r=oldRender.apply(this,arguments);decorate();return r};
-const oldWordList=renderWordList;renderWordList=function(){const r=oldWordList.apply(this,arguments);const toolbar=document.getElementById('banaWordToolbar');if(toolbar&&!toolbar.querySelector('.bana-bank-language-actions')){const line=document.createElement('div');line.className='bana-bank-language-actions';for(const type of ['grammar','dialogue','dailyExpressions']){const b=document.createElement('button');b.type='button';b.textContent=type==='grammar'?'文法':type==='dialogue'?'對話':'日常用語';if(type==='grammar')b.dataset.bankGrammar='';
-b.onclick=()=>{const i=wlCurrentFolder;if(type==='grammar'){openGrammarFromBankWords(i);return}closeWordList();openBank(i,type)};line.appendChild(b)}toolbar.appendChild(line)}return r};
 window.banaDailyExpressionFolder=function(){return location?{kind:location.kind,id:location.id,name:location.name}:null};
 window.banaRestoreLanguageFolder=function(value){location=value?{...value}:null};
 window.banaDailyExpressionItems=function(){return sentenceEntries.filter(x=>x.isDailyExpression&&banaDailyScopeContains(location,x.libraryFolder))};
@@ -18083,13 +18040,6 @@ schedule();
 #grammarEditorMask .bgt-contrast-shared textarea{min-height:60px!important}
 #banaGrammarNoteMask .bgt-contrast-shared-zh{font-size:13px;line-height:1.7;color:#879078;margin:7px 0 0;padding:0 2px;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
-<style id="bana-wordlist-story-entry-style">#banaWordToolbar [data-bws-wordlist]{background:#edf4e3;border-color:#cbdcba;color:#5d7c48;white-space:nowrap}</style><script id="bana-wordlist-story-entry-script">(function(){
-function bankSource(){const i=wlCurrentFolder;if(i===null||i===undefined||!folders[i])return null;return window.banaWordStories?.sources().find(s=>s.key.startsWith('bank_')&&s.indices.length===1&&s.indices[0]===i)||null}
-function decorate(){const toolbar=document.getElementById('banaWordToolbar');if(!toolbar)return;let line=toolbar.querySelector('.bana-bank-language-actions');if(!line){line=document.createElement('div');line.className='bana-bank-language-actions';toolbar.appendChild(line)}let b=line.querySelector('[data-bws-wordlist]');if(!b){b=document.createElement('button');b.type='button';b.dataset.bwsWordlist='1';b.textContent='故事';b.addEventListener('click',()=>{const source=bankSource();if(!source){alert('請先開啟一個題庫，再閱讀這個題庫的故事。');return}banaWordStories.open(source.key)});line.appendChild(b)}const source=bankSource();b.disabled=!source;b.title=source?'使用「'+folders[wlCurrentFolder].name+'」的單字產生故事':'請先選擇題庫'}
-const original=renderWordList;renderWordList=function(){const result=original.apply(this,arguments);decorate();return result};
-if(document.getElementById('wordListOverlay')?.classList.contains('show'))decorate();
-})();
-</script>
 <style id="bana-situation-comparison-table-style">#bseMask #bseTableSettings[hidden],#bseMask #bseTableNotesWrap[hidden]{display:none!important}
 #bseMask.bse-is-table .bse-modal{width:min(1040px,96vw)!important;max-width:1040px}
 #bseMask .bse-table-column-settings{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
@@ -20357,14 +20307,6 @@ window.banaPlainRuleBatch={parse};
 #banaWordToolbar .bana-word-search input{width:100%;min-height:38px;padding:6px 9px;border-radius:8px;font-size:13px}
 #banaWordToolbar .bana-word-pages{width:auto;min-width:0;justify-content:flex-end;font-size:11px}
 #banaWordToolbar .bana-word-pages>span:first-child{margin:0;overflow-wrap:anywhere}
-#banaWordToolbar .bana-bank-language-actions{
-  grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0;padding:0;
-}
-#banaWordToolbar .bana-bank-language-actions button{
-  width:100%;min-width:0;min-height:36px;padding:3px 4px;margin:0;white-space:normal;
-  border:1px solid #e4e7d8;border-radius:8px;background:#f7f7ee;color:#4d664a;font-size:12px;
-}
-#banaWordToolbar .bana-bank-language-actions [data-bws-wordlist]{background:#e9f0e2;border-color:#d4dfcf}
 #banaWordToolbar #bnWordFilters{
   grid-column:1/-1;min-width:0;margin:0;padding:6px 0 0;border-top:1px solid #e7e9de;
 }

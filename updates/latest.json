@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1058,
-  "version": "2026.12.10.1058",
+  "versionCode": 1059,
+  "version": "2026.12.10.1059",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1058-2026.12.10.1058.zip",
-  "bytes": 15155863,
-  "sha256": "5f43e686177b2d1f586bbb20510148a90d0cc62fbd78d371031a6afdeb83560a",
-  "notes": "同題庫的文法頁可直接返回單字，並保留搜尋、篩選和閱讀位置。"
+  "bundleUrl": "bana-web-1059-2026.12.10.1059.zip",
+  "bytes": 15154755,
+  "sha256": "91cbb5f04342c4fdd1fad3a58b7d62066cfb4ddc39ce92fc2902ad6ef5b45f4f",
+  "notes": "單字頁移除文法、對話、日常用語和故事的捷徑。同一本題庫的文法頁仍可返回單字。"
 }
