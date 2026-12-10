@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1057,
-  "version": "2026.12.10.1057",
+  "versionCode": 1058,
+  "version": "2026.12.10.1058",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1057-2026.12.10.1057.zip",
-  "bytes": 15155101,
-  "sha256": "2603383c1391b6e7454f92a5c9ab4f276758b619815fe4629bc3e2b292629698",
-  "notes": "全面更新題庫頁，精簡進度、搜尋與篩選，單字清單電腦版每排四個、手機版每排兩個。"
+  "bundleUrl": "bana-web-1058-2026.12.10.1058.zip",
+  "bytes": 15155863,
+  "sha256": "5f43e686177b2d1f586bbb20510148a90d0cc62fbd78d371031a6afdeb83560a",
+  "notes": "同題庫的文法頁可直接返回單字，並保留搜尋、篩選和閱讀位置。"
 }
