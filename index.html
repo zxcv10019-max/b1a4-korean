@@ -4850,19 +4850,22 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 
   <div id="wordListOverlay" class="word-list-overlay">
     <div class="wl-header">
-      <button type="button" class="wl-back" onclick="wlBack()">‹</button>
-      <div class="wl-title" id="wlTitle">題庫</div>
+      <button type="button" class="wl-back" onclick="wlBack()" aria-label="返回">‹</button>
+      <h1 class="wl-title" id="wlTitle">題庫</h1>
       <button type="button" class="wl-settings-btn" id="wlSettingsBtn" onclick="wlToggleEditMode()" title="點擊開啟編輯">⚙️</button>
     </div>
 
     <div id="wlStudyView">
-      <div class="wl-start-row">
-        <button type="button" class="wl-start-btn" id="wlStartBtn" onclick="wlStartLearning()">▶ 開始學習</button>
-      </div>
-      <div id="graduationPanel" class="graduation-panel"></div>
+      <section class="wl-bank-overview" aria-labelledby="wlProgressTitle">
+        <div class="wl-overview-heading">
+          <h2 id="wlProgressTitle">題庫進度</h2>
+          <button type="button" class="wl-start-btn" id="wlStartBtn" onclick="wlStartLearning()">▶ 開始學習</button>
+        </div>
+        <div id="graduationPanel" class="graduation-panel"></div>
+      </section>
       
       <div class="bana-word-toolbar" id="banaWordToolbar">
-        <label class="bana-word-search"><span>搜尋單字</span><input id="banaWordSearch" type="search" placeholder="輸入韓文或中文" oninput="banaWordQuery=this.value;renderWordList()"></label>
+        <div class="bana-word-search"><input id="banaWordSearch" type="search" aria-label="搜尋單字" placeholder="搜尋韓文或中文" oninput="banaWordQuery=this.value;renderWordList()"></div>
         <div class="bana-word-pages"><span id="banaWordCount" aria-live="polite"></span></div>
       </div>
       <div class="wl-body" id="wlBody"></div>
@@ -10587,19 +10590,22 @@ function renderGraduationPanel() {
   const stats = getGraduationStats(current);
   const stars = getStarRating(stats.testPercent);
   box.classList.toggle("graduated", stats.graduated);
+  const rulesOpen = box.querySelector(".wl-progress-rules")?.open;
   box.innerHTML = `
-    <div class="graduation-title">🏆 題庫畢業進度</div>
     <div class="graduation-row"><div>單字卡</div><div class="graduation-bar"><div class="graduation-fill ${stats.flashPercent>=100 ? "gold" : ""}" style="width:${stats.flashPercent}%"></div></div><div>${stats.flashPercent}%</div></div>
     <div class="graduation-row"><div>筆試</div><div class="graduation-bar"><div class="graduation-fill ${stats.testPercent>=80 ? "gold" : ""}" style="width:${Math.min(stats.testPercent,100)}%"></div></div><div>${stats.testPercent}%</div></div>
     <div class="graduation-row"><div>配對</div><div class="graduation-bar"><div class="graduation-fill ${stats.matchPercent>=100 ? "gold" : ""}" style="width:${stats.matchPercent}%"></div></div><div>${stats.matchPercent}%</div></div>
-    <div style="margin-top:10px;font-weight:800;color:#74816c;">筆試通關標準：80%　${stars ? `<span class="star-rating">${stars}</span>` : ""}</div>
+    <details class="wl-progress-rules"${rulesOpen ? " open" : ""}>
+      <summary>通關規則</summary>
+      <p>筆試通關標準 80%　${stars ? `<span class="star-rating">${stars}</span>` : ""}</p>
+    </details>
     <div class="graduation-badge ${stats.graduated ? "show" : ""}">🏆 題庫畢業<br>🎉 已學完！你真的好棒棒！💚<br><span style="font-size:15px;">BANA 認證韓文高手 💚</span></div>`;
   if (stats.story?.total) {
     const row=document.createElement('div');row.className='graduation-row bws-graduation-row';
     row.innerHTML='<div>故事通關</div><div class="graduation-bar"><div class="graduation-fill '+(stats.story.completed?'gold':'')+'" style="width:'+stats.story.percent+'%"></div></div><div>'+stats.story.passed+'/'+stats.story.total+' 字</div>';
-    box.querySelector('.graduation-title').after(row);
-    const help=document.createElement('p');help.className='bws-graduation-help';help.textContent=stats.story.completed?'已透過故事學完這份題庫；單字卡、筆試、配對可自由複習。':'故事需涵蓋全部目標單字，每篇讀完並測驗達 80%；完成後也可直接題庫畢業。';row.after(help);
-    if(stats.story.completed){const extra=document.createElement('details');extra.className='bws-other-practice';const label=document.createElement('summary');label.textContent='其他練習紀錄（選做）';extra.append(label);for(const mode of [...box.querySelectorAll('.graduation-row:not(.bws-graduation-row)')])extra.append(mode);help.after(extra)}
+    box.prepend(row);
+    const help=document.createElement('p');help.className='bws-graduation-help';help.textContent=stats.story.completed?'已透過故事學完這份題庫；單字卡、筆試、配對可自由複習。':'故事需涵蓋全部目標單字，每篇讀完並測驗達 80%；完成後也可直接題庫畢業。';box.querySelector('.wl-progress-rules').append(help);
+    if(stats.story.completed){const extra=document.createElement('details');extra.className='bws-other-practice';const label=document.createElement('summary');label.textContent='其他練習紀錄（選做）';extra.append(label);for(const mode of [...box.querySelectorAll('.graduation-row:not(.bws-graduation-row)')])extra.append(mode);box.querySelector('.wl-progress-rules').before(extra)}
   }
   if(stats.graduated && !graduationConfettiShown[current]) {
     graduationConfettiShown[current] = true;
@@ -16247,7 +16253,7 @@ function decorate(){
  view.querySelectorAll('.forest-folder-card').forEach(card=>{if(card.querySelector('.bana-bank-language-actions'))return;const menu=card.querySelector('[id^="ffcMenu_"]'),i=menu?Number(menu.id.slice(8)):NaN,f=folders[i];if(!f)return;const line=document.createElement('div');line.className='bana-bank-language-actions';for(const type of ['grammar','dialogue','dailyExpressions']){const b=document.createElement('button');b.type='button';b.textContent=type==='grammar'?'文法':type==='dialogue'?'對話':'日常用語';b.onclick=e=>{e.stopPropagation();openBank(i,type)};line.appendChild(b)}card.appendChild(line)});
 }
 const oldRender=renderFolders;renderFolders=function(){const r=oldRender.apply(this,arguments);decorate();return r};
-const oldWordList=renderWordList;renderWordList=function(){const r=oldWordList.apply(this,arguments);const toolbar=document.getElementById('banaWordToolbar');if(toolbar&&!toolbar.querySelector('.bana-bank-language-actions')){const line=document.createElement('div');line.className='bana-bank-language-actions';for(const type of ['grammar','dialogue','dailyExpressions']){const b=document.createElement('button');b.type='button';b.textContent=type==='grammar'?'這個題庫的文法':type==='dialogue'?'這個題庫的對話':'這個題庫的日常用語';b.onclick=()=>{const i=wlCurrentFolder;closeWordList();openBank(i,type)};line.appendChild(b)}toolbar.appendChild(line)}return r};
+const oldWordList=renderWordList;renderWordList=function(){const r=oldWordList.apply(this,arguments);const toolbar=document.getElementById('banaWordToolbar');if(toolbar&&!toolbar.querySelector('.bana-bank-language-actions')){const line=document.createElement('div');line.className='bana-bank-language-actions';for(const type of ['grammar','dialogue','dailyExpressions']){const b=document.createElement('button');b.type='button';b.textContent=type==='grammar'?'文法':type==='dialogue'?'對話':'日常用語';b.onclick=()=>{const i=wlCurrentFolder;closeWordList();openBank(i,type)};line.appendChild(b)}toolbar.appendChild(line)}return r};
 window.banaDailyExpressionFolder=function(){return location?{kind:location.kind,id:location.id,name:location.name}:null};
 window.banaRestoreLanguageFolder=function(value){location=value?{...value}:null};
 window.banaDailyExpressionItems=function(){return sentenceEntries.filter(x=>x.isDailyExpression&&banaDailyScopeContains(location,x.libraryFolder))};
@@ -18025,7 +18031,7 @@ schedule();
 </style>
 <style id="bana-wordlist-story-entry-style">#banaWordToolbar [data-bws-wordlist]{background:#edf4e3;border-color:#cbdcba;color:#5d7c48;white-space:nowrap}</style><script id="bana-wordlist-story-entry-script">(function(){
 function bankSource(){const i=wlCurrentFolder;if(i===null||i===undefined||!folders[i])return null;return window.banaWordStories?.sources().find(s=>s.key.startsWith('bank_')&&s.indices.length===1&&s.indices[0]===i)||null}
-function decorate(){const toolbar=document.getElementById('banaWordToolbar');if(!toolbar)return;let line=toolbar.querySelector('.bana-bank-language-actions');if(!line){line=document.createElement('div');line.className='bana-bank-language-actions';toolbar.appendChild(line)}let b=line.querySelector('[data-bws-wordlist]');if(!b){b=document.createElement('button');b.type='button';b.dataset.bwsWordlist='1';b.textContent='🌱 這個題庫的故事';b.addEventListener('click',()=>{const source=bankSource();if(!source){alert('請先開啟一個題庫，再閱讀這個題庫的故事。');return}banaWordStories.open(source.key)});line.appendChild(b)}const source=bankSource();b.disabled=!source;b.title=source?'使用「'+folders[wlCurrentFolder].name+'」的單字產生故事':'請先選擇題庫'}
+function decorate(){const toolbar=document.getElementById('banaWordToolbar');if(!toolbar)return;let line=toolbar.querySelector('.bana-bank-language-actions');if(!line){line=document.createElement('div');line.className='bana-bank-language-actions';toolbar.appendChild(line)}let b=line.querySelector('[data-bws-wordlist]');if(!b){b=document.createElement('button');b.type='button';b.dataset.bwsWordlist='1';b.textContent='故事';b.addEventListener('click',()=>{const source=bankSource();if(!source){alert('請先開啟一個題庫，再閱讀這個題庫的故事。');return}banaWordStories.open(source.key)});line.appendChild(b)}const source=bankSource();b.disabled=!source;b.title=source?'使用「'+folders[wlCurrentFolder].name+'」的單字產生故事':'請先選擇題庫'}
 const original=renderWordList;renderWordList=function(){const result=original.apply(this,arguments);decorate();return result};
 if(document.getElementById('wordListOverlay')?.classList.contains('show'))decorate();
 })();
@@ -20252,6 +20258,85 @@ window.banaPlainRuleBatch={parse};
   position:static;grid-column:3;grid-row:1;font-size:18px;color:#647363;
 }
 #wlBody .bn-compact-word .wf-word-heart[aria-pressed=true]{color:#a33550}
+</style>
+
+<style id="bana-bank-page">
+#wordListOverlay{background:#f8f6ed}
+#wordListOverlay>.wl-header{
+  max-width:none;padding:7px max(12px,calc((100% - 1120px)/2));
+  background:#fffdf5;border-bottom:1px solid #e4e7d8;
+}
+#wordListOverlay>.wl-header .wl-title{font-size:15px;color:#385441}
+#wordListOverlay>.wl-header .wl-back,#wordListOverlay>.wl-header .wl-settings-btn{border-radius:10px;background:#edf1e6}
+#wlStudyView{max-width:1144px;padding:0 12px}
+#wlStudyView .wl-bank-overview{
+  margin:10px 0;padding:10px 12px 6px;
+  border:1px solid #dce5d5;border-radius:14px;background:#edf2e7;
+}
+#wlStudyView .wl-overview-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#wlProgressTitle{margin:0;font-size:14px;line-height:1.35;color:#385441}
+#wlStudyView .wl-start-btn{
+  width:auto;min-height:38px;margin:0;padding:6px 12px;border-radius:9px;
+  background:#45674c;color:#fffdf6;font-size:13px;line-height:1.4;box-shadow:none;
+}
+#wlStudyView #graduationPanel{
+  grid-template-columns:repeat(4,minmax(0,1fr));gap:5px 7px;margin:7px 0 0;padding:0;
+  background:transparent;border:0;box-shadow:none;
+}
+#wlStudyView #graduationPanel .graduation-row{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;align-items:center;
+  margin:0;padding:6px 8px;border-radius:8px;background:#fffdf5;color:#52674f;font-size:12px;
+}
+#wlStudyView #graduationPanel .graduation-bar{grid-row:2;grid-column:1/-1;height:4px;margin:0;background:#dce5d5}
+#wlStudyView #graduationPanel .graduation-fill{background:#789775}
+#wlStudyView #graduationPanel .graduation-fill.gold{background:#aa8143}
+#wlStudyView .wl-progress-rules,#wlStudyView .bws-other-practice{grid-column:1/-1;min-width:0;margin:0}
+#wlStudyView .wl-progress-rules summary{min-height:26px;padding:4px 0;color:#52674f;font-size:11px;cursor:pointer}
+#wlStudyView .wl-progress-rules p{margin:0 0 5px;color:#52674f;font-size:11px;line-height:1.6}
+#wlStudyView .bws-other-practice .graduation-row{margin-bottom:4px}
+#wlStudyView #graduationPanel .graduation-badge{margin:0;padding:7px;font-size:13px}
+#banaWordToolbar{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;
+  margin:0;padding:9px;border:1px solid #e5e6d9;border-radius:13px;background:#fffdf6;
+}
+#banaWordToolbar .bana-word-search{width:100%;min-width:0}
+#banaWordToolbar .bana-word-search input{width:100%;min-height:38px;padding:6px 9px;border-radius:8px;font-size:13px}
+#banaWordToolbar .bana-word-pages{width:auto;min-width:0;justify-content:flex-end;font-size:11px}
+#banaWordToolbar .bana-word-pages>span:first-child{margin:0;overflow-wrap:anywhere}
+#banaWordToolbar .bana-bank-language-actions{
+  grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0;padding:0;
+}
+#banaWordToolbar .bana-bank-language-actions button{
+  width:100%;min-width:0;min-height:36px;padding:3px 4px;margin:0;white-space:normal;
+  border:1px solid #e4e7d8;border-radius:8px;background:#f7f7ee;color:#4d664a;font-size:12px;
+}
+#banaWordToolbar .bana-bank-language-actions [data-bws-wordlist]{background:#e9f0e2;border-color:#d4dfcf}
+#banaWordToolbar #bnWordFilters{
+  grid-column:1/-1;min-width:0;margin:0;padding:6px 0 0;border-top:1px solid #e7e9de;
+}
+#banaWordToolbar #bnWordFilters button{min-height:32px;padding:3px 9px;color:#52674f}
+#banaWordToolbar #bnWordFilters button[aria-pressed=true]{background:#e1eadb;color:#36523d;border-color:#c6d5bf}
+#wlBody.wf-bank-word-grid{
+  max-width:none;padding-top:8px;grid-template-columns:repeat(2,minmax(0,1fr));
+}
+#wlBody .word-card.wf-bank-word.bn-compact-word{
+  grid-template-columns:2.2ch minmax(0,1fr) 32px;gap:0 6px;
+  min-height:70px!important;padding:3px 4px 3px 7px!important;
+}
+#wlBody .bn-compact-word .wc-main{display:contents}
+#wlBody .bn-compact-word .wc-term-row{grid-column:2;grid-row:1}
+#wlBody .bn-compact-word .wc-def{grid-column:2;grid-row:2;align-self:start}
+#wlBody .bn-compact-word .wc-icon-btn{grid-column:3;grid-row:2}
+#wlBody .bn-compact-word .wc-icon-btn,#wlBody .bn-compact-word .wf-word-heart{width:32px;height:32px}
+#wlBody .bn-compact-word .bn-open-word{min-height:32px}
+@media(min-width:900px){
+  html:not(.bana-android) #wlBody.wf-bank-word-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+#wlBody #bnWordFilterEmpty{margin:4px 0;padding:10px;color:#52674f}
+@media(max-width:560px){
+  #wlStudyView #graduationPanel{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #banaWordToolbar .bana-word-pages{max-width:90px}
+}
 </style>
 </body>
 </html>
