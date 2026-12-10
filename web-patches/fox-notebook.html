@@ -12,10 +12,15 @@ body:has(#flash.active) #fabWrap{display:none!important}
 #foxNotebook button{min-height:36px;margin:0;padding:5px 10px;border:1px solid #d5dacb;border-radius:9px;background:#fffdf5;color:#38523c;font:inherit;box-shadow:none}
 #foxNotebook button:disabled{opacity:.55}
 #foxNotebook :focus-visible{outline:2px solid #517041;outline-offset:2px}
-#foxNotebook .fox-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-.fox-nav-mascot,#foxNotebook .fox-mascot{display:inline-block;background-image:var(--bana-friends);background-position:left center;background-size:400% 100%;background-repeat:no-repeat;flex:none}
-.fox-nav-mascot{width:25px;height:26px}
-#foxNotebook .fox-mascot{width:37px;height:40px}
+#foxNotebook .fox-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;margin-bottom:10px}
+#foxNotebook .fox-brand{display:flex;align-items:center;min-width:0;gap:8px}
+#foxNotebook .fox-mascot{display:block;flex:none;width:40px;height:40px;object-fit:contain}
+#foxNotebook #foxBack{font-size:12px;white-space:nowrap}
+@media(max-width:480px){
+  #foxNotebook .fox-head{grid-template-columns:auto minmax(0,1fr);gap:5px 8px}
+  #foxNotebook .fox-brand{grid-row:2;grid-column:1/-1}
+  #foxNotebook #foxChangeBank{grid-row:1;grid-column:2;justify-self:end}
+}
 #foxNotebook #foxBank,#foxNotebook .fox-dim,#foxNotebook #foxStoryStatus{font-size:12px;color:#536650;overflow-wrap:anywhere}
 #foxNotebook .fox-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:8px 0;font-size:12px}
 #foxGroup,#foxNotebook input{box-sizing:border-box;min-width:0;width:100%;min-height:36px;padding:5px 7px;border:1px solid #a9bda1;border-radius:8px;color:#344b34;background:#fffdf8;font:inherit}
@@ -56,8 +61,9 @@ body:has(#flash.active) #fabWrap{display:none!important}
   const notebook = document.createElement('section');
   notebook.id = 'foxNotebook';
   notebook.setAttribute('aria-labelledby', 'foxTitle');
-  notebook.innerHTML = '<header class="fox-head"><span class="fox-mascot" aria-hidden="true"></span><div>' +
-    '<h2 id="foxTitle">狐狸的單字練習本</h2><p id="foxBank"></p></div>' +
+  notebook.innerHTML = '<header class="fox-head"><button type="button" id="foxBack">‹ 返回</button>' +
+    '<div class="fox-brand"><img class="fox-mascot" data-fox-handdrawn alt=""><div>' +
+    '<h2 id="foxTitle">狐狸的單字練習本</h2><p id="foxBank"></p></div></div>' +
     '<button type="button" id="foxChangeBank">換題庫</button></header>' +
     '<p id="foxEmpty" hidden>先選一本有單字的題庫，就能開始練習。</p>' +
     '<div id="foxPractice" hidden><div class="fox-toolbar"><label>組別 <select id="foxGroup"></select></label>' +
@@ -544,6 +550,32 @@ body:has(#flash.active) #fabWrap{display:none!important}
     if (session.story) { storyLines(host, session.story, true); details.append(summary, host); stage.append(details); }
     if ((group + 1) * size < cards.length) stage.append(button('練下一組', () => select(group + 1), 'fox-main'));
   }
+  let foxPreviousPage = 'home', foxPreviousBank = null, openingFromBank = null;
+  const originalBankStart = wlStartLearning;
+  wlStartLearning = function () {
+    openingFromBank = el('wordListOverlay')?.classList.contains('show') ? folders[wlCurrentFolder] : null;
+    try { return originalBankStart.apply(this, arguments); }
+    finally { openingFromBank = null; }
+  };
+  const originalNavigate = goPage;
+  goPage = function (pageId) {
+    const fromPage = document.querySelector('.page.active')?.id;
+    if (pageId === 'flash' && fromPage !== 'flash' && !isRestoringNav) {
+      foxPreviousPage = fromPage || 'home';
+      foxPreviousBank = openingFromBank;
+    }
+    if (fromPage === 'flash' && pageId !== 'flash') {
+      listenAttempt++;
+      window.speechSynthesis?.cancel();
+    }
+    return originalNavigate.apply(this, arguments);
+  };
+  el('foxBack').onclick = () => {
+    const destination = el(foxPreviousPage)?.classList.contains('page') ? foxPreviousPage : 'home';
+    goPage(destination);
+    const index = foxPreviousBank ? folders.indexOf(foxPreviousBank) : -1;
+    if (index >= 0) openWordList(index);
+  };
   el('foxChangeBank').onclick = () => window.banaChooseFoxBank?.();
   el('foxCover').onclick = () => { covered = !covered; showWords(); };
   el('foxGroup').onchange = e => { setStatus(); select(Number(e.target.value)); };
@@ -572,6 +604,12 @@ body:has(#flash.active) #fabWrap{display:none!important}
     setStatus(); select(index); scrollToNotebook();
   };
   function init() {
+    // Reuse the existing hand-drawn image from the Home word practice shortcut,
+    // including its packaged source in offline builds.
+    const originalFox = document.querySelector('#home [onclick="banaStartHomeWords()"] .bana-learning-icon img')?.getAttribute('src');
+    if (originalFox) {
+      for (const img of document.querySelectorAll('[data-fox-handdrawn]')) img.setAttribute('src', originalFox);
+    }
     BOTTOM_TAB_MAP.flash = 'flash';
     updateBottomNav(document.querySelector('.page.active')?.id || 'home');
     updateHome();

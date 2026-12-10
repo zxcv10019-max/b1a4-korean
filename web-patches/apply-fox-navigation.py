@@ -5,9 +5,6 @@ from pathlib import Path
 
 page = Path(sys.argv[1])
 source = page.read_text(encoding='utf-8')
-if 'data-fox-workbook-nav' in source:
-    raise SystemExit(0)
-
 def bottom_button(tab):
     matches = list(re.finditer(r'<button data-tab="' + tab + r'"[^>]*>.*?</button>', source, re.S))
     if len(matches) != 1:
@@ -17,10 +14,24 @@ def bottom_button(tab):
 def replace_img(tag, url):
     return re.sub(r'(<img class="bana-nav-icon-image" src=")[^"]+(")', lambda m: m[1] + url + m[2], tag, count=1)
 
+def use_original_fox(tag):
+    if 'data-fox-handdrawn' in tag:
+        return tag
+    tag, count = re.subn(r'(<img class="bana-nav-icon-image") src="[^"]+"', r'\1 data-fox-handdrawn', tag, count=1)
+    if count != 1:
+        raise RuntimeError('Could not locate the vocabulary tab image')
+    return tag
+
+if 'data-fox-workbook-nav' in source:
+    current = bottom_button('flash')
+    updated = use_original_fox(current)
+    if updated != current:
+        page.write_text(source.replace(current, updated, 1), encoding='utf-8')
+    raise SystemExit(0)
+
 home, progress = bottom_button('home'), bottom_button('progressHub')
 dinosaur = re.search(r'<img class="bana-nav-icon-image" src="([^"]+)"', progress)[1]
-fox = Path(__file__).with_name('fox-nav-icon.txt').read_text(encoding='utf-8').strip()
-replacement = replace_img(progress, fox).replace('data-tab="progressHub"', 'data-tab="flash" data-fox-workbook-nav').replace(
+replacement = use_original_fox(progress).replace('data-tab="progressHub"', 'data-tab="flash" data-fox-workbook-nav').replace(
     'onclick="goBottomTab(\'progressHub\')"', 'onclick="banaStartHomeWords()"').replace('</span>進度', '</span>單字練習本')
 source = source.replace(home, replace_img(home, dinosaur), 1).replace(progress, replacement, 1)
 source = source.replace('<h2>👤 我的</h2>', '<h2>👤 我的</h2><button type="button" class="ghost" onclick="goPage(\'progressHub\')">學習進度</button>', 1)
