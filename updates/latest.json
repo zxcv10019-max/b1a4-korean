@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1055,
-  "version": "2026.12.10.1055",
+  "versionCode": 1056,
+  "version": "2026.12.10.1056",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1055-2026.12.10.1055.zip",
-  "bytes": 15153733,
-  "sha256": "44e8884882dfca4fe1d4e3982da1b166d65f21de44246f072087764323953a1b",
-  "notes": "重新設計故事閱讀筆記，並更新狐狸的單字練習本，加入分頁進度與韓中並排。"
+  "bundleUrl": "bana-web-1056-2026.12.10.1056.zip",
+  "bytes": 15154079,
+  "sha256": "69ff65f503082223a234d991654b9fb890b5d102840de3a6a7383bf84a6d8d61",
+  "notes": "精簡題庫單字清單，恢復閱讀筆記和狐狸練習本的原有字體。"
 }

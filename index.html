@@ -17558,11 +17558,11 @@ if(typeof renderDailyExpressions==='function')renderDailyExpressions();
   margin:12px 0 16px;padding:0 12px;border:1px solid #e2e7da;border-radius:14px;
   color:#364d3d;background:#f5f7ef;
 }
-#bwsMask .bws-story-notes,#bwsMask .bws-story-notes *{font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif!important}
 #bwsMask .bws-story-notes summary{
   display:flex;align-items:center;gap:8px;min-height:44px;
   color:#385641;font-size:14px;font-weight:700;list-style:none
 }
+#bwsMask .bws-story-notes summary:focus-visible{outline-offset:-1px;border-radius:7px}
 #bwsMask .bws-story-notes summary::-webkit-details-marker{display:none}
 #bwsMask .bws-story-notes summary::after{
   content:"";width:6px;height:6px;margin-left:auto;margin-right:4px;
@@ -17597,8 +17597,10 @@ if(typeof renderDailyExpressions==='function')renderDailyExpressions();
 #bwsMask .bws-note-form{margin:8px 0 0;padding:10px 0 12px;border-top:1px solid #e2e7da;gap:7px}
 #bwsMask .bws-note-form input,#bwsMask .bws-note-form textarea{font-size:14px;line-height:1.55}
 #bwsMask .bws-note-form textarea{min-height:64px}
-#bwsMask .bws-note-form [role=status]{margin:0;color:#526951}
-#bwsMask .bws-note-form [role=status]:empty{margin:0;height:0;overflow:hidden}
+#bwsMask .bws-note-form[hidden],#bwsMask .bws-note-add[hidden]{display:none}
+#bwsMask .bws-note-add{margin:8px 0 10px;min-height:32px;padding:4px 10px}
+#bwsMask .bws-story-notes>p[role=status]{margin:0 0 10px;color:#526951}
+#bwsMask .bws-story-notes>p[role=status]:empty{margin:0}
 #bwsMask .bws-note-actions button.bws-note-save{
   min-height:32px;padding:4px 12px;border-color:#43664a;background:#43664a;color:#fffef8;font-size:12px;
 }
@@ -17827,7 +17829,7 @@ function storyNoteKind(note){return ['word','grammar','other'].includes(note?.ki
 function openStoryNote(word='',meaning=''){
  const panel=$('bwsNotes');if(!panel)return;panel.open=true;
  if(word)panel.startWordNote(word,meaning);
- $('bwsNoteMeaning').focus();panel.scrollIntoView({block:'nearest',behavior:'smooth'});
+ panel.showEditor();panel.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 function storyNotesPanel(article){
  const panel=node('details','bws-story-notes');panel.id='bwsNotes';
@@ -17847,8 +17849,12 @@ function storyNotesPanel(article){
  }
  kinds.forEach(([value,label])=>{const b=button(label,()=>{setKind(value);status.textContent='編輯中，儲存後會保留分類。';},'bws-note-tab');b.dataset.kind=value;tabs.append(b);});
  const save=button('儲存筆記',()=>{});save.type='submit';save.classList.add('bws-note-save');
- const cancel=button('取消編輯',reset);cancel.hidden=true;
- function reset(){editing=null;word.value='';meaning.value='';save.textContent='儲存筆記';cancel.hidden=true;setKind('word');}
+ const add=button('＋ 新增筆記',()=>panel.showEditor(),'bws-note-add');
+ const cancel=button('取消',()=>{closeEditor();status.textContent='';});
+ form.hidden=true;
+ panel.showEditor=()=>{form.hidden=false;add.hidden=true;meaning.focus();};
+ function closeEditor(){reset();form.hidden=true;add.hidden=false;add.focus({preventScroll:true});}
+ function reset(){editing=null;word.value='';meaning.value='';save.textContent='儲存筆記';setKind('word');}
  panel.startWordNote=(term,definition)=>{reset();word.value=term;meaning.value=definition;status.textContent='補充內容後，按「儲存筆記」。';};
  function commit(next,success){
   const previous=article.notes;article.notes=next;
@@ -17869,7 +17875,7 @@ function storyNotesPanel(article){
     const example=/^\s*(?:例句?|例如)\s*[：:]/u.test(line);
     body.append(node('span',example?'bws-note-example':'',line));
    }
-   actions.append(button('編輯',()=>{editing=index;setKind(storyNoteKind(note));word.value=note.word||'';meaning.value=note.content;save.textContent='儲存修改';cancel.hidden=false;status.textContent='';meaning.focus();}),
+   actions.append(button('編輯',()=>{editing=index;setKind(storyNoteKind(note));word.value=note.word||'';meaning.value=note.content;save.textContent='儲存修改';status.textContent='';panel.showEditor();}),
     button('刪除',()=>{if(commit(notes.filter((_,i)=>i!==index),'筆記已刪除。'))reset();}));
    heading.append(title,actions);row.append(heading,body);list.append(row);
   });
@@ -17878,10 +17884,10 @@ function storyNotesPanel(article){
   event.preventDefault();const content=meaning.value.trim();if(!content){status.textContent='請先填寫筆記內容。';meaning.focus();return;}
   const notes=Array.isArray(article.notes)?article.notes:[],next=notes.slice(),note={kind,word:word.value.trim(),content,updatedAt:new Date().toISOString()};
   if(editing===null)next.push(note);else next[editing]=note;
-  if(commit(next,'筆記已儲存。'))reset();
+  if(commit(next,'筆記已儲存。'))closeEditor();
  };
  for(const field of [word,meaning])field.addEventListener('input',()=>{status.textContent='編輯中，按「儲存筆記」保留。'});
- const actions=node('div','bws-note-actions');actions.append(save,cancel);form.append(tabs,word,meaning,actions,status);panel.append(summary,list,form);setKind('word');render();return panel;
+ const actions=node('div','bws-note-actions');actions.append(save,cancel);form.append(tabs,word,meaning,actions);panel.append(summary,list,add,form,status);setKind('word');render();return panel;
 }
 function appendKr(parent,text,article){for(const part of tokens(text,article.targets).parts){if(part.id===undefined)parent.append(document.createTextNode(part.text));else{const w=article.targets[part.id],b=button(part.text,()=>{stopAudio();const detail=$('bwsWordDetail');detail.replaceChildren(node('b','',w.term),node('span','',w.definition),button('▶ 發音',()=>speakKorean(w.term)),button('記筆記',()=>openStoryNote(w.term,w.definition)));detail.hidden=false;detail.append(button('×',()=>detail.hidden=true,'bws-lookup-close'))},'bws-word');b.setAttribute('aria-label',part.text+'，查看 '+w.term+' 的意思');parent.append(b)}}}
 function stopAudio(){audioRun++;reading=false;if(window.speechSynthesis)window.speechSynthesis.cancel();const b=$('bwsPlay');if(b){b.textContent='▶ 全文朗讀';b.setAttribute('aria-pressed','false')}document.querySelectorAll('#bwsMask .is-speaking').forEach(n=>n.classList.remove('is-speaking'))}
@@ -18498,7 +18504,7 @@ const marks={grammar:['home','狐狸的文法手帳'],dialogue:['practiceHub','�
 function mascot(tab){const el=make('img','wf-section-mascot');let image=$('.bottom-nav [data-tab="'+tab+'"] img');if(!image&&tab==='practiceHub')image=$('.home-action-card.hac-blue img');el.src=image?.src||$('.bottom-nav img')?.src||'';el.alt='';el.setAttribute('aria-hidden','true');return el}
 function pageMark(page,tab,text){let head=page.querySelector(':scope > .bl-page-heading,:scope > .studio-heading,:scope > .bp-heading,:scope > .topbar')||page.querySelector('.topbar');if(!head)return;head.classList.add('wf-diary-heading');if(!head.querySelector('.wf-section-mark')){const mark=make('div','wf-section-mark');mark.append(mascot(tab),make('span','',text+' ♡'));head.prepend(mark)}}
 function favoriteButton(term){const b=make('button','wf-word-heart');b.type='button';b.title='收藏單字';b.setAttribute('aria-label','收藏單字 '+term);const refresh=()=>{const saved=favorites.words.some(x=>x.k===term);b.textContent=saved?'♥':'♡';b.setAttribute('aria-pressed',String(saved))};refresh();b.onclick=e=>{e.stopPropagation();const c=wlCards.find(x=>x.term===term);if(!c)return;const i=favorites.words.findIndex(x=>x.k===term);if(i>=0)favorites.words.splice(i,1);else favorites.words.push({k:c.term,z:c.definition});saveFavorites();document.querySelectorAll('.wf-word-heart').forEach(el=>{if(el.dataset.term===term){const saved=favorites.words.some(x=>x.k===term);el.textContent=saved?'♥':'♡';el.setAttribute('aria-pressed',String(saved))}})};b.dataset.term=term;return b}
-function words(){const body=$('#wlBody');if(!body||typeof wlCards==='undefined')return;body.classList.add('wf-bank-word-grid');body.querySelectorAll(':scope > .word-card').forEach(card=>{if(card.dataset.wfCard)return;card.dataset.wfCard='1';const idx=Number(card.dataset.idx),word=wlCards[idx];if(!word)return;card.classList.add('wf-bank-word');card.prepend(make('small','wf-word-number','WORD ♡ '+String(idx+1).padStart(2,'0')),favoriteButton(word.term));const example=card.querySelector('.wc-example-view');if(example){const fold=make('details','wf-word-examples');fold.append(make('summary','','例句'));example.before(fold);fold.append(example);fold.addEventListener('click',e=>e.stopPropagation())}if(word.note||word.root||word.aiNote){const details=make('details','wf-word-note');details.append(make('summary','','小筆記'));const text=[word.root&&'字根：'+word.root,word.note,word.aiNote].filter(Boolean).join('\n');details.append(make('p','',text));details.addEventListener('click',e=>e.stopPropagation());card.append(details)}})}
+function words(){const body=$('#wlBody');if(!body||typeof wlCards==='undefined')return;body.classList.add('wf-bank-word-grid');body.querySelectorAll(':scope > .word-card').forEach(card=>{if(card.dataset.wfCard)return;card.dataset.wfCard='1';const idx=Number(card.dataset.idx),word=wlCards[idx];if(!word)return;card.classList.add('wf-bank-word');card.prepend(make('small','wf-word-number',String(idx+1).padStart(2,'0')),favoriteButton(word.term));const example=card.querySelector('.wc-example-view');if(example){const fold=make('details','wf-word-examples');fold.append(make('summary','','例句'));example.before(fold);fold.append(example);fold.addEventListener('click',e=>e.stopPropagation())}if(word.note||word.root||word.aiNote){const details=make('details','wf-word-note');details.append(make('summary','','小筆記'));const text=[word.root&&'字根：'+word.root,word.note,word.aiNote].filter(Boolean).join('\n');details.append(make('p','',text));details.addEventListener('click',e=>e.stopPropagation());card.append(details)}})}
 function grammar(){document.querySelectorAll('.bgn-card').forEach(card=>{if(card.dataset.wfGrammar)return;card.dataset.wfGrammar='1';card.classList.add('wf-grammar-paper');const g=grammarPoints.find(x=>String(x.id)===card.dataset.id);if(!g)return;const top=card.querySelector('.bgn-card-top');if(top){const mark=make('span','wf-grammar-tag','文法筆記 ♡');top.prepend(mark)}const count=card.querySelector(':scope > small');if(count&&g.notebookBlocks?.length)count.textContent=g.notebookBlocks.length+' 段筆記';const preview=(g.notebookBlocks||[]).find(x=>x.text)?.text||g.rule||'';const actions=card.querySelector('.bgn-card-actions');if(preview){const text=make('p','wf-grammar-excerpt',preview);if(actions)actions.before(text);else card.append(text)}const example=(g.examples||[]).find(x=>x.kr);if(example){const el=make('div','wf-grammar-example');el.append(make('small','','例句'),make('p','',example.kr));if(example.zh)el.append(make('span','',example.zh));if(actions)actions.before(el);else card.append(el)}})}
 // Reuse the established dialogue renderer and its delegated edit/audio/read actions in every scope.
 const originalDialogueCard=window.makeDialogueCardHtml;
@@ -19882,7 +19888,6 @@ window.banaPlainRuleBatch={parse};
   max-width:960px;margin:12px auto 24px;padding:clamp(10px,2vw,20px);
   border:1px solid #e5e7da;border-radius:20px;background:#f8f6eb;color:#405b46;
 }
-#foxNotebook,#foxNotebook *{font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif!important}
 #foxNotebook [hidden],#foxSheet [hidden]{display:none!important}
 #foxNotebook button,#foxSheet button{min-height:40px;margin:0;padding:4px 10px;border:1px solid #d5dacb;border-radius:10px;background:#fffcf3;color:#405b46;font:inherit;font-weight:600;box-shadow:none}
 #foxNotebook button:disabled{opacity:.55}
@@ -20212,5 +20217,41 @@ window.banaPlainRuleBatch={parse};
   };
 })();
 </script>
+
+<style id="bana-bank-word-rows">
+#wlBody.wf-bank-word-grid{
+  grid-template-columns:minmax(0,1fr);max-width:800px;gap:7px;
+  padding:12px 0 84px;
+}
+#wlBody .word-card.wf-bank-word.bn-compact-word{
+  display:grid;grid-template-columns:2.6ch minmax(0,1fr) 36px;
+  align-items:center;gap:7px;min-height:46px!important;
+  padding:3px 6px 3px 10px!important;border:1px solid #e5dbca!important;
+  border-radius:12px!important;box-shadow:none!important;background:#fbf6eb!important;
+  text-align:left;
+}
+#wlBody .word-card.wf-bank-word.bn-compact-word:nth-of-type(3n+2){background:#edf1e7!important;border-color:#dbe4d4!important}
+#wlBody .word-card.wf-bank-word.bn-compact-word:nth-of-type(3n){background:#f7eee9!important;border-color:#eaded5!important}
+#wlBody .bn-compact-word .wf-word-number{
+  position:static;grid-column:1;grid-row:1;font-size:10px;letter-spacing:0;color:#66705d;text-align:center;
+}
+#wlBody .bn-compact-word .wc-main{
+  grid-column:2;grid-row:1;display:grid;align-items:center;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;gap:8px;
+}
+#wlBody .bn-compact-word .wc-term-row{min-height:0;justify-content:flex-start}
+#wlBody .bn-compact-word .wc-sub-row{display:contents}
+#wlBody .bn-compact-word .bn-open-word{
+  min-height:36px;width:100%;text-align:left;font-size:15px;font-weight:700;color:#385842;
+}
+#wlBody .bn-compact-word .wc-def{font-size:13px;line-height:1.5;color:#536253}
+#wlBody .bn-compact-word .wc-icon-btn,#wlBody .bn-compact-word .wf-word-heart{
+  width:36px;height:36px;margin:0;border:0;background:transparent;
+}
+#wlBody .bn-compact-word .wf-word-heart{
+  position:static;grid-column:3;grid-row:1;font-size:18px;color:#647363;
+}
+#wlBody .bn-compact-word .wf-word-heart[aria-pressed=true]{color:#a33550}
+</style>
 </body>
 </html>
