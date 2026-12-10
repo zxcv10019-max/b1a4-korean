@@ -36,6 +36,15 @@ body:has(#flash.active) #fabWrap{display:none!important}
 #foxRows .fox-cell{padding:0 7px;min-width:0;align-content:center}
 #foxRows button.fox-value{width:100%;height:100%;border:0;background:transparent;text-align:left;font-size:13px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;padding:4px 1px}
 #foxRows button[lang=ko]{color:#365944}
+#foxRows .fox-term-cell{display:flex;align-items:center;gap:2px}
+#foxRows .fox-term-cell .fox-value{width:auto;min-width:0;flex:0 1 auto}
+#foxRows .fox-term-cell .fox-edit{min-width:0;flex:1}
+#foxRows .fox-heart-play{
+  display:grid;place-items:center;flex:0 0 32px;width:32px;min-height:36px;
+  margin:0;padding:0;border:0;background:none;color:#896665;box-shadow:none;
+}
+#foxRows .fox-heart-play svg{display:block;width:13px;height:13px;pointer-events:none}
+#foxRows .fox-heart-play:active{background:#ecddda}
 #foxRows .fox-cell + .fox-cell{border-left:1px solid #dbe0ce}
 #foxRows .fox-edit{display:grid;gap:3px;padding:4px 0}
 #foxRows .fox-edit .fox-edit-actions{display:flex;flex-wrap:wrap;gap:4px}
@@ -180,7 +189,38 @@ body:has(#flash.active) #fabWrap{display:none!important}
     value.lang = lang;
     value.setAttribute('aria-label', (field === 'term' ? '編輯韓文：' : '編輯中文：') + word[field]);
     cell.append(value);
+    if (field === 'term') {
+      cell.classList.add('fox-term-cell');
+      const heart = button('', () => speakStudyWord(word.term, heart), 'fox-heart-play');
+      heart.setAttribute('aria-label', '播放韓文：' + word.term);
+      heart.title = '播放韓文';
+      heart.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+        '<path d="M20.8 5.9a4.7 4.7 0 0 0-6.6 0L12 8l-2.2-2.1a4.7 4.7 0 0 0-6.6 6.6l8.8 8.3 8.8-8.3a4.7 4.7 0 0 0 0-6.6Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>' +
+        '<path d="m10.4 10.2 4.4 2.7-4.4 2.7Z" fill="currentColor"/></svg>';
+      cell.append(heart);
+    }
     return cell;
+  }
+  function speakStudyWord(text, control) {
+    const engine = window.speechSynthesis;
+    const tick = ++listenAttempt;
+    const failed = () => {
+      if (tick === listenAttempt && control.isConnected && !el('foxPractice').hidden) {
+        setStatus('沒有播出韓文，請再點一次愛心。');
+      }
+    };
+    if (!engine || !window.SpeechSynthesisUtterance) { failed(); return; }
+    try {
+      const speech = new SpeechSynthesisUtterance(text);
+      speech.lang = 'ko-KR';
+      speech.rate = 0.82;
+      const voice = (engine.getVoices?.() || []).find(v => /^ko(?:[-_]|$)/i.test(v.lang));
+      if (voice) speech.voice = voice;
+      if (el('foxStatus').textContent === '沒有播出韓文，請再點一次愛心。') setStatus();
+      speech.onerror = () => failed();
+      engine.cancel();
+      engine.speak(speech);
+    } catch { failed(); }
   }
   function editCell(cell, word, i, field, lang) {
     const input = element('input'), form = element('form', undefined, 'fox-edit');
