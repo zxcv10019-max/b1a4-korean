@@ -61,6 +61,7 @@ jobs:
           python3 web-patches/apply-story-background.py index.html
           python3 web-patches/apply-story-sentences.py index.html
           python3 web-patches/apply-story-notes.py index.html
+          python3 web-patches/apply-story-notebook.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -91,7 +92,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.10.'+str(code),'單字故事逐句閱讀與朗讀，新增閱讀筆記，可記錄單字意思、編輯與刪除，保留既有故事與測驗紀錄。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.10.'+str(code),'閱讀小筆記新增單字、文法與其他分類，採用奶油綠手帳頁籤與格線紙樣式，保留既有筆記與故事。')
           PY
       - name: Publish website and app update
         run: |
