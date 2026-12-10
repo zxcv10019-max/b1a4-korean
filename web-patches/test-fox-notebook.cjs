@@ -1,0 +1,67 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const { resolve } = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome' });
+  try {
+    const page = await browser.newPage({ viewport: { width:393, height:852 } });
+    await page.route(/^https?:/, route => route.abort());
+    await page.goto(pathToFileURL(resolve(process.argv[2] || 'index.html')).href);
+    await page.evaluate(() => {
+      folders.push({
+        name:'測試題庫', languageFolderId:'fox-test',
+        content:Array.from({length:34}, (_, i) => ['단어' + (i + 1), '測試意思' + (i + 1)].join('\t')).join('\n'),
+        cardMeta:{단어1:{example:'단어를 공부해요.', exampleZh:'讀單字。'}}
+      });
+      quickStartFlash(folders.length - 1);
+    });
+    const words = page.locator('#foxRows .fox-word strong');
+    const layout = () => words.evaluateAll(items => new Set(items.map(item => item.getBoundingClientRect().left)).size);
+    assert.equal(await words.count(), 10);
+    assert.equal(await words.first().textContent(), '단어1');
+    assert.equal(await layout(), 1);
+    await page.locator('#foxCover').click();
+    assert.equal(await page.locator('.fox-meaning').first().textContent(), '••••');
+    await page.locator('.fox-heart').first().click();
+    await words.first().click();
+    assert.match(await page.locator('#foxExamples').textContent(), /讀單字/);
+    for (const id of ['foxWordNote', 'foxGrammarNote']) {
+      await page.locator('#' + id).click();
+      await page.locator('#foxText').fill(id);
+      await page.getByRole('button', { name:'儲存筆記' }).click();
+    }
+    await page.locator('#foxClose').click();
+    await page.reload();
+    await page.evaluate(() => quickStartFlash(folders.findIndex(f => f.languageFolderId === 'fox-test')));
+    assert.equal(await page.locator('.fox-heart').first().getAttribute('aria-pressed'), 'true');
+    await words.first().click();
+    assert.equal(await page.locator('#foxNoteList p').count(), 2);
+    await page.locator('#foxClose').click();
+    await page.setViewportSize({ width:1280, height:900 });
+    assert.equal(await layout(), 2);
+    await page.evaluate(() => { shuffle = items => items.slice().reverse(); });
+    await page.locator('#foxShuffle').click();
+    assert.equal(await words.first().textContent(), '단어34');
+    await page.locator('#foxShuffle').click();
+    assert.equal(await words.first().textContent(), '단어1');
+    await page.locator('#foxNext').click();
+    assert.equal(await words.first().textContent(), '단어11');
+    await page.locator('#foxGroup').selectOption('1');
+    assert.equal(await words.count(), 4);
+    await page.locator('#foxQuiz').click();
+    assert.equal(await page.evaluate(() => testCards.length), 8);
+    await page.evaluate(() => {
+      setTestMode('ko');
+      if (testCards.length !== 4 || testCards.some(word => Number(word.term.slice(2)) < 31)) throw Error('Group quiz scope lost');
+      goPage('practiceHub');
+      goPage('test');
+      makeTest();
+    });
+    assert.equal(await page.evaluate(() => testCards.length), 34);
+    console.log('Fox notebook passes phone and desktop layout, reload, shuffle, pagination and quiz scope checks.');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });
