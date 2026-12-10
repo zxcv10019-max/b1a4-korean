@@ -68,6 +68,7 @@ jobs:
           python3 web-patches/apply-bank-word-rows.py index.html
           python3 web-patches/apply-bank-page.py index.html
           python3 web-patches/apply-bank-grammar-return.py index.html
+          python3 web-patches/apply-home-word-practice.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -100,7 +101,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.10.'+str(code),'單字頁移除文法、對話、日常用語和故事的捷徑。同一本題庫的文法頁仍可返回單字。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.10.'+str(code),'首頁的單字練習可一鍵打開最近練習題庫的狐狸練習本。')
           PY
       - name: Publish website and app update
         run: |

@@ -146,7 +146,31 @@ const { pathToFileURL } = require('node:url');
     await rows.first().waitFor();
     assert.equal(await bank.getByRole('heading', {name:'另一個題庫',exact:true}).count(), 1);
     assert.equal(await bank.locator('#wlBody .bn-compact-word:visible').count(), 1);
-    console.log('Bank page and fox notebook pass layout, search, filtering, reload and quiz scope checks.');
+    await page.evaluate(() => {
+      closeWordList();
+      for (const key of Object.keys(folderPracticeStats)) delete folderPracticeStats[key];
+      folders.push({name:'空白題庫',languageFolderId:'fox-test-empty',content:''});
+      folderPracticeStats[folders.length - 1] = {lastStudy:'2026-12-10T09:00:00Z'};
+      goPage('home');
+    });
+    const homeWords = page.locator('#home [onclick="banaStartHomeWords()"]');
+    assert.equal(await homeWords.getByText('單字練習', {exact:true}).isVisible(), true);
+    await homeWords.click();
+    const chooser = page.getByRole('dialog', {name:'選擇題庫'});
+    await chooser.locator('input').fill('空白題庫');
+    assert.equal(await chooser.locator('.bt-picker-bank').count(), 0);
+    await chooser.locator('input').fill('測試題庫');
+    await chooser.locator('.bt-picker-bank').filter({hasText:'測試題庫'}).click();
+    assert.match(await page.locator('#flash.active #foxBank').textContent(), /測試題庫/);
+    await page.evaluate(() => {
+      const index = folders.findIndex(f => f.languageFolderId === 'fox-test-second');
+      folderPracticeStats[index] = {lastStudy:new Date().toISOString()};
+      goPage('home');
+    });
+    await homeWords.click();
+    assert.match(await page.locator('#flash.active #foxBank').textContent(), /另一個題庫/);
+    assert.equal(await chooser.count(), 0);
+    console.log('Bank page, homepage shortcut and fox notebook pass layout, search, filtering, reload and quiz scope checks.');
   } finally {
     await browser.close();
   }
