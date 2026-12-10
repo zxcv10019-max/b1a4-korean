@@ -2,12 +2,12 @@ from pathlib import Path
 import sys,json
 p=Path(sys.argv[1])
 s=p.read_text(encoding='utf-8')
-old=json.loads("\"function openStoryNote(word='',meaning=''){\\n const panel=$('bwsNotes');if(!panel)return;panel.open=true;\\n if(word){$('bwsNoteWord').value=word;$('bwsNoteMeaning').value=meaning;}\\n $('bwsNoteMeaning').focus();panel.scrollIntoView({block:'nearest',behavior:'smooth'});\\n}\\nfunction storyNotesPanel(article){\\n const panel=node('details','bws-story-notes');panel.id='bwsNotes';\\n const summary=node('summary'),list=node('div','bws-notes-list'),form=node('form','bws-note-form');\\n const word=node('input'),meaning=node('textarea'),status=node('p','bws-help');\\n word.id='bwsNoteWord';word.placeholder='單字（選填）';word.setAttribute('aria-label','筆記單字');\\n meaning.id='bwsNoteMeaning';meaning.placeholder='寫下意思、用法或想記住的內容…';meaning.rows=3;meaning.required=true;meaning.setAttribute('aria-label','筆記內容');\\n status.setAttribute('role','status');let editing=null;\\n const save=button('儲存筆記',()=>{});save.type='submit';\\n const cancel=button('取消編輯',reset);cancel.hidden=true;\\n function reset(){editing=null;word.value='';meaning.value='';save.textContent='儲存筆記';cancel.hidden=true;}\\n function commit(next,success){\\n  const previous=article.notes;article.notes=next;\\n  try{persist(currentPlan)}catch(error){article.notes=previous;status.textContent=error.message||'儲存失敗，請再試一次。';return false;}\\n  render();status.textContent=success;return true;\\n }\\n function render(){\\n  list.replaceChildren();const notes=Array.isArray(article.notes)?article.notes:[];\\n  summary.textContent='閱讀筆記 · '+notes.length;\\n  if(!notes.length)list.append(node('p','bws-help','可以記單字意思、用法或其他補充。'));\\n  notes.forEach((note,index)=>{\\n   const row=node('section','bws-note-row'),actions=node('div','bws-note-actions');\\n   if(note.word)row.append(node('b','',note.word));row.append(node('p','bws-note-text',note.content));\\n   actions.append(button('編輯',()=>{editing=index;word.value=note.word||'';meaning.value=note.content;save.textContent='儲存修改';cancel.hidden=false;status.textContent='';meaning.focus();}),\\n    button('刪除',()=>{if(commit(notes.filter((_,i)=>i!==index),'筆記已刪除。'))reset();}));\\n   row.append(actions);list.append(row);\\n  });\\n }\\n form.onsubmit=event=>{\\n  event.preventDefault();const content=meaning.value.trim();if(!content){status.textContent='請先填寫筆記內容。';meaning.focus();return;}\\n  const notes=Array.isArray(article.notes)?article.notes:[],next=notes.slice(),note={word:word.value.trim(),content,updatedAt:new Date().toISOString()};\\n  if(editing===null)next.push(note);else next[editing]=note;\\n  if(commit(next,'筆記已儲存。'))reset();\\n };\\n for(const field of [word,meaning])field.addEventListener('input',()=>{status.textContent='編輯中，按「儲存筆記」保留。'});\\n const actions=node('div','bws-note-actions');actions.append(save,cancel);form.append(word,meaning,actions,status);panel.append(summary,list,form);render();return panel;\\n}\\n\\n\"")
+old=json.loads("\"function openStoryNote(word='',meaning=''){\\n const panel=$('bwsNotes');if(!panel)return;panel.open=true;\\n if(word){$('bwsNoteWord').value=word;$('bwsNoteMeaning').value=meaning;}\\n $('bwsNoteMeaning').focus();panel.scrollIntoView({block:'nearest',behavior:'smooth'});\\n}\\nfunction storyNotesPanel(article){\\n const panel=node('details','bws-story-notes');panel.id='bwsNotes';\\n const summary=node('summary'),list=node('div','bws-notes-list'),form=node('form','bws-note-form');\\n const word=node('input'),meaning=node('textarea'),status=node('p','bws-help');\\n word.id='bwsNoteWord';word.placeholder='單字（選填）';word.setAttribute('aria-label','筆記單字');\\n meaning.id='bwsNoteMeaning';meaning.placeholder='寫下意思、用法或想記住的內容…';meaning.rows=3;meaning.required=true;meaning.setAttribute('aria-label','筆記內容');\\n status.setAttribute('role','status');let editing=null;\\n const save=button('儲存筆記',()=>{});save.type='submit';\\n const cancel=button('取消編輯',reset);cancel.hidden=true;\\n function reset(){editing=null;word.value='';meaning.value='';save.textContent='儲存筆記';cancel.hidden=true;}\\n function commit(next,success){\\n  const previous=article.notes;article.notes=next;\\n  try{persist(currentPlan)}catch(error){article.notes=previous;status.textContent=error.message||'儲存失敗，請再試一次。';return false;}\\n  render();status.textContent=success;return true;\\n }\\n function render(){\\n  list.replaceChildren();const notes=Array.isArray(article.notes)?article.notes:[];\\n  summary.textContent='閱讀筆記 · '+notes.length;\\n  if(!notes.length)list.append(node('p','bws-help','可以記單字意思、用法或其他補充。'));\\n  notes.forEach((note,index)=>{\\n   const row=node('section','bws-note-row'),actions=node('div','bws-note-actions');\\n   if(note.word)row.append(node('b','',note.word));row.append(node('p','bws-note-text',note.content));\\n   actions.append(button('編輯',()=>{editing=index;word.value=note.word||'';meaning.value=note.content;save.textContent='儲存修改';status.textContent='';panel.showEditor();}),\\n    button('刪除',()=>{if(commit(notes.filter((_,i)=>i!==index),'筆記已刪除。'))reset();}));\\n   row.append(actions);list.append(row);\\n  });\\n }\\n form.onsubmit=event=>{\\n  event.preventDefault();const content=meaning.value.trim();if(!content){status.textContent='請先填寫筆記內容。';meaning.focus();return;}\\n  const notes=Array.isArray(article.notes)?article.notes:[],next=notes.slice(),note={word:word.value.trim(),content,updatedAt:new Date().toISOString()};\\n  if(editing===null)next.push(note);else next[editing]=note;\\n  if(commit(next,'筆記已儲存。'))closeEditor();\\n };\\n for(const field of [word,meaning])field.addEventListener('input',()=>{status.textContent='編輯中，按「儲存筆記」保留。'});\\n const actions=node('div','bws-note-actions');actions.append(save,cancel);form.append(word,meaning,actions,status);panel.append(summary,list,form);render();return panel;\\n}\\n\\n\"")
 new = r"""function storyNoteKind(note){return ['word','grammar','other'].includes(note?.kind)?note.kind:'word';}
 function openStoryNote(word='',meaning=''){
  const panel=$('bwsNotes');if(!panel)return;panel.open=true;
  if(word)panel.startWordNote(word,meaning);
- $('bwsNoteMeaning').focus();panel.scrollIntoView({block:'nearest',behavior:'smooth'});
+ panel.showEditor();panel.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 function storyNotesPanel(article){
  const panel=node('details','bws-story-notes');panel.id='bwsNotes';
@@ -27,8 +27,12 @@ function storyNotesPanel(article){
  }
  kinds.forEach(([value,label])=>{const b=button(label,()=>{setKind(value);status.textContent='編輯中，儲存後會保留分類。';},'bws-note-tab');b.dataset.kind=value;tabs.append(b);});
  const save=button('儲存筆記',()=>{});save.type='submit';save.classList.add('bws-note-save');
- const cancel=button('取消編輯',reset);cancel.hidden=true;
- function reset(){editing=null;word.value='';meaning.value='';save.textContent='儲存筆記';cancel.hidden=true;setKind('word');}
+ const add=button('＋ 新增筆記',()=>panel.showEditor(),'bws-note-add');
+ const cancel=button('取消',()=>{closeEditor();status.textContent='';});
+ form.hidden=true;
+ panel.showEditor=()=>{form.hidden=false;add.hidden=true;meaning.focus();};
+ function closeEditor(){reset();form.hidden=true;add.hidden=false;add.focus({preventScroll:true});}
+ function reset(){editing=null;word.value='';meaning.value='';save.textContent='儲存筆記';setKind('word');}
  panel.startWordNote=(term,definition)=>{reset();word.value=term;meaning.value=definition;status.textContent='補充內容後，按「儲存筆記」。';};
  function commit(next,success){
   const previous=article.notes;article.notes=next;
@@ -49,7 +53,7 @@ function storyNotesPanel(article){
     const example=/^\s*(?:例句?|例如)\s*[：:]/u.test(line);
     body.append(node('span',example?'bws-note-example':'',line));
    }
-   actions.append(button('編輯',()=>{editing=index;setKind(storyNoteKind(note));word.value=note.word||'';meaning.value=note.content;save.textContent='儲存修改';cancel.hidden=false;status.textContent='';meaning.focus();}),
+   actions.append(button('編輯',()=>{editing=index;setKind(storyNoteKind(note));word.value=note.word||'';meaning.value=note.content;save.textContent='儲存修改';status.textContent='';panel.showEditor();}),
     button('刪除',()=>{if(commit(notes.filter((_,i)=>i!==index),'筆記已刪除。'))reset();}));
    heading.append(title,actions);row.append(heading,body);list.append(row);
   });
@@ -58,10 +62,10 @@ function storyNotesPanel(article){
   event.preventDefault();const content=meaning.value.trim();if(!content){status.textContent='請先填寫筆記內容。';meaning.focus();return;}
   const notes=Array.isArray(article.notes)?article.notes:[],next=notes.slice(),note={kind,word:word.value.trim(),content,updatedAt:new Date().toISOString()};
   if(editing===null)next.push(note);else next[editing]=note;
-  if(commit(next,'筆記已儲存。'))reset();
+  if(commit(next,'筆記已儲存。'))closeEditor();
  };
  for(const field of [word,meaning])field.addEventListener('input',()=>{status.textContent='編輯中，按「儲存筆記」保留。'});
- const actions=node('div','bws-note-actions');actions.append(save,cancel);form.append(tabs,word,meaning,actions,status);panel.append(summary,list,form);setKind('word');render();return panel;
+ const actions=node('div','bws-note-actions');actions.append(save,cancel);form.append(tabs,word,meaning,actions);panel.append(summary,list,add,form,status);setKind('word');render();return panel;
 }
 """
 css = r"""<style id="bana-story-notebook-style">
@@ -69,11 +73,11 @@ css = r"""<style id="bana-story-notebook-style">
   margin:12px 0 16px;padding:0 12px;border:1px solid #e2e7da;border-radius:14px;
   color:#364d3d;background:#f5f7ef;
 }
-#bwsMask .bws-story-notes,#bwsMask .bws-story-notes *{font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif!important}
 #bwsMask .bws-story-notes summary{
   display:flex;align-items:center;gap:8px;min-height:44px;
   color:#385641;font-size:14px;font-weight:700;list-style:none
 }
+#bwsMask .bws-story-notes summary:focus-visible{outline-offset:-1px;border-radius:7px}
 #bwsMask .bws-story-notes summary::-webkit-details-marker{display:none}
 #bwsMask .bws-story-notes summary::after{
   content:"";width:6px;height:6px;margin-left:auto;margin-right:4px;
@@ -108,8 +112,10 @@ css = r"""<style id="bana-story-notebook-style">
 #bwsMask .bws-note-form{margin:8px 0 0;padding:10px 0 12px;border-top:1px solid #e2e7da;gap:7px}
 #bwsMask .bws-note-form input,#bwsMask .bws-note-form textarea{font-size:14px;line-height:1.55}
 #bwsMask .bws-note-form textarea{min-height:64px}
-#bwsMask .bws-note-form [role=status]{margin:0;color:#526951}
-#bwsMask .bws-note-form [role=status]:empty{margin:0;height:0;overflow:hidden}
+#bwsMask .bws-note-form[hidden],#bwsMask .bws-note-add[hidden]{display:none}
+#bwsMask .bws-note-add{margin:8px 0 10px;min-height:32px;padding:4px 10px}
+#bwsMask .bws-story-notes>p[role=status]{margin:0 0 10px;color:#526951}
+#bwsMask .bws-story-notes>p[role=status]:empty{margin:0}
 #bwsMask .bws-note-actions button.bws-note-save{
   min-height:32px;padding:4px 12px;border-color:#43664a;background:#43664a;color:#fffef8;font-size:12px;
 }

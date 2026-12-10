@@ -15,8 +15,37 @@ const { pathToFileURL } = require('node:url');
         content:Array.from({length:34}, (_, i) => ['단어' + (i + 1), '測試意思' + (i + 1)].join('\t')).join('\n'),
         cardMeta:{단어1:{example:'단어를 공부해요.', exampleZh:'讀單字。'}}
       });
-      quickStartFlash(folders.length - 1);
+      openWordList(folders.length - 1);
     });
+    const rows = page.locator('#wlBody .bn-compact-word');
+    await rows.first().waitFor();
+    const geometry = await rows.evaluateAll(items => {
+      const first = items[0];
+      const term = first.querySelector('.wc-term').getBoundingClientRect();
+      const meaning = first.querySelector('.wc-def').getBoundingClientRect();
+      return {
+        count: items.length,
+        columns: new Set(items.map(item => item.getBoundingClientRect().left)).size,
+        aligned: term.right <= meaning.left + 1 && term.top < meaning.bottom && meaning.top < term.bottom,
+        rowHeight: first.getBoundingClientRect().height
+      };
+    });
+    assert.equal(geometry.count, 34);
+    assert.equal(geometry.columns, 1);
+    assert.equal(geometry.aligned, true);
+    assert.ok(geometry.rowHeight <= 54);
+    const first = rows.first();
+    await first.locator('.wf-word-heart').click();
+    await page.locator('#bnWordFilters').getByRole('button', { name: '收藏', exact: true }).click();
+    assert.equal(await page.locator('#wlBody .bn-compact-word:visible').count(), 1);
+    await first.locator('.bn-open-word').click();
+    assert.equal(await page.locator('#bnWordTitle').textContent(), '단어1');
+    assert.match(await page.locator('#bnWordMask .bn-word-examples').textContent(), /讀單字/);
+    await page.locator('#bnWordMask').getByRole('button', { name: '關閉', exact: true }).click();
+    await page.locator('#wlStartBtn').click();
+    assert.equal(await page.locator('#foxNotebook').evaluate(node =>
+      getComputedStyle(node).fontFamily === getComputedStyle(document.body).fontFamily
+    ), true);
     const words = page.locator('#foxRows .fox-word strong');
     const layout = () => words.evaluateAll(items => new Set(items.map(item => item.getBoundingClientRect().left)).size);
     assert.equal(await words.count(), 10);

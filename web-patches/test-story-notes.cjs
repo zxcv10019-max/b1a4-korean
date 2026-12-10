@@ -7,6 +7,7 @@ const original=await page.evaluate(()=>JSON.stringify(folders.find(f=>f.language
 await page.getByRole('button',{name:'＋ 筆記',exact:true}).click();await page.getByRole('textbox',{name:'筆記單字',exact:true}).fill('나무');
 await page.getByRole('textbox',{name:'筆記內容',exact:true}).fill('樹\n例：나무 아래＝樹下');await page.getByRole('button',{name:'儲存筆記',exact:true}).click();
 assert.equal(await page.locator('.bws-note-row').count(),1);
+assert.equal(await page.locator('#bwsNoteMeaning').isVisible(),false);
 assert.equal(await page.locator('.bws-note-example').textContent(),'例：나무 아래＝樹下');
 await page.locator('.bws-word').first().click();await page.getByRole('button',{name:'記筆記',exact:true}).click();
 assert.equal(await page.locator('#bwsNoteWord').inputValue(),'학교');assert.equal(await page.locator('#bwsNoteMeaning').inputValue(),'學校');
@@ -33,11 +34,13 @@ await page.getByRole('textbox',{name:'筆記內容',exact:true}).fill('想要做
 await page.getByRole('button',{name:'儲存筆記',exact:true}).click();assert.equal(await page.locator('.bws-note-row[data-kind=grammar]').count(),1);
 await page.locator('.bws-note-row[data-kind=grammar]').getByRole('button',{name:'編輯',exact:true}).click();assert.equal(await page.getByRole('button',{name:'文法',exact:true}).getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#bwsNoteWord').inputValue(),'-고 싶어요');
 await page.locator('#bwsNoteMeaning').fill('想要做…；接動詞語幹。\n한국어를 배우고 싶어요.');await page.getByRole('button',{name:'儲存修改',exact:true}).click();
+await page.getByRole('button',{name:'＋ 新增筆記',exact:true}).click();
 await page.getByRole('button',{name:'其他',exact:true}).click();await page.getByRole('textbox',{name:'筆記標題',exact:true}).fill('今天的發現');await page.locator('#bwsNoteMeaning').fill('這篇故事讀懂了！');await page.getByRole('button',{name:'儲存筆記',exact:true}).click();
 await page.reload();await page.waitForFunction(()=>!!window.banaWordStories);await page.evaluate(()=>banaWordStories.open('bank_notes-test'));await page.getByRole('button',{name:'閱讀文章',exact:true}).click();await page.getByRole('button',{name:'＋ 筆記',exact:true}).click();
 assert.equal(await page.locator('.bws-note-row').count(),3);for(const kind of ['word','grammar','other'])assert.equal(await page.locator('.bws-note-row[data-kind='+kind+']').count(),1);
 await page.setViewportSize({width:320,height:740});assert.equal(await page.locator('#bwsNotes').evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
 assert.equal(await page.locator('.bws-note-row').first().evaluate(n=>getComputedStyle(n).backgroundImage),'none');
+assert.equal(await page.locator('#bwsNotes').evaluate(n=>getComputedStyle(n).fontFamily===getComputedStyle(document.body).fontFamily),true);
 assert.equal(await page.getByRole('button',{name:'單字',exact:true}).getAttribute('aria-pressed'),'true');
 
 console.log(JSON.stringify({passed:true,grammarAndOtherCategories:true,legacyNotesPreserved:true,mobileNotebookLayout:true,createEditDeleteNotes:true,wordPrefill:true,reloadPersistence:true,storageFailureRollback:true,plainTextSafety:true,storyPreserved:true,paidRequests:0}));
