@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1052,
-  "version": "2026.12.10.1052",
+  "versionCode": 1053,
+  "version": "2026.12.10.1053",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1052-2026.12.10.1052.zip",
-  "bytes": 15147886,
-  "sha256": "7c750dd09995d85351a8fe1a22d31c4aef6fd9a8a1cabddf5e00948013a39f1d",
-  "notes": "閱讀小筆記新增單字、文法與其他分類，採用奶油綠手帳頁籤與格線紙樣式，保留既有筆記與故事。"
+  "bundleUrl": "bana-web-1053-2026.12.10.1053.zip",
+  "bytes": 15148052,
+  "sha256": "61c14d2334adf2011ad515cdd509614a26b8ebf96bb28bcb1bf70e0d9903e20f",
+  "notes": "翻卡預設依題庫順序，可手動打亂或恢復；產生故事時可閱讀已完成篇章、記筆記與測驗，完成後不打斷閱讀。"
 }
