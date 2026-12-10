@@ -19,6 +19,31 @@ const { pathToFileURL } = require('node:url');
     });
     const rows = page.locator('#wlBody .bn-compact-word');
     await rows.first().waitFor();
+    const bank = page.locator('#wordListOverlay');
+    assert.equal(await bank.getByRole('heading', {name:'測試題庫',exact:true}).count(), 1);
+    assert.equal(await bank.getByRole('heading', {name:'題庫進度',exact:true}).count(), 1);
+    for (const name of ['文法', '對話', '日常用語', '故事']) {
+      assert.equal(await bank.getByRole('button', {name,exact:true}).isVisible(), true);
+    }
+    await bank.getByText('通關規則', {exact:true}).click();
+    assert.match(await bank.locator('.wl-progress-rules[open]').textContent(), /80%/);
+    const search = bank.getByRole('searchbox', {name:'搜尋單字'});
+    await search.fill('測試意思34');
+    await rows.first().waitFor();
+    assert.equal(await bank.locator('#wlBody .bn-compact-word:visible').count(), 1);
+    assert.equal(await bank.locator('.wl-progress-rules[open]').count(), 1);
+    await search.clear();
+    await rows.first().waitFor();
+    for (const [width, columns] of [[320,2],[393,2],[1280,4]]) {
+      await page.setViewportSize({width,height:852});
+      assert.equal(await bank.locator('#wlStudyView').evaluate(element =>
+        element.scrollWidth <= element.clientWidth + 1
+      ), true);
+      assert.equal(await rows.evaluateAll(items =>
+        new Set(items.map(item => item.getBoundingClientRect().left)).size
+      ), columns);
+    }
+    await page.setViewportSize({width:393,height:852});
     const geometry = await rows.evaluateAll(items => {
       const first = items[0];
       const term = first.querySelector('.wc-term').getBoundingClientRect();
@@ -26,14 +51,14 @@ const { pathToFileURL } = require('node:url');
       return {
         count: items.length,
         columns: new Set(items.map(item => item.getBoundingClientRect().left)).size,
-        aligned: term.right <= meaning.left + 1 && term.top < meaning.bottom && meaning.top < term.bottom,
+        aligned: Math.abs(term.left - meaning.left) < 1 && term.bottom <= meaning.top + 1,
         rowHeight: first.getBoundingClientRect().height
       };
     });
     assert.equal(geometry.count, 34);
-    assert.equal(geometry.columns, 1);
+    assert.equal(geometry.columns, 2);
     assert.equal(geometry.aligned, true);
-    assert.ok(geometry.rowHeight <= 54);
+    assert.ok(geometry.rowHeight <= 78);
     const first = rows.first();
     await first.locator('.wf-word-heart').click();
     await page.locator('#bnWordFilters').getByRole('button', { name: '收藏', exact: true }).click();
@@ -101,7 +126,14 @@ const { pathToFileURL } = require('node:url');
       makeTest();
     });
     assert.equal(await page.evaluate(() => testCards.length), 34);
-    console.log('Fox notebook passes phone and desktop layout, reload, shuffle, pagination and quiz scope checks.');
+    await page.evaluate(() => {
+      folders.push({name:'另一個題庫',languageFolderId:'fox-test-second',content:'학교\t學校'});
+      openWordList(folders.length - 1);
+    });
+    await rows.first().waitFor();
+    assert.equal(await bank.getByRole('heading', {name:'另一個題庫',exact:true}).count(), 1);
+    assert.equal(await bank.locator('#wlBody .bn-compact-word:visible').count(), 1);
+    console.log('Bank page and fox notebook pass layout, search, filtering, reload and quiz scope checks.');
   } finally {
     await browser.close();
   }
