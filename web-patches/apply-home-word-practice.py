@@ -1,9 +1,14 @@
 from pathlib import Path
+import runpy
 import sys
 
 page = Path(sys.argv[1])
 source = page.read_text(encoding='utf-8')
+def apply_notebook_navigation():
+    runpy.run_path(str(Path(__file__).with_name('apply-fox-navigation.py')), run_name='__main__')
+
 if 'window.banaStartHomeWords=' in source:
+    apply_notebook_navigation()
     raise SystemExit(0)
 
 recent_rows = "folders.map((f,i)=>({f,i,record:folderPracticeStats?.[i]})).filter(x=>x.record?.lastStudy&&Number.isFinite(Date.parse(x.record.lastStudy))).sort((a,b)=>Date.parse(b.record.lastStudy)-Date.parse(a.record.lastStudy))"
@@ -38,3 +43,5 @@ for before, after in edits:
     source = source.replace(before, after, 1)
 
 page.write_text(source, encoding='utf-8')
+
+apply_notebook_navigation()

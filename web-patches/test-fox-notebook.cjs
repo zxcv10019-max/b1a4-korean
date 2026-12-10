@@ -4,10 +4,38 @@ const { resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome' });
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args:['--no-sandbox'] });
   try {
-    const page = await browser.newPage({ viewport: { width:393, height:852 } });
-    await page.route(/^https?:/, route => route.abort());
+    const page = await browser.newPage({ viewport:{width:393,height:852}, isMobile:true, hasTouch:true, deviceScaleFactor:2 });
+    const prompts = [];
+    await page.addInitScript(native => {
+      window.foxAudio = [];
+      if (native) {
+        localStorage.setItem('bana_app_welcome_v1','1');
+        window.BanaAndroid = {
+          stopSpeech(){}, readLocalState(){return '{}'}, saveLocalState(){},
+          speak(text, rate, id) {
+            window.foxAudio.push(text);
+            setTimeout(() => window.__banaSpeechDone(id, false), 5);
+          }
+        };
+      } else {
+        window.speechSynthesis.getVoices = () => [];
+        window.speechSynthesis.speak = utterance => {
+          window.foxAudio.push(utterance.text);
+          setTimeout(() => utterance.onend?.(), 5);
+        };
+      }
+      localStorage.setItem('b1a4OpenAiKey', 'test-fixture-only');
+    }, Boolean(process.env.FOX_NATIVE));
+    await page.route(/^https?:/, async route => {
+      if (!route.request().url().startsWith('https://api.openai.com/')) return route.abort();
+      const sent = route.request().postDataJSON().messages[0].content;
+      prompts.push(sent);
+      const sentences = Array.from({length:5}, (_,i) => ({kr:'단어를 공부해요 ' + (i+1) + '.',zh:'我在學第 ' + (i+1) + ' 個單字'}));
+      const questions = sentences.slice(0,3).map((_,i)=>({sentenceIndex:i,wrong:['我在上班','我在喝水','昨天很冷'],explanation:'공부해요 是學習。'}));
+      await route.fulfill({json:{choices:[{message:{content:JSON.stringify({title:'測試故事',sentences,questions})}}]}});
+    });
     await page.goto(pathToFileURL(resolve(process.argv[2] || 'index.html')).href);
     await page.evaluate(() => {
       folders.push({
@@ -32,7 +60,7 @@ const { pathToFileURL } = require('node:url');
     assert.equal(await bank.locator('.wl-progress-rules[open]').count(), 1);
     await search.clear();
     await rows.first().waitFor();
-    for (const [width, columns] of [[320,2],[393,2],[1280,4]]) {
+    for (const [width, columns] of [[320,2],[393,2],[1280,process.env.FOX_NATIVE ? 2 : 4]]) {
       await page.setViewportSize({width,height:852});
       assert.equal(await bank.locator('#wlStudyView').evaluate(element =>
         element.scrollWidth <= element.clientWidth + 1
@@ -84,93 +112,101 @@ const { pathToFileURL } = require('node:url');
     assert.equal(await page.locator('#foxNotebook').evaluate(node =>
       getComputedStyle(node).fontFamily === getComputedStyle(document.body).fontFamily
     ), true);
-    const words = page.locator('#foxRows .fox-word strong');
-    const layout = () => words.evaluateAll(items => new Set(items.map(item => item.getBoundingClientRect().left)).size);
-    assert.equal(await words.count(), 10);
-    assert.equal(await words.first().textContent(), '단어1');
-    assert.equal(await layout(), 1);
-    assert.equal(await page.locator('#foxPageSummary').textContent(), '第 1 頁 · 10 個單字');
-    assert.equal(await page.locator('#foxProgress span').count(), 3);
-    assert.equal(await page.locator('.fox-mascot span').evaluate(async node => {
-      const style = getComputedStyle(node);
-      const toURL = value => new URL(value.trim().slice(5, -2), document.baseURI).href;
-      const mascot = new Image();
-      mascot.src = toURL(style.backgroundImage);
-      await mascot.decode();
-      return mascot.src === toURL(style.getPropertyValue('--bana-friends'));
-    }), true);
-    await page.locator('#foxCover').click();
-    assert.equal(await page.locator('.fox-meaning').first().textContent(), '••••');
-    await page.locator('.fox-heart').first().click();
-    await words.first().click();
-    assert.match(await page.locator('#foxExamples').textContent(), /讀單字/);
-    for (const id of ['foxWordNote', 'foxGrammarNote']) {
-      await page.locator('#' + id).click();
-      await page.locator('#foxText').fill(id);
-      await page.getByRole('button', { name:'儲存筆記' }).click();
+    const home = page.locator('#home [onclick="banaStartHomeWords()"]');
+    const nav = page.locator('.bottom-nav');
+    assert.equal(await nav.locator('[data-tab="progressHub"]').count(), 0);
+    assert.match(await nav.locator('[data-tab="flash"]').textContent(), /單字練習本/);
+    assert.notEqual(await nav.locator('[data-tab="home"] img').getAttribute('src'),
+      await nav.locator('[data-tab="flash"] img').getAttribute('src'));
+    assert.equal(await nav.locator('[data-tab="flash"]').getAttribute('aria-current'), 'page');
+    assert.equal(await page.locator('#flash > .topbar').isVisible(),false);
+    await page.locator('#foxChangeBank').click();
+    const bankChooser = page.getByRole('dialog',{name:'選擇題庫'});
+    assert.ok(await bankChooser.isVisible());
+    await bankChooser.getByRole('button',{name:'關閉',exact:true}).click();
+    const terms = page.locator('#foxRows button[lang=ko]');
+    const meanings = page.locator('#foxRows button[lang=zh-Hant]');
+    assert.equal(await terms.count(), 10);
+    assert.equal(await terms.first().textContent(), '단어1');
+    assert.equal(await terms.last().textContent(), '단어10');
+    for (const width of [320,393,1280]) {
+      await page.setViewportSize({width,height:852});
+      assert.ok(await page.locator('#foxNotebook').evaluate(n => n.scrollWidth <= n.clientWidth + 1));
+      assert.equal(await terms.evaluateAll(l => new Set(l.map(n => n.getBoundingClientRect().left)).size),1);
+      assert.ok(await meanings.first().evaluate(n=>n.getBoundingClientRect().left > n.closest('li').querySelector('[lang=ko]').getBoundingClientRect().left));
     }
-    await page.locator('#foxClose').click();
-    await page.reload();
-    await page.evaluate(() => quickStartFlash(folders.findIndex(f => f.languageFolderId === 'fox-test')));
-    assert.equal(await page.locator('.fox-heart').first().getAttribute('aria-pressed'), 'true');
-    await words.first().click();
-    assert.equal(await page.locator('#foxNoteList p').count(), 2);
-    await page.locator('#foxClose').click();
-    await page.setViewportSize({ width:1280, height:900 });
-    assert.equal(await layout(), 2);
-    await page.evaluate(() => { shuffle = items => items.slice().reverse(); });
-    await page.locator('#foxShuffle').click();
-    assert.equal(await words.first().textContent(), '단어34');
-    await page.locator('#foxShuffle').click();
-    assert.equal(await words.first().textContent(), '단어1');
-    await page.locator('#foxNext').click();
-    assert.equal(await words.first().textContent(), '단어11');
-    assert.equal(await page.locator('#foxProgress .is-reached').count(), 2);
-    await page.locator('#foxGroup').selectOption('1');
-    assert.equal(await words.count(), 4);
-    assert.equal(await page.locator('#foxPageSummary').textContent(), '第 1 頁 · 4 個單字');
+    await page.setViewportSize({width:393,height:852});
+    await page.evaluate(() => localStorage.setItem('bana_fox_word_notebook_v1', JSON.stringify({
+      '["단어1","測試意思1"]':{weak:true,notes:[{type:'單字筆記',text:'原本筆記要保留'}]}
+    })));
+    await page.locator('#foxCover').click();
+    assert.equal(await terms.count(), 0);
+    assert.equal(await meanings.count(), 10);
+    assert.equal(await page.locator('#foxCover').textContent(), '顯示韓文');
+    await page.locator('#foxCover').click();
+    await terms.first().click();
+    assert.equal(await page.locator('#foxRows input').count(), 1);
+    assert.equal(await page.locator('#foxSheet').count(), 0);
+    await page.locator('#foxRows input').fill('고기');
+    await page.locator('#foxRows').getByRole('button',{name:'儲存',exact:true}).click();
+    await meanings.first().click();
+    await page.locator('#foxRows input').fill('肉');
+    await page.locator('#foxRows').getByRole('button',{name:'儲存',exact:true}).click();
+    assert.equal(await terms.first().textContent(), '고기');
+    assert.equal(await meanings.first().textContent(), '肉');
+    assert.ok(await page.evaluate(() =>
+      folders[current].content.startsWith('고기\t肉\n') &&
+      folders[current].cardMeta['단어1'].example &&
+      folders[current].cardMeta['고기'].example &&
+      JSON.parse(localStorage.getItem('bana_fox_word_notebook_v1'))['["단어1","測試意思1"]'].notes.length === 1));
+    await page.waitForFunction(() => document.getElementById('foxStoryStatus').textContent.includes('準備好'));
+    assert.ok(prompts.some(p=>p.includes('"term":"고기","definition":"肉"')));
+    await nav.locator('[data-tab="home"]').click();
+    assert.equal(await home.locator('strong').textContent(), '繼續上次');
+    assert.equal(await home.locator('strong').isVisible(), true);
+    await home.click();
+
+    if (process.env.FOX_SCREENSHOT) await page.screenshot({path:process.env.FOX_SCREENSHOT, fullPage:true});
     await page.locator('#foxQuiz').click();
-    assert.equal(await page.evaluate(() => testCards.length), 8);
-    await page.evaluate(() => {
-      setTestMode('ko');
-      if (testCards.length !== 4 || testCards.some(word => Number(word.term.slice(2)) < 31)) throw Error('Group quiz scope lost');
-      goPage('practiceHub');
-      goPage('test');
-      makeTest();
-    });
-    assert.equal(await page.evaluate(() => testCards.length), 34);
-    await page.evaluate(() => {
-      folders.push({name:'另一個題庫',languageFolderId:'fox-test-second',content:'학교\t學校'});
-      openWordList(folders.length - 1);
-    });
-    await rows.first().waitFor();
-    assert.equal(await bank.getByRole('heading', {name:'另一個題庫',exact:true}).count(), 1);
-    assert.equal(await bank.locator('#wlBody .bn-compact-word:visible').count(), 1);
-    await page.evaluate(() => {
-      closeWordList();
-      for (const key of Object.keys(folderPracticeStats)) delete folderPracticeStats[key];
-      folders.push({name:'空白題庫',languageFolderId:'fox-test-empty',content:''});
-      folderPracticeStats[folders.length - 1] = {lastStudy:'2026-12-10T09:00:00Z'};
-      goPage('home');
-    });
-    const homeWords = page.locator('#home [onclick="banaStartHomeWords()"]');
-    assert.equal(await homeWords.getByText('單字練習', {exact:true}).isVisible(), true);
-    await homeWords.click();
-    const chooser = page.getByRole('dialog', {name:'選擇題庫'});
-    await chooser.locator('input').fill('空白題庫');
-    assert.equal(await chooser.locator('.bt-picker-bank').count(), 0);
-    await chooser.locator('input').fill('測試題庫');
-    await chooser.locator('.bt-picker-bank').filter({hasText:'測試題庫'}).click();
-    assert.match(await page.locator('#flash.active #foxBank').textContent(), /測試題庫/);
-    await page.evaluate(() => {
-      const index = folders.findIndex(f => f.languageFolderId === 'fox-test-second');
-      folderPracticeStats[index] = {lastStudy:new Date().toISOString()};
-      goPage('home');
-    });
-    await homeWords.click();
-    assert.match(await page.locator('#flash.active #foxBank').textContent(), /另一個題庫/);
-    assert.equal(await chooser.count(), 0);
-    console.log('Bank page, homepage shortcut and fox notebook pass layout, search, filtering, reload and quiz scope checks.');
+    assert.equal(await page.locator('#foxStage').getByText('고기',{exact:true}).count(), 0);
+    const spell = page.getByRole('textbox',{name:'聽力默寫答案'});
+    const submit = page.locator('#foxStage').getByRole('button',{name:'送出',exact:true});
+    await spell.fill('ผิด');
+    await submit.click();
+    assert.match(await page.locator('.fox-feedback').textContent(), /고기/);
+    await page.locator('#foxStage').getByRole('button',{name:'下一步',exact:true}).click();
+    await page.locator('#foxStage').getByRole('button',{name:'肉',exact:true}).click();
+    await nav.locator('[data-tab="home"]').click();
+    await page.reload();
+    await home.click();
+    assert.match(await page.locator('#foxStage .fox-dim').textContent(), /第 2／10/);
+    await page.getByRole('button',{name:'播放韓文',exact:true}).click();
+    assert.ok(await page.evaluate(() => window.foxAudio.includes('단어2')));
+    for (let i=2; i<=10; i++) {
+      await spell.fill('단어'+i);
+      await submit.click();
+      await page.locator('#foxStage').getByRole('button',{name:'測試意思'+i,exact:true}).click();
+    }
+    assert.match(await page.locator('#foxStage .fox-dim').textContent(), /第 1／10 字 · 還有 1 步/);
+    await spell.fill('고기');
+    await submit.click();
+    assert.equal(await page.locator('#foxStage h3').textContent(),'10 個單字已背完');
+    for (let i=1;i<=3;i++) {
+      assert.equal(await page.locator('#foxStage .fox-choices button').count(),4);
+      await page.locator('#foxStage').getByRole('button',{name:i===1?'我在上班':'我在學第 '+i+' 個單字',exact:true}).click();
+      assert.ok(await page.locator('#foxStage .fox-feedback').textContent().then(x=>x.includes('공부해요')));
+      await page.locator('#foxStage').getByRole('button',{name:i===3?'完成這組':'下一句',exact:true}).click();
+    }
+    assert.equal(await page.locator('#foxStage h3').textContent(),'這組完成');
+    await nav.locator('[data-tab="home"]').click();
+    assert.equal(await home.locator('strong').textContent(),'今天背 10 個');
+    await nav.locator('[data-tab="flash"]').click();
+    assert.equal(await terms.first().textContent(),'단어11');
+    assert.equal(await terms.last().textContent(),'단어20');
+    await nav.locator('[data-tab="profile"]').click();
+    await page.getByRole('button',{name:'學習進度',exact:true}).click();
+    assert.ok(await page.locator('#progressHub').isVisible());
+    console.log('Existing word bank and mobile workbook: route, inline edit, cover, resume, retry, story and progress passed.');
   } finally {
     await browser.close();
   }
