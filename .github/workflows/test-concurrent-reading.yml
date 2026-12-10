@@ -1,0 +1,29 @@
+name: Test concurrent story reading and flash order
+on:
+  push:
+    branches: ['codex/concurrent-reading-order']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply sentence reading changes
+        run: |
+          python3 web-patches/apply-story-sentences.py index.html
+          python3 web-patches/apply-story-notes.py index.html
+          python3 web-patches/apply-story-notebook.py index.html
+          python3 web-patches/apply-concurrent-story-reading.py index.html
+          python3 web-patches/apply-flash-bank-order.py index.html
+      - name: Test sentence reading and saved stories
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          npm install --no-save playwright
+          node web-patches/test-concurrent-reading-and-order.cjs
+          node web-patches/test-story-background.cjs

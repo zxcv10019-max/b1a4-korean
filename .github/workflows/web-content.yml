@@ -62,6 +62,8 @@ jobs:
           python3 web-patches/apply-story-sentences.py index.html
           python3 web-patches/apply-story-notes.py index.html
           python3 web-patches/apply-story-notebook.py index.html
+          python3 web-patches/apply-concurrent-story-reading.py index.html
+          python3 web-patches/apply-flash-bank-order.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -78,6 +80,7 @@ jobs:
           node web-patches/test-story-background.cjs
           node web-patches/test-story-sentences.cjs
           node web-patches/test-story-notes.cjs
+          node web-patches/test-concurrent-reading-and-order.cjs
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -92,7 +95,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.10.'+str(code),'閱讀小筆記新增單字、文法與其他分類，採用奶油綠手帳頁籤與格線紙樣式，保留既有筆記與故事。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.10.'+str(code),'翻卡預設依題庫順序，可手動打亂或恢復；產生故事時可閱讀已完成篇章、記筆記與測驗，完成後不打斷閱讀。')
           PY
       - name: Publish website and app update
         run: |

@@ -1,0 +1,30 @@
+const {chromium}=require('playwright'),path=require('path'),assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',headless:true});try{
+const page=await browser.newPage({viewport:{width:393,height:852}});await page.route(/^https?:/,r=>r.abort());await page.goto('file://'+path.resolve('index.html'));await page.waitForFunction(()=>!!window.banaWordStories);
+await page.evaluate(()=>{
+ const items=[['오','五'],['오이','小黃瓜'],['아이','孩子'],['우유','牛奶'],['여우','狐狸'],['나무','樹'],['학교','學校'],['친구','朋友'],['물','水'],['집','家'],['책','書'],['밥','飯'],['차','車']];
+ folders.push({name:'Reading test',languageFolderId:'reading-test',content:items.map(x=>x.join('\t')).join('\n'),direction:'termToDefinition'});
+ current=folders.length-1;startFlash(false);
+ window.__order=items.map(x=>x[0]);window.__readingCalls=0;window.__readingPending=[];
+ getOpenAiKey=()=> 'mock';callAI=prompt=>new Promise(resolve=>{const count=++window.__readingCalls,targets=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1));window.__readingPending.push(()=>resolve({title:'故事 '+count,paragraphs:[{kr:targets.map(w=>'{{'+w.id+'|'+w.variants[0]+'}}').join('、')+'。',zh:'故事翻譯。'}],newWords:[]}));});
+});
+assert.deepEqual(await page.evaluate(()=>flashCards.map(c=>c.term)),await page.evaluate(()=>window.__order));
+await page.evaluate(()=>{const original=shuffle;shuffle=a=>a.slice().reverse();startFlash(true);window.__randomOrder=flashCards.map(c=>c.term);shuffle=original;startFlash(false)});
+assert.deepEqual(await page.evaluate(()=>window.__randomOrder),await page.evaluate(()=>window.__order.slice().reverse()));
+assert.deepEqual(await page.evaluate(()=>flashCards.map(c=>c.term)),await page.evaluate(()=>window.__order));
+await page.evaluate(()=>{nextCard()});assert.equal(await page.evaluate(()=>flashCards[flashIndex].term),'오이');
+await page.evaluate(()=>banaWordStories.open('bank_reading-test'));await page.getByRole('button',{name:'產生這篇故事',exact:true}).first().click();await page.waitForFunction(()=>window.__readingPending.length===1);await page.evaluate(()=>window.__readingPending.shift()());await page.locator('.bws-reading-paper').waitFor();await page.getByRole('button',{name:'‹ 閱讀安排',exact:true}).click();
+await page.getByRole('button',{name:/一鍵完成剩餘故事/}).click();await page.waitForFunction(()=>window.__readingCalls===2);
+assert.equal(await page.getByRole('button',{name:'閱讀文章',exact:true}).isEnabled(),true);await page.getByRole('button',{name:'閱讀文章',exact:true}).click();
+assert.equal(await page.locator('.bws-story-title').textContent(),'故事 1');await page.getByRole('button',{name:'＋ 筆記',exact:true}).click();await page.getByRole('button',{name:'✎ 文法',exact:true}).click();await page.locator('#bwsNoteWord').fill('-고 싶어요');await page.locator('#bwsNoteMeaning').fill('產生時也能記文法。');
+await page.evaluate(()=>window.__readingPending.shift()());await page.waitForFunction(()=>window.__readingCalls===3);
+assert.equal(await page.locator('.bws-story-title').textContent(),'故事 1');assert.equal(await page.locator('#bwsNoteMeaning').inputValue(),'產生時也能記文法。');await page.getByRole('button',{name:'儲存筆記',exact:true}).click();
+await page.getByRole('button',{name:'讀完了，開始考試',exact:true}).click();const question=await page.locator('.bws-quiz-word').textContent();
+await page.evaluate(()=>window.__readingPending.shift()());await page.waitForFunction(()=>document.getElementById('bwsStatus').textContent.includes('全部故事已產生'));
+assert.equal(await page.locator('.bws-quiz-word').textContent(),question);assert.equal(await page.evaluate(()=>folders.find(f=>f.languageFolderId==='reading-test').wordStoryPlans[0].articles.filter(a=>a.story).length),3);
+await page.getByRole('button',{name:'‹ 回到文章',exact:true}).click();assert.equal(await page.locator('.bws-note-row[data-kind=grammar]').count(),1);await page.getByRole('button',{name:'關閉',exact:true}).click();
+await page.evaluate(()=>{const source=folders.find(f=>f.languageFolderId==='reading-test');folders.push({name:'Single',languageFolderId:'reading-single',content:source.content.split('\n').slice(0,7).join('\n')});banaWordStories.open('bank_reading-single')});
+await page.getByRole('button',{name:'產生這篇故事',exact:true}).first().click();await page.waitForFunction(()=>window.__readingPending.length===1);await page.evaluate(()=>window.__readingPending.shift()());await page.locator('.bws-reading-paper').waitFor();const title=await page.locator('.bws-story-title').textContent();await page.getByRole('button',{name:'‹ 閱讀安排',exact:true}).click();
+await page.getByRole('button',{name:'產生這篇故事',exact:true}).click();await page.waitForFunction(()=>window.__readingPending.length===1);await page.getByRole('button',{name:'閱讀文章',exact:true}).click();await page.evaluate(()=>window.__readingPending.shift()());await page.waitForFunction(()=>document.getElementById('bwsStatus').textContent.includes('故事已儲存'));assert.equal(await page.locator('.bws-story-title').textContent(),title);
+console.log(JSON.stringify({passed:true,bankOrderDefault:true,explicitShuffleAndRestore:true,batchReadingAndNotes:true,completionPreservesQuiz:true,singleReadingPreserved:true,paidRequests:0}));
+}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});

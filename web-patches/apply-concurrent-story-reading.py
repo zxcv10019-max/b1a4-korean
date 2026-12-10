@@ -1,0 +1,15 @@
+from pathlib import Path
+import sys,json
+p=Path(sys.argv[1])
+s=p.read_text(encoding='utf-8')
+if 'function refreshStoryList(' in s:
+    print('Concurrent reading already applied')
+    raise SystemExit(0)
+a=s.index('<script id="bana-word-stories-script">')
+b=s.index('</script>',a)
+part=s[a:b]
+pairs=json.loads("[[\"function lockBatchControls(locked){\\n for(const id of ['bwsLevel','bwsSource','bwsTheme'])if($(id))$(id).disabled=locked;if($('bwsClose')){$('bwsClose').disabled=false;$('bwsClose').textContent=locked?'背景繼續':'關閉'}\\n $('bwsContent')?.querySelectorAll('button').forEach(b=>{if(b.dataset.bwsBatchStop){b.disabled=batchStopRequested;return}b.disabled=locked||!!b.dataset.bwsPermanentDisabled});\\n}\\n\",\"function idleStoryButton(text,fn,cls){const b=button(text,fn,cls);b.dataset.bwsRequiresIdle='1';b.disabled=busy;return b;}\\nfunction lockBatchControls(locked){\\n for(const id of ['bwsLevel','bwsSource','bwsTheme'])if($(id))$(id).disabled=locked;\\n if($('bwsClose')){$('bwsClose').disabled=false;$('bwsClose').textContent=locked?'背景繼續':'關閉'}\\n $('bwsContent')?.querySelectorAll('button').forEach(b=>{if(b.dataset.bwsBatchStop){b.disabled=batchStopRequested;return}b.disabled=!!b.dataset.bwsPermanentDisabled||(locked&&!!b.dataset.bwsRequiresIdle);});\\n}\\nfunction refreshStoryList(plan){if(currentPlan===plan&&viewIndex===null&&!quiz)renderPlan();lockBatchControls(busy);}\\n\"],[\"button('改讀短篇小故事'\",\"idleStoryButton('改讀短篇小故事'\"],[\"archive.append(button((p.format\",\"archive.append(idleStoryButton((p.format\"],[\"button('一鍵完成剩餘故事（'\",\"idleStoryButton('一鍵完成剩餘故事（'\"],[\"footer.append(button(a.story?\",\"footer.append((a.story?button:idleStoryButton)(a.story?\"],[\"host.append(list)}\\nfunction makePrompt\",\"host.append(list);lockBatchControls(busy)}\\nfunction makePrompt\"],[\"button('補齊剩下單字（'\",\"idleStoryButton('補齊剩下單字（'\"],[\"button('重新產生這篇'\",\"idleStoryButton('重新產生這篇'\"],[\"if(currentPlan===plan&&$('bwsMask'))renderArticle(index)\",\"if(currentPlan===plan&&$('bwsMask')&&!quiz&&(viewIndex===null||viewIndex===index))renderArticle(index)\"],[\"$('bwsContent').querySelectorAll('button').forEach(b=>b.disabled=true);\",\"renderPlan();lockBatchControls(true);\"],[\"if(article.story&&currentPlan===plan&&$('bwsMask'))renderArticle(index);else renderPlan();\",\"if(article.story&&currentPlan===plan&&$('bwsMask')&&!quiz&&(viewIndex===null||viewIndex===index))renderArticle(index);else refreshStoryList(plan);\"],[\"$('bwsContent').querySelectorAll('button').forEach(b=>{if(!b.dataset.bwsPermanentDisabled)b.disabled=false});\",\"lockBatchControls(false);\"],[\"renderPlan();lockBatchControls(true);\",\"refreshStoryList(plan);lockBatchControls(true);\"],[\"renderPlan();lockBatchControls(false);\",\"refreshStoryList(plan);lockBatchControls(false);\"],[\"message(missing.length?'文章有遺漏單字，請查看下方清單。':'',!!missing.length);\",\"lockBatchControls(busy);if(!busy)message(missing.length?'文章有遺漏單字，請查看下方清單。':'',!!missing.length);\"]]")
+for old,new in pairs:
+    if old not in part: raise RuntimeError('Concurrent reading anchor missing: '+old)
+    part=part.replace(old,new)
+p.write_text(s[:a]+part+s[b:],encoding='utf-8')
