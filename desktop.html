@@ -4346,7 +4346,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 
 <div id="bpHubPicker" class="bp-picker"></div>
 <div class="bp-current"><div><small>目前練習題庫</small><h2 id="bpCurrentName"></h2><p id="bpCurrentCount"></p></div><button type="button" class="ghost" onclick="goPage('library')">前往題庫 ›</button></div>
-<div class="bp-modes"><button type="button" class="bp-mode bp-tone-0" data-bp-mode="flash" onclick="goPage('flash')"><div class="bp-mode-top"><img src="assets/desktop-media/5b78200a2755f97c014c7b79.png" alt="" aria-hidden="true"><span>01</span></div><small>先熟悉，再記住</small><h2>單字卡</h2><p>翻面看解釋，點擊聽發音。</p><span class="bp-mode-enter">開始練習 ↗</span></button><button type="button" class="bp-mode bp-tone-1" data-bp-mode="test" onclick="goPage('test')"><div class="bp-mode-top"><img src="assets/desktop-media/bf28a41a12c8d0d7e27563fc.png" alt="" aria-hidden="true"><span>02</span></div><small>把記憶寫出來</small><h2>雙向筆試</h2><p>韓文翻中文、中文翻韓文，練習輸入答案。</p><span class="bp-mode-enter">開始練習 ↗</span></button><button type="button" class="bp-mode bp-tone-2" data-bp-mode="match" onclick="goPage('match')"><div class="bp-mode-top"><img src="assets/desktop-media/d6a88cd52d55a52c5ee36f50.png" alt="" aria-hidden="true"><span>03</span></div><small>用配對加深印象</small><h2>單字配對</h2><p>連起韓文與中文，練習快速辨認。</p><span class="bp-mode-enter">開始練習 ↗</span></button><button type="button" class="bp-mode bp-tone-3" data-bp-mode="listen" onclick="goPage('listen')"><div class="bp-mode-top"><img src="assets/desktop-media/36ba7a610295591ffafcece6.png" alt="" aria-hidden="true"><span>04</span></div><small>用耳朵認識單字</small><h2>聽力練習</h2><p>聽韓文發音，選出對應的中文意思。</p><span class="bp-mode-enter">開始練習 ↗</span></button></div></section>
+<div class="bp-modes"><button type="button" class="bp-mode bp-tone-0" data-bp-mode="flash" onclick="goPage('flash')"><div class="bp-mode-top"><img src="assets/desktop-media/5b78200a2755f97c014c7b79.png" alt="" aria-hidden="true"><span>01</span></div><small>先熟悉，再記住</small><h2>快速記憶</h2><p>分頁背單字，標記不熟，再做本組測驗。</p><span class="bp-mode-enter">開始練習 ↗</span></button><button type="button" class="bp-mode bp-tone-1" data-bp-mode="test" onclick="goPage('test')"><div class="bp-mode-top"><img src="assets/desktop-media/bf28a41a12c8d0d7e27563fc.png" alt="" aria-hidden="true"><span>02</span></div><small>把記憶寫出來</small><h2>雙向筆試</h2><p>韓文翻中文、中文翻韓文，練習輸入答案。</p><span class="bp-mode-enter">開始練習 ↗</span></button><button type="button" class="bp-mode bp-tone-2" data-bp-mode="match" onclick="goPage('match')"><div class="bp-mode-top"><img src="assets/desktop-media/d6a88cd52d55a52c5ee36f50.png" alt="" aria-hidden="true"><span>03</span></div><small>用配對加深印象</small><h2>單字配對</h2><p>連起韓文與中文，練習快速辨認。</p><span class="bp-mode-enter">開始練習 ↗</span></button><button type="button" class="bp-mode bp-tone-3" data-bp-mode="listen" onclick="goPage('listen')"><div class="bp-mode-top"><img src="assets/desktop-media/36ba7a610295591ffafcece6.png" alt="" aria-hidden="true"><span>04</span></div><small>用耳朵認識單字</small><h2>聽力練習</h2><p>聽韓文發音，選出對應的中文意思。</p><span class="bp-mode-enter">開始練習 ↗</span></button></div></section>
 
       <section id="libraryHub" class="page">
         <div class="topbar"><h2>📚 題庫</h2></div>
@@ -5992,7 +5992,7 @@ function ooStartStep(sessionId, step) {
   if (!s.progress) s.progress = {};
   s.progress[step] = true;
   ooSave();
-  if (step === "flash") { loadFolder(folderIdx); goPage("flash"); startFlash(); }
+  if (step === "flash") { loadFolder(folderIdx); goPage("flash"); }
   else if (step === "test") { loadFolder(folderIdx); goPage("test"); }
   else if (step === "match") { loadFolder(folderIdx); goPage("match"); if (typeof startMatch === "function") startMatch(); }
   else if (step === "forget") { runChallengeSession("forget", "🧠 遺忘挑戰", ooCardsForSession(folderIdx)); }
@@ -7412,6 +7412,7 @@ let libraryViewMode = localStorage.getItem("b1a4_lib_view_mode") || "card";
 let librarySortMode = localStorage.getItem("b1a4_lib_sort_mode") || "recent";
 let currentColor = "#c6e09c";
 let flashCards = [], flashIndex = 0, testCards = [], matchCards = [];
+let foxTestCards = null;
 let graduationData = JSON.parse(localStorage.getItem("b1a4GraduationData") || "{}");
 let wrongBookData = JSON.parse(localStorage.getItem("b1a4WrongBookData") || "{}");
 let masteryData = JSON.parse(localStorage.getItem("b1a4MasteryData") || "{}");
@@ -7663,6 +7664,7 @@ let current_vocab_page = "flash";
 
 let isRestoringNav = false;
 function goPage(id) {
+  if (id !== "test") foxTestCards = null;
   const prevActive = document.querySelector(".page.active");
   const prevId = prevActive ? prevActive.id : null;
   document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
@@ -8103,7 +8105,6 @@ function filterFolderCards(query) {
 function quickStartFlash(i) {
   loadFolder(i);
   goPage("flash");
-  startFlash();
 }
 
 function moveFolder(folderIdx, direction) {
@@ -9574,6 +9575,7 @@ function addPractice(category) {
   renderDashboard();
 }
 function resetViews() {
+  foxTestCards = null;
   flashCards = [];
   flashIndex = 0;
   testCards = [];
@@ -9584,6 +9586,10 @@ function resetViews() {
 }
 
 function startFlash(random) {
+  if (window.banaStartFoxNotebook && document.getElementById("flash").classList.contains("active")) {
+    window.banaStartFoxNotebook();
+    return;
+  }
   const cards = getCards();
   if (!cards.length) {
     document.getElementById("flashEmpty").style.display = "block";
@@ -9721,7 +9727,7 @@ function clearAllPracticeData() {
 // 鍵盤左右鍵切換單字卡，空白鍵翻面
 document.addEventListener("keydown", function(e) {
   const flashPage = document.getElementById("flash");
-  if (!flashPage || !flashPage.classList.contains("active")) return;
+  if (window.banaStartFoxNotebook || !flashPage || !flashPage.classList.contains("active")) return;
   if (e.key === "ArrowRight") { e.preventDefault(); nextCard(); }
   else if (e.key === "ArrowLeft") { e.preventDefault(); prevCard(); }
   else if (e.key === " ") { e.preventDefault(); flipCard(); }
@@ -10625,6 +10631,7 @@ function markFlashcardViewed(index) {
   updateFolderGraduationBadges();
 }
 function recordTestResult(correctCount, totalCount) {
+  if (foxTestCards && foxTestCards.length !== getCards().length) return;
   if(current === null || current === undefined || !folders || !folders[current] || !totalCount) return;
   const rec = ensureGraduationRecord(current);
   const percent = Math.round((correctCount / totalCount) * 100);
@@ -11094,7 +11101,7 @@ let currentQIndex = 0;
 let testResults = [];
 
 function makeTest() {
-  const cards = getCards();
+  const cards = foxTestCards || getCards();
   if (!cards.length) { alert("請先選擇有內容的題庫"); return; }
 
   const koQuestions = shuffle(cards.map(c => ({
@@ -16159,6 +16166,7 @@ window.banaPracticeScope=function(indices,title,scopeId){
  if(!activeScope)previousCurrent=current;
  const key='bana_scope_'+String(scopeId||'all');
  activeScope={key,title,folder:{name:title+' · 整組練習',direction:'termToDefinition',content:items.map(c=>c.term+'\t'+c.definition).join('\n'),practice:0,color:'#c6e09c',updated:today()}};
+ Object.defineProperty(activeScope.folder, 'foxSourceBanks', {value:indices.map(i=>folders[i]).filter(Boolean)});
  ensureScope();current=key;resetViews();goPage('practiceHub');
 };
 function scopeBanners(){
@@ -19831,5 +19839,294 @@ const ko=/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/u,zh=/[\u3400-\u9fff]/u;
 function parse(raw){const text=String(raw??'').replace(/\r\n?|\r/g,'\n');if(!text.trim())return[];try{return banaForestNotes.parseBatch(text)}catch(first){if(/^\s*(?:韓文|韩文|한국어|中文|中文翻譯|中文翻译)\s*[:：]/mu.test(text))throw first;const rows=[];text.split('\n').forEach((value,index)=>{const line=value.trim();if(!line)return;if(zh.test(line)&&!ko.test(line)&&!/[\t|｜]/.test(line)){const previous=rows.at(-1);if(!previous||previous.zh)throw Error('第 '+(index+1)+' 行請和韓文配對；多行同一組可使用「韓文：」「中文：」。');previous.zh=line;return}try{rows.push(...banaForestNotes.parseBatch(line))}catch(error){throw Error('第 '+(index+1)+' 行無法辨識，請填「韓文 | 中文」。')}});return rows}}
 window.banaPlainRuleBatch={parse};
 })();</script>
+<style id="fox-style">
+#foxNotebook{max-width:960px;margin:12px auto 24px;padding:clamp(10px,2.5vw,24px);border:1px solid #e6dbc1;border-radius:23px;background:#fffaf0;color:#344535;box-shadow:0 8px 24px #51452a15}
+#foxNotebook [hidden],#foxSheet [hidden]{display:none!important}
+#foxNotebook button,#foxSheet button{min-height:44px;margin:0;padding:5px 10px;border:1px solid #c7ceb8;border-radius:10px;background:#fffdf4;color:#344535;font:inherit;font-weight:700;box-shadow:none}
+#foxNotebook button:disabled{opacity:.5}
+#foxNotebook :focus-visible,#foxSheet :focus-visible{outline:2px solid #517041;outline-offset:2px}
+#foxNotebook header{display:flex;align-items:center;gap:12px;padding:14px;background:linear-gradient(105deg,#e6edd5,#f8eed0);border-radius:16px}
+#foxNotebook .fox-icon{display:grid;place-items:center;flex:none;width:clamp(50px,9vw,70px);aspect-ratio:1;border-radius:50%;background:#fff8e5;font-size:clamp(30px,6vw,44px)}
+#foxNotebook h2{margin:0;font-size:clamp(20px,4.8vw,31px);line-height:1.25;color:inherit}
+#foxNotebook header p{margin:5px 0 0;font-size:13px;overflow-wrap:anywhere}
+#foxNotebook .fox-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:12px 0}
+#foxNotebook label,#foxPage{font-size:13px;font-weight:700}
+#foxGroup{width:auto;max-width:100%;min-height:44px;padding:4px 6px;border:1px solid #c7ceb8;border-radius:10px;background:#fffdf4;color:inherit;font:inherit}
+#foxRows{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:0;margin:0;list-style:none}
+#foxRows li{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;height:54px;min-width:0;background:#e8efd9;border:1px solid #c4d3ad;border-left-width:4px;border-radius:5px 11px 11px 5px;box-shadow:0 2px 3px #64583d12}
+#foxRows li:nth-child(3n + 2){background:#faf0cc;border-color:#e6d69c}
+#foxRows li:nth-child(3n){background:#f7e5dc;border-color:#e3c8bd}
+#foxRows .fox-word{display:grid;grid-template-columns:2ch minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:7px;width:100%;min-width:0;padding:4px 5px 4px 7px;text-align:left;border:0;background:none}
+#foxRows .fox-word>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#foxRows small{font-size:11px}
+#foxRows strong{font-size:clamp(15px,3.8vw,19px)}
+#foxRows .fox-meaning{font-size:clamp(12px,3.4vw,15px);font-weight:500}
+#foxRows .fox-heart{border:0;background:none;padding:0;font-size:23px}
+#foxRows .fox-heart[aria-pressed=true]{color:#a33550}
+#foxNotebook #foxQuiz{display:block;width:100%;background:#476642;border-color:#476642;color:white}
+#foxStatus:not(:empty),#foxSheetStatus:not(:empty){font-size:13px;margin:8px 0 0}
+#foxSheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,580px);max-width:100%;max-height:86dvh;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:17px 18px max(18px,env(safe-area-inset-bottom));border:1px solid #e6d6ad;border-radius:24px 24px 0 0;background:#fff8df;color:#344535;box-shadow:0 -12px 48px #26312238}
+#foxSheet::backdrop{background:#26312273}
+#foxSheet header,#foxSheet .fox-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#foxSheet h2{margin:8px 0 2px;font-size:25px;overflow-wrap:anywhere}
+#foxSheet h3{margin:0 0 6px;font-size:15px}
+#foxSheet p{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#foxSheet section,#foxSheet form,#foxSheet .fox-actions{margin:12px 0 0;padding-top:9px;border-top:1px solid #e5d8b6}
+#foxSheet textarea{display:block;width:100%;box-sizing:border-box;margin:6px 0 8px;padding:8px;border:1px solid #c7ceb8;border-radius:9px;background:#fffdf4;color:inherit;font:inherit}
+@media(min-width:760px){#foxRows{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}#foxNotebook #foxQuiz{width:auto;margin-left:auto}}
+</style>
+<script id="fox-script">
+(function () {
+  const size = 10, groupSize = 30;
+  const storageKey = 'bana_fox_word_notebook_v1';
+  const el = id => document.getElementById(id);
+  const notebook = document.createElement('section');
+  notebook.id = 'foxNotebook';
+  notebook.setAttribute('aria-labelledby', 'foxTitle');
+  notebook.innerHTML = '<header><span class="fox-icon" aria-hidden="true">🦊</span><div><small>BANA Forest · 快速記憶</small><h2 id="foxTitle">狐狸的單字練習本</h2><p id="foxBank"></p></div></header>' +
+    '<p id="foxEmpty" hidden>先選一本有單字的題庫，就能開始練習。</p><div id="foxPractice" hidden>' +
+    '<div class="fox-bar"><label>練習組別 <select id="foxGroup"></select></label><button type="button" id="foxCover" aria-pressed="false">遮住中文</button></div>' +
+    '<div class="fox-bar"><button type="button" id="foxShuffle" aria-pressed="false">打亂順序</button></div><ol id="foxRows" aria-label="本頁單字"></ol><nav class="fox-bar" aria-label="單字分頁"><button type="button" id="foxPrev">‹ 上一頁</button><span id="foxPage" aria-live="polite"></span><button type="button" id="foxNext">下一頁 ›</button></nav>' +
+    '<button type="button" id="foxQuiz">開始測驗</button></div><p id="foxStatus" role="status"></p>';
+  const legacy = el('flash').querySelector('.bana-recall-shell');
+  legacy.style.setProperty('display', 'none', 'important');
+  legacy.after(notebook);
+
+  const sheet = document.createElement('dialog');
+  sheet.id = 'foxSheet';
+  sheet.setAttribute('aria-labelledby', 'foxWordTitle');
+  sheet.innerHTML = '<header><strong>🦊 單字便利貼</strong><button type="button" id="foxClose">關閉</button></header>' +
+    '<h2 id="foxWordTitle" lang="ko"></h2><p id="foxWordMeaning" lang="zh-Hant"></p><button type="button" id="foxSpeak">🔊 聽發音</button>' +
+    '<section><h3>例句</h3><div id="foxExamples"></div></section><section id="foxSavedNotes" hidden><h3>我的筆記</h3><div id="foxNoteList"></div></section>' +
+    '<div class="fox-actions"><button type="button" id="foxWordNote">＋ 單字筆記</button><button type="button" id="foxGrammarNote">＋ 文法筆記</button></div>' +
+    '<form id="foxForm" hidden><label for="foxText" id="foxNoteLabel"></label><textarea id="foxText" rows="3" required maxlength="2000"></textarea><button type="submit">儲存筆記</button> <button type="button" id="foxCancel">取消</button></form>' +
+    '<p id="foxSheetStatus" role="status"></p>';
+  document.body.append(sheet);
+
+  let bank, cards = [], shuffled = false, group = 0, page = 0, covered = false;
+  let selected, trigger, noteType;
+  const start = () => group * groupSize;
+  const batch = () => cards.slice(start(), start() + groupSize);
+  const key = word => JSON.stringify([word.term.normalize('NFC'), word.definition.normalize('NFC')]);
+
+  function readAll() {
+    const data = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid notebook data');
+    return data;
+  }
+  function read(word) {
+    try { return readAll()[key(word)] || {}; } catch { return {}; }
+  }
+  function save(word, change) {
+    const data = readAll(), id = key(word), entry = data[id] || {};
+    change(entry);
+    data[id] = entry;
+    localStorage.setItem(storageKey, JSON.stringify(data));
+  }
+  function markSeen(first, last) {
+    const seen = ensureFlashSeenRecord(current);
+    const viewed = ensureGraduationRecord(current).viewed;
+    let changed = false;
+    for (let i = first; i < last; i++) {
+      for (const [list, id] of [[seen, getFlashCardKey(cards[i], i)], [viewed, getCardKey(cards[i], i)]]) {
+        if (!list.includes(id)) { list.push(id); changed = true; }
+      }
+    }
+    if (changed) recordFolderPractice('flashcard');
+    renderFlashSeenBox();
+    renderGraduationPanel();
+    updateFolderGraduationBadges();
+  }
+  function paintHeart(button, word, weak) {
+    button.textContent = weak ? '♥' : '♡';
+    button.setAttribute('aria-pressed', String(weak));
+    button.setAttribute('aria-label', (weak ? '取消不熟標記　' : '標記不熟　') + word.term);
+  }
+  function render(record) {
+    const count = batch().length, pages = Math.ceil(count / size);
+    const first = start() + page * size, last = Math.min(first + size, start() + count);
+    const rows = el('foxRows');
+    rows.replaceChildren();
+    let entries;
+    try { entries = readAll(); } catch { entries = {}; }
+    for (let i = first; i < last; i++) {
+      const word = cards[i], row = document.createElement('li');
+      row.innerHTML = '<button type="button" class="fox-word"><small aria-hidden="true"></small><strong lang="ko"></strong><span class="fox-meaning" lang="zh-Hant"></span></button><button type="button" class="fox-heart"></button>';
+      const [open, heart] = row.children;
+      open.children[0].textContent = String(i - start() + 1).padStart(2, '0');
+      open.children[1].textContent = word.term;
+      open.children[2].textContent = covered ? '••••' : word.definition;
+      if (covered) open.children[2].setAttribute('aria-label', '中文已遮住');
+      open.onclick = () => openSheet(word, open);
+      heart.dataset.wordKey = key(word);
+      paintHeart(heart, word, Boolean(entries[key(word)]?.weak));
+      heart.onclick = () => {
+        try {
+          let weak;
+          save(word, entry => { weak = entry.weak = !entry.weak; });
+          for (const button of rows.querySelectorAll('.fox-heart')) {
+            if (button.dataset.wordKey === key(word)) paintHeart(button, word, weak);
+          }
+          el('foxStatus').textContent = '';
+        } catch { el('foxStatus').textContent = '無法儲存不熟標記，請確認瀏覽器儲存空間。'; }
+      };
+      rows.append(row);
+    }
+    el('foxPrev').disabled = page === 0;
+    el('foxNext').disabled = page + 1 >= pages;
+    el('foxPage').textContent = '第 ' + (page + 1) + '／' + pages + ' 頁 · ' + (first - start() + 1) + '–' + (last - start()) + '／' + count + ' 字';
+    if (record) markSeen(first, last);
+  }
+  function paragraph(parent, text, lang) {
+    const p = document.createElement('p');
+    if (lang) p.lang = lang;
+    p.textContent = text;
+    parent.append(p);
+  }
+  function openSheet(word, button) {
+    selected = word;
+    trigger = button;
+    el('foxWordTitle').textContent = word.term;
+    el('foxWordMeaning').textContent = word.definition;
+    el('foxForm').reset();
+    el('foxForm').hidden = true;
+    el('foxSheetStatus').textContent = '';
+    const examples = new Map();
+    const sources = bank?.foxSourceBanks || [bank];
+    for (const source of sources) {
+      const meta = source?.cardMeta?.[word.term];
+      const matching = Array.isArray(source?.topikExamples) ? source.topikExamples.filter(item => item.term === word.term) : [];
+      for (const item of [meta, ...(Array.isArray(meta?.examples) ? meta.examples : []), ...matching]) {
+        const kr = item?.kr || item?.example, zh = item?.zh || item?.exampleZh || '';
+        if (kr) examples.set(JSON.stringify([kr, zh]), {kr, zh});
+      }
+    }
+    const list = el('foxExamples');
+    list.replaceChildren();
+    for (const {kr, zh} of examples.values()) {
+      paragraph(list, kr, 'ko');
+      if (zh) paragraph(list, zh, 'zh-Hant');
+      const audio = document.createElement('button');
+      audio.type = 'button';
+      audio.textContent = '🔊 聽例句';
+      audio.onclick = () => speakKorean(kr);
+      list.append(audio);
+    }
+    if (!examples.size) paragraph(list, '題庫尚未收錄例句。');
+    renderNotes();
+    sheet.showModal();
+    lockBodyScroll();
+  }
+  function renderNotes() {
+    const notes = read(selected).notes || [], list = el('foxNoteList');
+    list.replaceChildren();
+    for (const note of notes) paragraph(list, note.type + '｜' + note.text);
+    el('foxSavedNotes').hidden = !notes.length;
+  }
+  function beginNote(type) {
+    noteType = type;
+    el('foxNoteLabel').textContent = type;
+    el('foxForm').hidden = false;
+    el('foxText').focus();
+  }
+  function movePage(step) {
+    page += step;
+    render(true);
+    el('foxRows').querySelector('button')?.focus();
+  }
+
+  el('foxClose').onclick = () => sheet.close();
+  sheet.addEventListener('click', event => {
+    const bounds = sheet.getBoundingClientRect();
+    if (event.target === sheet && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top)) sheet.close();
+  });
+  sheet.addEventListener('close', () => {
+    unlockBodyScroll();
+    trigger?.focus({preventScroll:true});
+  });
+  el('foxSpeak').onclick = () => speakKorean(selected.term);
+  el('foxWordNote').onclick = () => beginNote('單字筆記');
+  el('foxGrammarNote').onclick = () => beginNote('文法筆記');
+  el('foxCancel').onclick = () => {
+    el('foxForm').reset();
+    el('foxForm').hidden = true;
+    el(noteType === '文法筆記' ? 'foxGrammarNote' : 'foxWordNote').focus();
+  };
+  el('foxForm').onsubmit = event => {
+    event.preventDefault();
+    const text = el('foxText').value.trim(), status = el('foxSheetStatus');
+    if (!text) {
+      status.textContent = '請先輸入筆記內容。';
+      el('foxText').focus();
+      return;
+    }
+    try {
+      save(selected, entry => { (entry.notes ||= []).push({type:noteType, text}); });
+      renderNotes();
+      el('foxCancel').click();
+      status.textContent = '筆記已儲存在這個瀏覽器。';
+    } catch { status.textContent = '無法儲存筆記，請確認瀏覽器儲存空間。'; }
+  };
+  el('foxCover').onclick = event => {
+    covered = !covered;
+    event.currentTarget.textContent = covered ? '顯示中文' : '遮住中文';
+    event.currentTarget.setAttribute('aria-pressed', String(covered));
+    render(false);
+  };
+  el('foxGroup').onchange = event => {
+    group = Number(event.currentTarget.value);
+    page = 0;
+    render(true);
+  };
+  el('foxShuffle').onclick = () => {
+    shuffled = !shuffled;
+    cards = shuffled ? shuffle(getCards()) : getCards();
+    group = page = 0;
+    syncShuffle();
+    render(true);
+  };
+  function syncShuffle() {
+    el('foxShuffle').textContent = shuffled ? '恢復題庫順序' : '打亂順序';
+    el('foxShuffle').setAttribute('aria-pressed', String(shuffled));
+  }
+  el('foxPrev').onclick = () => movePage(-1);
+  el('foxNext').onclick = () => movePage(1);
+  el('foxQuiz').onclick = () => {
+    const words = batch();
+    if (!words.length || bank !== folders[current]) return;
+    goPage('test');
+    foxTestCards = words;
+    makeTest();
+    window.scrollTo(0, 0);
+  };
+  window.banaStartFoxNotebook = function () {
+    const previous = bank;
+    bank = folders[current];
+    if (bank !== previous) shuffled = false;
+    const source = getCards();
+    if (!shuffled || cards.length !== source.length || cards.some(word => !source.some(entry => key(entry) === key(word)))) {
+      shuffled = false;
+      cards = source;
+    }
+    syncShuffle();
+    const groups = Math.ceil(cards.length / groupSize);
+    group = bank === previous ? Math.min(group, Math.max(0, groups - 1)) : 0;
+    page = bank === previous ? Math.min(page, Math.max(0, Math.ceil(batch().length / size) - 1)) : 0;
+    el('foxBank').textContent = bank ? bank.name + ' · ' + cards.length + ' 字' : '';
+    el('foxEmpty').hidden = Boolean(cards.length);
+    el('foxPractice').hidden = !cards.length;
+    el('foxStatus').textContent = '';
+    if (!cards.length) { renderFlashSeenBox(); return; }
+    const selector = el('foxGroup');
+    selector.replaceChildren();
+    for (let i = 0; i < groups; i++) {
+      selector.add(new Option('第 ' + (i + 1) + ' 組 · ' + (i * groupSize + 1) + '–' + Math.min((i + 1) * groupSize, cards.length), i));
+    }
+    selector.value = group;
+    addPractice('flash');
+    render(true);
+  };
+})();
+</script>
 </body>
 </html>
