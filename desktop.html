@@ -19914,7 +19914,8 @@ window.banaPlainRuleBatch={parse};
 #flash>.topbar,#flash>.wf-diary-heading{display:none!important}
 body:has(#flash.active) #fabWrap{display:none!important}
 #flash:has(#foxNotebook){padding-top:0}
-#foxNotebook #foxChangeBank{font-size:12px;margin-left:auto;white-space:nowrap}
+#foxNotebook .fox-head-actions{display:flex;align-items:center;gap:5px;margin-left:auto}
+#foxNotebook .fox-head-actions button{font-size:12px;white-space:nowrap}
 #foxNotebook h2,#foxNotebook h3,#foxNotebook p{margin:0}
 #foxNotebook h2{font-size:clamp(18px,5vw,24px);line-height:1.25;color:inherit}
 #foxNotebook h3{font-size:17px;line-height:1.5;color:inherit}
@@ -19929,7 +19930,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
 @media(max-width:480px){
   #foxNotebook .fox-head{grid-template-columns:auto minmax(0,1fr);gap:5px 8px}
   #foxNotebook .fox-brand{grid-row:2;grid-column:1/-1}
-  #foxNotebook #foxChangeBank{grid-row:1;grid-column:2;justify-self:end}
+  #foxNotebook .fox-head-actions{grid-row:1;grid-column:2;justify-self:end}
 }
 #foxNotebook #foxBank,#foxNotebook .fox-dim,#foxNotebook #foxStoryStatus{font-size:12px;color:#536650;overflow-wrap:anywhere}
 #foxNotebook .fox-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:8px 0;font-size:12px}
@@ -19978,6 +19979,14 @@ body:has(#flash.active) #fabWrap{display:none!important}
 #foxNotebook .fox-story-pair+.fox-story-pair{border-top:1px solid #ebe7db}
 #foxNotebook .fox-story-zh{font-size:13px;color:#536650}
 #foxNotebook details{margin:0;font-size:12px}
+#foxNotebook.fox-mistakes-open :is(#foxPractice,#foxStage,#foxEmpty){display:none}
+#foxNotebook #foxMistakeBook{display:grid;gap:8px;padding:9px 0 2px}
+#foxNotebook .fox-mistake-tabs{display:flex;gap:6px;flex-wrap:wrap}
+#foxNotebook .fox-mistake-tabs [aria-pressed=true]{background:#e6eddc;border-color:#94a88a}
+#foxNotebook .fox-mistake-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;padding:7px 9px;border:1px solid #e2e6d6;border-radius:10px;background:#fffdf5}
+#foxNotebook .fox-mistake-row p{overflow-wrap:anywhere}
+#foxNotebook .fox-mistake-detail{display:grid;gap:8px}
+#foxNotebook .fox-mistake-result[data-correct=true]{color:#38523c}
 </style>
 <script id="fox-script">
 (function () {
@@ -19991,7 +20000,8 @@ body:has(#flash.active) #fabWrap{display:none!important}
   notebook.innerHTML = '<header class="fox-head"><button type="button" id="foxBack">‹ 返回</button>' +
     '<div class="fox-brand"><img class="fox-mascot" data-fox-handdrawn alt=""><div>' +
     '<h2 id="foxTitle">狐狸的單字練習本</h2><p id="foxBank"></p></div></div>' +
-    '<button type="button" id="foxChangeBank">換題庫</button></header>' +
+    '<div class="fox-head-actions"><button type="button" id="foxMistakes">錯題本</button>' +
+    '<button type="button" id="foxChangeBank">換題庫</button></div></header>' +
     '<p id="foxEmpty" hidden>先選一本有單字的題庫，就能開始練習。</p>' +
     '<div id="foxPractice" hidden><div class="fox-toolbar"><label>組別 <select id="foxGroup"></select></label>' +
     '<div class="fox-cover-actions" role="group" aria-label="遮住單字欄位">' +
@@ -20002,7 +20012,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
     '<p id="foxStoryStatus" role="status"></p><details id="foxPreview" hidden><summary>讀一讀這組的故事</summary>' +
     '<div id="foxPreviewLines" class="fox-story-read"></div></details>' +
     '<button type="button" class="fox-main" id="foxQuiz">開始本組測驗</button></div></div>' +
-    '<div id="foxStage" class="fox-stage" hidden></div><p id="foxStatus" role="status"></p>';
+    '<div id="foxStage" class="fox-stage" hidden></div><section id="foxMistakeBook" aria-labelledby="foxMistakeTitle" hidden></section><p id="foxStatus" role="status"></p>';
   legacy.style.setProperty('display', 'none', 'important');
   legacy.after(notebook);
   const stage = el('foxStage'), requests = new Map();
@@ -20012,6 +20022,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
     catch { return fallback; }
   }
   const data = read(sessionKey, {sessions:{}, last:null});
+  const mistakes = data.mistakes ||= {};
   let session = null, bank = null, cards = [], group = 0, coveredField = null, listenAttempt = 0;
   let storyPlayback = null;
   const element = (tag, text, cls) => {
@@ -20027,10 +20038,13 @@ body:has(#flash.active) #fabWrap{display:none!important}
     return node;
   }
   function setStatus(message = '') { el('foxStatus').textContent = message; }
-  function save() {
-    if (session) data.last = session.id;
+  function persist() {
     try { localStorage.setItem(sessionKey, JSON.stringify(data)); }
     catch { setStatus('儲存空間不足，這次練習可能無法接續。'); }
+  }
+  function save() {
+    if (session) data.last = session.id;
+    persist();
     updateHome();
   }
   function updateHome() {
@@ -20045,6 +20059,32 @@ body:has(#flash.active) #fabWrap{display:none!important}
     return saved && saved.phase !== 'complete' && folders.some(f => bankKey(f) === saved.bankId && parseCards(f.content).length) ? saved : null;
   }
   const wordKey = word => JSON.stringify([word.term.normalize('NFC'), word.definition.normalize('NFC')]);
+  function finishedWordKeys(folder) {
+    const id = bankKey(folder), ownKey = id || [folder.groupId, folder.name];
+    const completed = new Set();
+    for (const saved of Object.values(data.sessions)) {
+      if (!['story','complete'].includes(saved.phase)) continue;
+      let matches = Boolean(id && saved.bankId === id);
+      if (!matches && String(saved.bankId).startsWith('scope:')) {
+        try { matches = JSON.parse(saved.bankId.slice(6)).some(key => JSON.stringify(key) === JSON.stringify(ownKey)); } catch {}
+      }
+      if (matches) for (const [i,key] of (saved.keys || []).entries()) {
+        if (saved.passed?.[i]?.spell && saved.passed[i].translate) completed.add(key);
+      }
+    }
+    return completed;
+  }
+  const oldGraduationStats = getGraduationStats;
+  getGraduationStats = function (folderId) {
+    const stats = oldGraduationStats.apply(this, arguments);
+    const fid = folderId ?? current, folder = folders[fid];
+    if (!folder || !stats.total) return stats;
+    const completed = finishedWordKeys(folder);
+    if (!completed.size) return stats;
+    const viewedCount = getGraduationCards(fid).filter((card,i) => stats.rec.viewed.includes(getCardKey(card,i)) || completed.has(wordKey(card))).length;
+    const flashPercent = Math.round(viewedCount / stats.total * 100);
+    return {...stats,viewedCount,flashPercent,graduated:stats.graduated || (flashPercent >= 100 && stats.testPercent >= 80 && stats.rec.matchCompleted)};
+  };
   const currentWords = () => cards.slice(group * size, (group + 1) * size);
   const scrollToNotebook = () => notebook.scrollIntoView({block:'start',behavior:'instant'});
   function rowsFrom(folder) {
@@ -20301,6 +20341,170 @@ body:has(#flash.active) #fabWrap{display:none!important}
     const available = [...new Set(bucket.map(w => w.definition))].filter(v => v !== word.definition);
     return shuffleCopy([word.definition, ...shuffleCopy(available).slice(0,3)]);
   }
+  const mistakeBook = el('foxMistakeBook');
+  const mistakeTypes = {spell:'聽力默寫',translate:'單字翻譯',story:'故事句意'};
+  let reviewId = null, reviewResult = null, showReviewed = false;
+  function updateMistakeButton() {
+    const count = Object.values(mistakes).filter(entry => !entry.reviewed).length;
+    el('foxMistakes').textContent = count ? '錯題本 '+count : '錯題本';
+  }
+  function putMistake(entry, old = false) {
+    const previous = mistakes[entry.id];
+    if (old && previous) return;
+    mistakes[entry.id] = {...entry,times:(previous?.times || 0) + 1,lastWrong:old ? 0 : Date.now(),reviewed:false};
+    if (!old) { persist(); updateMistakeButton(); }
+  }
+  function trackWordMistake(word, kind, options = []) {
+    const source = word.source || bank;
+    const sourceKey = bankKey(source) || [source.groupId, source.name];
+    putMistake({id:JSON.stringify([kind,sourceKey,wordKey(word)]),kind,
+      label:source.name || bank.name,prompt:word.term,
+      answer:kind==='spell' ? word.term : word.definition,options});
+  }
+  function trackStoryMistake(saved, question, sentence, old = false) {
+    const label = saved.story?.title || '練習故事';
+    putMistake({id:JSON.stringify(['story',saved.id,sentence.kr,sentence.zh]),kind:'story',
+      label,prompt:sentence.kr,answer:sentence.zh,options:question.options},old);
+  }
+  function restoreSavedStoryMistakes() {
+    if (data.mistakeBookIntroduced) return;
+    for (const saved of Object.values(data.sessions)) {
+      for (const [index,choice] of Object.entries(saved.storyAnswers || {})) {
+        const question = saved.story?.questions?.[index], sentence = question && saved.story.sentences?.[question.sentenceIndex];
+        if (sentence && Array.isArray(question.options) && question.options[choice] && question.options[choice] !== sentence.zh) {
+          trackStoryMistake(saved,question,sentence,true);
+        }
+      }
+    }
+    data.mistakeBookIntroduced = true;
+    persist();
+  }
+  function stopReviewSpeech() {
+    listenAttempt++;
+    window.speechSynthesis?.cancel();
+  }
+  function closeMistakeBook(focus = true) {
+    if (mistakeBook.hidden) return;
+    stopReviewSpeech();
+    mistakeBook.hidden = true;
+    notebook.classList.remove('fox-mistakes-open');
+    el('foxMistakes').setAttribute('aria-expanded', 'false');
+    reviewId = null;
+    reviewResult = null;
+    if (focus) el('foxMistakes').focus({preventScroll:true});
+  }
+  function backFromMistakes() {
+    if (mistakeBook.hidden) return false;
+    if (reviewId) startReview(null);
+    else closeMistakeBook();
+    return true;
+  }
+  function startReview(id) {
+    stopReviewSpeech();
+    reviewId = id;
+    reviewResult = null;
+    paintMistakeBook();
+    scrollToNotebook();
+  }
+  function gradeReview(entry, correct) {
+    if (correct) { entry.reviewed = true; persist(); updateMistakeButton(); }
+    else putMistake(entry);
+    reviewResult = correct;
+    paintMistakeBook();
+  }
+  function paintReview(entry) {
+    const detail = element('div', undefined, 'fox-mistake-detail');
+    detail.append(element('p', mistakeTypes[entry.kind] + ' · ' + entry.label, 'fox-dim'));
+    if (entry.kind !== 'spell') {
+      const prompt = element('p', entry.prompt, 'fox-kr'); prompt.lang = 'ko'; detail.append(prompt);
+    }
+    if (reviewResult !== null) {
+      const feedback = element('p', reviewResult ? '正確，已移到已複習。' : '不正確。', 'fox-feedback fox-mistake-result');
+      feedback.dataset.correct = String(reviewResult);
+      feedback.setAttribute('role', 'status');
+      detail.append(feedback);
+      if (!reviewResult && entry.kind !== 'story') {
+        detail.append(element('p', (entry.kind==='spell'?'正確寫法：':'正確意思：')+entry.answer, 'fox-dim'));
+      }
+      if (!reviewResult) detail.append(button('再試一次', () => startReview(entry.id), 'fox-main'));
+    } else if (entry.kind !== 'spell' && entry.options?.length >= 2) {
+      const choices = element('div', undefined, 'fox-choices');
+      shuffleCopy(entry.options).forEach(answer => choices.append(button(answer, () => gradeReview(entry,answer===entry.answer))));
+      detail.append(choices);
+    } else {
+      const form = element('form', undefined, 'fox-answer-form'), input = element('input');
+      const spell = entry.kind==='spell';
+      input.required = true;
+      input.lang = spell ? 'ko' : 'zh-Hant';
+      input.autocomplete = 'off'; input.spellcheck = false;
+      input.placeholder = spell ? '輸入聽到的韓文' : '輸入中文翻譯';
+      input.setAttribute('aria-label',input.placeholder);
+      const submit = button('送出', null, 'fox-main'); submit.type = 'submit';
+      if (spell) {
+        submit.disabled = true;
+        const hint = element('p', undefined, 'fox-feedback'); hint.setAttribute('aria-live','polite');
+        form.append(button('播放韓文', () => {
+          const engine = window.speechSynthesis;
+          const tick = ++listenAttempt;
+          const failed = () => { if (tick===listenAttempt && form.isConnected) hint.textContent = '沒有播出韓文，請再點播放。'; };
+          if (!engine || !window.SpeechSynthesisUtterance) { failed(); return; }
+          try {
+            const speech = new SpeechSynthesisUtterance(entry.prompt);
+            speech.lang = 'ko-KR'; speech.rate = 0.82;
+            const voice = (engine.getVoices?.() || []).find(v => /^ko(?:[-_]|$)/i.test(v.lang));
+            if (voice) speech.voice = voice;
+            speech.onend = () => { if (tick===listenAttempt && form.isConnected) { submit.disabled=false;hint.textContent=''; } };
+            speech.onerror = failed;
+            engine.cancel(); engine.speak(speech);
+          } catch { failed(); }
+        }),hint);
+      }
+      form.append(input,submit);
+      form.onsubmit = event => {
+        event.preventDefault();
+        if (!submit.disabled && input.value.trim()) gradeReview(entry,normalize(input.value)===normalize(entry.answer));
+      };
+      detail.append(form);
+    }
+    detail.append(button('回錯題列表', () => startReview(null)));
+    mistakeBook.append(detail);
+  }
+  function paintMistakeBook() {
+    const title = element('h3', '錯題本'); title.id = 'foxMistakeTitle'; title.tabIndex = -1;
+    mistakeBook.replaceChildren(title);
+    if (reviewId && mistakes[reviewId]) { paintReview(mistakes[reviewId]); return; }
+    const entries = Object.values(mistakes).sort((a,b) => b.lastWrong-a.lastWrong);
+    const tabs = element('div', undefined, 'fox-mistake-tabs');
+    for (const done of [false,true]) {
+      const count = entries.filter(entry => entry.reviewed===done).length;
+      const tab = button((done?'已複習':'待複習')+' '+count, () => {showReviewed=done;paintMistakeBook();});
+      tab.setAttribute('aria-pressed',String(done===showReviewed)); tabs.append(tab);
+    }
+    mistakeBook.append(tabs);
+    const shown = entries.filter(entry => entry.reviewed===showReviewed);
+    if (!shown.length) {
+      mistakeBook.append(element('p', showReviewed?'還沒有複習過的錯題。':'目前沒有待複習的錯題。答錯時會自動收在這裡。','fox-dim'));
+      return;
+    }
+    for (const entry of shown) {
+      const row = element('article', undefined, 'fox-mistake-row'), copy = element('div');
+      const label = entry.kind==='spell' && !entry.reviewed ? '重聽這個單字' : entry.prompt;
+      copy.append(element('p',label),element('p',mistakeTypes[entry.kind]+' · '+entry.label+' · 答錯 '+entry.times+' 次','fox-dim'));
+      row.append(copy,button(entry.reviewed?'再複習':'重做', () => startReview(entry.id)));
+      mistakeBook.append(row);
+    }
+  }
+  el('foxMistakes').setAttribute('aria-controls','foxMistakeBook');
+  el('foxMistakes').setAttribute('aria-expanded','false');
+  el('foxMistakes').onclick = () => {
+    if (!mistakeBook.hidden) { closeMistakeBook(); return; }
+    stopStoryPlayback(); stopReviewSpeech();
+    mistakeBook.hidden = false;
+    notebook.classList.add('fox-mistakes-open');
+    el('foxMistakes').setAttribute('aria-expanded','true');
+    showReviewed=false; reviewId=null; reviewResult=null;
+    paintMistakeBook(); el('foxMistakeTitle').focus({preventScroll:true}); scrollToNotebook();
+  };
   function result(correct, item) {
     if (!correct) session.queued.push(item);
     else (session.passed[item.i] ||= {})[item.step] = true;
@@ -20371,6 +20575,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
         if (!played || answering || !input.value.trim()) return;
         const correct = normalize(input.value) === normalize(word.term);
         if (correct) { result(true, item); return; }
+        trackWordMistake(word, 'spell');
         answering = true;
         submit.disabled = input.disabled = true;
         hint.textContent = '正確寫法：' + word.term;
@@ -20382,7 +20587,8 @@ body:has(#flash.active) #fabWrap{display:none!important}
       term.lang = 'ko';
       const options = element('div', undefined, 'fox-choices');
       stage.append(header, term, options);
-      if (translateOptions(word).length < 2) {
+      const meanings = translateOptions(word);
+      if (meanings.length < 2) {
         options.append(element('p', '題庫只有一個中文意思，請輸入中文翻譯。', 'fox-dim'));
         const form = element('form', undefined, 'fox-answer-form'), input = element('input');
         input.required = true;
@@ -20395,6 +20601,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
           const ok = normalize(input.value) === normalize(word.definition);
           if (ok) result(true, item);
           else {
+            trackWordMistake(word, 'translate');
             input.disabled = submit.disabled = true;
             form.onsubmit = e => e.preventDefault();
             form.append(element('p','正確意思：' + word.definition,'fox-feedback'),button('下一步', () => result(false, item)));
@@ -20402,9 +20609,10 @@ body:has(#flash.active) #fabWrap{display:none!important}
         };
         options.append(form);
       } else {
-        for (const meaning of translateOptions(word)) {
+        for (const meaning of meanings) {
           const choice = button(meaning, () => {
             if (meaning === word.definition) { result(true, item); return; }
+            trackWordMistake(word, 'translate', meanings);
             for (const b of options.querySelectorAll('button')) {
               b.disabled = true;
               if (b.textContent === word.definition) b.classList.add('fox-correct');
@@ -20590,6 +20798,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
     question.options.forEach((answer, j) => {
       const b = button(answer, () => {
         session.storyAnswers[i] = j;
+        if (answer !== sent.zh) trackStoryMistake(session,question,sent);
         save(); paintStory();
       });
       b.disabled = done;
@@ -20630,6 +20839,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
       foxPreviousBank = openingFromBank;
     }
     if (fromPage === 'flash' && pageId !== 'flash') {
+      closeMistakeBook(false);
       stopStoryPlayback();
       listenAttempt++;
       window.speechSynthesis?.cancel();
@@ -20637,12 +20847,13 @@ body:has(#flash.active) #fabWrap{display:none!important}
     return originalNavigate.apply(this, arguments);
   };
   el('foxBack').onclick = () => {
+    if (backFromMistakes()) return;
     const destination = el(foxPreviousPage)?.classList.contains('page') ? foxPreviousPage : 'home';
     goPage(destination);
     const index = foxPreviousBank ? folders.indexOf(foxPreviousBank) : -1;
     if (index >= 0) openWordList(index);
   };
-  el('foxChangeBank').onclick = () => window.banaChooseFoxBank?.();
+  el('foxChangeBank').onclick = () => { closeMistakeBook(false); window.banaChooseFoxBank?.(); };
   function toggleCover(field) {
     coveredField = coveredField === field ? null : field;
     showWords();
@@ -20681,6 +20892,10 @@ body:has(#flash.active) #fabWrap{display:none!important}
     if (originalFox) {
       for (const img of document.querySelectorAll('[data-fox-handdrawn]')) img.setAttribute('src', originalFox);
     }
+    restoreSavedStoryMistakes();
+    updateMistakeButton();
+    const nativeBack = window.banaAndroidBack;
+    if (typeof nativeBack === 'function') window.banaAndroidBack = (...args) => backFromMistakes() || nativeBack(...args);
     BOTTOM_TAB_MAP.flash = 'flash';
     updateBottomNav(document.querySelector('.page.active')?.id || 'home');
     updateHome();
