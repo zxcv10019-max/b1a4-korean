@@ -1,0 +1,23 @@
+name: Test story background dialog
+on:
+  push:
+    branches: ['codex/story-background-dialog']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply background dialog changes
+        run: python3 web-patches/apply-story-background.py index.html
+      - name: Test hidden dialog and saved stories
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          npm install --no-save playwright
+          node web-patches/test-story-background.cjs
