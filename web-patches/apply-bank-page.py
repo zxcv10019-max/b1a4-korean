@@ -3,7 +3,55 @@ import sys
 
 page = Path(sys.argv[1])
 source = page.read_text(encoding='utf-8')
+
+
+def apply_bear_note(html):
+    if '<style id="bana-bear-word-note">' in html:
+        return html
+    swaps = [
+        (
+            '<div class="bn-word-detail-content"></div><footer class="bn-word-edit-actions"></footer></div></article>',
+            '<div class="bn-word-detail-content"></div></div><footer class="bn-word-edit-actions"></footer></article>',
+        ),
+        (
+            "[...banaTidyPicker.pathFor(f),f.name].join(' › ')",
+            "[...banaTidyPicker.pathFor(f),f.name].filter((name,i,path)=>i===0||name!==path[i-1]).join(' › ')",
+        ),
+        (
+            "progress=section('熟悉程度','bn-word-mastery'),meter=make('progress');",
+            "masteryPanel=make('details','bn-word-disclosure'),progress=make('div','bn-word-mastery'),meter=make('progress');",
+        ),
+        (
+            "progress.append(make('p','',level>=3?'已熟悉':level?'練習中':'新單字'),meter,make('small','','答對 '+level+' 次 · 答錯 '+Number(record.wrong||0)+' 次 · 依原練習紀錄計算'));content.append(progress);",
+            "const masteryLabel=make('summary');masteryLabel.append(make('span','','熟悉度'),make('small','bn-word-tag',level>=3?'已熟悉':level?'練習中':'新單字'));progress.append(meter,make('small','','答對 '+level+' 次 · 答錯 '+Number(record.wrong||0)+' 次'));masteryPanel.append(masteryLabel,progress);content.append(masteryPanel);",
+        ),
+        (
+            "const story=section('單字故事','bn-story-sticky');",
+            "const storyPanel=make('details','bn-word-disclosure bn-word-story'),story=make('div','bn-word-story-list'),storyLabel=make('summary');storyLabel.append(make('span','','單字故事'),make('small','bn-word-tag',stories.length?stories.length+' 篇':'尚無故事'));storyPanel.append(storyLabel,story);",
+        ),
+        (
+            "content.append(story);\nconst notes=",
+            "content.append(storyPanel);\nconst notes=",
+        ),
+        (
+            "btn('編輯這個單字',()=>editWord(f,w,false),'primary')",
+            "btn('編輯單字',()=>editWord(f,w,false),'primary')",
+        ),
+    ]
+    for before, after in swaps:
+        if html.count(before) != 1:
+            raise RuntimeError(f'Missing or ambiguous bear note marker: {before[:110]}')
+        html = html.replace(before, after, 1)
+    css = Path(__file__).with_name('bear-word-note.css').read_text(encoding='utf-8')
+    if html.count('</body>') != 1:
+        raise RuntimeError('Bear note needs one body closing tag')
+    return html.replace('</body>', '<style id="bana-bear-word-note">\n'+css+'</style>\n</body>', 1)
+
+
 if '<style id="bana-bank-page">' in source:
+    updated = apply_bear_note(source)
+    if updated != source:
+        page.write_text(updated, encoding='utf-8')
     raise SystemExit(0)
 
 edits = [
@@ -157,4 +205,4 @@ style = """
 if source.count('</body>') != 1:
     raise RuntimeError('Bank page needs one body closing tag')
 
-page.write_text(source.replace('</body>', style + '</body>', 1), encoding='utf-8')
+page.write_text(apply_bear_note(source.replace('</body>', style + '</body>', 1)), encoding='utf-8')

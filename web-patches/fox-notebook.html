@@ -55,6 +55,9 @@ body:has(#flash.active) #fabWrap{display:none!important}
 #foxNotebook .fox-judgment{font-weight:700}
 #foxNotebook .fox-judgment[data-correct=true]{color:#38523c}
 #foxNotebook .fox-story-read{display:grid;gap:6px;margin-top:6px}
+#foxNotebook .fox-story-pair{display:grid;gap:2px;padding:3px 0 5px}
+#foxNotebook .fox-story-pair+.fox-story-pair{border-top:1px solid #ebe7db}
+#foxNotebook .fox-story-zh{font-size:13px;color:#536650}
 #foxNotebook details{margin:0;font-size:12px}
 </style>
 <script id="fox-script">
@@ -498,14 +501,17 @@ body:has(#flash.active) #fabWrap{display:none!important}
       : pending ? '故事正在背景產生，可以先背單字。'
       : session.storyError || '故事可以在背單字時準備。';
     el('foxPreview').hidden = !story;
-    if (story) storyLines(el('foxPreviewLines'), story, false);
+    if (story) storyLines(el('foxPreviewLines'), story, true);
   }
   function storyLines(host, story, translated) {
     host.replaceChildren();
     for (const item of story.sentences) {
       const kr = element('p', item.kr, 'fox-kr'); kr.lang = 'ko';
-      host.append(kr);
-      if (translated) host.append(element('p', item.zh, 'fox-dim'));
+      if (!translated) { host.append(kr); continue; }
+      const pair = element('div', undefined, 'fox-story-pair');
+      const zh = element('p', item.zh, 'fox-story-zh'); zh.lang = 'zh-Hant';
+      pair.append(kr, zh);
+      host.append(pair);
     }
   }
   function stopStoryPlayback() {
@@ -612,7 +618,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
       stage.append(element('p', '先讀完整故事', 'fox-dim'), element('h3', story.title), storyAudio(story));
       const article = element('div', undefined, 'fox-story-read');
       article.id = 'foxStoryReading';
-      storyLines(article, story, false);
+      storyLines(article, story, true);
       stage.append(article, button('開始句意題', () => {
         session.storyQuizStarted = true;
         save(); paintStory(); scrollToNotebook();

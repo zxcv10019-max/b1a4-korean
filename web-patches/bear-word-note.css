@@ -1,0 +1,73 @@
+#bnWordMask.bn-word-mask{padding:12px!important;align-items:center;background:#26372b70}
+#bnWordMask .bn-word-notebook{
+  width:min(100%,490px);max-height:min(86dvh,680px);padding:0;overflow:hidden;
+  border:1px solid #e3decd;border-radius:21px;background:#fffdf5;color:#314b36;
+  box-shadow:0 16px 42px #26372b30;
+}
+#bnWordMask .bn-word-notebook>header{
+  display:flex;align-items:center;gap:8px;padding:9px 14px;
+  background:#f6f2e5;border-bottom:1px solid #eae4d3;
+}
+#bnWordMask .bn-word-notebook header .bn-mascot{
+  flex:0 0 30px;width:30px;height:30px;padding:4px;background:#efe5cb;border-radius:9px;
+}
+#bnWordMask .bn-word-kicker{flex:1;min-width:0;margin:0;color:#4b5d45;font-size:13px;font-weight:700}
+#bnWordMask button{
+  min-height:36px;padding:5px 11px;margin:0;border:1px solid #dce2d2;border-radius:9px;
+  background:#f2f5ec;box-shadow:none;color:#36543e;font:inherit;font-size:13px;line-height:1.4;
+}
+#bnWordMask button:focus-visible,#bnWordMask summary:focus-visible{outline:2px solid #51765a;outline-offset:1px}
+#bnWordMask .bn-word-notebook header button{background:#fffdf5;color:#4a5e46;white-space:nowrap}
+#bnWordMask .bn-word-reading{
+  padding:13px 16px 8px;background:#fffdf5;overflow:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scroll-padding-block:10px;
+}
+#bnWordMask .bn-word-reading::before{content:none}
+#bnWordMask .bn-word-source{
+  margin:0 0 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#627059;font-size:11px;
+}
+#bnWordMask #bnWordTitle{margin:0;color:#314e38;font-size:clamp(23px,5.8vw,31px);line-height:1.25}
+#bnWordMask .bn-word-meaning{margin:4px 0 10px;color:#53634c;font-size:15px;line-height:1.45}
+#bnWordMask .bn-word-actions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 11px}
+#bnWordMask .bn-word-actions button[aria-pressed]{background:#fffdf5;color:#4b5f49}
+#bnWordMask .bn-word-actions button[aria-pressed=true]{background:#edf2e6;border-color:#c7d8c1;color:#38563b}
+#bnWordMask .bn-word-detail-content{display:block;margin:0}
+#bnWordMask .bn-word-disclosure{margin:0;padding:0;border:0;border-top:1px solid #ebe7db;background:transparent}
+#bnWordMask .bn-word-disclosure>summary{
+  display:flex;align-items:center;gap:6px;min-height:38px;padding:5px 0;
+  color:#3e533f;font-size:13px;font-weight:700;list-style:none;cursor:pointer;
+}
+#bnWordMask .bn-word-disclosure>summary::-webkit-details-marker{display:none}
+#bnWordMask .bn-word-disclosure>summary::after{
+  flex:none;width:6px;height:6px;margin:0 3px 3px 2px;content:'';border:solid #63775b;
+  border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
+}
+#bnWordMask .bn-word-disclosure[open]>summary::after{margin-bottom:0;margin-top:3px;transform:rotate(225deg)}
+#bnWordMask .bn-word-tag{
+  margin-left:auto;padding:3px 7px;border-radius:6px;background:#f2efe3;color:#57674b;
+  font-size:11px;font-weight:500;line-height:1.2;white-space:nowrap;
+}
+#bnWordMask .bn-word-mastery,#bnWordMask .bn-word-story-list{
+  display:grid;gap:5px;margin:0;padding:4px 0 9px;border:0;border-radius:0;background:none;box-shadow:none;
+}
+#bnWordMask .bn-word-mastery progress{width:100%;height:6px;margin:0;accent-color:#74916b}
+#bnWordMask .bn-word-mastery small,#bnWordMask .bn-empty-note{margin:0;color:#64745c;font-size:12px}
+#bnWordMask .bn-word-story-list>details{padding:4px 7px;border:1px solid #e9eadc;border-radius:7px;background:#f6f6ed}
+#bnWordMask .bn-word-story-list summary{padding:4px 0;color:#4b684c;font-size:13px;cursor:pointer}
+#bnWordMask .bn-word-story-list button{justify-self:start;background:#fffdf5}
+#bnWordMask .bn-word-detail-content>section{
+  display:block;margin:0;padding:10px 0;border:0;border-top:1px solid #ebe7db;border-radius:0;
+  background:none;box-shadow:none;color:#405b43;
+}
+#bnWordMask .bn-word-detail-content>section::before,#bnWordMask .bn-word-detail-content>section::after{content:none}
+#bnWordMask .bn-word-detail-content>section h3{margin:0 0 5px;color:#405b43;font-size:13px}
+#bnWordMask .bn-word-detail-content p{overflow-wrap:anywhere}
+#bnWordMask .bn-example{margin:0;padding:6px 8px;border-radius:7px;background:#f4f5eb;box-shadow:none}
+#bnWordMask .bn-example>p{margin:0 0 4px}
+#bnWordMask .bn-word-edit-actions{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:7px;
+  margin:0;padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px));border:0;border-top:1px solid #ebe7db;
+  background:#fffdf5;
+}
+#bnWordMask .bn-word-edit-actions .primary{background:#45654a;color:#fffdf5;border-color:#45654a}
+#bnWordMask .bn-word-edit-actions .bn-delete{background:transparent;color:#886458;border-color:transparent}
