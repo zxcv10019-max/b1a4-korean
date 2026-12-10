@@ -19933,6 +19933,9 @@ body:has(#flash.active) #fabWrap{display:none!important}
 }
 #foxNotebook #foxBank,#foxNotebook .fox-dim,#foxNotebook #foxStoryStatus{font-size:12px;color:#536650;overflow-wrap:anywhere}
 #foxNotebook .fox-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:8px 0;font-size:12px}
+#foxNotebook .fox-cover-actions{display:flex;flex-wrap:wrap;gap:5px}
+#foxNotebook .fox-cover-actions button{white-space:nowrap}
+#foxNotebook .fox-cover-actions button[aria-pressed=true]{background:#e6eddc;border-color:#94a88a}
 #foxGroup,#foxNotebook input{box-sizing:border-box;min-width:0;width:100%;min-height:36px;padding:5px 7px;border:1px solid #a9bda1;border-radius:8px;color:#344b34;background:#fffdf8;font:inherit}
 #foxGroup{width:auto;max-width:100%;font-size:12px}
 #foxRows{display:grid;gap:4px;padding:0;margin:0;list-style:none}
@@ -19977,8 +19980,10 @@ body:has(#flash.active) #fabWrap{display:none!important}
     '<button type="button" id="foxChangeBank">換題庫</button></header>' +
     '<p id="foxEmpty" hidden>先選一本有單字的題庫，就能開始練習。</p>' +
     '<div id="foxPractice" hidden><div class="fox-toolbar"><label>組別 <select id="foxGroup"></select></label>' +
-    '<button type="button" id="foxCover" aria-pressed="false">遮住韓文</button></div>' +
-    '<div class="fox-cols" aria-hidden="true"><span id="foxKoreanLabel">韓文</span><span>中文翻譯</span></div>' +
+    '<div class="fox-cover-actions" role="group" aria-label="遮住單字欄位">' +
+    '<button type="button" id="foxCover" aria-controls="foxRows" aria-pressed="false">遮住韓文</button>' +
+    '<button type="button" id="foxCoverChinese" aria-controls="foxRows" aria-pressed="false">遮住中文</button></div></div>' +
+    '<div class="fox-cols" aria-hidden="true"><span id="foxKoreanLabel">韓文</span><span id="foxChineseLabel">中文翻譯</span></div>' +
     '<ol id="foxRows" aria-label="單字與翻譯"></ol><div class="fox-bottom">' +
     '<p id="foxStoryStatus" role="status"></p><details id="foxPreview" hidden><summary>讀一讀這組的故事</summary>' +
     '<div id="foxPreviewLines" class="fox-story-read"></div></details>' +
@@ -19993,7 +19998,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
     catch { return fallback; }
   }
   const data = read(sessionKey, {sessions:{}, last:null});
-  let session = null, bank = null, cards = [], group = 0, covered = false, listenAttempt = 0;
+  let session = null, bank = null, cards = [], group = 0, coveredField = null, listenAttempt = 0;
   const element = (tag, text, cls) => {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -20072,7 +20077,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
   function displayWord(word, i, field, lang) {
     const cell = element('div', undefined, 'fox-cell');
     cell.dataset.field = field;
-    if (field === 'term' && covered) { cell.hidden = true; return cell; }
+    if (field === coveredField) { cell.hidden = true; return cell; }
     const value = button(word[field], () => editCell(cell, word, i, field, lang), 'fox-value');
     value.lang = lang;
     value.setAttribute('aria-label', (field === 'term' ? '編輯韓文：' : '編輯中文：') + word[field]);
@@ -20165,10 +20170,16 @@ body:has(#flash.active) #fabWrap{display:none!important}
     };
   }
   function showWords() {
-    notebook.classList.toggle('fox-covered', covered);
-    el('foxKoreanLabel').hidden = covered;
-    el('foxCover').textContent = covered ? '顯示韓文' : '遮住韓文';
-    el('foxCover').setAttribute('aria-pressed', String(covered));
+    notebook.classList.toggle('fox-covered', coveredField !== null);
+    for (const [field, buttonId, labelId, language] of [
+      ['term', 'foxCover', 'foxKoreanLabel', '韓文'],
+      ['definition', 'foxCoverChinese', 'foxChineseLabel', '中文']
+    ]) {
+      const hidden = field === coveredField;
+      el(labelId).hidden = hidden;
+      el(buttonId).textContent = (hidden ? '顯示' : '遮住') + language;
+      el(buttonId).setAttribute('aria-pressed', String(hidden));
+    }
     const selector = el('foxGroup');
     selector.replaceChildren(...Array.from({length:Math.ceil(cards.length / size)}, (_, i) =>
       new Option('第 ' + (i + 1) + ' 組 · ' + (i * size + 1) + '–' + Math.min((i + 1) * size, cards.length), i)));
@@ -20487,7 +20498,12 @@ body:has(#flash.active) #fabWrap{display:none!important}
     if (index >= 0) openWordList(index);
   };
   el('foxChangeBank').onclick = () => window.banaChooseFoxBank?.();
-  el('foxCover').onclick = () => { covered = !covered; showWords(); };
+  function toggleCover(field) {
+    coveredField = coveredField === field ? null : field;
+    showWords();
+  }
+  el('foxCover').onclick = () => toggleCover('term');
+  el('foxCoverChinese').onclick = () => toggleCover('definition');
   el('foxGroup').onchange = e => { setStatus(); select(Number(e.target.value)); };
   el('foxQuiz').onclick = () => { beginQuiz(); save(); paint(); scrollToNotebook(); el('foxPlay')?.click(); };
   const originalHome = window.banaStartHomeWords;

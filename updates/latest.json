@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1062,
-  "version": "2026.12.10.1062",
+  "versionCode": 1063,
+  "version": "2026.12.10.1063",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1062-2026.12.10.1062.zip",
-  "bytes": 14841793,
-  "sha256": "a136b40881cddd121f6e42edd80f944ab748942d63e930ad8eaa19da65b942da",
+  "bundleUrl": "bana-web-1063-2026.12.10.1063.zip",
+  "bytes": 14842053,
+  "sha256": "7ac65d0e1032073b08733864082ce8b382cb43a63ad4b826e2316b840ed5387f",
   "notes": "首頁的單字練習可一鍵打開最近練習題庫的狐狸練習本。"
 }
