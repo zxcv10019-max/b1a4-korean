@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1054,
-  "version": "2026.12.10.1054",
+  "versionCode": 1055,
+  "version": "2026.12.10.1055",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1054-2026.12.10.1054.zip",
-  "bytes": 15153231,
-  "sha256": "ebdac92561e9905a5c6da4ba8b2b171f21f085fc900c7e41eb821db6ef4e4ef1",
-  "notes": "快速記憶新增狐狸的單字練習本，可分頁背單字、遮住中文、標記不熟、記筆記及開始本組測驗。"
+  "bundleUrl": "bana-web-1055-2026.12.10.1055.zip",
+  "bytes": 15153733,
+  "sha256": "44e8884882dfca4fe1d4e3982da1b166d65f21de44246f072087764323953a1b",
+  "notes": "重新設計故事閱讀筆記，並更新狐狸的單字練習本，加入分頁進度與韓中並排。"
 }
