@@ -1,0 +1,27 @@
+const {chromium}=require('playwright'),path=require('path'),assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',headless:true});try{
+const page=await browser.newPage({viewport:{width:393,height:852}});await page.route(/^https?:/,r=>r.abort());await page.goto('file://'+path.resolve('index.html'));await page.waitForFunction(()=>!!window.banaWordStories);
+await page.evaluate(()=>{folders.push({name:'Notes test',languageFolderId:'notes-test',content:'학교\t學校\n친구\t朋友'});getOpenAiKey=()=> 'mock';callAI=async()=>({title:'學校',paragraphs:[{kr:'{{0|학교}}에 가요.',zh:'去學校。'},{kr:'{{1|친구}}를 만나요.',zh:'見朋友。'}],newWords:[]});banaWordStories.open('bank_notes-test')});
+await page.getByRole('button',{name:'產生這篇故事',exact:true}).click();await page.locator('.bws-reading-paper').waitFor();
+const original=await page.evaluate(()=>JSON.stringify(folders.find(f=>f.languageFolderId==='notes-test').wordStoryPlans[0].articles[0].story));
+await page.getByRole('button',{name:'＋ 筆記',exact:true}).click();await page.getByRole('textbox',{name:'筆記單字',exact:true}).fill('나무');
+await page.getByRole('textbox',{name:'筆記內容',exact:true}).fill('樹\n나무 아래＝樹下');await page.getByRole('button',{name:'儲存筆記',exact:true}).click();
+assert.equal(await page.locator('.bws-note-row').count(),1);
+await page.locator('.bws-word').first().click();await page.getByRole('button',{name:'記筆記',exact:true}).click();
+assert.equal(await page.locator('#bwsNoteWord').inputValue(),'학교');assert.equal(await page.locator('#bwsNoteMeaning').inputValue(),'學校');
+await page.getByRole('textbox',{name:'筆記內容',exact:true}).fill('學校；학교에 가요＝去學校');await page.getByRole('button',{name:'儲存筆記',exact:true}).click();
+await page.locator('.bws-note-row').first().getByRole('button',{name:'編輯',exact:true}).click();await page.locator('#bwsNoteMeaning').fill('樹；<img src=x onerror=alert(1)>');await page.getByRole('button',{name:'儲存修改',exact:true}).click();
+assert.equal(await page.locator('.bws-note-row img').count(),0);
+await page.getByRole('button',{name:'關閉',exact:true}).click();await page.evaluate(()=>banaWordStories.open('bank_notes-test'));await page.getByRole('button',{name:'閱讀文章',exact:true}).click();await page.getByRole('button',{name:'＋ 筆記',exact:true}).click();
+assert.equal(await page.locator('.bws-note-row').count(),2);assert.ok((await page.locator('.bws-note-text').first().textContent()).includes('<img'));
+await page.locator('.bws-note-row').first().getByRole('button',{name:'刪除',exact:true}).click();assert.equal(await page.locator('.bws-note-row').count(),1);
+await page.evaluate(()=>{window.__notesSave=saveStorage;saveStorage=()=>{throw Error('mock storage full')}});
+await page.locator('#bwsNoteMeaning').fill('儲存失敗測試');await page.getByRole('button',{name:'儲存筆記',exact:true}).click();
+assert.ok((await page.locator('#bwsNotes [role=status]').textContent()).includes('儲存失敗'));assert.equal(await page.locator('#bwsNoteMeaning').inputValue(),'儲存失敗測試');
+assert.equal(await page.evaluate(()=>folders.find(f=>f.languageFolderId==='notes-test').wordStoryPlans[0].articles[0].notes.length),1);
+await page.evaluate(()=>{saveStorage=window.__notesSave});await page.reload();await page.waitForFunction(()=>!!window.banaWordStories);
+await page.evaluate(()=>banaWordStories.open('bank_notes-test'));await page.getByRole('button',{name:'閱讀文章',exact:true}).click();await page.getByRole('button',{name:'＋ 筆記',exact:true}).click();
+assert.equal(await page.locator('.bws-note-row').count(),1);assert.equal(await page.locator('.bws-note-row b').textContent(),'학교');
+assert.equal(await page.evaluate(()=>JSON.stringify(folders.find(f=>f.languageFolderId==='notes-test').wordStoryPlans[0].articles[0].story)),original);
+console.log(JSON.stringify({passed:true,createEditDeleteNotes:true,wordPrefill:true,reloadPersistence:true,storageFailureRollback:true,plainTextSafety:true,storyPreserved:true,paidRequests:0}));
+}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
