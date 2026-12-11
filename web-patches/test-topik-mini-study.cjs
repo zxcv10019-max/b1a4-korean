@@ -95,7 +95,7 @@ const skin=readFileSync('desktop-transparent/skin.js','utf8');
     assert.equal(await study.count(),0);
     // The same previous DOM node is resumed, and re-opening reading shows latest data.
     await p.getByRole('button',{name:'‹ 備考計畫',exact:true}).click();
-    assert.match(await p.locator('#tp17Daily').textContent(),/已讀 1\/30；已通過 1\/30/);
+    assert.match(await p.locator('#tp17Daily').textContent(),/已讀 1\/30；認讀 0\/30，默寫 1\/30/);
     assert.match(await p.locator('#tp17Daily').textContent(),/文法已讀/);
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('b1a4GrammarPoints')).length),grammarLength);
     await p.reload({waitUntil:'domcontentloaded'});
