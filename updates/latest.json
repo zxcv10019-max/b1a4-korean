@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1070,
-  "version": "2026.12.11.1070",
+  "versionCode": 1071,
+  "version": "2026.12.11.1071",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1070-2026.12.11.1070.zip",
-  "bytes": 14868704,
-  "sha256": "358d146e5b722277f60f5e659c395dac38fbb8e2ce4b0592908bab5b75755268",
-  "notes": "TOPIK I 17 週 60 分鐘課表：每日 20 字可默寫或認讀，兩種共用進度。"
+  "bundleUrl": "bana-web-1071-2026.12.11.1071.zip",
+  "bytes": 14869068,
+  "sha256": "ea5253809b7f801835639af1bcce09f6b5d09f9f4114496ad0027b15ae82d0d5",
+  "notes": "首頁用 TOPIK 取代舊的 30 字挑戰。17 週每日 60 分鐘，20 字可默寫或認讀。"
 }
