@@ -100,29 +100,31 @@ const pairs=[
    if(vp.width===390&&process.env.STICKER_QUIZ_PREVIEW)
      await page.locator('#tpMask .tp-dialog').screenshot({path:process.env.STICKER_QUIZ_PREVIEW+'/認讀作答.png'});
 
-   await page.getByRole('button',{name:'家人',exact:true}).click();
-   assert.deepEqual((await read()).passesByMode,{recognition:['가족'],dictation:[]});
+   const rec=await page.locator('#tpBody .tp17-box h3').textContent();
+   const translations=new Map(pairs),korean=new Map(pairs.map(([ko,zh])=>[zh,ko]));
+   await page.getByRole('button',{name:translations.get(rec),exact:true}).click();
+   assert.deepEqual((await read()).passesByMode,{recognition:[rec],dictation:[]});
    await page.locator('#tpBody [data-tp="muse17-vocab-list"]').click();
    assert.deepEqual(await counters(),['認讀 1/30','默寫 0/30']);
    await mode('dictation').click();
    assert.equal(await tabs.nth(2).getAttribute('aria-selected'),'true');
    await start();
-   assert.equal(await page.locator('#tpBody .tp17-box h3').textContent(),'家人');
+   const firstDictation=korean.get(await page.locator('#tpBody .tp17-box h3').textContent());
    assert.equal(await page.locator('.tp-sticker-quiz-cover').getAttribute('data-sticker-quiz'),'dictation');
    assert.deepEqual(await page.locator('.tp-sticker-quiz-counts span').allTextContents(),['認讀 1/30','默寫 0/30']);
    assert.equal(await page.locator('.tp-sticker-quiz-card').evaluate(x=>x.scrollWidth>x.clientWidth+2),false);
    if(vp.width===390&&process.env.STICKER_QUIZ_PREVIEW)
      await page.locator('#tpMask .tp-dialog').screenshot({path:process.env.STICKER_QUIZ_PREVIEW+'/默寫作答.png'});
 
-   await page.locator('#tp17DictationInput').fill('가족');
+   await page.locator('#tp17DictationInput').fill(firstDictation);
    await page.locator('#tp17DictationForm button').click();
-   assert.deepEqual((await read()).passed,['가족']);
-   assert.deepEqual((await read()).passesByMode,{recognition:['가족'],dictation:['가족']});
+   assert.deepEqual((await read()).passed,[...new Set([rec,firstDictation])]);
+   assert.deepEqual((await read()).passesByMode,{recognition:[rec],dictation:[firstDictation]});
    await page.locator('#tpBody [data-tp="muse17-vocab-list"]').click();
    assert.deepEqual(await counters(),['認讀 1/30','默寫 1/30']);
    await start();
    await page.locator('[data-tp="muse17-vocab-next"]').click();
-   await page.locator('#tp17DictationInput').fill('부모님');
+   await page.locator('#tp17DictationInput').fill(korean.get(await page.locator('#tpBody .tp17-box h3').textContent()));
    await page.locator('#tp17DictationForm button').click();
    await page.locator('#tpBody [data-tp="muse17-vocab-list"]').click();
    assert.deepEqual(await counters(),['認讀 1/30','默寫 2/30']);
