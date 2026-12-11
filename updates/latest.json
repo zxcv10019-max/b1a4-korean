@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1082,
-  "version": "2026.12.11.1082",
+  "versionCode": 1083,
+  "version": "2026.12.11.1083",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1082-2026.12.11.1082.zip",
-  "bytes": 14928669,
-  "sha256": "d5c8b4d7cc5e8d230834a0ab31d24d92bc1d84e95e8e847de80e7dab4425d908",
-  "notes": "TOPIK 單字手帳封面改用首頁同一隻粉紅狐狸；版面、題庫、默寫、測驗與進度不變。"
+  "bundleUrl": "bana-web-1083-2026.12.11.1083.zip",
+  "bytes": 14932463,
+  "sha256": "f535fe7e5db419dcb0a1f1e1a00a6655f6dd0237fecdd56db923667788ef5989",
+  "notes": "TOPIK 換成奶油森林手帳，四科任務、基準卷、題庫和 17 週課表更好找；原有測驗與進度保留。"
 }
