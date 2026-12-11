@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1078,
-  "version": "2026.12.11.1078",
+  "versionCode": 1079,
+  "version": "2026.12.11.1079",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1078-2026.12.11.1078.zip",
-  "bytes": 14885283,
-  "sha256": "d0d90f401802675a0b4475513db126e126d18e7807c494c79259be4f9663aad2",
-  "notes": "狐狸練習本可合併同步已背單字；Windows 小狐狸讀書窗連接同一份題庫。"
+  "bundleUrl": "bana-web-1079-2026.12.11.1079.zip",
+  "bytes": 14901710,
+  "sha256": "cf7f56004f1c955581834382ae7779b6f42c95122359341956dd3504601c3035",
+  "notes": "TOPIK 備考：今日單字與弱字重考、每週五個文法與小考、歷屆真題及分數紀錄。"
 }
