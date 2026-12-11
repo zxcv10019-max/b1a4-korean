@@ -84,6 +84,15 @@ const skin=readFileSync('desktop-transparent/skin.js','utf8');
     assert.equal(await study.getByText('這筆是測試用資料',{exact:true}).isVisible(),true);
     await bar.getByRole('button',{name:'回到完整版',exact:true}).click();
     assert.equal(await study.count(),0);
+    // Both directions are visible on the toolbar, without using the tray menu.
+    const miniButton=bar.getByRole('button',{name:'開啟讀書小窗',exact:true});
+    assert.equal(await miniButton.isVisible(),true);
+    await miniButton.click();
+    assert.equal(await study.isVisible(),true);
+    assert.equal(await study.locator('#tpQuietProgress').textContent(),'已讀 1/30');
+    assert.equal(await miniButton.isVisible(),false);
+    await bar.getByRole('button',{name:'回到完整版',exact:true}).click();
+    assert.equal(await study.count(),0);
     // The same previous DOM node is resumed, and re-opening reading shows latest data.
     await p.getByRole('button',{name:'‹ 備考計畫',exact:true}).click();
     assert.match(await p.locator('#tp17Daily').textContent(),/已讀 1\/30；已通過 1\/30/);
@@ -95,3 +104,4 @@ const skin=readFileSync('desktop-transparent/skin.js','utf8');
     console.log('PASS: Fox workbook layout, groups of ten, covers, Korean heart, native-slider IPC contract, dictation and grammar, full mode reads same progress, and reload retains progress');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+

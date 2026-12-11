@@ -17,14 +17,16 @@ html.bana-mini-study #bana-desktop-tools button[data-action="collapse"],
 html.bana-mini-study #bana-desktop-tools button[data-action="pin"],
 html.bana-mini-study #bana-desktop-tools button[data-action="autoHide"]{display:none!important}
 html:not(.bana-mini-study) #bana-desktop-tools [data-mini-only]{display:none!important}
+html.bana-mini-study #bana-desktop-tools [data-full-only]{display:none!important}
 #bana-desktop-tools button:focus-visible,#bana-desktop-tools input:focus-visible{outline:2px solid #315236!important}
+@media(max-width:440px){html:not(.bana-mini-study) #bana-desktop-tools>span{display:none!important}}
 body{padding-top:40px!important}
 [data-bana-desktop-docked]{top:var(--bana-desktop-top)!important}
 [data-bana-desktop-full-height]{max-height:calc(100vh - var(--bana-desktop-top))!important;min-height:0!important}
 `;
 document.head.append(style);
 const tools=document.createElement('div');tools.id='bana-desktop-tools';
-tools.innerHTML='<span style="font:11px sans-serif">v0.3.0</span><button id="bana-desktop-drag" title="拖曳移動視窗">⠿ 移動</button><input type="range" min="10" max="100" step="5" value="100" aria-label="整體不透明度" title="整體不透明度"><output>100%</output><button type="button" data-mini-only data-action="restoreOpacity" aria-label="恢復 100% 不透明度">100%</button><button type="button" data-mini-only data-action="fullStudy" aria-label="回到完整版">完整版</button><button data-action="autoHide" title="開啟：滑鼠移出隱藏主體" aria-label="開啟：滑鼠移出隱藏主體" aria-pressed="false">自動藏</button><button data-action="pin" title="置頂" aria-label="置頂" aria-pressed="false">釘</button><button data-action="collapse" title="收合主體，只保留工具列" aria-label="收合主體" aria-expanded="true">▴</button><button data-action="minimize" title="最小化">−</button><button data-action="close" title="關閉">×</button>';
+tools.innerHTML='<span style="font:11px sans-serif">v0.3.1</span><button id="bana-desktop-drag" title="拖曳移動視窗">⠿ 移動</button><input type="range" min="10" max="100" step="5" value="100" aria-label="整體不透明度" title="整體不透明度"><output>100%</output><button type="button" data-mini-only data-action="restoreOpacity" aria-label="恢復 100% 不透明度">100%</button><button type="button" data-mini-only data-action="fullStudy" aria-label="回到完整版">完整版</button><button type="button" data-full-only data-action="miniStudy" aria-label="開啟讀書小窗">讀書小窗</button><button data-action="autoHide" title="開啟：滑鼠移出隱藏主體" aria-label="開啟：滑鼠移出隱藏主體" aria-pressed="false">自動藏</button><button data-action="pin" title="置頂" aria-label="置頂" aria-pressed="false">釘</button><button data-action="collapse" title="收合主體，只保留工具列" aria-label="收合主體" aria-expanded="true">▴</button><button data-action="minimize" title="最小化">−</button><button data-action="close" title="關閉">×</button>';
 document.body.append(tools);
 function dockLayout(roots){
   const candidates=new Set(),updates=[];
@@ -48,7 +50,7 @@ new MutationObserver(records=>{for(const record of records)for(const node of rec
 const bridge=window.banaDesktop,slider=tools.querySelector('input'),output=tools.querySelector('output'),collapse=tools.querySelector('[data-action="collapse"]'),pin=tools.querySelector('[data-action="pin"]'),autoHide=tools.querySelector('[data-action="autoHide"]');
 function showOpacity(value){slider.value=String(value);output.textContent=value+'%';}
 slider.addEventListener('input',()=>{const value=Number(slider.value);showOpacity(value);if(bridge?.setOpacity)bridge.setOpacity(value).catch(()=>{});});
-tools.addEventListener('click',event=>{const action=event.target.dataset.action;if(action==='restoreOpacity'){bridge?.setOpacity(100);return;}if(action==='fullStudy'){bridge?.selectStudy(false);return;}if(action&&typeof bridge?.[action]==='function')bridge[action]();});
+tools.addEventListener('click',event=>{const action=event.target.dataset.action;if(action==='restoreOpacity'){bridge?.setOpacity(100);return;}if(action==='fullStudy'){bridge?.selectStudy(false);return;}if(action==='miniStudy'){bridge?.selectStudy(true);return;}if(action&&typeof bridge?.[action]==='function')bridge[action]();});
 function setWindowState(state){
   const folded=!!state.collapsed,pinned=!!state.pinned,automatic=!!state.autoHide;
   document.documentElement.classList.toggle('bana-desktop-collapsed',folded);
@@ -67,5 +69,6 @@ document.documentElement.addEventListener('mouseleave',()=>{inside=false;if(!dra
 window.addEventListener('pointerdown',()=>{dragging=true;bridge?.mouseEnter?.();},true);
 window.addEventListener('pointerup',()=>{dragging=false;if(!inside)bridge?.mouseLeave?.();},true);
 window.addEventListener('blur',()=>{dragging=false;});
-window.banaDesktopToolbar=Object.freeze({version:'0.2.9'});
+window.banaDesktopToolbar=Object.freeze({version:'0.3.1'});
 })();
+

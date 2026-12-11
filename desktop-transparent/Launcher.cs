@@ -11,7 +11,7 @@ internal static class Launcher {
 #if MINI_STUDY
             const string mode="--mini-study";
 #else
-            const string mode="--full-study";
+            const string mode="";
 #endif
             // Both shortcuts share Electron’s normal profile and single-instance lock.
             // Never close another BANA window just to switch views.
@@ -19,3 +19,4 @@ internal static class Launcher {
         }catch(Exception error){MessageBox.Show(error.Message,"BANA Forest");}
     }
 }
+

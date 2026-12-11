@@ -8,7 +8,7 @@ process.on('unhandledRejection',error=>startupLog('Rejected: '+(error?.stack||er
 const SITE='https://zxcv10019-max.github.io/b1a4-korean/',smoke=process.argv.includes('--smoke-test');
 if(smoke){const p=path.join(app.getPath('temp'),'bana-smoke-'+process.pid);fs.mkdirSync(p,{recursive:true});app.setPath('userData',p);}
 let win,tray,windowControls,opacityControls,studyWindow,pendingLogin,prefsFile,saveTimer,trayTimer,loadTimer,loadAttempt=0,prefsDirty=false;
-let desiredMini=readStudyMode(process.argv,false),miniRequest=Promise.resolve(),siteReady=false;
+let desiredMini=readStudyMode(process.argv),miniRequest=Promise.resolve(),siteReady=false;
 async function selectStudyWindow(next){
   desiredMini=next;
   if(!siteReady||!win||win.isDestroyed())return;
@@ -34,7 +34,7 @@ function loadSite(){
 }
 ipcMain.on('bana-retry',event=>{if(fromWindow(event)&&event.senderFrame.url.startsWith(require('url').pathToFileURL(path.join(__dirname,'startup.html')).href))loadSite();});
 function queueTray(){if(trayTimer)return;trayTimer=setTimeout(()=>{trayTimer=null;renderTray();},100);}
-function writePrefs(){if(smoke||!prefsDirty||!prefsFile)return;try{fs.writeFileSync(prefsFile,JSON.stringify({opacityPercent:studyWindow.fullOpacity(),miniOpacityPercent:studyWindow.miniOpacity()}));prefsDirty=false;}catch(error){console.warn('Cannot save desktop opacity:',error.message);}}
+function writePrefs(){if(smoke||!prefsDirty||!prefsFile)return;try{fs.writeFileSync(prefsFile,JSON.stringify({opacityPercent:studyWindow.fullOpacity(),miniOpacityPercent:studyWindow.miniOpacity(),miniWindowBounds:studyWindow.miniBounds()}));prefsDirty=false;}catch(error){console.warn('Cannot save desktop preferences:',error.message);}}
 function saveOpacity(){if(smoke)return;prefsDirty=true;clearTimeout(saveTimer);saveTimer=setTimeout(writePrefs,250);}
 function renderTray(){
   if(!tray)return;
@@ -77,18 +77,19 @@ app.on('will-finish-launching',()=>startupLog('Will finish launching'));
 app.on('before-quit',()=>startupLog('Before quit'));
 if(!gotInstanceLock)app.quit();
 else{
-  app.on('second-instance',(_event,args,_cwd,data)=>{selectStudyWindow(typeof data?.mini==='boolean'?data.mini:readStudyMode(args,false)).catch(error=>startupLog(error.message));if(win){if(win.isMinimized())win.restore();win.show();win.focus();}});
+  app.on('second-instance',(_event,args,_cwd,data)=>{selectStudyWindow(typeof data?.mini==='boolean'?data.mini:readStudyMode(args)).catch(error=>startupLog(error.message));if(win){if(win.isMinimized())win.restore();win.show();win.focus();}});
   app.whenReady().then(async()=>{
     startupLog('Ready');
     win=new BrowserWindow({width:560,height:800,minWidth:400,minHeight:400,show:false,title:'BANA Forest',frame:false,transparent:true,opacity:1,backgroundColor:'#fffef7',hasShadow:false,thickFrame:false,icon:path.join(__dirname,'logo.png'),webPreferences:{preload:path.join(__dirname,fs.existsSync(path.join(__dirname,'preload-bundle.cjs'))?'preload-bundle.cjs':'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
     win.webContents.on('did-navigate',(_event,url)=>{if(url.startsWith(SITE))clearTimeout(loadTimer);});
     win.webContents.on('did-start-navigation',(_event,_url,inPlace,mainFrame)=>{if(mainFrame&&!inPlace)siteReady=false;});
     win.once('close',()=>{++loadAttempt;clearTimeout(loadTimer);});
-    prefsFile=path.join(app.getPath('userData'),'manual-opacity.json');let initial=100,miniInitial=100;
-    if(!smoke)try{const saved=JSON.parse(fs.readFileSync(prefsFile,'utf8'));initial=saved.opacityPercent;miniInitial=saved.miniOpacityPercent;}catch{}
+    prefsFile=path.join(app.getPath('userData'),'manual-opacity.json');let initial=100,miniInitial=100,miniBounds;
+    if(!smoke)try{const saved=JSON.parse(fs.readFileSync(prefsFile,'utf8'));initial=saved.opacityPercent;miniInitial=saved.miniOpacityPercent;miniBounds=saved.miniWindowBounds;}catch{}
     opacityControls=require('./opacity-controls.cjs').createOpacityControls({win,initial,save:saveOpacity,onChange:value=>{win.webContents.send('bana-opacity',value);queueTray();}});
     windowControls=require('./window-controls.cjs').createWindowControls({win,screen,onChange:state=>{win.webContents.send('bana-window-state',state);renderTray();}});
-    studyWindow=createStudyWindow({win,screen,windowControls,opacityControls,miniInitial});
+    studyWindow=createStudyWindow({win,screen,windowControls,opacityControls,miniInitial,miniBounds,save:saveOpacity});
+    win.on('move',()=>studyWindow.rememberBounds());win.on('resize',()=>studyWindow.rememberBounds());
     opacityControls.setPercent(opacityControls.current(),{persist:false});win.setMenu(null);
     win.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith('https://'))shell.openExternal(url);return {action:'deny'};});
     win.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith(SITE)){event.preventDefault();if(url.startsWith('https://'))shell.openExternal(url);}});
@@ -133,7 +134,7 @@ async function runSmoke(){
     await evaluate("document.documentElement.classList.add('bana-mini-study')");
     win.webContents.send('bana-study-mode',true);await wait(80);
     const workArea=screen.getDisplayMatching(win.getBounds()).workArea;
-    if(win.getBounds().width!==Math.min(460,workArea.width)||win.getBounds().height!==Math.min(580,workArea.height)||studyWindow.fullOpacity()!==100)throw Error('Compact study window');
+    if(win.getBounds().width!==Math.min(460,workArea.width)||win.getBounds().height!==Math.min(700,workArea.height)||studyWindow.fullOpacity()!==100)throw Error('Compact study window');
     if(windowControls.state().autoHide||win.isAlwaysOnTop())throw Error('Study window does not auto-hide or pin');
     opacityControls.setPercent(10);await wait(80);
     if(Math.abs(win.getOpacity()-.10)>.01)throw Error('Compact study native opacity');
@@ -147,3 +148,4 @@ async function runSmoke(){
     fs.writeFileSync(path.join(__dirname,'smoke-result.json'),JSON.stringify({passed:true,defaultOpacity:100,compactStudy:true,layoutCheck,nativeSlider:true,originalColors:original,toolbarCollapse:true,alwaysOnTop:true,mouseLeaveHide:true,mouseEnterExpand:true,noAutomaticSchedule:true},null,2));app.exit(0);
   }catch(error){console.error(error);fs.writeFileSync(path.join(__dirname,'smoke-result.json'),JSON.stringify({passed:false,error:error.stack}));app.exit(1);}
 }
+

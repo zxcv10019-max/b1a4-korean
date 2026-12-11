@@ -4,7 +4,8 @@ const {createOpacityControls}=require('./opacity-controls.cjs');
 const {createWindowControls}=require('./window-controls.cjs');
 assert.equal(readStudyMode(['BANA','--mini-study']),true);
 assert.equal(readStudyMode(['BANA','--full-study'],true),false);
-assert.equal(readStudyMode(['BANA']),false);
+assert.equal(readStudyMode(['BANA']),true);
+assert.equal(readStudyMode(['BANA'],false),false);
 let bounds={x:650,y:325,width:550,height:620}, min=[400,400],top=true,op=1,title='',resize=true;
 const win={
   getBounds:()=>({...bounds}),setBounds:b=>{bounds=b;},isMaximized:()=>false,
@@ -15,13 +16,18 @@ const win={
 const screen={getDisplayMatching:()=>({workArea:{x:0,y:0,width:1200,height:1000}})};
 const windowControls=createWindowControls({win,screen});
 const opacityControls=createOpacityControls({win,initial:20});
-const studyWindow=createStudyWindow({win,screen,windowControls,opacityControls,miniInitial:80});
+let saved=0;
+const studyWindow=createStudyWindow({win,screen,windowControls,opacityControls,miniInitial:80,save:()=>saved++});
 windowControls.toggleAutoHide();
 studyWindow.apply(true);
 assert.equal(studyWindow.isMini(),true);
 assert.equal(op,.8);assert.equal(studyWindow.fullOpacity(),20);
 assert.equal(title,'BANA Forest · 小狐狸讀書窗');assert.equal(top,false);
-assert.deepEqual(bounds,{x:650,y:325,width:460,height:580});
+assert.deepEqual(bounds,{x:650,y:300,width:460,height:700});
+assert.equal(saved,1);
+// A manually resized study window is restored after full mode and on restart.
+bounds={x:500,y:200,width:490,height:720};studyWindow.rememberBounds();
+assert.deepEqual(studyWindow.miniBounds(),bounds);
 assert.equal(windowControls.state().autoHide,false);
 opacityControls.setPercent(10);
 assert.equal(op,.10);
@@ -32,4 +38,19 @@ assert.equal(top,true);assert.equal(windowControls.state().autoHide,true);
 assert.deepEqual(bounds,{x:650,y:325,width:550,height:620});
 studyWindow.apply(true);
 assert.equal(op,.10);
-console.log('PASS: separate launch arguments, small window without concealment controls, native opacity and full-mode restoration');
+assert.deepEqual(bounds,{x:500,y:200,width:490,height:720});
+const persisted=JSON.parse(JSON.stringify(studyWindow.miniBounds()));
+studyWindow.apply(false);
+const restarted=createStudyWindow({win,screen,windowControls,opacityControls,miniBounds:persisted});
+restarted.apply(true);
+assert.deepEqual(bounds,persisted);
+restarted.apply(false);
+const offscreen=createStudyWindow({win,screen,windowControls,opacityControls,miniBounds:{x:5000,y:5000,width:1600,height:1400}});
+offscreen.apply(true);
+assert.deepEqual(bounds,{x:0,y:0,width:1200,height:1000});
+offscreen.apply(false);
+const invalid=createStudyWindow({win,screen,windowControls,opacityControls,miniBounds:{x:NaN,y:0,width:10,height:0}});
+invalid.apply(true);
+assert.equal(bounds.width,460);assert.equal(bounds.height,700);
+console.log('PASS: study startup, saved size across full mode and restart, safe display bounds, opacity and full-mode restoration');
+
