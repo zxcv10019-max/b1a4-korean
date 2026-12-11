@@ -38,9 +38,9 @@ const fixture={name:'默寫測試',languageFolderId:'test-today-30',content:Arra
     };
     await start.click();
     assert.equal(await p.locator('#tpTodayVocabTitle').textContent(),'狐狸的單字練習本');
-    assert.equal(await pick.locator('option').count(),3);
+    assert.equal(await pick.getByRole('tab').count(),3);
     for(let g=0;g<3;g++){
-      await pick.selectOption(String(g));
+      await pick.getByRole('tab').nth(g).click();
       assert.deepEqual(await preview.allTextContents(),Array.from({length:10},(_,i)=>'단어'+(i+g*10+1)));
     }
     await t('muse17-vocab-start').first().click();

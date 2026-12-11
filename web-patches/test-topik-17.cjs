@@ -77,8 +77,9 @@ async function personalFlow(browser){
   await p.locator('.tp17-task [data-tp="muse17-vocab"]').click();
   await wait(p,'#tpFoxRows li');
   assert.equal(await p.locator('#tpFoxRows li').count(),10);
-  assert.equal(await p.locator('#tpFoxGroup option').count(),3);
+  assert.equal(await p.locator('#tpFoxGroup').getByRole('tab').count(),3);
   assert.equal(await p.locator('#tpFoxRows li:first-child b').textContent(),'기차');
+  assert.equal(await p.locator('#tpFoxGroup').getByRole('tab',{selected:true}).getAttribute('id'),'tpFoxGroupTab0');
   assert.equal(await p.locator('[data-mode="dictation"]').getAttribute('aria-pressed'),'true');
   await p.locator('[data-tp="muse17-vocab-start"]').click();
   const dict=p.locator('#tp17DictationInput');

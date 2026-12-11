@@ -48,7 +48,13 @@ const pairs=[
    assert.ok(sprites.same&&sprites.box>=64,'TOPIK uses precisely the Home header fox crop');
    assert.equal(await book.locator('.tp-fox-story-art,.tp-fox-sticker').count(),0);
    assert.match(await book.locator('.tp-fox-count').textContent(),/已通過 0\/30/);
-   assert.equal(await book.locator('#tpFoxGroup option').count(),3);
+   const tabs=book.getByRole('tablist',{name:'今日單字組別'}).getByRole('tab');
+   assert.equal(await tabs.count(),3);
+   assert.deepEqual(await tabs.allTextContents(),['第 1 組01–10','第 2 組11–20','第 3 組21–30']);
+   assert.equal(await tabs.nth(0).getAttribute('aria-selected'),'true');
+   assert.equal(await tabs.nth(0).getAttribute('tabindex'),'0');
+   assert.equal(await tabs.nth(1).getAttribute('tabindex'),'-1');
+   assert.equal(await book.getByRole('tabpanel').getAttribute('aria-labelledby'),'tpFoxGroupTab0');
    assert.deepEqual(await row.locator('b').allTextContents(),pairs.slice(0,10).map(x=>x[0]));
    assert.equal(await row.first().locator('.tp-fox-zh').textContent(),'家人');
    const measure=await book.evaluate(el=>({overflow:el.scrollWidth-el.clientWidth,gap:el.querySelector('.tp-fox-zh').getBoundingClientRect().x-el.querySelector('.tp-fox-ko').getBoundingClientRect().x}));
@@ -66,18 +72,30 @@ const pairs=[
    assert.equal(await row.locator('.tp-fox-zh').count(),0);
    await book.getByRole('button',{name:'顯示中文',exact:true}).click();
    for(let g=1;g<3;g++){
-    await book.locator('#tpFoxGroup').selectOption(String(g));
+    await tabs.nth(g).click();
+    assert.equal(await tabs.nth(g).getAttribute('aria-selected'),'true');
+    assert.equal(await book.getByRole('tabpanel').getAttribute('aria-labelledby'),'tpFoxGroupTab'+g);
     assert.deepEqual(await row.locator('b').allTextContents(),pairs.slice(g*10,g*10+10).map(x=>x[0]));
    }
+   // Arrow navigation wraps; Home/End and re-rendered controls retain focus.
+   await tabs.nth(2).press('ArrowRight');
+   assert.equal(await tabs.nth(0).evaluate(el=>el===document.activeElement),true);
+   assert.deepEqual(await row.locator('b').allTextContents(),pairs.slice(0,10).map(x=>x[0]));
+   await tabs.nth(0).press('ArrowLeft');
+   assert.equal(await tabs.nth(2).evaluate(el=>el===document.activeElement),true);
+   await tabs.nth(2).press('Home');
+   assert.equal(await tabs.nth(0).evaluate(el=>el===document.activeElement),true);
+   await tabs.nth(0).press('End');
+   assert.equal(await tabs.nth(2).evaluate(el=>el===document.activeElement),true);
    const post=await read();
    assert.deepEqual(post,pre,'reading, playing and hiding must not change quiz or bank progress');
    await mode('recognition').click();
-   assert.equal(await book.locator('#tpFoxGroup').inputValue(),'2');
+   assert.equal(await tabs.nth(2).getAttribute('aria-selected'),'true');
    await start();
    assert.equal(await page.locator('#tpBody [data-tp="muse17-vocab-answer"]').count(),4);
    await page.locator('#tpBody [data-tp="muse17-vocab-list"]').click();
    await mode('dictation').click();
-   assert.equal(await book.locator('#tpFoxGroup').inputValue(),'2');
+   assert.equal(await tabs.nth(2).getAttribute('aria-selected'),'true');
    await start();
    assert.equal(await page.locator('#tpBody .tp17-box h3').textContent(),'家人');
    await page.locator('#tp17DictationInput').fill('가족');
