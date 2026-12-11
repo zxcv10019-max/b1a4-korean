@@ -47,7 +47,8 @@ const pairs=[
    });
    assert.ok(sprites.same&&sprites.box>=64,'TOPIK uses precisely the Home header fox crop');
    assert.equal(await book.locator('.tp-fox-story-art,.tp-fox-sticker').count(),0);
-   assert.match(await book.locator('.tp-fox-count').textContent(),/已通過 0\/30/);
+   const counters=()=>book.locator('[data-progress-mode]').allTextContents();
+   assert.deepEqual(await counters(),['認讀 0/30','默寫 0/30']);
    const tabs=book.getByRole('tablist',{name:'今日單字組別'}).getByRole('tab');
    assert.equal(await tabs.count(),3);
    assert.deepEqual(await tabs.allTextContents(),['第 1 組01–10','第 2 組11–20','第 3 組21–30']);
@@ -93,14 +94,50 @@ const pairs=[
    assert.equal(await tabs.nth(2).getAttribute('aria-selected'),'true');
    await start();
    assert.equal(await page.locator('#tpBody [data-tp="muse17-vocab-answer"]').count(),4);
+   assert.equal(await page.locator('.tp-sticker-quiz-cover').getAttribute('data-sticker-quiz'),'recognition');
+   assert.deepEqual(await page.locator('.tp-sticker-answer-tag').evaluateAll(xs=>xs.map(x=>x.dataset.letter)),['A','B','C','D']);
+   assert.equal(await page.locator('.tp-sticker-quiz-card').evaluate(x=>x.scrollWidth>x.clientWidth+2),false);
+   if(vp.width===390&&process.env.STICKER_QUIZ_PREVIEW)
+     await page.locator('#tpMask .tp-dialog').screenshot({path:process.env.STICKER_QUIZ_PREVIEW+'/認讀作答.png'});
+
+   await page.getByRole('button',{name:'家人',exact:true}).click();
+   assert.deepEqual((await read()).passesByMode,{recognition:['가족'],dictation:[]});
    await page.locator('#tpBody [data-tp="muse17-vocab-list"]').click();
+   assert.deepEqual(await counters(),['認讀 1/30','默寫 0/30']);
    await mode('dictation').click();
    assert.equal(await tabs.nth(2).getAttribute('aria-selected'),'true');
    await start();
    assert.equal(await page.locator('#tpBody .tp17-box h3').textContent(),'家人');
+   assert.equal(await page.locator('.tp-sticker-quiz-cover').getAttribute('data-sticker-quiz'),'dictation');
+   assert.deepEqual(await page.locator('.tp-sticker-quiz-counts span').allTextContents(),['認讀 1/30','默寫 0/30']);
+   assert.equal(await page.locator('.tp-sticker-quiz-card').evaluate(x=>x.scrollWidth>x.clientWidth+2),false);
+   if(vp.width===390&&process.env.STICKER_QUIZ_PREVIEW)
+     await page.locator('#tpMask .tp-dialog').screenshot({path:process.env.STICKER_QUIZ_PREVIEW+'/默寫作答.png'});
+
    await page.locator('#tp17DictationInput').fill('가족');
    await page.locator('#tp17DictationForm button').click();
    assert.deepEqual((await read()).passed,['가족']);
+   assert.deepEqual((await read()).passesByMode,{recognition:['가족'],dictation:['가족']});
+   await page.locator('#tpBody [data-tp="muse17-vocab-list"]').click();
+   assert.deepEqual(await counters(),['認讀 1/30','默寫 1/30']);
+   await start();
+   await page.locator('[data-tp="muse17-vocab-next"]').click();
+   await page.locator('#tp17DictationInput').fill('부모님');
+   await page.locator('#tp17DictationForm button').click();
+   await page.locator('#tpBody [data-tp="muse17-vocab-list"]').click();
+   assert.deepEqual(await counters(),['認讀 1/30','默寫 2/30']);
+   if(vp.width===390&&process.env.MODE_PROGRESS_PREVIEW){
+     await page.evaluate(()=>{document.querySelector('#tpMask .tp-dialog').scrollTop=0;});
+     await page.screenshot({path:process.env.MODE_PROGRESS_PREVIEW});
+   }
+   await page.reload({waitUntil:'domcontentloaded'});
+   await launch();
+   await page.locator('#tpBody [data-tp="muse17-vocab-list"]').click();
+   assert.deepEqual(await counters(),['認讀 1/30','默寫 2/30']);
+   await book.getByRole('button',{name:'回備考頁'}).click();
+   const task=page.locator('[data-forest-subject=word]');
+   assert.deepEqual(await task.locator('.tp-daily-forest-chip').allTextContents(),['已讀 0/30','認讀 1/30','默寫 2/30']);
+   assert.match(await page.locator('#banaTopikToday [data-prep-home="prep-words"] small').textContent(),/認讀 1\/30 · 默寫 2\/30/);
    await page.close();
   }
   console.log('TOPIK Fox: real mobile and desktop routes, mascot, all 30 across three groups, covers, click-only audio, mode switching and preserved quiz progress.');

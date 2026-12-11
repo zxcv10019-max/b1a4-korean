@@ -96,10 +96,10 @@ async function personalFlow(browser){
   await wait(p,'[data-tp="muse17-vocab-next"]');
   assert.match(await p.locator('#tpBody [role="status"]').textContent(),/正確/);
   await p.locator('[data-tp="close"]').click();
-  assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/1\/30 字/);
+  assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/認讀 0\/30 · 默寫 1\/30/);
   await p.reload({waitUntil:'domcontentloaded'});
   await wait(p,'#banaTopikToday');
-  assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/1\/30 字/);
+  assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/認讀 0\/30 · 默寫 1\/30/);
   await openPlan(p);
   await p.locator('[data-tp="muse17-review"]').click();
   assert.equal(await p.locator('.tp17-review details').count(),2);
