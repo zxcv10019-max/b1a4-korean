@@ -92,6 +92,7 @@ jobs:
           python3 web-patches/apply-topik-quiz-stickers.py index.html
           python3 web-patches/apply-topik-shuffle-practice.py index.html
           python3 web-patches/apply-topik-next-grammar.py index.html
+          python3 web-patches/apply-topik-mobile-compact.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -127,6 +128,7 @@ jobs:
           node web-patches/test-topik-daily-forest.cjs
           node web-patches/test-topik-shuffled-quizzes.cjs
           node web-patches/test-topik-next-grammar.cjs
+          node web-patches/test-topik-mobile-compact.cjs
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -141,7 +143,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK 單字認讀與默寫亂序出題；今日單字完成後直接提示接著練文法。原題庫與進度保留。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'手機練習、題庫和其他內頁版面更緊湊；首頁、底欄、桌面版和原有狐狸手帳不變。')
           PY
       - name: Publish website and app update
         run: |
