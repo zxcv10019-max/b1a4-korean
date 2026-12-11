@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1085,
-  "version": "2026.12.11.1085",
+  "versionCode": 1086,
+  "version": "2026.12.11.1086",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1085-2026.12.11.1085.zip",
-  "bytes": 14934811,
-  "sha256": "fdd8824184c66c9e5b51e816999d6a5e823e969d6d746428246f759012b6b77c",
-  "notes": "TOPIK 模考區新增奶油森林小考券：完整模考、靜音閱讀和韓語試播更好找；原有題目、計時與進度保留。"
+  "bundleUrl": "bana-web-1086-2026.12.11.1086.zip",
+  "bytes": 14935297,
+  "sha256": "a4b7c668e649fa8d19f04da5132e8f082011a9977965ddfb8a8211b6940a74a8",
+  "notes": "TOPIK 今日單字改用三個粉紅頁籤，直接換組，不用下拉；保留模考小考券、原題庫及練習紀錄。"
 }
