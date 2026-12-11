@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1088,
-  "version": "2026.12.11.1088",
+  "versionCode": 1089,
+  "version": "2026.12.11.1089",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1088-2026.12.11.1088.zip",
-  "bytes": 14937858,
-  "sha256": "c18abd69e74a8d0f585d2c489ea94334b48dacbfb18af6c648af109e0f61cd20",
-  "notes": "TOPIK 單字認讀與默寫改成打亂出題，可續作；背單字清單仍按原順序，原答題紀錄保留。"
+  "bundleUrl": "bana-web-1089-2026.12.11.1089.zip",
+  "bytes": 14938908,
+  "sha256": "065064d4fae961b20dea1bd3cd1b7432754ede1e6bf5f50f42ebc59929401ddd",
+  "notes": "TOPIK 單字認讀與默寫亂序出題；今日單字完成後直接提示接著練文法。原題庫與進度保留。"
 }
