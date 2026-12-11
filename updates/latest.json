@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1087,
-  "version": "2026.12.11.1087",
+  "versionCode": 1088,
+  "version": "2026.12.11.1088",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1087-2026.12.11.1087.zip",
-  "bytes": 14937150,
-  "sha256": "443075f07f127ed68b7d79b6804d9dc60d2598c31d366ec033ffbd501b3034fe",
-  "notes": "TOPIK 單字認讀與默寫各自計分，兩個作答頁換成粉紅狐狸貼紙手帳；保留原題庫與答題紀錄。"
+  "bundleUrl": "bana-web-1088-2026.12.11.1088.zip",
+  "bytes": 14937858,
+  "sha256": "c18abd69e74a8d0f585d2c489ea94334b48dacbfb18af6c648af109e0f61cd20",
+  "notes": "TOPIK 單字認讀與默寫改成打亂出題，可續作；背單字清單仍按原順序，原答題紀錄保留。"
 }
