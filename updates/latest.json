@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1083,
-  "version": "2026.12.11.1083",
+  "versionCode": 1084,
+  "version": "2026.12.11.1084",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1083-2026.12.11.1083.zip",
-  "bytes": 14932463,
-  "sha256": "f535fe7e5db419dcb0a1f1e1a00a6655f6dd0237fecdd56db923667788ef5989",
-  "notes": "TOPIK 換成奶油森林手帳，四科任務、基準卷、題庫和 17 週課表更好找；原有測驗與進度保留。"
+  "bundleUrl": "bana-web-1084-2026.12.11.1084.zip",
+  "bytes": 14932930,
+  "sha256": "597d46cd9fa14f85a97877d18ee15e5e0fd7e2f69eb5b4bd6e3efff9e418ba51",
+  "notes": "TOPIK 打開先顯示任務森林四科，再接 20 題聽讀與定期測驗；原有題目與進度保留。"
 }
