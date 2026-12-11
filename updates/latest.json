@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1089,
-  "version": "2026.12.11.1089",
+  "versionCode": 1090,
+  "version": "2026.12.11.1090",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1089-2026.12.11.1089.zip",
-  "bytes": 14938908,
-  "sha256": "065064d4fae961b20dea1bd3cd1b7432754ede1e6bf5f50f42ebc59929401ddd",
-  "notes": "TOPIK 單字認讀與默寫亂序出題；今日單字完成後直接提示接著練文法。原題庫與進度保留。"
+  "bundleUrl": "bana-web-1090-2026.12.11.1090.zip",
+  "bytes": 14940972,
+  "sha256": "2f046e0d727ef87522f36dd7249ea12099d23b11ce6133fc06ec6efb82d5e96e",
+  "notes": "手機練習、題庫和其他內頁版面更緊湊；首頁、底欄、桌面版和原有狐狸手帳不變。"
 }
