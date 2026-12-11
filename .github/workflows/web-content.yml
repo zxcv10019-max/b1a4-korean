@@ -76,6 +76,8 @@ jobs:
           python3 web-patches/apply-topik-shared-player.py index.html
           python3 web-patches/apply-topik-quiet.py index.html
           python3 web-patches/apply-topik-quota30.py index.html
+          python3 web-patches/apply-topik-mini-study.py index.html
+          python3 web-patches/apply-fox-completed-sync.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -97,6 +99,8 @@ jobs:
           node web-patches/test-topik-17.cjs
           node web-patches/test-topik-shared-player.cjs
           node web-patches/test-topik-quiet.cjs
+          node web-patches/test-topik-mini-study.cjs
+          node web-patches/test-fox-completed-sync.cjs
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -111,7 +115,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK 每日 30 個新字；安靜讀連回每日進度，單字庫和聽力測驗共用播放器。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'狐狸練習本可合併同步已背單字；Windows 小狐狸讀書窗連接同一份題庫。')
           PY
       - name: Publish website and app update
         run: |
