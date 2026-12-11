@@ -1,0 +1,7 @@
+#tpMask .tp-daily-forest-cover button.tp-forest-next-grammar{
+  margin-top:5px;min-height:44px;padding:3px 8px;border-radius:9px;
+  border:1px solid #547252;background:#547252;color:#fffdf2;line-height:1.2;font-size:12px;
+}
+#tpMask .tp-daily-forest-grid [data-forest-next=grammar]{
+  outline:1px dashed #a7bd94;outline-offset:-3px;
+}
