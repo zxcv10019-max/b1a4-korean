@@ -69,6 +69,7 @@ jobs:
           python3 web-patches/apply-bank-page.py index.html
           python3 web-patches/apply-bank-grammar-return.py index.html
           python3 web-patches/apply-home-word-practice.py index.html
+          python3 web-patches/apply-topik-prep-2027.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -87,6 +88,7 @@ jobs:
           node web-patches/test-story-notes.cjs
           node web-patches/test-concurrent-reading-and-order.cjs
           node web-patches/test-fox-notebook.cjs
+          node web-patches/test-topik-prep.cjs
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -101,7 +103,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.10.'+str(code),'首頁的單字練習可一鍵打開最近練習題庫的狐狸練習本。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.10.'+str(code),'首頁新增 TOPIK 每日練習、2–3 級備考計畫、官方試題、模考自記分數和自學寫作。')
           PY
       - name: Publish website and app update
         run: |
