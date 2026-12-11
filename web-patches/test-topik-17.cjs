@@ -53,7 +53,7 @@ async function personalFlow(browser){
   assert.equal(await p.locator('#home>.bt-today').evaluate(el=>el.previousElementSibling.id),'banaTopikToday');
   assert.equal(await p.locator('#home .bt-shortcuts').getByRole('button',{name:'今日 TOPIK',exact:true}).count(),1);
   assert.match(await home.locator('.btp-hint').textContent(),/第 1 \/ 17 週 · 約 60 分鐘 · 每週 6 天/);
-  assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/20 個新字/);
+  assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/30 個新字/);
   await openPlan(p);
   await wait(p,'#topik17Plan');
   assert.match(await p.locator('#tp17WeekSummary').textContent(),/12\/12～12\/18/);
@@ -72,7 +72,7 @@ async function personalFlow(browser){
   assert.equal(await grammar.isChecked(),true);
   await p.locator('.tp17-task [data-tp="muse17-vocab"]').click();
   await wait(p,'.tp17-words li');
-  assert.equal(await p.locator('.tp17-words li').count(),20);
+  assert.equal(await p.locator('.tp17-words li').count(),30);
   assert.equal(await p.locator('.tp17-words li:first-child b').textContent(),'기차');
   assert.equal(await p.locator('[data-mode="dictation"]').getAttribute('aria-pressed'),'true');
   await p.locator('[data-tp="muse17-vocab-start"]').click();
@@ -90,10 +90,10 @@ async function personalFlow(browser){
   await wait(p,'[data-tp="muse17-vocab-next"]');
   assert.match(await p.locator('#tpBody [role="status"]').textContent(),/正確/);
   await p.locator('[data-tp="close"]').click();
-  assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/1\/20 字/);
+  assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/1\/30 字/);
   await p.reload({waitUntil:'domcontentloaded'});
   await wait(p,'#banaTopikToday');
-  assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/1\/20 字/);
+  assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/1\/30 字/);
   await openPlan(p);
   await p.locator('[data-tp="muse17-review"]').click();
   assert.equal(await p.locator('.tp17-review details').count(),2);
@@ -128,9 +128,9 @@ async function recognitionMigration(browser){
   assert.deepEqual(result.passed,['기차']);
   assert.deepEqual(result.passesByMode,{recognition:['기차'],dictation:['기차']});
   await p.locator('[data-tp="muse17-vocab-next"]').click();
-  assert.match(await p.locator('#tpBody').textContent(),/本組默寫已做完/);
+  assert.match(await p.locator('#tpBody').textContent(),/本模式 1\/30/);
   await p.locator('[data-mode="recognition"]').click();
-  assert.match(await p.locator('#tpBody').textContent(),/本組認讀已做完/);
+  assert.match(await p.locator('#tpBody').textContent(),/本模式 1\/30/);
   await p.close();
 }
 async function studyAndCalendar(browser){

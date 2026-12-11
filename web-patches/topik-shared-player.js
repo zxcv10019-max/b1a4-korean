@@ -2,11 +2,10 @@
   'use strict';
   const rate=.85;
   let active=null, notice=null, hideTimer=null;
-  function voice(){
-    try{
-      return (window.speechSynthesis?.getVoices?.()||[]).find(v=>/^ko(?:[-_]|$)/i.test(v.lang||''))||null;
-    }catch{return null}
+  function voices(){
+    try{return window.speechSynthesis?.getVoices?.()||[];}catch{return []}
   }
+  function voice(){return voices().find(v=>/^ko(?:[-_]|$)/i.test(v.lang||''))||null;}
   function setState(button,state){
     if(!button)return;
     if(state){
@@ -44,7 +43,7 @@
   function play(raw,button=null,options={}){
     const text=String(raw??'').trim(), status=options.status||null,engine=window.speechSynthesis,chosen=voice();
     if(!text)return false;
-    if(!engine||!window.SpeechSynthesisUtterance||!chosen){
+    if(!engine||!window.SpeechSynthesisUtterance||(!chosen&&voices().length)){
       const message='找不到可用的韓語語音，請確認系統的韓語語音已安裝。';
       sayStatus(status,message,true);
       options.onError?.(message);
@@ -69,7 +68,7 @@
     try{
       engine.cancel();
       const u=new SpeechSynthesisUtterance(text);
-      u.lang='ko-KR';u.voice=chosen;u.rate=rate;
+      u.lang='ko-KR';if(chosen)u.voice=chosen;u.rate=rate;
       u.onend=e=>finish(e,false);
       u.onerror=e=>finish(e,true);
       setState(button,'playing');

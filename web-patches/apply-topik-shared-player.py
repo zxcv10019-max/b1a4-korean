@@ -7,8 +7,6 @@ here=Path(__file__).resolve().parent
 target=Path(sys.argv[1] if len(sys.argv)>1 else "index.html")
 page=target.read_text(encoding="utf-8")
 marker='<script id="bana-topik-shared-player">'
-if marker in page:
-    raise SystemExit(0)
 
 def once(text, old, new):
     if text.count(old)!=1:
@@ -42,16 +40,7 @@ def word_list(s):
         "class=\"wc-icon-btn wc-speak wc-example-speak bana-topik-player-button\" title=\"播放例句\" aria-label=\"播放例句\" onclick=\"event.stopPropagation();banaTopikPlayer.play('${jsAttr(c.example)}',this)\">▶")
     return s
 
-start="function renderWordList() {"
-page=apply_in(page,start,"\nfunction ",word_list)
-page=once(page,"function closeWordList() {","function closeWordList() {\n  window.banaTopikPlayer?.stopWithin(document.getElementById('wordListOverlay'));")
-page=once(page,"actions.append(btn('聽發音',()=>speakKorean(w.term)),favorite);","actions.append(banaTopikPlayer.button(w.term,'播放單字'),favorite);")
-page=once(page,r"btn('播放',()=>speakKorean(/[\u3400-\u9fff]/.test(t)?w.term:t))",r"banaTopikPlayer.button(/[\u3400-\u9fff]/.test(t)?w.term:t,'播放發音提示')")
-page=once(page,"btn('聽例句',()=>speakKorean(e.kr))","banaTopikPlayer.button(e.kr,'播放例句')")
-page=once(page,"function closeWord(skipReturn=false){if(!detail)return;","function closeWord(skipReturn=false){if(!detail)return;banaTopikPlayer.stopWithin(detail.mask);")
-page=once(page,"$('#wfSpeak').onclick=()=>{const w=word();if(w) speakKorean(w.term)};",
-    "$('#wfSpeak').classList.add('bana-topik-player-button');$('#wfSpeak').textContent='▶ 播放單字';$('#wfSpeak').onclick=()=>{const w=word();if(w) banaTopikPlayer.play(w.term,$('#wfSpeak'))};")
-def fox(s):
+def update_fox(s):
     i=s.index("  function speakStudyWord(")
     j=s.index("  function editCell(",i)
     return s[:i]+"""  function speakStudyWord(text, control) {
@@ -63,7 +52,25 @@ def fox(s):
     }});
   }
 """+s[j:]
-page=apply_in(page,'<script id="fox-script">','</script>',fox)
+
+if marker in page:
+    a=page.index(marker)+len(marker)
+    b=page.index("</script>",a)
+    page=page[:a]+(here/"topik-shared-player.js").read_text()+page[b:]
+    page=apply_in(page,'<script id="fox-script">','</script>',lambda script: script if "banaTopikPlayer.play(text,control" in script else update_fox(script))
+    target.write_text(page,encoding="utf-8")
+    raise SystemExit(0)
+
+start="function renderWordList() {"
+page=apply_in(page,start,"\nfunction ",word_list)
+page=once(page,"function closeWordList() {","function closeWordList() {\n  window.banaTopikPlayer?.stopWithin(document.getElementById('wordListOverlay'));")
+page=once(page,"actions.append(btn('聽發音',()=>speakKorean(w.term)),favorite);","actions.append(banaTopikPlayer.button(w.term,'播放單字'),favorite);")
+page=once(page,r"btn('播放',()=>speakKorean(/[\u3400-\u9fff]/.test(t)?w.term:t))",r"banaTopikPlayer.button(/[\u3400-\u9fff]/.test(t)?w.term:t,'播放發音提示')")
+page=once(page,"btn('聽例句',()=>speakKorean(e.kr))","banaTopikPlayer.button(e.kr,'播放例句')")
+page=once(page,"function closeWord(skipReturn=false){if(!detail)return;","function closeWord(skipReturn=false){if(!detail)return;banaTopikPlayer.stopWithin(detail.mask);")
+page=once(page,"$('#wfSpeak').onclick=()=>{const w=word();if(w) speakKorean(w.term)};",
+    "$('#wfSpeak').classList.add('bana-topik-player-button');$('#wfSpeak').textContent='▶ 播放單字';$('#wfSpeak').onclick=()=>{const w=word();if(w) banaTopikPlayer.play(w.term,$('#wfSpeak'))};")
+page=apply_in(page,'<script id="fox-script">','</script>',update_fox)
 tag='<script id="bana-topik-script">'
 page=apply_in(page,tag,'</script>',topik)
 page=once(page,tag,'<style id="bana-topik-shared-player-style">'+(here/'topik-shared-player.css').read_text()+"</style>\n"+marker+(here/'topik-shared-player.js').read_text()+"</script>\n"+tag)
