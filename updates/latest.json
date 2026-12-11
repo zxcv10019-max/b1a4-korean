@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1081,
-  "version": "2026.12.11.1081",
+  "versionCode": 1082,
+  "version": "2026.12.11.1082",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1081-2026.12.11.1081.zip",
-  "bytes": 14929771,
-  "sha256": "8fea725c50e10019d4fbf08f2137d88e3e2df030316fcb7b7540d40982f89c4a",
-  "notes": "TOPIK 今日單字換成插畫狐狸手帳：每日 30 字分三組，有愛心發音及遮住韓中欄位；保留文法、雙週回測和練習進度。"
+  "bundleUrl": "bana-web-1082-2026.12.11.1082.zip",
+  "bytes": 14928669,
+  "sha256": "d5c8b4d7cc5e8d230834a0ab31d24d92bc1d84e95e8e847de80e7dab4425d908",
+  "notes": "TOPIK 單字手帳封面改用首頁同一隻粉紅狐狸；版面、題庫、默寫、測驗與進度不變。"
 }
