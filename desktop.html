@@ -3920,6 +3920,94 @@ class SyncEngine{
 }
 root.BanaSyncCore={SyncEngine,canonical,fingerprint};if(typeof module!=='undefined')module.exports=root.BanaSyncCore;
 })(typeof window!=='undefined'?window:globalThis);
+</script><script id="bana-fox-completed-sync-core">/* Separate, append-only account data: completed Fox words, not workbook sessions. */
+(function(root){
+'use strict';
+const maxIds=8000;
+const idFormat=/^[0-9a-f]{32}$/;
+function normalize(value){
+  if(!Array.isArray(value))return [];
+  return [...new Set(value.filter(x=>typeof x==='string'&&idFormat.test(x)))].sort();
+}
+function merge(...lists){return normalize(lists.flatMap(normalize));}
+function covers(have,want){return want.every(x=>have.has(x));}
+const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+function fromSession(saved){
+  if(!saved||!['story','complete'].includes(saved.phase)||!Array.isArray(saved.keys))return [];
+  return saved.keys.filter((key,i)=>typeof key==='string'&&saved.passed?.[i]?.spell===true&&saved.passed?.[i]?.translate===true);
+}
+class FoxSync{
+  constructor(env){this.e=env;this.uid=null;this.owner=null;this.epoch=0;this.timer=null;this.ready=false;this.cached=[];this.server=[];this.writing=false;}
+  begin(uid,knownOwner){
+    const token=++this.epoch;
+    clearTimeout(this.timer);this.uid=uid;this.ready=false;this.writing=false;this.server=[];
+    this.owner=this.e.readOwner()||knownOwner||null;
+    this.cached=uid?normalize(this.e.read(uid)):[];
+    this.have=new Set(this.cached);
+    if(uid&&this.owner===uid&&this.e.readOwner()!==uid)this.e.storeOwner(uid);
+    if(uid&&this.owner===uid)this.capture();
+    this.status(!uid?'本機紀錄保留。登入 Google 後可同步已背單字。':this.owner&&this.owner!==uid?'這台的練習屬於另一個帳號，不會上傳。':'準備同步狐狸已背單字。');
+    this.e.changed();
+    return token;
+  }
+  status(text){this.e.status(text);}
+  capture(){
+    if(this.uid&&this.owner===this.uid)try{this.setCached(merge(this.cached,this.e.collect(this.uid)));return true;}
+    catch{this.status('無法儲存狐狸同步紀錄；練習本內容未被取代。');}
+    return false;
+  }
+  setCached(ids){
+    if(same(ids,this.cached))return;
+    this.e.store(this.uid,ids);
+    this.cached=ids;this.have=new Set(ids);
+    this.e.changed();
+  }
+  observe(uid,doc,meta={}){
+    if(!this.uid||uid!==this.uid||meta.cache||meta.pending)return;
+    this.ready=doc!==null;
+    if(!this.ready)return;
+    this.server=normalize(doc);
+    this.setCached(merge(this.cached,this.server));
+    this.capture();
+    this.queue();
+  }
+  changed(){if(this.capture())this.queue();}
+  queue(){
+    if(!this.ready||this.owner!==this.uid||!this.uid)return;
+    if(covers(new Set(this.server),this.cached)){
+      this.status('狐狸已背單字已同步。');return;
+    }
+    clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),450);
+  }
+  claim(){
+    if(!this.uid)return false;
+    // Never switch the ownership of this device’s pre-existing workbook history.
+    if(this.owner&&this.owner!==this.uid)return false;
+    this.e.storeOwner(this.uid);this.owner=this.uid;
+    this.changed();return true;
+  }
+  async flush(){
+    if(!this.uid||!this.ready||this.owner!==this.uid||this.writing)return;
+    const token=this.epoch,uid=this.uid;
+    this.capture();
+    if(covers(new Set(this.server),this.cached))return;
+    this.writing=true;
+    try{
+      if(this.cached.length>maxIds)throw Error('cap');
+      const result=await this.e.write(uid,this.cached,()=>this.epoch===token&&this.uid===uid);
+      if(this.epoch!==token||result===null)return; // full-document sync has not created the account doc yet
+      this.server=merge(this.server,result);
+      this.setCached(merge(this.cached,result));
+      this.queue();
+    }catch{
+      if(this.epoch===token)this.status('狐狸進度尚未同步；本機已背紀錄保留，可稍後重試。');
+    }finally{if(this.epoch===token)this.writing=false;}
+  }
+  has(id){return !!this.uid&&this.have.has(id);}
+}
+root.BanaFoxCompletedSync={normalize,merge,same,fromSession,FoxSync,maxIds};
+if(typeof module!=='undefined')module.exports=root.BanaFoxCompletedSync;
+})(typeof window!=='undefined'?window:globalThis);
 </script><script>(function(){'use strict';
 const $=id=>document.getElementById(id),defaults={folders:[],groups:[],categories:[],stats:{practice:0},collapsedGroups:[],collapsedCategories:[],subfolders:[],collapsedSubfolders:[],masteryData:{},wrongBookData:{},graduationData:{},folderPracticeStats:{},flashSeenData:{},voiceSpeed:.65,activityLog:{},lyricsSongs:[],favorites:{sentences:[],words:[],grammar:[],songs:[]},grammarPoints:[],grammarCategories:[],sentenceEntries:[],novels:[],novelChapters:[],dialogues:[],dialogueCategories:[],oneOnOne:{vocab:[],sentences:[],grammar:[],sessions:[]}};
 const storageKeys={"folders":"b1a4_green_study_empty_v3","groups":"b1a4_groups_v1","categories":"b1a4_categories_v1","stats":"b1a4_green_study_stats_v3","collapsedGroups":"b1a4_collapsed_groups","collapsedCategories":"b1a4_collapsed_categories","subfolders":"b1a4_subfolders_v1","collapsedSubfolders":"b1a4_collapsed_subfolders","masteryData":"b1a4MasteryData","wrongBookData":"b1a4WrongBookData","graduationData":"b1a4GraduationData","folderPracticeStats":"b1a4FolderPracticeStats","flashSeenData":"b1a4FlashSeenData","voiceSpeed":"b1a4VoiceSpeed","activityLog":"b1a4ActivityLog","lyricsSongs":"b1a4LyricsSongs","favorites":"b1a4Favorites","grammarPoints":"b1a4GrammarPoints","grammarCategories":"b1a4GrammarCategories","sentenceEntries":"b1a4SentenceEntries","novels":"b1a4Novels","novelChapters":"b1a4NovelChapters","dialogues":"b1a4Dialogues","dialogueCategories":"b1a4DialogueCategories","oneOnOne":"bana_oneOnOne_v1"};
@@ -3930,9 +4018,9 @@ async function applySnapshot(data){const snapshot=JSON.parse(JSON.stringify(data
 async function exportRecovery(){try{const record=await BanaSyncStorage.readBackup(engine?.uid||localStorage.getItem('banaSyncOwner')||'');if(!record)throw Error('目前沒有覆蓋前備份');const blob=new Blob([JSON.stringify({...record.payload,updatedAt:record.at},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='BANAForest-覆蓋前備份-'+record.at.slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(error){alert(error.message)}}
 let engine,installDone=false,nativePending=false,uiState={kind:'local',text:'尚未登入'},appConfig=null;
 function readJSON(key,fallback){try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch(e){return fallback}}
-function panel(){if($('banaSyncPanel'))return $('banaSyncPanel');const profile=$('profile');if(!profile)return;const section=document.createElement('section');section.id='banaSyncPanel';section.className='bana-sync-panel';section.innerHTML='<small>BANA Forest · 跨裝置連動</small><h3>讓學習紀錄一起長大</h3><small id="banaSyncAccount"></small><p id="banaSyncText" role="status" aria-live="polite"></p><div class="bana-sync-buttons"><button type="button" data-login>使用 Google 登入</button><button type="button" data-sync>立即同步</button><button type="button" data-logout>登出</button><button type="button" data-config>匯入 Google 設定</button><button type="button" data-recovery hidden>下載覆蓋前備份</button></div><div id="banaSyncConflict" hidden><p>本機與雲端有不同資料。請先匯出備份，再選擇要使用的版本；系統不會自行合併或覆蓋。</p><small id="banaSyncCounts"></small><div class="bana-sync-buttons"><button type="button" data-cloud>使用雲端資料</button><button type="button" data-local>保留本機並上傳</button><button type="button" data-backup>先匯出本機備份</button></div></div>';
-section.querySelector('[data-login]').onclick=()=>loginWithGoogle();section.querySelector('[data-sync]').onclick=()=>engine?.sync();section.querySelector('[data-logout]').onclick=()=>logoutAccount();section.querySelector('[data-config]').onclick=()=>window.BanaAndroid?.importGoogleConfig();section.querySelector('[data-cloud]').onclick=()=>{if(confirm('使用雲端資料取代目前本機內容？建議先匯出備份。'))engine.useRemote()};section.querySelector('[data-local]').onclick=()=>{if(confirm('將目前本機內容上傳並取代已顯示的雲端版本？建議先匯出備份。'))engine.useLocal()};section.querySelector('[data-backup]').onclick=()=>exportFullBackup();section.querySelector('[data-recovery]').onclick=exportRecovery;profile.prepend(section);const legacy=$('syncStatus')?.closest('.card');if(legacy)legacy.hidden=true;return section}
-function paint(){const p=panel();if(!p)return;p.dataset.state=uiState.kind;$('banaSyncText').textContent=uiState.text;$('banaSyncAccount').textContent=cloudUser?.email?'已登入：'+cloudUser.email:'';const logged=!!engine?.uid;p.querySelector('[data-login]').hidden=logged;p.querySelector('[data-logout]').hidden=!logged;p.querySelector('[data-sync]').disabled=!logged||uiState.kind==='loading';p.querySelector('[data-config]').hidden=!window.BanaAndroid;$('banaSyncConflict').hidden=!engine?.conflict;for(const selector of ['[data-cloud]','[data-local]'])p.querySelector(selector).disabled=uiState.kind==='loading';if(!logged)p.querySelector('[data-recovery]').hidden=true;
+function panel(){if($('banaSyncPanel'))return $('banaSyncPanel');const profile=$('profile');if(!profile)return;const section=document.createElement('section');section.id='banaSyncPanel';section.className='bana-sync-panel';section.innerHTML='<small>BANA Forest · 跨裝置連動</small><h3>讓學習紀錄一起長大</h3><small id="banaSyncAccount"></small><p id="banaSyncText" role="status" aria-live="polite"></p><div class="bana-sync-buttons"><button type="button" data-login>使用 Google 登入</button><button type="button" data-sync>立即同步</button><button type="button" data-fox-sync>同步狐狸單字進度</button><button type="button" data-logout>登出</button><button type="button" data-config>匯入 Google 設定</button><button type="button" data-recovery hidden>下載覆蓋前備份</button></div><p id="banaFoxSyncStatus" role="status" aria-live="polite">只同步已背完的單字，不同步故事、答題內容或未完成的練習。</p><div id="banaSyncConflict" hidden><p>本機與雲端有不同資料。請先匯出備份，再選擇要使用的版本；系統不會自行合併或覆蓋。</p><small id="banaSyncCounts"></small><div class="bana-sync-buttons"><button type="button" data-cloud>使用雲端資料</button><button type="button" data-local>保留本機並上傳</button><button type="button" data-backup>先匯出本機備份</button></div></div>';
+section.querySelector('[data-login]').onclick=()=>loginWithGoogle();section.querySelector('[data-sync]').onclick=()=>engine?.sync();section.querySelector('[data-fox-sync]').onclick=()=>window.dispatchEvent(new Event('bana-fox-sync-now'));section.querySelector('[data-logout]').onclick=()=>logoutAccount();section.querySelector('[data-config]').onclick=()=>window.BanaAndroid?.importGoogleConfig();section.querySelector('[data-cloud]').onclick=()=>{if(confirm('使用雲端資料取代目前本機內容？建議先匯出備份。'))engine.useRemote()};section.querySelector('[data-local]').onclick=()=>{if(confirm('將目前本機內容上傳並取代已顯示的雲端版本？建議先匯出備份。'))engine.useLocal()};section.querySelector('[data-backup]').onclick=()=>exportFullBackup();section.querySelector('[data-recovery]').onclick=exportRecovery;profile.prepend(section);const legacy=$('syncStatus')?.closest('.card');if(legacy)legacy.hidden=true;return section}
+function paint(){const p=panel();if(!p)return;p.dataset.state=uiState.kind;$('banaSyncText').textContent=uiState.text;$('banaSyncAccount').textContent=cloudUser?.email?'已登入：'+cloudUser.email:'';const logged=!!engine?.uid;p.querySelector('[data-login]').hidden=logged;p.querySelector('[data-logout]').hidden=!logged;p.querySelector('[data-sync]').disabled=!logged||uiState.kind==='loading';p.querySelector('[data-fox-sync]').disabled=!logged;p.querySelector('[data-config]').hidden=!window.BanaAndroid;$('banaSyncConflict').hidden=!engine?.conflict;for(const selector of ['[data-cloud]','[data-local]'])p.querySelector(selector).disabled=uiState.kind==='loading';if(!logged)p.querySelector('[data-recovery]').hidden=true;
 const badge={local:'本機模式',loading:'同步中',synced:'已同步',pending:'待同步',offline:'等待連線',conflict:'選擇版本',error:'同步失敗'}[uiState.kind];if(typeof updateSyncUI==='function')updateSyncUI(uiState.text,badge,logged);const login=$('loginBtn');if(login)login.hidden=logged;
 if(window.BanaAndroid&&!logged&&!appConfig?.ready){$('banaSyncText').textContent='尚未設定 App 的 Google 登入。請先在 Firebase 登記此 App，再匯入 google-services.json。資料仍保留在這台手機。'}}
 function status(kind,text){uiState={kind,text};paint();if(engine?.conflict){$('banaSyncCounts').textContent='本機：'+contentCount(engine.local())+' ／ 雲端：'+(engine.conflict.remote?contentCount(engine.conflict.remote):'尚無資料')}}
@@ -3944,17 +4032,65 @@ window.banaSyncInstall=function(){if(installDone)return;installDone=true;
 try{if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);firebaseAuth=firebase.auth();firebaseDb=firebase.firestore();cloudReady=true;
 if(window.BanaAndroid){try{appConfig=JSON.parse(BanaAndroid.googleConfig())}catch(e){appConfig={ready:false}}}
 const refs=uid=>firebaseDb.collection(CLOUD_COLLECTION).doc(uid);
+/* Executed inside the existing Firebase connector only after Firebase initialized. */
+const foxProgressField='_banaFoxPassedWordsV1';
+const foxOwnerKey='banaFoxProgressOwnerV1';
+const foxProgressCacheKey=uid=>'banaFoxPassedWordsV1:'+uid;
+const foxProgress=new BanaFoxCompletedSync.FoxSync({
+  readOwner:()=>localStorage.getItem(foxOwnerKey),
+  storeOwner:uid=>{localStorage.setItem(foxOwnerKey,uid);window.banaFlushLocalState?.();},
+  read:uid=>readJSON(foxProgressCacheKey(uid),[]),
+  store:(uid,words)=>{localStorage.setItem(foxProgressCacheKey(uid),JSON.stringify(words));window.banaFlushLocalState?.();},
+  collect:uid=>window.banaFoxSyncCollect?.(uid)||[],
+  status:text=>{
+    const line=$('banaFoxSyncStatus');
+    if(line)line.textContent=text;
+  },
+  changed:()=>{
+    try{renderFolders();renderDashboard();window.dispatchEvent(new Event('bana-fox-sync-render'));}catch(error){console.warn('狐狸進度畫面未更新',error);}
+  },
+  write:(uid,local,active)=>firebaseDb.runTransaction(async tx=>{
+    if(!active()||firebaseAuth.currentUser?.uid!==uid)throw Error('帳號已變更');
+    const ref=refs(uid),snap=await tx.get(ref);
+    if(!active()||firebaseAuth.currentUser?.uid!==uid)throw Error('帳號已變更');
+    if(!snap.exists)return null;
+    const old=BanaFoxCompletedSync.normalize(snap.data()?.[foxProgressField]);
+    const joined=BanaFoxCompletedSync.merge(old,local);
+    if(joined.length>BanaFoxCompletedSync.maxIds)throw Error('狐狸進度超過同步上限');
+    if(!BanaFoxCompletedSync.same(old,joined))tx.set(ref,{[foxProgressField]:joined},{merge:true});
+    return joined;
+  })
+});
+window.banaFoxCloudProgress=foxProgress;
+function observeFox(uid,snap){
+  try{
+    const doc=snap.exists?(snap.data()?.[foxProgressField]||[]):null;
+    foxProgress.observe(uid,doc,{cache:snap.metadata.fromCache,pending:snap.metadata.hasPendingWrites});
+  }catch(error){foxProgress.status('狐狸進度暫時無法載入；本機紀錄保留。');}
+}
+window.addEventListener('bana-fox-study-updated',()=>foxProgress.changed());
+window.addEventListener('bana-fox-sync-now',syncFoxExplicit);
+window.addEventListener('online',()=>foxProgress.queue());
+function syncFoxExplicit(){
+  if(!foxProgress.uid){foxProgress.status('請先登入 Google，再同步狐狸已背單字。');return;}
+  try{
+    if(!foxProgress.claim()){foxProgress.status('這台的既有紀錄屬於另一個帳號，不會上傳。');return;}
+  }catch(error){foxProgress.status('無法儲存同步設定；練習本仍保留。');return;}
+  const uid=foxProgress.uid;
+  refs(uid).get({source:'server'}).then(snap=>observeFox(uid,snap)).catch(()=>foxProgress.status('目前無法連網，練習本仍保留。'));
+}
+
 engine=new BanaSyncCore.SyncEngine({defaults,payload:()=>getCloudPayload(),status,read:uid=>readJSON('banaSyncJournal:'+uid,null),store:(uid,data)=>{try{localStorage.setItem('banaSyncJournal:'+uid,JSON.stringify(data))}catch(e){throw Error('本機儲存空間不足，請先匯出備份')}},owner:()=>localStorage.getItem('banaSyncOwner'),setOwner:uid=>localStorage.setItem('banaSyncOwner',uid),online:()=>navigator.onLine,
 recover:recoverSnapshot,apply:applySnapshot,canApply,
 conflict:(local,remote)=>{paint();$('banaSyncCounts').textContent='本機：'+contentCount(local)+' ／ 雲端：'+(remote?contentCount(remote):'尚無資料')},
-watch:(uid,ok,fail)=>refs(uid).onSnapshot({includeMetadataChanges:true},snap=>ok(snap.exists?snap.data():null,{cache:snap.metadata.fromCache,pending:snap.metadata.hasPendingWrites}),fail),
+watch:(uid,ok,fail)=>refs(uid).onSnapshot({includeMetadataChanges:true},snap=>{observeFox(uid,snap);ok(snap.exists?snap.data():null,{cache:snap.metadata.fromCache,pending:snap.metadata.hasPendingWrites})},fail),
 fetch:async uid=>{const snap=await refs(uid).get({source:'server'});return snap.exists?snap.data():null},
 push:async(uid,payload,expected,active)=>firebaseDb.runTransaction(async tx=>{const ref=refs(uid),snap=await tx.get(ref),remote=snap.exists?snap.data():null;if(!active())throw Error('帳號已變更');if(engine.signature(remote)!==expected){const e=Error('資料版本已更新');e.code='conflict';e.remote=remote;throw e}const data={...payload,updatedAt:new Date().toISOString(),_banaSyncRevision:Number(remote?._banaSyncRevision||0)+1};tx.set(ref,data,{merge:true});return data})});
 window.banaSync=engine;
 const tracked=new Set(['b1a4_green_study_empty_v3','b1a4_groups_v1','b1a4_categories_v1','b1a4_green_study_stats_v3','b1a4_collapsed_groups','b1a4_collapsed_categories','b1a4_subfolders_v1','b1a4_collapsed_subfolders','b1a4MasteryData','b1a4WrongBookData','b1a4GraduationData','b1a4FolderPracticeStats','b1a4FlashSeenData','b1a4VoiceSpeed','b1a4ActivityLog','b1a4LyricsSongs','b1a4Favorites','b1a4GrammarPoints','b1a4GrammarCategories','b1a4SentenceEntries','b1a4Novels','b1a4NovelChapters','b1a4Dialogues','b1a4DialogueCategories','bana_oneOnOne_v1']);let changedQueued=false;const priorSet=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){priorSet.call(this,key,value);if(this===localStorage&&tracked.has(String(key))&&!isLoadingCloud&&!engine.applyBusy&&!changedQueued){changedQueued=true;queueMicrotask(()=>{changedQueued=false;if(!isLoadingCloud&&!engine.applyBusy)engine.localChange()})}};
 scheduleCloudSave=function(){if(isLoadingCloud||engine.applyBusy)return;localStorage.setItem('b1a4LastLocalChangeAt',new Date().toISOString());engine.localChange()};uploadCloudNow=()=>engine.sync();loadCloudData=()=>engine.sync();
 const originalLogin=loginWithGoogle;loginWithGoogle=async function(){if(!window.BanaAndroid)return originalLogin();if(nativePending)return;if(!appConfig?.ready){BanaAndroid.importGoogleConfig();return}nativePending=true;status('loading','請在手機的 Google 帳號選擇器登入…');try{BanaAndroid.signInGoogle()}catch(e){nativePending=false;status('error','無法開啟 Google 登入，請更新 App。')}};
-firebaseAuth.onAuthStateChanged(user=>{cloudUser=user||null;cloudDocRef=user?refs(user.uid):null;engine.connect(user?.uid||null).catch(()=>status('error','初始化同步失敗，請先匯出備份再重試。'))});
+firebaseAuth.onAuthStateChanged(user=>{try{foxProgress.begin(user?.uid||null,localStorage.getItem('banaSyncOwner'));}catch(error){foxProgress.status('無法載入狐狸同步設定；練習本仍保留。');}cloudUser=user||null;cloudDocRef=user?refs(user.uid):null;engine.connect(user?.uid||null).catch(()=>status('error','初始化同步失敗，請先匯出備份再重試。'))});
 window.addEventListener('online',()=>engine.sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden&&engine.uid)engine.sync()});document.addEventListener('input',e=>{const mask=e.target.closest?.('[role="dialog"],.hero-modal-mask,.modal-mask,.overlay');if(mask)mask.dataset.banaSyncDirty='1'},true);setTimeout(paint,0);
 }catch(e){cloudReady=false;status('error','無法初始化雲端服務；本機資料保留。')}};
 })();
@@ -16365,123 +16501,6 @@ const oldLoad=loadFolder;loadFolder=function(){const r=oldLoad.apply(this,argume
 window.banaBankLocationModel={fromBank,fromNode};
 })();
 </script>
-<style id="bana-topik-prep-2027-style">#tpMask .tp-prep{padding:16px;margin-bottom:16px;border:1px solid #dbe4cd;border-radius:16px;background:#f1f5e8}
-#tpMask .tp-prep-kicker{color:#566842;font-size:12px;font-weight:bold;letter-spacing:.08em}
-#tpMask .tp-prep h3{margin:3px 0 4px;font-size:20px;line-height:1.4}
-#tpMask .tp-prep p,#tpMask .tp-writer p{margin:6px 0 10px}
-#tpMask .tp-prep-routine{padding:0;list-style:none;display:grid;gap:5px;margin:10px 0}
-#tpMask .tp-prep-routine li{display:grid;grid-template-columns:6.3em 1fr;align-items:baseline;gap:5px}
-#tpMask .tp-prep-routine b{font-size:13px;color:#425d37}
-#tpMask .tp-prep-actions{gap:6px;margin:12px 0}
-#tpMask .tp-prep-actions button{padding:7px 10px;font-size:13px}
-#tpMask .tp-prep-note{font-size:13px;color:#4f6046}
-#tpMask .tp-prep-details{border-top:1px solid #dbe3cf;margin-top:7px;padding-top:8px}
-#tpMask .tp-prep-details summary,#tpMask .tp-writer details summary{padding:5px 0;cursor:pointer;font-weight:bold}
-#tpMask .tp-prep-dates{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#tpMask .tp-prep-dates section{display:grid;gap:3px;border-radius:9px;background:#fffdf7;padding:9px}
-#tpMask .tp-prep-dates span{font-size:13px}
-#tpMask .tp-prep a,#tpMask .tp-writer a{color:#355a38;text-decoration:underline;text-underline-offset:3px}
-#tpMask .tp-prep-links{padding-left:20px;margin:8px 0}
-#tpMask .tp-legacy-course{margin:16px 0;border:1px solid #dbe3cf;border-radius:14px;padding:10px 12px}
-#tpMask .tp-legacy-course > summary{font-weight:bold;cursor:pointer;padding:4px 0}
-#tpMask .tp-writer-tabs{display:flex;flex-wrap:wrap;gap:6px}
-#tpMask .tp-writer-tabs [aria-pressed="true"]{background:#e1edda;border-color:#6d8c62}
-#tpMask .tp-writer textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;margin:6px 0;border-radius:12px;padding:10px;border:1px solid #9fac94;color:#324232;background:#fffdf7}
-#tpMask .tp-writer-label{display:block;font-weight:bold;margin-top:8px}
-#tpMask .tp-writer [role=status]{font-size:13px;min-height:1.5em}
-#tpMask .tp-writer table{border-collapse:collapse;width:100%;margin:10px 0}
-#tpMask .tp-writer :is(th,td){border:1px solid #cfdabe;padding:5px;text-align:center}
-@media(max-width:490px){#tpMask .tp-prep{padding:12px}#tpMask .tp-prep-dates{grid-template-columns:1fr}#tpMask .tp-prep-actions button{flex:1 1 105px}}
-#tpMask .tp-prep-tabs{display:flex;gap:6px;margin:10px 0}
-#tpMask .tp-prep-tabs [aria-pressed="true"]{background:#dce9d0;color:#324f30;border-color:#92aa7b;font-weight:bold}
-#tpMask :is(#tpPrepTrack1,#tpPrepTrack2,#tpPrepSWLabel)[hidden]{display:none}
-#tpMask .tp-prep-roadmap{padding-left:20px;display:grid;gap:8px}
-#tpMask .tp-prep-roadmap b{display:block;color:#425d37}
-#tpMask .tp-prep-score{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
-#tpMask .tp-prep-score label{display:grid;gap:3px;font-size:13px;width:105px;max-width:100%}
-#tpMask .tp-prep-score input{font:inherit;font-size:16px;padding:7px;border:1px solid #aebc9e;background:#fffdf4;border-radius:8px;width:100%;box-sizing:border-box}
-#tpMask .tp-prep-official{display:flex;align-items:center;min-height:44px;padding:0 6px}
-#tpMask #tpPrepScores{margin:6px 0;padding-left:18px;font-size:13px}
-#home>.bana-topik-today{grid-column:1/-1;min-width:0;margin:0;color:#3f5437;background:#f5f6e9;border:1px solid #dce3c8;border-radius:17px 20px 17px 20px;padding:13px 15px;box-shadow:0 3px 0 #e4e6d5}
-.bana-topik-today header{display:flex;align-items:center;gap:8px}
-.bana-topik-today header div{flex:1;min-width:0}
-.bana-topik-today header img{width:40px;height:40px;object-fit:contain;border-radius:50%;padding:4px;background:#fff0d8}
-.bana-topik-today header small{display:block;color:#5a6f43;letter-spacing:.06em;font-size:11px}
-.bana-topik-today h2{margin:2px 0 0;font-size:17px;color:#43563a;line-height:1.35}
-.bana-topik-today button{font:inherit;margin:0;box-shadow:none;cursor:pointer}
-.bana-topik-today .btp-plan{min-height:44px;border-radius:11px;background:#e5ead3;color:#3c5533;border:1px solid #ccd6b9;padding:4px 8px;font-size:12px}
-.bana-topik-today ul{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:9px 0 6px;padding:0}
-.bana-topik-today li{min-width:0}
-.bana-topik-today .btp-task{width:100%;text-align:left;min-height:54px;display:grid;align-content:center;gap:2px;padding:5px 8px;border:1px solid #dce2ca;background:#fffdf2;color:#42543a;border-radius:10px;font-size:13px;font-weight:700}
-.bana-topik-today li:nth-child(2) button{background:#fff3ee;border-color:#e9ddd0}
-.bana-topik-today li:nth-child(3) button{background:#edf3e6}
-.bana-topik-today .btp-task small{color:#525f4f;font-size:11px;font-weight:400}
-.bana-topik-today [data-done="true"] small{color:#486746;font-weight:700}
-.bana-topik-today p{margin:4px 0 0;font-size:12px;color:#4f6144}
-@media(max-width:365px){.bana-topik-today{padding:11px}.bana-topik-today ul{gap:4px}.bana-topik-today .btp-task{padding:5px}}
-#tpMask .tp-prep-details{background:#fffaf0;border:1px solid #e1e5d1;border-radius:11px;margin:7px 0;padding:3px 9px}
-#tpMask .tp-prep-details:nth-of-type(2){background:#edf3e7}
-#tpMask .tp-prep-details:nth-of-type(3){background:#fff3ed}
-#tpMask .tp-prep-details:nth-of-type(4){background:#f1edf5}
-#tpMask .tp-prep-details summary{min-height:36px;padding:5px 1px;box-sizing:border-box}
-</style>
-<style id="bana-topik-17-style">#tpMask .tp17{margin:10px 0 14px;padding:11px;border:1px solid #d5dfc6;border-radius:15px;background:#fffdf3}
-#tpMask .tp17-kicker{font-size:12px;color:#546942;letter-spacing:.04em;margin:0}
-#tpMask .tp17 h3{margin:2px 0 5px;font-size:18px}
-#tpMask .tp17 .tp17-sub{font-size:13px;color:#4b6042}
-#tpMask .tp17-nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
-#tpMask .tp17-nav button{font-size:12px;padding:5px 8px;min-height:40px}
-#tpMask .tp17-nav label{display:flex;align-items:center;gap:4px}
-#tpMask .tp17-nav select{min-height:40px;background:#fffef6;font:inherit;font-size:14px;border:1px solid #c4d2b7;border-radius:9px;color:#314231}
-#tpMask .tp17-week-summary{display:grid;gap:3px;margin:9px 0;padding:9px;border-radius:10px;background:#eaf0e0}
-#tpMask .tp17-week-summary small{font-size:12px;color:#4b6042}
-#tpMask .tp17-daily{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-#tpMask .tp17-task{background:#f2f5e8;border:1px solid #dce2ce;border-radius:12px;padding:9px;min-width:0}
-#tpMask .tp17-task:nth-child(2n){background:#fff1e8;border-color:#eddfd2}
-#tpMask .tp17-task:nth-child(3){background:#eaf2ec}
-#tpMask .tp17-task:nth-child(4){background:#f1edf6;border-color:#e2dcea}
-#tpMask .tp17-task header{display:flex;justify-content:space-between;align-items:center;gap:4px}
-#tpMask .tp17-task header span{font-size:12px}
-#tpMask .tp17-task p{font-size:13px;margin:4px 0 7px}
-#tpMask .tp17-task-actions{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
-#tpMask .tp17-task-actions button{min-height:38px;padding:5px 8px;font-size:12px}
-#tpMask .tp17-task a,#tpMask .tp17-details a,#tpMask .tp17-box a{color:#355a38;text-decoration:underline;text-underline-offset:3px}
-#tpMask .tp17-task label{display:flex;align-items:center;gap:5px;min-height:32px;font-size:12px}
-#tpMask .tp17-box{border-radius:10px;margin:8px 0;padding:8px 10px;background:#f5f0e3}
-#tpMask .tp17-box p{font-size:13px;margin:3px 0 5px}
-#tpMask .tp17-details{border:1px solid #dce3ce;background:#f7f6ed;border-radius:10px;padding:3px 8px;margin:7px 0}
-#tpMask .tp17-details summary{cursor:pointer;font-weight:700;padding:5px 0}
-#tpMask .tp17-banks{display:grid;gap:5px;margin:7px 0;max-height:16rem;overflow:auto}
-#tpMask .tp17-banks label{display:flex;align-items:center;gap:8px;padding:5px 7px;background:#fffdf4;border:1px solid #e2e7d4;border-radius:7px;min-height:33px}
-#tpMask .tp17-banks small{margin-left:auto;white-space:nowrap}
-#tpMask .tp17 :is(input[type=checkbox],input[type=radio]){flex:none;width:17px;height:17px;accent-color:#537749}
-#tpMask .tp17-details ol{padding-left:22px;font-size:13px}
-#tpMask #tp17Notice:empty{display:none}
-#tpMask .tp17-review{display:grid;gap:7px;margin:10px 0}
-#tpMask .tp17-review details{border:1px solid #dde4cd;background:#fffdf4;border-radius:8px;padding:5px 8px}
-#tpMask .tp17-review summary{cursor:pointer}
-#tpMask .tp17-review p{margin:3px 0}
-#home #banaTopikToday .btp-hint{font-size:12px}
-@media(max-width:380px){#tpMask .tp17{padding:8px}#tpMask .tp17-task{padding:6px}}
-#tpMask .tp17[hidden],#tpMask .tp-prep-details[hidden]{display:none}
-#tpMask .tp17-words{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px}
-#tpMask .tp17-words li{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px 8px;background:#f2f5e8;border-radius:6px;overflow-wrap:anywhere}
-#tpMask .tp17-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto}
-#tpMask .tp17-nav label{font-size:0;min-width:0}
-#tpMask .tp17-nav select{width:100%;font-size:12px;padding:0 4px;min-width:0}
-#tpMask .tp17-nav [data-tp="muse17-today"]{grid-column:2}
-#tpMask .tp17-nav button[hidden]{display:none}
-</style>
-<style id="bana-topik-dictation-style">#tpMask .tp17-word-modes{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-#tpMask .tp17-word-modes [aria-pressed="true"]{background:#e4edd8;border-color:#8ca67b;color:#294b33;font-weight:bold}
-#tpMask .tp17-dictation-form{display:grid;gap:6px;max-width:30em;margin:8px 0}
-#tpMask .tp17-dictation-form input{font:inherit;font-size:16px;line-height:1.6;padding:9px;border:1px solid #aaba99;border-radius:9px;background:#fffdf5;color:#344832}
-#tpMask .tp17-dictation-form button{justify-self:start}
-</style>
-<style id="bana-topik-home-replacement-style">
-#home #dailyChallengeCard,#home>.bt-today[data-replaced-by-topik="true"]{display:none!important}
-@media(min-width:900px){#home.bt-home:has(>.bt-today[data-replaced-by-topik="true"])>.bt-practice{grid-column:1/-1}}
-</style>
 <style id="bana-topik-shared-player-style">#wordListOverlay .bana-topik-player-button,#bnWordMask .bana-topik-player-button,#wfSpeak.bana-topik-player-button{border:1px solid #cfdabe;border-radius:9px;background:#fffdf7;color:#354631;padding:4px 8px;line-height:1.4}
 #wordListOverlay .bana-topik-player-button{font-size:12px;font-weight:700;min-height:30px;min-width:32px;padding:4px 7px}
 #wordListOverlay .bana-topik-player-button[data-bana-speech-state="playing"],#bnWordMask .bana-topik-player-button[data-bana-speech-state="playing"],#tpMask button[data-bana-speech-state="playing"],#wfSpeak[data-bana-speech-state="playing"]{background:#e1ecd9;border-color:#829b75}
@@ -16600,6 +16619,155 @@ window.banaBankLocationModel={fromBank,fromNode};
 #tpMask .tp-quiet-words input{width:17px;height:17px;accent-color:#55714a}
 #tpMask .tp-quiet-page button[aria-pressed="true"]{background:#e1ebd8}
 #tpMask #tpQuietNotice:empty{display:none}
+</style>
+<style id="bana-topik-prep-2027-style">#tpMask .tp-prep{padding:16px;margin-bottom:16px;border:1px solid #dbe4cd;border-radius:16px;background:#f1f5e8}
+#tpMask .tp-prep-kicker{color:#566842;font-size:12px;font-weight:bold;letter-spacing:.08em}
+#tpMask .tp-prep h3{margin:3px 0 4px;font-size:20px;line-height:1.4}
+#tpMask .tp-prep p,#tpMask .tp-writer p{margin:6px 0 10px}
+#tpMask .tp-prep-routine{padding:0;list-style:none;display:grid;gap:5px;margin:10px 0}
+#tpMask .tp-prep-routine li{display:grid;grid-template-columns:6.3em 1fr;align-items:baseline;gap:5px}
+#tpMask .tp-prep-routine b{font-size:13px;color:#425d37}
+#tpMask .tp-prep-actions{gap:6px;margin:12px 0}
+#tpMask .tp-prep-actions button{padding:7px 10px;font-size:13px}
+#tpMask .tp-prep-note{font-size:13px;color:#4f6046}
+#tpMask .tp-prep-details{border-top:1px solid #dbe3cf;margin-top:7px;padding-top:8px}
+#tpMask .tp-prep-details summary,#tpMask .tp-writer details summary{padding:5px 0;cursor:pointer;font-weight:bold}
+#tpMask .tp-prep-dates{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#tpMask .tp-prep-dates section{display:grid;gap:3px;border-radius:9px;background:#fffdf7;padding:9px}
+#tpMask .tp-prep-dates span{font-size:13px}
+#tpMask .tp-prep a,#tpMask .tp-writer a{color:#355a38;text-decoration:underline;text-underline-offset:3px}
+#tpMask .tp-prep-links{padding-left:20px;margin:8px 0}
+#tpMask .tp-legacy-course{margin:16px 0;border:1px solid #dbe3cf;border-radius:14px;padding:10px 12px}
+#tpMask .tp-legacy-course > summary{font-weight:bold;cursor:pointer;padding:4px 0}
+#tpMask .tp-writer-tabs{display:flex;flex-wrap:wrap;gap:6px}
+#tpMask .tp-writer-tabs [aria-pressed="true"]{background:#e1edda;border-color:#6d8c62}
+#tpMask .tp-writer textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;margin:6px 0;border-radius:12px;padding:10px;border:1px solid #9fac94;color:#324232;background:#fffdf7}
+#tpMask .tp-writer-label{display:block;font-weight:bold;margin-top:8px}
+#tpMask .tp-writer [role=status]{font-size:13px;min-height:1.5em}
+#tpMask .tp-writer table{border-collapse:collapse;width:100%;margin:10px 0}
+#tpMask .tp-writer :is(th,td){border:1px solid #cfdabe;padding:5px;text-align:center}
+@media(max-width:490px){#tpMask .tp-prep{padding:12px}#tpMask .tp-prep-dates{grid-template-columns:1fr}#tpMask .tp-prep-actions button{flex:1 1 105px}}
+#tpMask .tp-prep-tabs{display:flex;gap:6px;margin:10px 0}
+#tpMask .tp-prep-tabs [aria-pressed="true"]{background:#dce9d0;color:#324f30;border-color:#92aa7b;font-weight:bold}
+#tpMask :is(#tpPrepTrack1,#tpPrepTrack2,#tpPrepSWLabel)[hidden]{display:none}
+#tpMask .tp-prep-roadmap{padding-left:20px;display:grid;gap:8px}
+#tpMask .tp-prep-roadmap b{display:block;color:#425d37}
+#tpMask .tp-prep-score{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+#tpMask .tp-prep-score label{display:grid;gap:3px;font-size:13px;width:105px;max-width:100%}
+#tpMask .tp-prep-score input{font:inherit;font-size:16px;padding:7px;border:1px solid #aebc9e;background:#fffdf4;border-radius:8px;width:100%;box-sizing:border-box}
+#tpMask .tp-prep-official{display:flex;align-items:center;min-height:44px;padding:0 6px}
+#tpMask #tpPrepScores{margin:6px 0;padding-left:18px;font-size:13px}
+#home>.bana-topik-today{grid-column:1/-1;min-width:0;margin:0;color:#3f5437;background:#f5f6e9;border:1px solid #dce3c8;border-radius:17px 20px 17px 20px;padding:13px 15px;box-shadow:0 3px 0 #e4e6d5}
+.bana-topik-today header{display:flex;align-items:center;gap:8px}
+.bana-topik-today header div{flex:1;min-width:0}
+.bana-topik-today header img{width:40px;height:40px;object-fit:contain;border-radius:50%;padding:4px;background:#fff0d8}
+.bana-topik-today header small{display:block;color:#5a6f43;letter-spacing:.06em;font-size:11px}
+.bana-topik-today h2{margin:2px 0 0;font-size:17px;color:#43563a;line-height:1.35}
+.bana-topik-today button{font:inherit;margin:0;box-shadow:none;cursor:pointer}
+.bana-topik-today .btp-plan{min-height:44px;border-radius:11px;background:#e5ead3;color:#3c5533;border:1px solid #ccd6b9;padding:4px 8px;font-size:12px}
+.bana-topik-today ul{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:9px 0 6px;padding:0}
+.bana-topik-today li{min-width:0}
+.bana-topik-today .btp-task{width:100%;text-align:left;min-height:54px;display:grid;align-content:center;gap:2px;padding:5px 8px;border:1px solid #dce2ca;background:#fffdf2;color:#42543a;border-radius:10px;font-size:13px;font-weight:700}
+.bana-topik-today li:nth-child(2) button{background:#fff3ee;border-color:#e9ddd0}
+.bana-topik-today li:nth-child(3) button{background:#edf3e6}
+.bana-topik-today .btp-task small{color:#525f4f;font-size:11px;font-weight:400}
+.bana-topik-today [data-done="true"] small{color:#486746;font-weight:700}
+.bana-topik-today p{margin:4px 0 0;font-size:12px;color:#4f6144}
+@media(max-width:365px){.bana-topik-today{padding:11px}.bana-topik-today ul{gap:4px}.bana-topik-today .btp-task{padding:5px}}
+#tpMask .tp-prep-details{background:#fffaf0;border:1px solid #e1e5d1;border-radius:11px;margin:7px 0;padding:3px 9px}
+#tpMask .tp-prep-details:nth-of-type(2){background:#edf3e7}
+#tpMask .tp-prep-details:nth-of-type(3){background:#fff3ed}
+#tpMask .tp-prep-details:nth-of-type(4){background:#f1edf5}
+#tpMask .tp-prep-details summary{min-height:36px;padding:5px 1px;box-sizing:border-box}
+</style>
+<style id="bana-topik-17-style">#tpMask .tp17{margin:10px 0 14px;padding:11px;border:1px solid #d5dfc6;border-radius:15px;background:#fffdf3}
+#tpMask .tp17-kicker{font-size:12px;color:#546942;letter-spacing:.04em;margin:0}
+#tpMask .tp17 h3{margin:2px 0 5px;font-size:18px}
+#tpMask .tp17 .tp17-sub{font-size:13px;color:#4b6042}
+#tpMask .tp17-nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+#tpMask .tp17-nav button{font-size:12px;padding:5px 8px;min-height:40px}
+#tpMask .tp17-nav label{display:flex;align-items:center;gap:4px}
+#tpMask .tp17-nav select{min-height:40px;background:#fffef6;font:inherit;font-size:14px;border:1px solid #c4d2b7;border-radius:9px;color:#314231}
+#tpMask .tp17-week-summary{display:grid;gap:3px;margin:9px 0;padding:9px;border-radius:10px;background:#eaf0e0}
+#tpMask .tp17-week-summary small{font-size:12px;color:#4b6042}
+#tpMask .tp17-daily{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#tpMask .tp17-task{background:#f2f5e8;border:1px solid #dce2ce;border-radius:12px;padding:9px;min-width:0}
+#tpMask .tp17-task:nth-child(2n){background:#fff1e8;border-color:#eddfd2}
+#tpMask .tp17-task:nth-child(3){background:#eaf2ec}
+#tpMask .tp17-task:nth-child(4){background:#f1edf6;border-color:#e2dcea}
+#tpMask .tp17-task header{display:flex;justify-content:space-between;align-items:center;gap:4px}
+#tpMask .tp17-task header span{font-size:12px}
+#tpMask .tp17-task p{font-size:13px;margin:4px 0 7px}
+#tpMask .tp17-task-actions{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+#tpMask .tp17-task-actions button{min-height:38px;padding:5px 8px;font-size:12px}
+#tpMask .tp17-task a,#tpMask .tp17-details a,#tpMask .tp17-box a{color:#355a38;text-decoration:underline;text-underline-offset:3px}
+#tpMask .tp17-task label{display:flex;align-items:center;gap:5px;min-height:32px;font-size:12px}
+#tpMask .tp17-box{border-radius:10px;margin:8px 0;padding:8px 10px;background:#f5f0e3}
+#tpMask .tp17-box p{font-size:13px;margin:3px 0 5px}
+#tpMask .tp17-details{border:1px solid #dce3ce;background:#f7f6ed;border-radius:10px;padding:3px 8px;margin:7px 0}
+#tpMask .tp17-details summary{cursor:pointer;font-weight:700;padding:5px 0}
+#tpMask .tp17-banks{display:grid;gap:5px;margin:7px 0;max-height:16rem;overflow:auto}
+#tpMask .tp17-banks label{display:flex;align-items:center;gap:8px;padding:5px 7px;background:#fffdf4;border:1px solid #e2e7d4;border-radius:7px;min-height:33px}
+#tpMask .tp17-banks small{margin-left:auto;white-space:nowrap}
+#tpMask .tp17 :is(input[type=checkbox],input[type=radio]){flex:none;width:17px;height:17px;accent-color:#537749}
+#tpMask .tp17-details ol{padding-left:22px;font-size:13px}
+#tpMask #tp17Notice:empty{display:none}
+#tpMask .tp17-review{display:grid;gap:7px;margin:10px 0}
+#tpMask .tp17-review details{border:1px solid #dde4cd;background:#fffdf4;border-radius:8px;padding:5px 8px}
+#tpMask .tp17-review summary{cursor:pointer}
+#tpMask .tp17-review p{margin:3px 0}
+#home #banaTopikToday .btp-hint{font-size:12px}
+@media(max-width:380px){#tpMask .tp17{padding:8px}#tpMask .tp17-task{padding:6px}}
+#tpMask .tp17[hidden],#tpMask .tp-prep-details[hidden]{display:none}
+#tpMask .tp17-words{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px}
+#tpMask .tp17-words li{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px 8px;background:#f2f5e8;border-radius:6px;overflow-wrap:anywhere}
+#tpMask .tp17-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+#tpMask .tp17-nav label{font-size:0;min-width:0}
+#tpMask .tp17-nav select{width:100%;font-size:12px;padding:0 4px;min-width:0}
+#tpMask .tp17-nav [data-tp="muse17-today"]{grid-column:2}
+#tpMask .tp17-nav button[hidden]{display:none}
+</style>
+<style id="bana-topik-dictation-style">#tpMask .tp17-word-modes{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#tpMask .tp17-word-modes [aria-pressed="true"]{background:#e4edd8;border-color:#8ca67b;color:#294b33;font-weight:bold}
+#tpMask .tp17-dictation-form{display:grid;gap:6px;max-width:30em;margin:8px 0}
+#tpMask .tp17-dictation-form input{font:inherit;font-size:16px;line-height:1.6;padding:9px;border:1px solid #aaba99;border-radius:9px;background:#fffdf5;color:#344832}
+#tpMask .tp17-dictation-form button{justify-self:start}
+</style>
+<style id="bana-topik-home-replacement-style">
+#home #dailyChallengeCard,#home>.bt-today[data-replaced-by-topik="true"]{display:none!important}
+@media(min-width:900px){#home.bt-home:has(>.bt-today[data-replaced-by-topik="true"])>.bt-practice{grid-column:1/-1}}
+</style>
+<style id="bana-topik-mini-style">html.bana-mini-study body > :not(#tpMask):not(#bana-desktop-tools) { display:none !important; }
+html.bana-mini-study #tpMask {
+  inset:40px 0 0 !important; display:block; padding:0 !important;
+  background:#fffdf6; backdrop-filter:none;
+}
+html.bana-mini-study .bana-mini-dialog {
+  display:block; width:100%; height:100%; max-width:none; max-height:none;
+  border:0; border-radius:0; box-shadow:none; padding:0; overflow:auto;
+}
+.bana-mini-head { padding:12px 16px; border-bottom:1px solid #cbd3bd; color:#30422d; background:#edf1e2; }
+.bana-mini-head small { font-weight:600; }
+.bana-mini-head h1 { font-size:1.2rem; margin:.2rem 0 .65rem; }
+.bana-mini-head nav { display:flex; flex-wrap:wrap; gap:6px; }
+.bana-mini-head nav button { min-height:36px; padding:4px 12px; }
+.bana-mini-head nav button[aria-pressed=true] { background:#315236; color:white; }
+html.bana-mini-study #tpBody { padding:12px 16px; }
+html.bana-mini-study #tpBody .tp-quiet-page > nav,
+html.bana-mini-study #tpBody .tp-quiet-page > header,
+html.bana-mini-study #tpBody [data-tp="home"],
+html.bana-mini-study #tpBody [data-tp="prep-wrong"],
+html.bana-mini-study #tpBody .tp17-word-modes,
+html.bana-mini-study #tpMask[data-mini-view="words"] section[aria-labelledby="tpQuietGrammarTitle"],
+html.bana-mini-study #tpMask[data-mini-view="grammar"] section[aria-labelledby="tpQuietWordsTitle"] { display:none; }
+html.bana-mini-study #tpBody .tp-quiet-page { width:100%; margin:0; }
+html.bana-mini-study #tpBody .tp17-dictation-form input { width:100%; box-sizing:border-box; }
+html.bana-mini-study #tpBody .mini-personal { margin-top:1rem; }
+html.bana-mini-study #tpBody .mini-personal details { margin:.4rem 0; padding-left:.75rem; }
+html.bana-mini-study #tpBody :focus-visible { outline:2px solid #315236; outline-offset:2px; }
+
+.bana-mini-fox { float:right; width:50px; height:50px; object-fit:contain; margin-left:12px; }
+.bana-mini-head #tp17Notice:empty { display:none; }
 </style>
 <script id="bana-topik-script">(function(){
 'use strict';
@@ -17422,6 +17590,157 @@ prepRefreshDashboard=function(){
   b.hidden=!isI;stamp.hidden=!isI||(!count&&!prefs.grammar);
   stamp.textContent=(count?'單字已讀 '+count+'/'+muse17Goal:'')+(count&&prefs.grammar?' · ':'')+(prefs.grammar?'文法已讀':'');
 };
+
+/* The same renderer and progress model are used in the normal and mini shells. */
+let miniRestore=null, miniView='words';
+const miniRegular=()=>['study','baseline'].includes(muse17DayType());
+const miniQuietPreview=()=>{
+  if(miniRegular())muse17Vocab();
+  museQuietDraw();
+};
+function miniPersonalGrammar(){
+  const rows=Array.isArray(grammarPoints)?grammarPoints:[];
+  const part=document.createElement('details');part.className='mini-personal';
+  part.innerHTML='<summary>我的文法（'+rows.length+'）</summary>';
+  for(const g of rows){
+    if(!g||typeof g!=='object')continue;
+    const item=document.createElement('details');
+    const summary=document.createElement('summary');
+    summary.textContent=String(g.title||g.pattern||g.name||'未命名文法');
+    const explanation=document.createElement('p');
+    explanation.textContent=String(g.explanation||g.meaning||g.description||g.note||'');
+    item.append(summary,explanation);
+    if(g.rule){const rule=document.createElement('p');rule.textContent=String(g.rule);item.append(rule);}
+    for(const pair of (Array.isArray(g.examples)?g.examples:[]).slice(0,3)){
+      const example=document.createElement('p'),ko=document.createElement('span');
+      ko.lang='ko';ko.textContent=String(pair?.kr||'');
+      example.append(ko,document.createTextNode(pair?.zh?'　'+pair.zh:''));item.append(example);
+    }
+    part.append(item);
+  }
+  return part;
+}
+function miniRender(view){
+  if(!miniRestore||!['words','dictation','grammar'].includes(view))return;
+  miniView=view;
+  const mask=el('tpMask');
+  mask.dataset.miniView=view;
+  for(const b of mask.querySelectorAll('[data-mini-view-button]'))
+    b.setAttribute('aria-pressed',String(b.dataset.miniViewButton===view));
+  window.banaTopikPlayer.stopWithin(mask);
+  if(view==='dictation'&&miniRegular()){
+    muse17Vocab(true);
+    const d=muse17Store.wordDays?.[muse17WordDay];
+    if(d&&muse17WordState(d)!=='dictation')muse17SwitchWordMode('dictation');
+  }else if(view==='dictation'){
+    miniReviewDictation();
+  }else{
+    miniQuietPreview();
+  }
+  mask.querySelector('.tp-dialog').scrollTop=0;
+}
+function miniReviewDictation(){
+  const rows=muse17WeeklyWords();
+  const words=rows.length?rows:[...muse17WordPool().values()].slice(0,10);
+  const body=el('tpBody');
+  let i=0;
+  function question(){
+    body.innerHTML='<div class="tp17-box"><h3>舊字默寫</h3><p>這是複習，不計入今天的新字。</p></div>';
+    if(!words[i]){
+      body.firstElementChild.insertAdjacentHTML('beforeend','<p role="status">'+(words.length?'這批複習完成。':'目前沒有可複習的單字。')+'</p>');
+      body.querySelector('[role="status"]').tabIndex=-1;
+      body.querySelector('[role="status"]').focus();
+      return;
+    }
+    const row=words[i];
+    body.firstElementChild.insertAdjacentHTML('beforeend','<p>'+e(row.zh)+'</p><form class="tp17-dictation-form"><label for="banaMiniReviewInput">看中文寫韓文</label><input id="banaMiniReviewInput" lang="ko" autocomplete="off" spellcheck="false" required><button class="primary" type="submit">確認</button></form><p role="status"></p>');
+    const form=body.querySelector('form');
+    form.onsubmit=event=>{
+      event.preventDefault();
+      const input=el('banaMiniReviewInput'), norm=value=>muse17WordKey(value).replace(/\s+/gu,'');
+      if(!norm(input.value))return;
+      const notice=body.querySelector('[role=status]');
+      notice.textContent=norm(input.value)===norm(row.ko)?'正確。':'不正確。正解：'+row.ko;
+      for(const control of form.elements)control.disabled=true;
+      const next=document.createElement('button');
+      next.type='button';next.textContent='下一題';next.onclick=()=>{i++;question();el('banaMiniReviewInput')?.focus();};
+      form.after(next);next.focus();
+    };
+  }
+  question();
+}
+function setMiniStudy(active){
+  if(active===Boolean(miniRestore))return true;
+  if(active){
+    const previous=el('tpMask');
+    // Mini study must never replace an active timed question.
+    if(previous&&state.attempt&&screen==='exam')return false;
+    const focus=document.activeElement,overflow=document.body.style.overflow,scroll=previous?.querySelector('.tp-dialog')?.scrollTop;
+    if(previous){window.banaTopikPlayer.stopWithin(previous);previous.remove();}
+    document.documentElement.classList.add('bana-mini-study');
+    const mask=document.createElement('div');mask.id='tpMask';
+    mask.innerHTML='<main class="tp-dialog bana-mini-dialog" aria-labelledby="banaMiniTitle"><header class="bana-mini-head"><small>TOPIK I</small><h1 id="banaMiniTitle">小狐狸讀書窗</h1><nav aria-label="小視窗練習">'+[['words','背單字'],['dictation','默寫'],['grammar','文法']].map(([k,txt])=>'<button type="button" data-mini-view-button="'+k+'" aria-pressed="false">'+txt+'</button>').join('')+'</nav><p id="tp17Notice" role="status"></p></header><div id="tpBody"></div></main>';
+    const logo=document.querySelector('[data-fox-handdrawn][src]');
+    if(logo){
+      const image=document.createElement('img');image.alt='';image.className='bana-mini-fox';image.src=logo.src;
+      mask.querySelector('.bana-mini-head').prepend(image);
+    }
+    miniRestore={previous,screen,focus,overflow,scroll};
+    document.body.style.overflow='hidden';
+    document.body.append(mask);
+    mask.addEventListener('click',event=>{
+      const selected=event.target.closest('[data-mini-view-button]');
+      if(selected){miniRender(selected.dataset.miniViewButton);return;}
+      const btn=event.target.closest('[data-tp]');
+      if(!btn||btn.disabled)return;
+      if(btn.dataset.tp==='muse17-review'){
+        mask.dataset.miniView='review';muse17Review();return;
+      }
+      if(['muse17-vocab-answer','muse17-vocab-next'].includes(btn.dataset.tp))action(event);
+    });
+    try{miniRender('words');}catch(error){setMiniStudy(false);throw error;}
+    mask.querySelector('[data-mini-view-button]').focus({preventScroll:true});
+    return true;
+  }
+  const {previous,screen:priorScreen,focus,overflow,scroll}=miniRestore;
+  const mask=el('tpMask');
+  window.banaTopikPlayer.stopWithin(mask);
+  mask.remove();
+  miniRestore=null;
+  document.documentElement.classList.remove('bana-mini-study');
+  document.body.style.overflow=overflow;
+  screen=priorScreen;
+  if(previous){
+    document.body.append(previous);
+    if(priorScreen==='home')home();
+    if(priorScreen==='muse17-quiet')museQuietDraw();
+    if(priorScreen==='muse17-vocab'){
+      const oldInput=previous.querySelector('#tp17DictationInput')?.value;
+      const oldPrompt=previous.querySelector('.tp17-box h3')?.textContent;
+      muse17WordQuestion=null;muse17WordFeedback=null;
+      muse17DrawVocab();
+      if(oldInput&&oldPrompt===previous.querySelector('.tp17-box h3')?.textContent&&el('tp17DictationInput'))
+        el('tp17DictationInput').value=oldInput;
+    }
+    if(state.attempt)tick();
+    if(Number.isFinite(scroll))previous.querySelector('.tp-dialog').scrollTop=scroll;
+  }
+  if(focus?.isConnected)focus.focus({preventScroll:true});
+  return true;
+}
+const miniOriginalQuietDraw=museQuietDraw;
+museQuietDraw=function(focus){
+  miniOriginalQuietDraw(focus);
+  if(!miniRestore)return;
+  const content=el('tpBody').querySelector('.tp-quiet-page');
+  if(miniView==='grammar')content?.append(miniPersonalGrammar());
+  else if(miniView==='words')content?.querySelector('section')?.insertAdjacentHTML('beforeend',muse17Button('muse17-review','複習這週'));
+};
+// Timed practice continues by its real deadline. While mini is open its ticks
+// cannot replace the study DOM; returning to the full page catches up.
+const miniOriginalTick=tick;
+tick=function(){if(!miniRestore)miniOriginalTick();};
+window.banaTopik.setMiniStudy=setMiniStudy;
 
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',prepDashboardInit,{once:true});else prepDashboardInit();
 document.addEventListener('visibilitychange',()=>{if(state.attempt){persist();if(!document.hidden&&el('tpMask'))tick()}});
@@ -21029,7 +21348,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
   }
   function resumable() {
     const saved = data.sessions[data.last];
-    return saved && saved.phase !== 'complete' && folders.some(f => bankKey(f) === saved.bankId && parseCards(f.content).length) ? saved : null;
+    return saved && saved.phase !== 'complete' && folders.some(f => bankKey(f) === saved.bankId && parseCards(f.content).length && (saved.phase==='story'||!foxSyncedGroup(f,saved.group))) ? saved : null;
   }
   const wordKey = word => JSON.stringify([word.term.normalize('NFC'), word.definition.normalize('NFC')]);
   function finishedWordKeys(folder) {
@@ -21047,12 +21366,103 @@ body:has(#flash.active) #fabWrap{display:none!important}
     }
     return completed;
   }
+/* Executed inside the Fox workbook closure. No write to the workbook session file. */
+const foxSyncHash=value=>BanaSyncCore.fingerprint(JSON.stringify(value));
+const foxSyncLabel=s=>String(s||'').trim().normalize('NFC');
+let foxSyncPrevious=[];
+let foxSyncIndex=[];
+function makeFoxSyncIndex(){
+  const signature=folders.map(f=>[
+    f,f.content,f.name,f.languageFolderId,f.foxNotebookId,f.topikPackId,
+    f.groupId,f.subfolderId,f.foxSourceBanks,
+    groups.find(x=>x.id===f.groupId)?.name,
+    subfolders.find(x=>x.id===f.subfolderId)?.name,
+    categories.find(x=>x.id===groups.find(g=>g.id===f.groupId)?.categoryId)?.name
+  ]);
+  if(signature.length===foxSyncPrevious.length&&signature.every((row,i)=>row.every((value,j)=>value===foxSyncPrevious[i][j])))return foxSyncIndex;
+  foxSyncPrevious=signature;
+  const identities=new Map(), duplicates=new Set();
+  for(const f of folders){
+    if(!f||f.foxSourceBanks)continue; // several source banks is a view, not a bank identity
+    const keys=new Set(parseCards(f.content||'').map(wordKey));
+    if(!keys.size)continue;
+    const group=groups.find(g=>g.id===f.groupId);
+    const sub=subfolders.find(g=>g.id===f.subfolderId&&g.groupId===f.groupId);
+    const cat=categories.find(g=>g.id===group?.categoryId);
+    const id=f.topikPackId?['pack',String(f.topikPackId)]:
+      f.languageFolderId?['bank',String(f.languageFolderId)]:
+      ['legacy',foxSyncLabel(cat?.name),foxSyncLabel(group?.name),foxSyncLabel(sub?.name),foxSyncLabel(f.name),foxSyncHash([...keys].sort())];
+    const key=JSON.stringify(id);
+    if(duplicates.has(key))continue;
+    if(identities.has(key)){identities.delete(key);duplicates.add(key);continue;}
+    identities.set(key,{bank:f,id,keys,alias:bankKey(f),tags:[bankKey(f),[f.groupId,f.name]].filter(Boolean)});
+  }
+  foxSyncIndex=[...identities.values()];return foxSyncIndex;
+}
+function foxSyncWord(uid,bankIdentity,key){
+  return foxSyncHash([uid,bankIdentity,key]).slice(7,39);
+}
+function collectFoxSyncWords(uid){
+  const index=makeFoxSyncIndex(),ids=new Set();
+  for(const saved of Object.values(data.sessions)){
+    const passed=BanaFoxCompletedSync.fromSession(saved);
+    if(!passed.length)continue;
+    const legacy=String(saved.bankId||'');
+    let candidates=[];
+    if(legacy.startsWith('scope:')){
+      try{
+        const tags=new Set(JSON.parse(legacy.slice(6)).map(item=>JSON.stringify(item)));
+        candidates=index.filter(row=>row.tags.some(tag=>tags.has(JSON.stringify(tag))));
+      }catch{}
+    }else if(legacy)candidates=index.filter(row=>row.alias===legacy);
+    if(!candidates.length)continue;
+    for(const key of passed){
+      const owners=candidates.filter(row=>row.keys.has(key));
+      // A grouped view cannot prove which bank supplied a duplicate term.
+      if(owners.length===1)ids.add(foxSyncWord(uid,owners[0].id,key));
+    }
+  }
+  return [...ids].sort();
+}
+function foxSyncUsedKeys(folder){
+  const sync=window.banaFoxCloudProgress;
+  if(!sync?.uid||!sync.have?.size)return [];
+  const record=makeFoxSyncIndex().find(row=>row.bank===folder);
+  return record?[...record.keys].filter(key=>sync.has(foxSyncWord(sync.uid,record.id,key))):[];
+}
+window.banaFoxSyncCollect=collectFoxSyncWords;
+
+function foxSyncedGroup(folder,index){
+  const sync=window.banaFoxCloudProgress;
+  if(!folder||!sync?.uid||!sync.have?.size)return false;
+  const group=rowsFrom(folder).slice(index*size,(index+1)*size);
+  const identity=new Map(makeFoxSyncIndex().map(row=>[row.bank,row.id]));
+  return group.length>0&&group.every(word=>{
+    const id=identity.get(word.source||folder);
+    return id&&sync.has(foxSyncWord(sync.uid,id,wordKey(word)));
+  });
+}
+function foxRefreshGroupOptions(){
+  if(!bank||!cards.length)return;
+  const selector=el('foxGroup');
+  selector.replaceChildren(...Array.from({length:Math.ceil(cards.length/size)},(_,i)=>{
+    const local=data.sessions[bankKey(bank)+':'+i], synced=foxSyncedGroup(bank,i);
+    const suffix=local?.phase==='complete'?' · 整組完成':synced?' · 單字已背，可複習':'';
+    return new Option('第 '+(i+1)+' 組 · '+(i*size+1)+'–'+Math.min((i+1)*size,cards.length)+suffix,i);
+  }));
+  selector.value=group;
+}
+window.addEventListener('bana-fox-sync-render',()=>{
+  foxRefreshGroupOptions();updateHome();
+});
+
   const oldGraduationStats = getGraduationStats;
   getGraduationStats = function (folderId) {
     const stats = oldGraduationStats.apply(this, arguments);
     const fid = folderId ?? current, folder = folders[fid];
     if (!folder || !stats.total) return stats;
     const completed = finishedWordKeys(folder);
+    for(const progressKey of foxSyncUsedKeys(folder))completed.add(progressKey);
     if (!completed.size) return stats;
     const viewedCount = getGraduationCards(fid).filter((card,i) => stats.rec.viewed.includes(getCardKey(card,i)) || completed.has(wordKey(card))).length;
     const flashPercent = Math.round(viewedCount / stats.total * 100);
@@ -21073,7 +21483,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
   }
   function nextGroup(id, count) {
     for (let index = 0; index < count; index++) {
-      if (data.sessions[id + ':' + index]?.phase !== 'complete') return index;
+      if (data.sessions[id + ':' + index]?.phase !== 'complete' && !foxSyncedGroup(bank,index)) return index;
     }
     return Math.max(0, count - 1);
   }
@@ -21085,7 +21495,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
     if (!session) {
       session = data.sessions[id] = {id, bankId:bankKey(bank), group, keys, phase:'study',
         passed:{}, queued:[], round:[], pos:0, story:null, storyError:'', storyPos:0, storyAnswers:{}};
-      if (Number.isInteger(current)) recordFolderPractice('flashcard');
+      if (Number.isInteger(current) && !foxSyncedGroup(bank,group)) recordFolderPractice('flashcard');
     } else {
       const changed = keys.map((key, i) => key !== session.keys[i] ? i : -1).filter(i => i !== -1);
       if ((changed.length || keys.length !== session.keys.length) && session.phase !== 'complete') {
@@ -21102,7 +21512,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
     shuffleRemainingQuiz();
     save();
     paint();
-    if (session.phase !== 'complete' && !session.story && !session.storyError) generateStory();
+    if (session.phase !== 'complete' && !session.story && !session.storyError && (!foxSyncedGroup(bank,group)||session.phase==='story')) generateStory();
   }
   function displayWord(word, i, field, lang) {
     const cell = element('div', undefined, 'fox-cell');
@@ -21229,10 +21639,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
       el(buttonId).textContent = (hidden ? '顯示' : '遮住') + language;
       el(buttonId).setAttribute('aria-pressed', String(hidden));
     }
-    const selector = el('foxGroup');
-    selector.replaceChildren(...Array.from({length:Math.ceil(cards.length / size)}, (_, i) =>
-      new Option('第 ' + (i + 1) + ' 組 · ' + (i * size + 1) + '–' + Math.min((i + 1) * size, cards.length), i)));
-    selector.value = group;
+    foxRefreshGroupOptions();
     el('foxRows').replaceChildren(...currentWords().map((word, i) => {
       const row = element('li');
       row.append(displayWord(word, i, 'term', 'ko'), displayWord(word, i, 'definition', 'zh-Hant'));
@@ -21862,7 +22269,7 @@ body:has(#flash.active) #fabWrap{display:none!important}
     if(!target){
       for(const candidate of candidates){
         const id=bankKey(candidate.f),count=Math.ceil(rowsFrom(candidate.f).length/size);
-        const index=Array.from({length:count},(_,i)=>i).find(i=>!wordsPassed(data.sessions[id+':'+i]));
+        const index=Array.from({length:count},(_,i)=>i).find(i=>!wordsPassed(data.sessions[id+':'+i])&&!foxSyncedGroup(candidate.f,i));
         if(index!==undefined){target={...candidate,group:index};break}
       }
     }
@@ -21903,10 +22310,10 @@ body:has(#flash.active) #fabWrap{display:none!important}
       }
     }
     const saved = data.sessions[data.last], count = Math.ceil(cards.length / size);
-    const index = saved?.bankId === bankKey(bank) && saved.phase !== 'complete' && saved.group < count
+    const index = saved?.bankId === bankKey(bank) && saved.phase !== 'complete' && saved.group < count && (saved.phase==='story'||!foxSyncedGroup(bank,saved.group))
       ? saved.group : nextGroup(bankKey(bank),count);
     const target = topikGroupOverride?.folder === bank && topikGroupOverride.group < count ? topikGroupOverride.group : index;
-    setStatus(); select(target); scrollToNotebook();
+    setStatus(); select(target); if(foxSyncedGroup(bank,target)&&session.phase==='study')setStatus('這組單字已同步，現在可以複習；故事進度仍保留在原裝置。'); scrollToNotebook();
   };
   function init() {
     // Reuse the existing hand-drawn image from the Home word practice shortcut,
