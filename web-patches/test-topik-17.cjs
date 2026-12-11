@@ -47,6 +47,11 @@ async function personalFlow(browser){
   const oldMistake={id:'old',kind:'translate',prompt:'천천히',answer:'慢慢地',label:'舊錯題',reviewed:false,times:1,lastWrong:0};
   const p=await pageAt(browser,start,{storage:{[folderKey]:[fixture],[lesson]:{sessions:{},last:null,mistakeBookIntroduced:true,mistakes:{old:oldMistake}}}});
   const home=p.locator('#banaTopikToday');
+  await p.waitForFunction(()=>document.querySelector('#home>.bt-today[data-replaced-by-topik="true"]'));
+  assert.equal(await p.locator('#dailyChallengeCard').count(),1,'legacy progress UI was not deleted');
+  assert.equal(await p.locator('#dailyChallengeCard').isVisible(),false);
+  assert.equal(await p.locator('#home>.bt-today').evaluate(el=>el.previousElementSibling.id),'banaTopikToday');
+  assert.equal(await p.locator('#home .bt-shortcuts').getByRole('button',{name:'今日 TOPIK',exact:true}).count(),1);
   assert.match(await home.locator('.btp-hint').textContent(),/第 1 \/ 17 週 · 約 60 分鐘 · 每週 6 天/);
   assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/20 個新字/);
   await openPlan(p);

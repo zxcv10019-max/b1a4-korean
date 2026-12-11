@@ -72,6 +72,7 @@ jobs:
           python3 web-patches/apply-topik-prep-2027.py index.html
           python3 web-patches/apply-topik-17-week.py index.html
           python3 web-patches/apply-topik-dictation.py index.html
+          python3 web-patches/apply-topik-home.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -105,7 +106,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK I 17 週 60 分鐘課表：每日 20 字可默寫或認讀，兩種共用進度。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'首頁用 TOPIK 取代舊的 30 字挑戰。17 週每日 60 分鐘，20 字可默寫或認讀。')
           PY
       - name: Publish website and app update
         run: |
