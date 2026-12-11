@@ -20372,6 +20372,288 @@ drawExam=function(){
   return result;
 };
 // BANA_MOBILE_COMPACT_END
+// BANA_TOPIK_REVIEW_GUIDE_START
+// Explanations and meaning checks belong to the result screen, never the timed exam.
+const tpReviewGuide={"read1": {"prompt": "請選出適合填進空格的詞。", "task": "找出說話的人每天去的地方。", "passage": "我是學生。每天都去（　）。", "evidence": "저는 학생입니다.", "reason": "說話的人是學生，所以這個日常情境最自然是去學校，不是去藥局、機場或銀行。", "options": ["學校", "藥局", "機場", "銀行"], "vocab": [["빈칸", "空格"], ["알맞은", "合適的"], ["학생", "學生"], ["매일", "每天"], ["학교", "學校"]]}, "read2": {"prompt": "請選出適合填進空格的詞。", "task": "選出和咖啡搭配的日常動作。", "passage": "（　）咖啡。", "evidence": "커피를", "reason": "「咖啡」是這個動作的受詞。這裡是喝咖啡，用 마셔요；타다 也可表示沖調咖啡，但本題預期的是日常基本搭配「喝咖啡」。", "options": ["穿（衣服）", "穿（鞋襪）", "搭乘；也可指沖調", "喝"], "vocab": [["커피", "咖啡"], ["마시다", "喝"], ["입다", "穿衣服"], ["신다", "穿鞋襪"], ["타다", "搭乘，也可指沖調"]]}, "read3": {"prompt": "請選出適合填進空格的詞。", "task": "選「對書做什麼」的動詞。", "passage": "（　）書。", "evidence": "책을", "reason": "책 是書，읽어요 是 읽다 的禮貌說法。「讀書」是 책을 읽어요；不要只記語尾，要先看動詞搭配的名詞。", "options": ["搭乘", "穿衣服", "讀", "吃"], "vocab": [["책", "書"], ["읽다", "讀"], ["-을", "受詞助詞"], ["먹다", "吃"]]}, "read4": {"prompt": "請選出適合填進空格的詞。", "task": "找出星期一的下一天。", "passage": "今天星期一。明天是（　）。", "evidence": "오늘은 월요일입니다.", "reason": "已知今天是星期一，題目問明天，因此要往後一天到星期二，不是挑原文已出現的星期。", "options": ["星期五", "星期二", "星期日", "星期六"], "vocab": [["오늘", "今天"], ["내일", "明天"], ["월요일", "星期一"], ["화요일", "星期二"]]}, "read5": {"prompt": "蘋果一共有幾顆？", "task": "選總數，不是其中一份的數量。", "passage": "有兩顆蘋果和一顆蘋果。", "evidence": "사과 두 개와 사과 한 개가 있습니다.", "reason": "모두 是「總共」，要把兩顆和一顆相加，所以選 세 개。한 개 真的出現在文中，但只是第二份；두 개 是第一份，네 개 則多算了一顆。하나、둘、셋 接量詞時改成 한、두、세。", "options": ["三顆", "一顆", "兩顆", "四顆"], "vocab": [["사과", "蘋果"], ["모두", "總共"], ["몇 개", "幾顆／幾個"], ["개", "個／顆（量詞）"], ["한 개", "一顆"], ["두 개", "兩顆"], ["세 개", "三顆"], ["-와", "和"]]}, "read6": {"prompt": "請選出適合填進空格的詞。", "task": "選擇接在「台灣人」後面的身分句尾。", "passage": "我（　）台灣人。", "evidence": "대만 사람", "reason": "사람 的最後一個音節 람 有收尾音 ㅁ，所以接 이에요。沒有收尾音的名詞才接 예요，例如 친구예요。", "options": ["是（接在無收尾音名詞後）", "有／在", "去", "是（接在有收尾音名詞後）"], "vocab": [["대만", "台灣"], ["사람", "人"], ["받침", "收尾音"], ["이에요", "是（有收尾音）"]]}, "read7": {"prompt": "請選出適合填進空格的詞。", "task": "找出表示動作發生場所的助詞。", "passage": "在圖書館讀書。", "evidence": "공부해요.", "reason": "공부해요 是讀書這個動作，在某處做動作用 에서。까지 是到某處為止，에게 接人，부터 表起點。", "options": ["到……為止", "對／給（人）", "在（某處做事）", "從……開始"], "vocab": [["도서관", "圖書館"], ["공부하다", "讀書"], ["에서", "在（動作場所）"], ["까지", "到……為止"]]}, "read8": {"prompt": "請選出適合填進空格的詞。", "task": "選出接在具體時間「早上七點」後面的助詞。", "passage": "我早上七點起床。", "evidence": "아침 일곱 시", "reason": "這裡不是在問地點，而是什麼時候起床。具體時間接 에，例如 일곱 시에；을／를 標示受詞，不用在這裡。", "options": ["和", "在（某個時間）", "在（動作場所）", "受詞助詞"], "vocab": [["아침", "早上"], ["일곱 시", "七點"], ["에", "在（時間）"], ["일어나다", "起床"]]}, "read9": {"prompt": "請選出適合填進空格的詞。", "task": "選標示「書」這個受詞的助詞。", "passage": "我讀書。", "evidence": "책", "reason": "誰讀？「我」；讀什麼？「書」。책 有收尾音 ㄱ，受詞用 을；無收尾音才用 를。이／가 是主語助詞。", "options": ["有收尾音用的受詞助詞", "無收尾音用的受詞助詞", "有收尾音用的主語助詞", "無收尾音用的主語助詞"], "vocab": [["책", "書"], ["읽다", "讀"], ["을／를", "受詞助詞"], ["이／가", "主語助詞"]]}, "read10": {"prompt": "請選出適合填進空格的詞。", "task": "標出誰在家。", "passage": "弟弟或妹妹在家。", "evidence": "동생", "reason": "在家的是 동생，所以它是主語。생 有收尾音 ㅇ，接 이；不是把 동생 當成動作的受詞。", "options": ["無收尾音用的受詞助詞", "有收尾音用的受詞助詞", "在（某處做事）", "有收尾音用的主語助詞"], "vocab": [["동생", "弟弟／妹妹"], ["집에", "在家"], ["있어요", "有／在"], ["이", "主語助詞"]]}, "read11": {"prompt": "請選出適合填進空格的詞。", "task": "找出符合「昨天」的動詞時態。", "passage": "昨天（　）朋友。", "evidence": "어제", "reason": "어제 表示事情已發生。만나다 的過去式是 만났어요；未來計畫形 만날 거예요 不能對應已發生的昨天。", "options": ["請見面", "大概會想見面", "見了面", "將要見面"], "vocab": [["어제", "昨天"], ["친구", "朋友"], ["만나다", "見面"], ["만났어요", "見了面"]]}, "read12": {"prompt": "請選出適合填進空格的詞。", "task": "用未來式表達已安排的韓國行程。", "passage": "我明天（　）韓國。飛機票也已經買了。", "evidence": "내일 한국에", "reason": "買票已經發生，但去韓國是明天，兩件事的時態不同。空格選表示未來的 갈 거예요。", "options": ["曾經在", "打算去", "去了", "來了"], "vocab": [["내일", "明天"], ["갈 거예요", "打算去"], ["비행기 표", "飛機票"], ["샀어요", "買了"]]}, "read13": {"prompt": "請選出適合填進空格的詞。", "task": "找出和 배우고 接在一起、表示「想學」的詞。", "passage": "我（　）學韓文。", "evidence": "배우고", "reason": "動詞語幹接 -고 싶어요，表示想做某事。배우다 去掉 다 後變 배우고，再加 싶어요 就是想學。", "options": ["想", "有／在", "沒有／不在", "大"], "vocab": [["한국어", "韓文"], ["배우다", "學"], ["-고 싶어요", "想做……"]]}, "read14": {"prompt": "請使用 앉다 選出適合的說法。", "task": "選出「請坐這裡」的禮貌指示形式。", "passage": "請（　）這裡。", "evidence": "여기에", "reason": "앉다 去掉 다 後是 앉-，有收尾音 ㄵ，所以接 -으세요，成為 앉으세요。不能先變成 앉아요 再加 세요。", "options": ["錯形：少了 으", "錯形：重疊兩種語尾", "錯形：多加了 을", "請坐"], "vocab": [["앉다", "坐"], ["여기", "這裡"], ["-으세요", "請做……（有收尾音）"]]}, "read15": {"prompt": "請選出適合填進空格的詞。", "task": "選出因為下雨會對雨傘做的動作。", "passage": "因為下雨了，所以（　）雨傘。", "evidence": "비가 와서", "reason": "비가 와서 說明下雨的原因，後面自然接「帶雨傘」。닫아요 可以指關某物，但在這個出門準備的語境，正解是 가져가요。", "options": ["關", "讀", "帶去", "脫下"], "vocab": [["비가 오다", "下雨"], ["우산", "雨傘"], ["가져가다", "帶去"], ["-아서／-어서", "因為／所以"]]}, "read16": {"prompt": "這個包包怎麼樣？", "task": "選出文中明確說到的包包特徵。", "passage": "這個包包雖然小，卻可以放很多東西。", "evidence": "작지만", "reason": "작지만 是「雖然小但是……」。可以裝很多不代表包包大，文中也沒說它舊、貴或重。", "options": ["舊", "小", "貴", "重"], "vocab": [["가방", "包包"], ["작다", "小"], ["-지만", "雖然……但是"], ["넣다", "放進去"]]}, "read17": {"prompt": "這段話是關於什麼的？", "task": "找主題，而不是挑文中某個零散資訊。", "passage": "我喜歡運動。每天都在公園跑步。", "evidence": "운동을 좋아해요.", "reason": "兩句話都在描述平常喜歡做的事：喜歡運動、每天跑步。這些共同指向「興趣」，沒有談姓名、國家或生日。", "options": ["興趣", "名字", "國家", "生日"], "vocab": [["무엇에 대한", "關於什麼"], ["운동", "運動"], ["달리다", "跑步"], ["취미", "興趣"]]}, "read18": {"prompt": "家裡有幾個人？", "task": "把列出的每個人都算進去，包括「我」。", "passage": "我們家住著爸爸、媽媽、我和一位弟弟或妹妹。", "evidence": "아버지, 어머니, 저, 동생", "reason": "名單有四項：爸、媽、我、弟妹。저 是「我」不是助詞；漏掉它就會算成三人。人數用名。", "options": ["兩人", "三人", "五人", "四人"], "vocab": [["가족", "家人"], ["몇 명", "幾人"], ["저", "我（禮貌）"], ["동생", "弟弟／妹妹"], ["네 명", "四人"]]}, "read19": {"prompt": "一個麵包加一份牛奶要多少錢？", "task": "算兩項的合計，不選其中一個的價格。", "passage": "麵包一千韓元，牛奶兩千韓元。", "evidence": "빵은 천 원이고 우유는 이천 원입니다.", "reason": "천 是一千，이천 是兩千。題目用 와 把兩項連在一起，所以 1,000＋2,000＝3,000 韓元。", "options": ["兩千韓元", "四千韓元", "三千韓元", "一千韓元"], "vocab": [["빵", "麵包"], ["우유", "牛奶"], ["얼마", "多少錢"], ["천 원", "一千韓元"], ["이천 원", "兩千韓元"]]}, "read20": {"prompt": "請選出與內容一致的選項。", "task": "對照營業資訊，選告示確實支持的一句。", "passage": "花店：上午十點到晚上七點。星期日休息。", "evidence": "일요일은 쉽니다.", "reason": "告示說星期日休息，等於星期日不開門。十點是上午開門，七點是晚上關門，不要把上午和下午對調。", "options": ["晚上十點關門", "星期日不開門", "上午七點開門", "每天休息"], "vocab": [["꽃집", "花店"], ["오전", "上午"], ["오후", "下午"], ["쉬다", "休息"], ["문을 열다", "開門"]]}, "read21": {"prompt": "什麼事情不可以做？", "task": "找出告示禁止的行為，不是它要求的行為。", "passage": "在圖書館請保持安靜。不能吃東西。", "evidence": "음식은 먹을 수 없습니다.", "reason": "먹을 수 없습니다 表示不能吃，所以禁止飲食。前面反而請大家安靜，安靜坐著不是禁止事項。", "options": ["吃東西", "讀書", "讀書／學習", "安靜坐著"], "vocab": [["하면 안 되다", "不可以做"], ["조용히", "安靜地"], ["음식", "食物"], ["먹을 수 없다", "不能吃"]]}, "read22": {"prompt": "有娜請民洙做什麼？", "task": "找收訊人被拜託的動作，不是寫信人自己要做的事。", "passage": "民洙，我先去餐廳。下課後請打電話給我。有娜。", "evidence": "수업이 끝나면 전화해 주세요.", "reason": "先去餐廳是有娜自己的行動。전화해 주세요 才是請民洙做的事，時間是下課後。", "options": ["請買書", "請先回家", "請取消課程", "請打電話"], "vocab": [["부탁하다", "拜託"], ["먼저", "先"], ["수업이 끝나다", "下課"], ["전화해 주세요", "請打電話"]]}, "read23": {"prompt": "請選出與內容一致的選項。", "task": "分清以前和最近，選出文中的事實。", "passage": "我以前喜歡咖啡，不過最近常喝茶。", "evidence": "요즘은 차를 자주 마셔요.", "reason": "예전에는 說的是以前，요즘은 說的是現在。最近常喝的是茶；這不等於討厭茶，也沒說從沒喝過咖啡。", "options": ["討厭茶", "最近只喝咖啡", "最近常喝茶", "沒喝過咖啡"], "vocab": [["예전", "以前"], ["요즘", "最近"], ["차", "茶"], ["자주", "常常"], ["하지만", "不過"]]}, "read24": {"prompt": "搭公車到公司要多久？", "task": "只找搭公車的時間，不選步行時間。", "passage": "從家搭公車到公司要三十分鐘。走路去要一小時。", "evidence": "버스로 삼십 분 걸려요.", "reason": "버스로 指搭公車；跟它同一句的是 삼십 분（三十分鐘）。一小時出現在 걸어서（走路）這一句，不是這題問的交通方式。", "options": ["兩小時", "三十分鐘", "十分鐘", "一小時"], "vocab": [["버스", "公車"], ["회사까지", "到公司為止"], ["얼마나 걸리다", "要花多久"], ["삼십 분", "三十分鐘"], ["걸어서", "走路"]]}, "read25": {"prompt": "為什麼感到高興？", "task": "找原文中真正令人高興的原因。", "passage": "朋友送我一本書當生日禮物。我喜歡看書，所以很開心。", "evidence": "책 읽기를 좋아해서 기뻤어요.", "reason": "좋아해서 把「喜歡看書」連到「高興」，前一句又說收到的禮物是書；合起來就是因為收到自己喜歡的書。", "options": ["因為收到喜歡的書", "因為賺很多錢", "因為去旅行", "因為買了新房"], "vocab": [["왜", "為什麼"], ["기쁘다", "高興"], ["생일 선물", "生日禮物"], ["받다", "收到"]]}, "read26": {"prompt": "如果下雨，音樂會在哪裡舉辦？", "task": "先套用「下雨」這個條件，再找地點。", "passage": "這個星期六在公園舉行音樂會。下雨的話改在學校禮堂舉行。", "evidence": "비가 오면 학교 강당에서 합니다.", "reason": "公園是原定地點。題目特別問 비가 오면（如果下雨），所以要看條件句後面的備案，選學校禮堂。", "options": ["公園", "圖書館", "餐廳", "學校禮堂"], "vocab": [["비가 오면", "如果下雨"], ["음악회", "音樂會"], ["공원", "公園"], ["강당", "禮堂"]]}, "read27": {"prompt": "一週有幾次課？", "task": "數一週排了幾天課，不是讀上課時間。", "passage": "游泳課：星期一和星期三下午六點。要帶泳衣和毛巾。", "evidence": "월요일, 수요일 오후 6시.", "reason": "星期一一次、星期三一次，共兩次。6시는 上課的鐘點，不能拿來當上課次數。", "options": ["三次", "四次", "兩次", "一次"], "vocab": [["일주일", "一週"], ["몇 번", "幾次"], ["월요일", "星期一"], ["수요일", "星期三"], ["두 번", "兩次"]]}, "read28": {"prompt": "人多的原因是什麼？", "task": "找「所以」前面的原因，不是它發生的時間。", "passage": "這家餐廳的菜好吃，價格也便宜，所以午餐時間人很多。", "evidence": "음식이 맛있고 가격도 쌉니다.", "reason": "그래서（所以）前面有兩個原因：食物好吃、價格便宜。午餐時間是人多的時段，不是原文提出的原因。", "options": ["因為食物很少", "因為好吃又便宜", "因為離家遠", "因為開門晚"], "vocab": [["이유", "原因"], ["맛있다", "好吃"], ["가격", "價格"], ["싸다", "便宜"], ["그래서", "所以"]]}, "read29": {"prompt": "這個人打算做什麼？", "task": "找出接下來的計畫。", "passage": "我感冒了。吃藥後打算早點睡。", "evidence": "일찍 잘 겁니다.", "reason": "잘 겁니다 是 자다（睡覺）的未來計畫形。題目問想做什麼，不是問感冒的原因，所以選早睡。", "options": ["早點睡", "去運動", "見朋友", "喝咖啡"], "vocab": [["감기에 걸리다", "感冒"], ["약", "藥"], ["일찍", "早點"], ["잘 겁니다", "打算睡"]]}, "read30": {"prompt": "最晚要幾點前上車？", "task": "從發車時間往前推十分鐘。", "passage": "火車下午兩點發車。請在發車前十分鐘以前上車。", "evidence": "출발 10분 전까지 타세요.", "reason": "전 是「之前」，不是之後；下午兩點減十分鐘就是下午一點五十分。下午兩點十分已經晚於發車。", "options": ["下午兩點十分", "下午兩點半", "下午三點", "下午一點五十分"], "vocab": [["늦어도", "最晚"], ["출발", "出發"], ["전", "之前"], ["까지", "到……為止"], ["타다", "搭乘"]]}, "read31": {"prompt": "請選出正確的事情順序。", "task": "找出先做什麼、接著做什麼。", "passage": "我早上先吃飯，然後搭公車去學校。", "evidence": "그리고 버스를 타고 학교에 갑니다.", "reason": "그리고 是「然後／而且」，在這裡把吃飯和搭公車按順序接起來。不是先搭車，再回來吃飯。", "options": ["去學校→起床", "吃飯→睡覺", "吃飯→搭公車", "搭公車→吃飯"], "vocab": [["순서", "順序"], ["밥을 먹다", "吃飯"], ["그리고", "然後"], ["버스를 타다", "搭公車"]]}, "read32": {"prompt": "這兩個人在哪裡？", "task": "從對話的商品與動作推斷場所。", "passage": "甲：這雙鞋太小了。乙：那試穿這雙吧。它比較大。", "evidence": "이것을 신어 보세요.", "reason": "신발 是鞋子，신어 보세요 是「請試穿」。配上比較尺寸，就是鞋店的情境，不是郵局或銀行。", "options": ["郵局", "鞋店", "水果店", "銀行"], "vocab": [["신발", "鞋子"], ["신다", "穿（鞋襪）"], ["-어 보다", "試著做"], ["더 커요", "更大"]]}, "read33": {"prompt": "請選出與內容不一致的選項。", "task": "這題要找錯的那句，不是找正確的句子。", "passage": "我住首爾，弟弟／妹妹住釜山。我們每週末都打電話。", "evidence": "저는 서울에 살고 동생은 부산에 삽니다.", "reason": "兩人住在不同城市，所以「兩人住在一起」才是不符原文的選項。其餘三項都和原文一致。", "options": ["兩人住在一起", "我住首爾", "弟弟／妹妹住釜山", "每週末都打電話"], "vocab": [["다른 것", "不同的內容"], ["함께", "一起"], ["살다", "居住"], ["주말마다", "每個週末"]]}, "read34": {"prompt": "寫這篇文字的目的為何？", "task": "找作者希望讀者幫忙做什麼。", "passage": "我的手機弄丟了，是黑色的，上面有一個小花圖案。找到的話，請帶到服務台。", "evidence": "찾으시면 안내소로 가져와 주세요.", "reason": "末句要求把找到的東西交到服務台，前面列出的是遺失手機的外觀線索，目的就是找回手機。", "options": ["為了賣新東西", "為了訂花", "為了邀請朋友", "為了找遺失物"], "vocab": [["목적", "目的"], ["잃어버리다", "遺失"], ["찾다", "找"], ["안내소", "服務台"]]}, "read35": {"prompt": "這個人為什麼去爬山？", "task": "找出原文說到的、去山上帶來的感受。", "passage": "我週末常去山上。去山上時，不只空氣好，心情也會放鬆。", "evidence": "마음도 편해집니다.", "reason": "原文先說去山上的習慣，再說好處。選項裡只有「心情會放鬆」是明確提到的理由。", "options": ["因為朋友生病", "為了搭公車", "因為心情會放鬆", "為了買東西"], "vocab": [["산", "山"], ["공기", "空氣"], ["마음", "心情"], ["편해지다", "變得放鬆"]]}, "read36": {"prompt": "請選出與內容一致的選項。", "task": "分清哪個資訊有改，哪個沒有改。", "passage": "明天的會議從上午十點改為十一點。地點照舊，是二樓會議室。", "evidence": "열 시에서 열한 시로 바뀌었습니다.", "reason": "바뀌었습니다 是「改了」，改的是會議時間。그대로 表示「照舊」，所以地點不變；會議也不是取消。", "options": ["會議下午開始", "會議時間改了", "會議取消了", "地點改到一樓"], "vocab": [["회의", "會議"], ["바뀌다", "變更"], ["그대로", "照舊"], ["장소", "地點"]]}, "read37": {"prompt": "一個月課程加教材的費用共多少？", "task": "把每月學費和另外買的教材費相加。", "passage": "韓文課一個月八萬韓元。教材是一萬韓元，得另外購買。", "evidence": "교재는 만 원이고 따로 사야 합니다.", "reason": "따로 表示另外買，教材費不包含在學費裡。팔만 八萬加 만 一萬，總共九萬韓元。", "options": ["九萬韓元", "八萬韓元", "一萬韓元", "七萬韓元"], "vocab": [["비용", "費用"], ["한 달", "一個月"], ["교재", "教材"], ["따로", "另外"], ["팔만 원", "八萬韓元"]]}, "read38": {"prompt": "請選出與內容一致的選項。", "task": "分清平常的早晨和星期日的例外。", "passage": "我早上忙，所以吃麵包。不過星期日有空，會和家人一起吃飯。", "evidence": "일요일에는 시간이 많아서 가족과 밥을 먹습니다.", "reason": "하지만 後面說星期日例外。和家人一起吃飯的是星期日，不是每天；也不能說他從不吃麵包。", "options": ["每天和家人吃飯", "星期日很忙", "完全不吃麵包", "星期日和家人吃飯"], "vocab": [["바쁘다", "忙"], ["빵", "麵包"], ["일요일", "星期日"], ["가족과", "跟家人"]]}, "read39": {"prompt": "請選出正確的順序。", "task": "把買食材、下廚、吃飯排成合理順序。", "passage": "（가）到家後做了泡菜鍋。（나）在市場買了泡菜和肉。（다）和家人一起開心地吃了。", "evidence": "시장에서 김치와 고기를 샀습니다.", "reason": "先做（나）買食材，回家做（가）煮泡菜鍋，最後才是（다）一起吃。不能照題文列出的 가、나、다 順序直接選。", "options": ["吃飯→煮鍋→買食材", "買食材→吃飯→煮鍋", "買食材→煮鍋→吃飯", "煮鍋→買食材→吃飯"], "vocab": [["순서", "順序"], ["시장", "市場"], ["고기", "肉"], ["김치찌개", "泡菜鍋"], ["만들다", "製作"]]}, "read40": {"prompt": "這篇文章的中心思想是什麼？", "task": "抓全文共同主旨，不只看第一句說聽力難。", "passage": "一開始我覺得韓文聽力很難，所以每天聽短對話。現在比以前更能聽懂了。", "evidence": "지금은 예전보다 잘 이해합니다.", "reason": "文章有「以前困難 → 持續練習 → 現在進步」三段，因此主旨是持續練聽力會進步，不是勸人放棄。", "options": ["學不了韓文", "持續練習可以改善聽力", "不需要練聽力", "只能讀長文章"], "vocab": [["중심 생각", "中心思想"], ["듣기", "聽力"], ["짧은 대화", "短對話"], ["꾸준히", "持續地"], ["이해하다", "理解"]]}, "listen1": {"prompt": "名字叫什麼？", "task": "聽說話的人如何介紹自己的名字。", "passage": "你好，我是民洙。", "evidence": "저는 민수예요.", "reason": "저는 是「我」，後面的 민수 是姓名；안녕하세요 只是問候，不是答案。", "options": ["民洙", "有娜", "智秀", "秀珍"], "vocab": [["이름", "名字"], ["무엇입니까", "是什麼"], ["저는", "我"], ["-예요", "是"]]}, "listen2": {"prompt": "是哪一國人？", "task": "從自我介紹裡找國籍。", "passage": "我是台灣人。", "evidence": "대만 사람이에요.", "reason": "大意是「我是台灣人」。사람 是人，要選 前面的國家大名 대만；不是問現在住哪裡。", "options": ["韓國", "日本", "中國", "台灣"], "vocab": [["어느 나라", "哪一國"], ["사람", "人"], ["대만", "台灣"], ["-이에요", "是"]]}, "listen3": {"prompt": "職業是什麼？", "task": "聽他說自己的工作身分，不要只聽地點。", "passage": "我在公司上班。我是公司職員。", "evidence": "회사원이에요.", "reason": "先說「去公司上班」，再直接說自己是 회사원。職業答案要選職員，而非醫生、老師或學生。", "options": ["醫生", "老師", "公司職員", "學生"], "vocab": [["직업", "職業"], ["회사", "公司"], ["다니다", "上班／上學等經常前往"], ["회사원", "公司職員"]]}, "listen4": {"prompt": "去哪裡？", "task": "聽回答句裡真正要去的地點。", "passage": "甲：你去哪裡？乙：我去圖書館。", "evidence": "도서관에 가요.", "reason": "어디에 是問去哪，乙回答的地點在 에 前面，就是圖書館。", "options": ["市場", "圖書館", "機場", "銀行"], "vocab": [["어디", "哪裡"], ["도서관", "圖書館"], ["-에 가다", "去……"]]}, "listen5": {"prompt": "喝什麼？", "task": "聽點的是哪一種飲料，不只注意溫度。", "passage": "甲：要喝點什麼？乙：我想喝杯溫熱的咖啡。", "evidence": "따뜻한 커피를 마실게요.", "reason": "커피 是飲品名稱，따뜻한 只補充它是溫熱的。這題選咖啡，不是把「熱」當成飲品名稱。", "options": ["咖啡", "牛奶", "水", "果汁"], "vocab": [["무엇", "什麼"], ["마시다", "喝"], ["따뜻한", "溫熱的"], ["커피", "咖啡"]]}, "listen6": {"prompt": "幾點見面？", "task": "同時聽清楚鐘點和上午／下午。", "passage": "甲：幾點見面？乙：下午三點見。", "evidence": "오후 세 시에 만나요.", "reason": "세 시 是三點，前面還有 오후（下午）。上午三點的數字雖然一樣，但時段不同。", "options": ["上午三點", "下午兩點", "上午十點", "下午三點"], "vocab": [["몇 시", "幾點"], ["오후", "下午"], ["오전", "上午"], ["세 시", "三點"], ["만나다", "見面"]]}, "listen7": {"prompt": "麵包多少錢？", "task": "找出回答裡的金額。", "passage": "甲：這個麵包多少錢？乙：兩千韓元。", "evidence": "이천 원이에요.", "reason": "이 是二，천 是千，이천 就是兩千；원 讓你知道這個數字是金額。", "options": ["三千韓元", "五千韓元", "兩千韓元", "一千韓元"], "vocab": [["빵", "麵包"], ["얼마", "多少錢"], ["이천", "兩千"], ["원", "韓元"]]}, "listen8": {"prompt": "生日是哪一天？", "task": "分開聽月份和日期。", "passage": "甲：生日是哪一天？乙：五月十日。", "evidence": "오월 십 일이에요.", "reason": "오월 是五月，십 일 是十日。不要把月份和日期對調，也不是五月一日。", "options": ["一月五日", "五月十日", "五月一日", "十月五日"], "vocab": [["생일", "生日"], ["언제", "什麼時候"], ["오월", "五月"], ["십 일", "十日"]]}, "listen9": {"prompt": "搭什麼交通工具？", "task": "聽去學校用的交通工具。", "passage": "甲：你怎麼去學校？乙：我搭地鐵。", "evidence": "지하철을 타요.", "reason": "타요 是搭乘，前面的 지하철 是受詞。學校是目的地，不是這題要選的東西。", "options": ["地鐵", "公車", "計程車", "飛機"], "vocab": [["어떻게", "怎麼"], ["학교", "學校"], ["타다", "搭乘"], ["지하철", "地鐵"]]}, "listen10": {"prompt": "週末做什麼？", "task": "聽出週末的主要活動。", "passage": "甲：你週末做什麼？乙：跟朋友看電影。", "evidence": "친구와 영화를 봐요.", "reason": "친구와 說一起做的人；영화를 봐요 說做的事。題目問活動，所以選看電影。", "options": ["念書", "工作", "運動", "看電影"], "vocab": [["주말", "週末"], ["친구와", "跟朋友"], ["영화", "電影"], ["보다", "看"]]}, "listen11": {"prompt": "要買幾顆蘋果？", "task": "聽清數字和量詞。", "passage": "甲：要給你幾顆蘋果？乙：請給我三顆。", "evidence": "세 개 주세요.", "reason": "세 是 셋 接量詞時的形式，개 是個／顆。前一句問數量，後面這個數字才是顧客要買的數量。", "options": ["兩顆", "四顆", "三顆", "一顆"], "vocab": [["사과", "蘋果"], ["몇 개", "幾顆"], ["세 개", "三顆"], ["주세요", "請給我"]]}, "listen12": {"prompt": "需要什麼？", "task": "找出因為天氣而要帶的東西。", "passage": "甲：今天天氣如何？乙：下雨了，請帶雨傘。", "evidence": "우산을 가져가세요.", "reason": "비가 와요 說為什麼，우산을 가져가세요 說要帶什麼。下雨要帶的明確物品是雨傘。", "options": ["筆記本", "雨傘", "帽子", "眼鏡"], "vocab": [["필요하다", "需要"], ["날씨", "天氣"], ["우산", "雨傘"], ["가져가다", "帶去"]]}, "listen13": {"prompt": "為什麼現在不能講電話？", "task": "找出當下不能通話的原因。", "passage": "甲：喂，現在能講電話嗎？乙：抱歉，我在開會。晚點再打給你。", "evidence": "회의 중이에요.", "reason": "중 表示正在進行，회의 중 就是正在開會。晚點回電是之後的安排，不是現在無法通話的原因。", "options": ["正在開會", "正在睡覺", "正在吃飯", "正在看電影"], "vocab": [["통화하다", "通電話"], ["지금", "現在"], ["회의 중", "正在開會"], ["나중에", "晚點"]]}, "listen14": {"prompt": "兩個人在哪裡？", "task": "從點餐對話推斷場所。", "passage": "甲：歡迎光臨，要點什麼？乙：請給我一份韓式拌飯。", "evidence": "비빔밥 하나 주세요.", "reason": "어서 오세요 單聽可能是很多商店；結合點「一份拌飯」才知道最可能是在餐廳。", "options": ["銀行", "郵局", "醫院", "餐廳"], "vocab": [["두 사람", "兩個人"], ["비빔밥", "韓式拌飯"], ["하나", "一個／一份"], ["식당", "餐廳"]]}, "listen15": {"prompt": "哪裡痛？", "task": "找出說話者說痛的身體部位。", "passage": "甲：您哪裡不舒服？乙：我頭痛。", "evidence": "머리가 아파요.", "reason": "아파요 是痛，哪裡痛由 前面的 머리 決定。머리 是頭，不是手、肚子或腿。", "options": ["手", "肚子", "頭", "腿"], "vocab": [["어디가 아파요", "哪裡痛"], ["머리", "頭"], ["배", "肚子"], ["다리", "腿"]]}, "listen16": {"prompt": "回答的人打算做什麼？", "task": "找出對方答應一起做的事。", "passage": "甲：今天一起吃午餐嗎？乙：好啊，十二點見。", "evidence": "같이 점심 먹을까요?", "reason": "좋아요 是接受前一句的邀約。雖然乙只重複了時間，兩人約見的目的仍是一起吃午餐。", "options": ["搭計程車", "一起吃午餐", "獨自回家", "買書"], "vocab": [["대답하다", "回答"], ["-려고 하다", "打算"], ["같이", "一起"], ["점심", "午餐"]]}, "listen17": {"prompt": "對方想要什麼？", "task": "聽出試穿之後要求更換的品項。", "passage": "甲：這件衣服怎麼樣？乙：很漂亮，可是太小了。請給我看大一點的衣服。", "evidence": "큰 옷을 보여 주세요.", "reason": "前面的 예쁘지만 先表示好看，後面才是問題「太小」。顧客要求看大的衣服，並沒有說要便宜鞋子或換包。", "options": ["更大的衣服", "更小的衣服", "更便宜的鞋", "別的包包"], "vocab": [["원하다", "想要"], ["너무 작다", "太小"], ["큰 옷", "大的衣服"], ["보여 주세요", "請給我看"]]}, "listen18": {"prompt": "什麼時候可以見面？", "task": "區分提議的日子和實際能赴約的日子。", "passage": "甲：星期六見嗎？乙：星期六要上班。星期日可以。", "evidence": "일요일은 괜찮아요.", "reason": "星期六雖然提到兩次，但被「要上班」否決了。괜찮아요 表示可以，搭配的是星期日。", "options": ["星期六", "星期五", "星期一", "星期日"], "vocab": [["만날 수 있다", "可以見面"], ["토요일", "星期六"], ["일요일", "星期日"], ["괜찮아요", "可以／沒問題"]]}, "listen19": {"prompt": "這堂課有幾個小時？", "task": "用結束時間減開始時間。", "passage": "甲：課幾點開始？乙：九點開始，十點結束。", "evidence": "아홉 시에 시작해서 열 시에 끝나요.", "reason": "從九點到十點，時間差是一小時，不是回答上課鐘點「十點」。數時數用 시간。", "options": ["三小時", "四小時", "一小時", "兩小時"], "vocab": [["몇 시간", "幾個小時"], ["시작하다", "開始"], ["끝나다", "結束"], ["한 시간", "一小時"]]}, "listen20": {"prompt": "銀行在哪裡？", "task": "找對參照物，以及在它的哪個方向。", "passage": "甲：銀行在哪裡？乙：在郵局旁邊。", "evidence": "우체국 옆에 있어요.", "reason": "우체국 是郵局，옆 是旁邊，兩個都必須對。앞、뒤、안 分別是前面、後面、裡面。", "options": ["公園後面", "郵局旁邊", "學校前面", "市場裡面"], "vocab": [["은행", "銀行"], ["우체국", "郵局"], ["옆", "旁邊"], ["앞／뒤", "前面／後面"]]}, "listen21": {"prompt": "昨天做了什麼？", "task": "找回答者真正做的事，不是發問者猜的事。", "passage": "甲：昨天有運動嗎？乙：沒有，因為下雨，我在家看書。", "evidence": "집에서 책을 읽었어요.", "reason": "第一句的運動只是問句，而且回答是 아니요（沒有）。真正做的是在家讀書。", "options": ["讀了書", "運動了", "爬山了", "去購物了"], "vocab": [["어제", "昨天"], ["아니요", "不是／沒有"], ["책을 읽다", "讀書"], ["집에서", "在家裡"]]}, "listen22": {"prompt": "想要哪種咖啡？", "task": "特別聽清楚咖啡加不加糖。", "passage": "甲：要不要幫你在咖啡裡加糖？乙：不用，請不要加糖。", "evidence": "설탕 없이 주세요.", "reason": "없이 是「沒有／不加」。問題仍是咖啡，只是糖不要加；所以不是糖很多，也不是別種飲品。", "options": ["糖很多的咖啡", "冰牛奶", "甜果汁", "不加糖的咖啡"], "vocab": [["어떤", "哪種"], ["설탕", "糖"], ["넣다", "放入"], ["없이", "沒有／不加"]]}, "listen23": {"prompt": "今天搭什麼來？", "task": "聽實際搭的車，不是原本在等的車。", "passage": "甲：今天是走路來的嗎？乙：不是，我等公車，但公車沒來，所以搭了計程車。", "evidence": "안 와서 택시를 탔어요.", "reason": "버스를 기다렸는데 只是說等公車；公車沒來。真正搭乘的工具在最後一句，搭的是計程車。", "options": ["地鐵", "腳踏車", "計程車", "公車"], "vocab": [["타고 오다", "搭……來"], ["기다리다", "等"], ["안 오다", "沒來"], ["택시", "計程車"]]}, "listen24": {"prompt": "什麼時候去釜山？", "task": "區分被否決的原提議與新的行程時間。", "passage": "甲：這週末會去釜山嗎？乙：不會，這週末太忙，下週末才會去。", "evidence": "다음 주말에 갈 거예요.", "reason": "이번 주말 是這週末，被否決了。最後動詞 갈 거예요 跟 다음 주말 搭配，所以選下週末。", "options": ["今晚", "下週末", "這週末", "明天早上"], "vocab": [["이번", "這次"], ["다음", "下次"], ["주말", "週末"], ["갈 거예요", "將去"]]}, "listen25": {"prompt": "兩個人在哪裡？", "task": "從「還」與「借」知道是在什麼場所。", "passage": "甲：我來還書。乙：請交給我。還要借其他書嗎？", "evidence": "다른 책도 빌리실 거예요?", "reason": "單聽 책 只知道是書；還書 반납하다 和借書 빌리다 同時出現，能判斷是在圖書館。", "options": ["圖書館", "餐廳", "藥局", "服飾店"], "vocab": [["반납하다", "歸還"], ["빌리다", "借入"], ["다른 책", "其他書"], ["도서관", "圖書館"]]}, "listen26": {"prompt": "什麼時候吃藥？", "task": "找相對於吃飯的時間，不是一天吃幾次。", "passage": "甲：這個藥怎麼吃？乙：一天三次，飯後服用。", "evidence": "식사 후에 드세요.", "reason": "하루에 세 번 是頻率。식사 후에 才回答什麼時候吃：飯後，不是飯前或睡前。", "options": ["飯前", "睡前一次", "只有早餐前", "飯後"], "vocab": [["약", "藥"], ["하루에", "每天"], ["식사", "用餐"], ["후에", "在……之後"]]}, "listen27": {"prompt": "有娜要準備什麼？", "task": "先分清兩個人的分工，只選有娜負責的。", "passage": "甲：明天去郊遊要帶什麼？乙：我帶紫菜飯捲。有娜請準備水。", "evidence": "유나 씨는 물을 준비해 주세요.", "reason": "저는 是乙自己，帶的是飯捲；유나 씨는 換成指有娜，她負責準備水。", "options": ["水果", "麵包", "水", "紫菜飯捲"], "vocab": [["소풍", "郊遊"], ["가져가다", "帶去"], ["물", "水"], ["준비하다", "準備"], ["김밥", "紫菜飯捲"]]}, "listen28": {"prompt": "兩個人幾點見面？", "task": "找碰面時間，不是電影開始時間。", "passage": "甲：電影七點開始，對吧？乙：對，票我買了。六點半在入口碰面。", "evidence": "여섯 시 반에 입구에서 만나요.", "reason": "일곱 시 是電影開始時間；跟 만나요（見面）在同一句的是 여섯 시 반（六點半）。", "options": ["六點", "六點半", "七點", "七點半"], "vocab": [["만나다", "見面"], ["여섯 시 반", "六點半"], ["일곱 시", "七點"], ["입구", "入口"]]}, "listen29": {"prompt": "圖書館今天為什麼提早關門？", "task": "找 때문에 前面的原因，不只聽時間。", "passage": "公告：圖書館今天因為清潔，下午五點關門。", "evidence": "청소 때문에", "reason": "때문에 是「因為」，前面的 청소 是清潔。下午五點是關門時間，不是提早關門的理由。", "options": ["因為清潔", "因為是假日", "因為沒有書", "因為下雨"], "vocab": [["일찍", "早"], ["문을 닫다", "關門"], ["청소", "清潔"], ["때문에", "因為"]]}, "listen30": {"prompt": "對這趟旅行的感想如何？", "task": "選最後的整體評價，而非某一個缺點。", "passage": "甲：旅行怎麼樣？乙：天氣雖然冷，但食物好吃、人也親切，所以很愉快。", "evidence": "사람들도 친절해서 즐거웠어요.", "reason": "추웠지만 是「雖然冷」，表轉折。後半段說食物好吃、人親切，最後 즐거웠어요 直接給整體感想。", "options": ["食物不好吃", "人們不親切", "天氣很熱", "很愉快"], "vocab": [["여행", "旅行"], ["추웠지만", "雖然冷"], ["친절하다", "親切"], ["즐겁다", "愉快"]]}};
+const tpReviewSides=['prompt','answer'];
+function tpGuideState(r,id){
+  const logged=r?.banaUnderstandingV1?.[id]||{}, q=question(id);
+  if(!q||r.answers[id]!==q.answer||tpReviewSides.some(side=>logged[side]?.ok===false))return 'miss';
+  return tpReviewSides.every(side=>logged[side]?.ok===true)?'pass':'pending';
+}
+function tpGuideLabel(status){
+  return status==='pass'?'整題通過':status==='miss'?'待加強':'待確認';
+}
+function tpGuideWrong(r){return r.ids.filter(id=>tpGuideState(r,id)==='miss');}
+function tpGuideShuffle(choices,salt){
+  let seed=0x811c9dc5;
+  for(const letter of salt)seed=Math.imul(seed^letter.charCodeAt(0),16777619)>>>0;
+  const picked=[...new Set(choices)];
+  for(let i=picked.length-1;i>0;i--){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const j=seed%(i+1);[picked[j],picked[i]]=[picked[i],picked[j]];
+  }
+  return picked;
+}
+const tpGuidePromptTrap={
+  read5:['這些蘋果要多少錢？','蘋果跟什麼放在一起？','你買了幾顆蘋果？'],
+  read24:['走路到公司要多久？','搭公車到學校要多久？','公司幾點關門？'],
+  read33:['請選出與內容一致的選項。','請選出正確的事情順序。','寫這篇文字的目的為何？']
+};
+function tpGuideMeaning(id,side,q,d){
+  const answer=side==='prompt'?d.prompt:d.options[q.answer];
+  const other=side==='answer'?d.options.filter((_,i)=>i!==q.answer):
+    (tpGuidePromptTrap[id]||tpGuideShuffle(Object.entries(tpReviewGuide)
+      .filter(([key,value])=>key.startsWith(q.section)&&value.prompt!==answer).map(([,value])=>value.prompt),id+'other').slice(0,3));
+  return {answer,options:tpGuideShuffle([answer,...other],id+side)};
+}
+function tpGuideMeaningStep(r,id,side,q,d){
+  const local=r.banaUnderstandingV1?.[id]?.[side], spec=tpGuideMeaning(id,side,q,d);
+  const title=side==='prompt'?'① 韓文題目在問什麼？':'② 韓文正解是什麼意思？';
+  const korean=side==='prompt'?q.prompt:q.options[q.answer];
+  const hint=local?(local.ok?'答對了。':'這關答錯了。')+' 正確意思：'+spec.answer:'';
+  return '<div class="tp-understand-step" data-meaning-side="'+e(side)+'"><h5>'+title+'</h5>'+
+    '<p lang="ko">'+e(korean)+'</p><div class="tp-understand-choices" role="group" aria-label="'+title+'">'+
+    spec.options.map((option,index)=>{
+      const correct=!!local&&option===spec.answer, picked=!!local&&option===local.selected;
+      return '<button type="button" data-meaning-index="'+index+'"'+
+        (local?' disabled':'')+(correct?' data-choice-state="correct"':picked?' data-choice-state="miss"':'')+
+        '>'+e(option)+(correct?' <span>✓ 正確</span>':picked?' <span>你的選擇</span>':'')+'</button>';
+    }).join('')+'</div><p class="tp-understand-feedback" role="status">'+e(hint)+'</p></div>';
+}
+function tpGuideCounts(r){
+  const ids=r.ids.filter(id=>tpReviewGuide[id]), stats={pass:0,miss:0,pending:0};
+  for(const id of ids)stats[tpGuideState(r,id)]++;
+  return {ids,stats};
+}
+function tpGuideRefresh(r,host){
+  const {ids,stats}=tpGuideCounts(r);
+  const bar=host.querySelector('.tp-understand-totals');
+  if(bar)bar.textContent='通過 '+stats.pass+'/'+ids.length+' · 待加強 '+stats.miss+' · 待確認 '+stats.pending;
+  const wrong=tpGuideWrong(r).length, retry=host.querySelector('[data-tp=wrong]');
+  if(retry){retry.textContent='重練 '+wrong+' 道待加強題';retry.disabled=!wrong;}
+  const filter=host.querySelector('[data-tp=filter]');
+  if(filter)filter.textContent=reviewWrong?'顯示全部解析':'只看待加強解析';
+  for(const entry of host.querySelectorAll('[data-review-guide]')){
+    const id=entry.dataset.reviewGuide, q=question(id);
+    const status=tpGuideState(r,id);
+    entry.dataset.understanding=status;
+    entry.querySelector('summary .tp-understand-badge').textContent=tpGuideLabel(status);
+    entry.querySelector('.tp-understand-raw-status').textContent='原題：'+(r.answers[id]===q.answer?'答對':Number.isInteger(r.answers[id])?'答錯':'未作答');
+  }
+}
+function tpGuideStore(r,id,side,q,d,index,step,host){
+  if(r.banaUnderstandingV1?.[id]?.[side])return;
+  const spec=tpGuideMeaning(id,side,q,d), chosen=spec.options[index];
+  if(chosen===undefined)return;
+  const previous=r.banaUnderstandingV1;
+  r.banaUnderstandingV1={...previous,[id]:{...previous?.[id],[side]:{ok:chosen===spec.answer,selected:chosen}}};
+  if(!persist()){
+    if(previous===undefined)delete r.banaUnderstandingV1;else r.banaUnderstandingV1=previous;
+    step.querySelector('[role=status]').textContent='無法儲存這一關，請確認裝置空間後再試。';
+    return;
+  }
+  const old=step.closest('.tp-understand-mini'), wanted=old.querySelector('[data-meaning-side=answer]');
+  step.outerHTML=tpGuideMeaningStep(r,id,side,q,d);
+  if(side==='prompt'&&!r.banaUnderstandingV1[id].answer)wanted?.querySelector('button')?.focus({preventScroll:true});
+  tpGuideRefresh(r,host);
+}
+const tpGuidePriorResult=drawResult;
+drawResult=function(r){
+  const filter=reviewWrong;
+  reviewWrong=false;
+  try{tpGuidePriorResult.apply(this,arguments);}
+  finally{reviewWrong=filter;}
+  const host=el('tpBody'), list=host?.querySelector('.tp-reviews');
+  if(!list||list.children.length!==r.ids.length)return;
+  const resultBox=host.querySelector('.tp-result');
+  const rawTitle=resultBox?.querySelector('small');
+  if(rawTitle)rawTitle.textContent='原題分數（考試參考）';
+  const cover=document.createElement('section');
+  cover.className='tp-understand-cover';
+  cover.innerHTML='<div><span class="tp-understand-kicker">✦ 小狐狸的解題手帳</span><h3>整題理解</h3>'+
+    '<p class="tp-understand-totals" aria-live="polite"></p><p>原題、題意中文、正解中文，三關都對才算通過。還沒做的小題不先算錯。</p></div>'+
+    '<span class="tp-understand-fox" aria-hidden="true"></span>';
+  resultBox?.after(cover);
+  Array.from(list.children).forEach((entry,i)=>{
+    const id=r.ids[i], q=question(id), d=tpReviewGuide[id];
+    if(filter&&tpGuideState(r,id)!=='miss'){entry.remove();return;}
+    if(!q||!d||entry.tagName!=='DETAILS')return;
+    entry.dataset.reviewGuide=id;
+    const summary=entry.querySelector('summary');
+    summary.innerHTML='<span class="tp-understand-badge"></span> <span>'+(q.section==='listen'?'聽力':'閱讀')+' '+e(id.replace(/\D/g,''))+'</span> '+
+      '<span lang="ko">'+e(q.prompt)+'</span>';
+    Array.from(entry.children).filter(p=>p.tagName==='P'&&!p.classList.contains('tp-stimulus')).forEach(p=>p.remove());
+    const passage=entry.querySelector('.tp-stimulus'), audio=entry.querySelector('[data-tp=review-audio]');
+    passage?.remove();audio?.remove();
+    const check=document.createElement('details');check.className='tp-understand-mini';
+    check.innerHTML='<summary>考我這題的中文意思（兩小題）</summary>'+
+      tpGuideMeaningStep(r,id,'prompt',q,d)+tpGuideMeaningStep(r,id,'answer',q,d);
+    check.addEventListener('click',ev=>{
+      const button=ev.target.closest('[data-meaning-index]');
+      if(!button||button.disabled)return;
+      const step=button.closest('[data-meaning-side]');
+      tpGuideStore(r,id,step.dataset.meaningSide,q,d,Number(button.dataset.meaningIndex),step,host);
+    });
+    const explain=document.createElement('details');explain.className='tp-understand-explain';
+    const choice=r.answers[id], chosen=Number.isInteger(choice)&&q.options[choice]!==undefined?
+      '<b lang="ko">'+e(q.options[choice])+'</b>（'+e(d.options[choice])+'）':'未作答';
+    const words=d.vocab.map(([ko,zh])=>'<div><dt lang="ko">'+e(ko)+'</dt><dd>'+e(zh)+'</dd></div>').join('');
+    const options=d.options.map((meaning,j)=>'<li'+(j===q.answer?' data-right="true"':'')+'><span lang="ko">'+e(q.options[j])+
+      '</span><span>'+e(meaning)+(j===q.answer?' · 正解':j===choice?' · 你選的':'')+'</span></li>').join('');
+    explain.innerHTML='<summary>看詳細解析與本題單字</summary>'+
+      '<div class="tp-guide-card"><h5>題目在問什麼？</h5><p>'+e(d.prompt)+'</p><p class="tp-guide-note">'+e(d.task)+'</p></div>'+
+      '<div class="tp-guide-card tp-guide-passage"><h5>'+(q.section==='listen'?'逐字稿和中文':'原文和中文')+'</h5><p class="tp-guide-translation">'+e(d.passage)+'</p></div>'+
+      '<div class="tp-guide-card"><h5>正解與理由</h5><p>你的答案：'+chosen+'</p>'+
+      '<p>正解：<b lang="ko">'+e(q.options[q.answer])+'</b>（'+e(d.options[q.answer])+'）</p>'+
+      '<p class="tp-guide-evidence"><span>原文線索</span> <b lang="ko">'+e(d.evidence)+'</b></p><p>'+e(d.reason)+'</p>'+
+      '<ol class="tp-guide-options">'+options+'</ol></div>'+
+      '<div class="tp-guide-card"><h5>本題單字</h5><dl class="tp-guide-vocab">'+words+'</dl></div>';
+    const reading=explain.querySelector('.tp-guide-passage');
+    if(passage)reading.querySelector('h5').after(passage);
+    if(audio)(passage||reading.querySelector('h5')).after(audio);
+    const raw=document.createElement('small');raw.className='tp-understand-raw-status';
+    entry.append(raw,check,explain);
+  });
+  tpGuideRefresh(r,host);
+};
+const tpGuidePriorAction=action;
+action=function(ev){
+  const b=ev.target.closest('[data-tp="wrong"]');
+  if(b&&!b.disabled&&screen==='result'&&window.banaTopik.lastResult){
+    return start('wrong',tpGuideWrong(window.banaTopik.lastResult));
+  }
+  return tpGuidePriorAction.apply(this,arguments);
+};
+// BANA_TOPIK_REVIEW_GUIDE_END
+// BANA_TOPIK_RESET_DAY_START
+// Device-local reset with an explicit date and an undo backup. Never run on update or in the background.
+const tpResetBackupKey='bana_topik_reset_day_undo_v1';
+const tpResetClone=value=>JSON.parse(JSON.stringify(value));
+const tpResetDayText=day=>new Date(day*86400000).toISOString().slice(0,10);
+function tpResetDayValue(value){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
+  const day=Date.parse(value+'T00:00:00Z')/86400000;
+  return Number.isInteger(day)&&tpResetDayText(day)===value&&day<=prepDay()?day:null;
+}
+function tpResetEntryDay(record){
+  const t=record?.finished??record?.started;
+  return Number.isFinite(t)?prepDay(t):null;
+}
+function tpResetDraft(day,includePreview){
+  const a=tpResetClone(state), daily=tpResetClone(muse17Store), grammar=tpResetClone(tpdgStore), prep=tpResetClone(prepPlan);
+  delete daily.days?.[day];
+  delete daily.wordDays?.[day];
+  delete grammar[day];
+  if(includePreview&&day===muse17Period-1)delete grammar[muse17Period];
+  if(prep.iiDay===day)prep.iiDay=null;
+  const removed=a.history.filter(row=>tpResetEntryDay(row)===day);
+  const gone=new Set(removed.map(row=>row.id));
+  a.history=a.history.filter(row=>tpResetEntryDay(row)!==day);
+  if(tpResetEntryDay(a.attempt)===day)a.attempt=null;
+  if(a.shortPractice){
+    for(const side of ['read','listen']){
+      const completed=a.shortPractice.done?.[side];
+      const timestamp=/^tp_(\d{10,13})/.exec(String(completed||''))?.[1];
+      if(gone.has(completed)||(timestamp&&prepDay(Number(timestamp))===day))delete a.shortPractice.done?.[side];
+      if(tpResetEntryDay(a.shortPractice.paused?.[side]?.attempt)===day)delete a.shortPractice.paused?.[side];
+    }
+  }
+  const changes={
+    [KEY]:[state,a],
+    [muse17Key]:[muse17Store,daily],
+    [tpdgKey]:[tpdgStore,grammar],
+    [prepPlanKey]:[prepPlan,prep]
+  };
+  return Object.fromEntries(Object.entries(changes).flatMap(([key,[before,after]])=>{
+    const b=JSON.stringify(before),n=JSON.stringify(after);
+    return b===n?[]:[[key,{before:b,after:n}]];
+  }));
+}
+function tpResetReadBackup(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(tpResetBackupKey)||'null');
+    const allowed=[KEY,muse17Key,tpdgKey,prepPlanKey];
+    return saved&&typeof saved.day==='string'&&saved.changes&&
+      Object.entries(saved.changes).every(([k,v])=>allowed.includes(k)&&typeof v.before==='string'&&typeof v.after==='string')?saved:null;
+  }catch{return null;}
+}
+function tpResetTransaction(writes){
+  const originals=[];
+  try{
+    for(const [key,value] of writes){
+      originals.push([key,localStorage.getItem(key)]);
+      if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);
+    }
+    return true;
+  }catch{
+    for(const [key,value] of originals.reverse())try{
+      if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);
+    }catch{}
+    return false;
+  }
+}
+function tpResetLoad(changes,side){
+  if(changes[KEY])state=JSON.parse(changes[KEY][side]);
+  if(changes[muse17Key])muse17Store=JSON.parse(changes[muse17Key][side]);
+  if(changes[tpdgKey])tpdgStore=JSON.parse(changes[tpdgKey][side]);
+  if(changes[prepPlanKey])prepPlan=JSON.parse(changes[prepPlanKey][side]);
+  if(!state.attempt)clearInterval(timer);
+  else {clearInterval(timer);timer=setInterval(tick,1000);}
+  prepRefreshDashboard();
+}
+function tpResetRender(hold={}){
+  const elBody=el('tpBody');if(!elBody)return;
+  const panel=document.createElement('details');
+  panel.className='tp-reset-day';
+  const saved=tpResetReadBackup();
+  panel.innerHTML='<summary>重來指定日期的 TOPIK 練習</summary><div class="tp-reset-body">'+
+    '<p>只清選定日期的每日單字、文法練習和站內測驗。題庫、筆記、其他日期與手動登記的歷屆成績不動。</p>'+
+    '<label>練習日期 <input type="date" data-reset-date></label>'+
+    '<label data-reset-preview hidden><input type="checkbox">也包含這天預習的第一天文法（若隔天另做過，請不要勾）</label>'+
+    '<div class="tp-actions"><button type="button" data-reset-confirm>備份後重來</button>'+
+    (saved?'<button type="button" data-reset-undo>復原 '+e(saved.day)+'</button>':'')+
+    '</div><p class="tp-reset-feedback" role="status"></p></div>';
+  elBody.append(panel);
+  const date=panel.querySelector('[data-reset-date]'), option=panel.querySelector('[data-reset-preview]'), feedback=panel.querySelector('[role=status]');
+  date.max=tpResetDayText(prepDay());date.value=hold.value||date.max;
+  const show=()=>{
+    const day=tpResetDayValue(date.value);
+    option.hidden=day!==muse17Period-1||!tpdgStore[muse17Period];
+  };date.addEventListener('change',show);show();
+  if(hold.message){panel.open=true;feedback.textContent=hold.message;}
+  panel.querySelector('[data-reset-confirm]').addEventListener('click',()=>{
+    const day=tpResetDayValue(date.value);
+    if(day===null){feedback.textContent='請先選擇有效的練習日期。';return;}
+    const changes=tpResetDraft(day,!option.hidden&&option.querySelector('input').checked);
+    if(!Object.keys(changes).length){feedback.textContent='這個日期沒有可重來的練習。';return;}
+    if(!confirm('把 '+date.value+' 的 TOPIK 練習進度重來？會先在這台裝置備份。在開始新練習前可復原。'))return;
+    const backup=JSON.stringify({day:date.value,changes});
+    if(!tpResetTransaction([[tpResetBackupKey,backup],...Object.entries(changes).map(([k,v])=>[k,v.after])])){
+      feedback.textContent='備份或寫入失敗，沒有清除原本的進度。';return;
+    }
+    tpResetLoad(changes,'after');
+    home();const fresh=elBody.querySelector('.tp-reset-day'); fresh?.remove();tpResetRender({value:date.value,message:date.value+' 的進度已清除。開始新練習前可以復原。'});
+  });
+  panel.querySelector('[data-reset-undo]')?.addEventListener('click',()=>{
+    const backup=tpResetReadBackup();if(!backup)return;
+    if(Object.entries(backup.changes).some(([k,v])=>localStorage.getItem(k)!==v.after)){
+      feedback.textContent='已經有新的 TOPIK 練習或變更；為了保護新進度，不會用舊備份蓋掉。';return;
+    }
+    if(!tpResetTransaction([...Object.entries(backup.changes).map(([k,v])=>[k,v.before]),[tpResetBackupKey,null]])){
+      feedback.textContent='復原失敗，備份仍在，請稍後再試。';return;
+    }
+    tpResetLoad(backup.changes,'before');
+    home();elBody.querySelector('.tp-reset-day')?.remove();tpResetRender({value:date.value,message:'已復原 '+backup.day+' 的練習進度。'});
+  });
+}
+const tpResetPreviousHome=home;
+home=function(){
+  const result=tpResetPreviousHome.apply(this,arguments);
+  if(!document.documentElement.classList.contains('bana-mini-study'))tpResetRender();
+  return result;
+};
+// BANA_TOPIK_RESET_DAY_END
 })();
 </script><script id="bana-simple-daily-script">(function(){
 let editing=null,location=null,returnFocus=null,locations=[];
@@ -25257,6 +25539,85 @@ window.addEventListener('bana-fox-sync-render',()=>{
 @media (min-width:350px) and (max-width:650px) and (pointer:coarse){
  #tpMask .tp-question .tp-options.tp-pocket-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+</style>
+<style id="bana-topik-review-guide-style">
+#tpMask .tp-understand-cover{
+ position:relative;display:grid;grid-template-columns:minmax(0,1fr) 56px;align-items:center;gap:7px;
+ margin:8px 0;padding:8px 10px;border:1px solid #e7ccbe;border-radius:14px;
+ background:radial-gradient(#dcb9ac90 .8px,transparent 1px) 0 0/12px 12px,#fff2e8;
+ color:#3b5540;
+}
+#tpMask .tp-understand-cover::after{
+ content:"";position:absolute;right:15px;top:-4px;width:36px;height:9px;border-radius:2px;transform:rotate(8deg);
+ background:repeating-linear-gradient(44deg,#eabaa9 0 3px,#f7dfc8 3px 6px);
+}
+#tpMask .tp-understand-cover h3{margin:3px 0;font-size:18px;line-height:1.2}
+#tpMask .tp-understand-cover p{margin:3px 0;font-size:12px;line-height:1.5}
+#tpMask .tp-understand-kicker{font-size:11px;color:#775349}
+#tpMask .tp-understand-totals{font-weight:700}
+#tpMask .tp-understand-fox{display:block;width:53px;height:57.9px;background:var(--bana-friends) left center/400% 100% no-repeat}
+#tpMask .tp-reviews>details[data-review-guide]{
+ padding:5px 8px;margin:6px 0;border:1px solid #e4ddc9;border-radius:11px;background:#fff9ec;
+}
+#tpMask .tp-reviews>details[data-review-guide]>summary{min-height:40px;padding:5px 0;box-sizing:border-box}
+#tpMask .tp-understand-badge{
+ display:inline-block;padding:2px 6px;border-radius:25px;font-size:11px;color:#526047;background:#f0efdf;
+}
+#tpMask [data-understanding=pass]>.tp-understand-badge,#tpMask [data-understanding=pass]>summary .tp-understand-badge{
+ background:#e0edd5;color:#3a5a3f;
+}
+#tpMask [data-understanding=miss]>summary .tp-understand-badge{background:#f7e1db;color:#774d43}
+#tpMask .tp-understand-raw-status{color:#666250;font-size:11px}
+#tpMask .tp-understand-mini,#tpMask .tp-understand-explain{
+ border:1px solid #e2d8c1;border-radius:9px;margin:5px 0;padding:0 7px;background:#fffdf4;
+}
+#tpMask .tp-understand-mini{background:#f3f6e8;border-color:#d9e3cd}
+#tpMask .tp-understand-mini>summary,#tpMask .tp-understand-explain>summary{padding:9px 2px;font-size:13px;color:#3c5842}
+#tpMask .tp-understand-step{padding:6px;margin-bottom:5px;border-radius:8px;border:1px dashed #d7dfc8;background:#fffdf2}
+#tpMask .tp-understand-step h5,#tpMask .tp-guide-card h5{margin:0 0 3px;font-size:13px;color:#415e46}
+#tpMask .tp-understand-step p,#tpMask .tp-guide-card p{margin:3px 0;line-height:1.5}
+#tpMask .tp-understand-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:5px 0}
+#tpMask .tp-understand-choices button{
+ min-height:44px;padding:5px 7px;font-size:13px;line-height:1.3;text-align:left;
+ border-radius:8px;white-space:normal;overflow-wrap:anywhere;
+}
+#tpMask .tp-understand-choices button:disabled{opacity:1}
+#tpMask .tp-understand-choices [data-choice-state=correct]{background:#e6f0db;border-color:#88a676;color:#36533b}
+#tpMask .tp-understand-choices [data-choice-state=miss]{background:#fae5de;border-color:#d4a699;color:#734b43}
+#tpMask .tp-understand-choices span{font-size:10px;white-space:nowrap}
+#tpMask .tp-understand-feedback{font-size:12px;color:#466248}
+#tpMask .tp-understand-feedback:empty{display:none}
+#tpMask .tp-guide-card{padding:7px;margin:0 0 5px;border-radius:8px;background:#f9f2e4;border:1px solid #ebe0ca}
+#tpMask .tp-guide-card .tp-stimulus{
+ padding:6px;margin:4px 0;border-radius:6px;font-size:15px;line-height:1.45;
+ background:#fffbef;
+}
+#tpMask .tp-guide-evidence{padding:5px;border-radius:6px;background:#edf1df;color:#415742}
+#tpMask .tp-guide-evidence span,#tpMask .tp-guide-note{font-size:12px;color:#5e6c51}
+#tpMask .tp-guide-options{list-style:decimal;padding-left:1.4em;margin:5px 0 0;font-size:12px}
+#tpMask .tp-guide-options li{padding:2px 3px;border-radius:5px}
+#tpMask .tp-guide-options li span+span{margin-inline-start:6px}
+#tpMask .tp-guide-options li[data-right]{background:#e7efda;color:#36563a}
+#tpMask .tp-guide-vocab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:0}
+#tpMask .tp-guide-vocab div{min-width:0;padding:5px;border-radius:7px;background:#fffaf1;border:1px solid #ede1ce;overflow-wrap:anywhere}
+#tpMask .tp-guide-vocab dt{font-weight:600;color:#425f47}
+#tpMask .tp-guide-vocab dd{font-size:12px;margin:0;color:#5e5c48}
+@media(max-width:370px){
+ #tpMask .tp-understand-choices{grid-template-columns:1fr}
+}
+</style>
+<style id="bana-topik-reset-day-style">
+#tpMask .tp-reset-day{
+ border:1px dashed #ddd6c1;border-radius:10px;background:#fff8e9;margin:9px 0;padding:4px 8px;color:#4b6047;
+}
+#tpMask .tp-reset-day summary{font-size:13px;padding:4px 0}
+#tpMask .tp-reset-body p{font-size:12px;line-height:1.5;margin:5px 0}
+#tpMask .tp-reset-body label{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:5px 0;font-size:13px}
+#tpMask .tp-reset-body label[hidden]{display:none}
+#tpMask .tp-reset-body input[type=date]{font:inherit;font-size:16px;max-width:100%}
+#tpMask .tp-reset-body .tp-actions{gap:4px;margin:5px 0}
+#tpMask .tp-reset-body button{font-size:12px;padding:4px 8px}
+#tpMask .tp-reset-feedback:empty{display:none}
 </style>
 </body>
 </html>

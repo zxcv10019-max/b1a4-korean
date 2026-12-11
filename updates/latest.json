@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1090,
-  "version": "2026.12.11.1090",
+  "versionCode": 1091,
+  "version": "2026.12.11.1091",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1090-2026.12.11.1090.zip",
-  "bytes": 14940972,
-  "sha256": "2f046e0d727ef87522f36dd7249ea12099d23b11ce6133fc06ec6efb82d5e96e",
-  "notes": "手機練習、題庫和其他內頁版面更緊湊；首頁、底欄、桌面版和原有狐狸手帳不變。"
+  "bundleUrl": "bana-web-1091-2026.12.11.1091.zip",
+  "bytes": 14962018,
+  "sha256": "231efa37b678df196f925783281efad2767279ac22a2cf6c9d579986107b7210",
+  "notes": "TOPIK 全 70 題新增手帳詳解、題意與正解中文、三關理解計分，以及可備份復原的指定日期重來。"
 }
