@@ -87,6 +87,7 @@ jobs:
           python3 web-patches/apply-topik-biweekly-mistakes.py index.html
           python3 web-patches/apply-ai-typo-pair-check.py index.html
           python3 web-patches/apply-topik-fox-notebook.py index.html
+          python3 web-patches/apply-topik-daily-forest.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -119,6 +120,7 @@ jobs:
           node web-patches/test-topik-new-reviews-integration.cjs
           node web-patches/test-ai-typo-pair-check.cjs
           node web-patches/test-topik-fox-notebook.cjs
+          node web-patches/test-topik-daily-forest.cjs
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -133,7 +135,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK 單字手帳封面改用首頁同一隻粉紅狐狸；版面、題庫、默寫、測驗與進度不變。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK 換成奶油森林手帳，四科任務、基準卷、題庫和 17 週課表更好找；原有測驗與進度保留。')
           PY
       - name: Publish website and app update
         run: |

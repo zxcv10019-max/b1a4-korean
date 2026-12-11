@@ -1,0 +1,107 @@
+// Style and regroup the existing four tasks, keeping their original controls and storage.
+const tpForestSubjects={
+  word:{friend:'狐狸的小書房',act:'muse17-vocab'},
+  grammar:{friend:'熊熊的句型筆記',act:'tpdg-open'},
+  listen:{friend:'鴨鴨的悄悄話',act:'muse17-listen'},
+  read:{friend:'恐龍的故事角',act:'muse17-read'}
+};
+function tpForestChip(text){
+  const node=document.createElement('small');
+  node.className='tp-daily-forest-chip';node.textContent=text;
+  return node;
+}
+function tpForestDress(hintsOpen){
+  const host=el('tp17Daily'), grid=host?.querySelector(':scope > .tp17-daily');
+  if(!grid||grid.classList.contains('tp-daily-forest-grid'))return;
+  const cards=Object.entries(tpForestSubjects).map(([key,spec])=>[key,spec,grid.querySelector('[data-tp="'+spec.act+'"]')?.closest('article')]);
+  if(cards.some(([, ,card])=>!card||card.parentElement!==grid))return;
+  grid.classList.add('tp-daily-forest-grid');
+  const title=document.createElement('div');
+  title.className='tp-daily-forest-cover';
+  title.innerHTML='<div><div class="tp-daily-forest-note"><i aria-hidden="true">✦</i> TOPIK I · 今日手帳</div>'+
+    '<h4 id="tpDailyForestTitle">小狐狸的任務森林</h4><p>今天想先跟誰一起練？</p></div>'+
+    '<span class="tp-daily-forest-mascot" aria-hidden="true"></span>';
+  grid.before(title);
+  grid.setAttribute('role','group');
+  grid.setAttribute('aria-labelledby','tpDailyForestTitle');
+  const guide=document.createElement('details');guide.className='tp-daily-forest-guide';guide.open=hintsOpen;
+  const summary=document.createElement('summary');summary.textContent='查看四科練習提示';guide.append(summary);
+  const tips=document.createElement('div');tips.className='tp-daily-forest-guide-items';guide.append(tips);
+  for(const [key,spec,card] of cards){
+    const header=card.querySelector(':scope > header'), label=header?.querySelector('b');
+    const actions=card.querySelector(':scope > .tp17-task-actions');
+    if(!header||!label||!actions)continue;
+    card.dataset.forestSubject=key;
+    const titleWrap=document.createElement('div');titleWrap.className='tp-daily-forest-card-title';
+    const icon=document.createElement('i');icon.className='tp-daily-forest-icon';icon.setAttribute('aria-hidden','true');
+    const friend=document.createElement('small');friend.className='tp-daily-forest-friend-name';friend.textContent=spec.friend;
+    card.prepend(icon);header.prepend(titleWrap);titleWrap.append(label,friend);
+    const para=Array.from(card.querySelectorAll(':scope > p'));
+    const desc=para.map(p=>p.textContent).join(' ');
+    const status=document.createElement('div');status.className='tp-daily-forest-status';
+    const checkbox=card.querySelector(':scope > label input[data-muse17-check]');
+    if(key==='word'){
+      const read=desc.match(/已讀\s*([0-9]+\/[0-9]+)/),pass=desc.match(/已通過\s*([0-9]+\/[0-9]+)/);
+      if(read)status.append(tpForestChip('已讀 '+read[1]));
+      if(pass)status.append(tpForestChip('已通過 '+pass[1]));
+    }else if(key==='grammar'){
+      const mastered=desc.match(/已掌握\s*([0-9]+\/[0-9]+)/);
+      if(mastered)status.append(tpForestChip('已掌握 '+mastered[1]));
+      if(desc.includes('速讀：文法已讀'))status.append(tpForestChip('安靜讀已看過'));
+    }else if(key==='listen'){
+      status.append(tpForestChip(checkbox?.checked?'今天已完成':'下班再補也可以'));
+    }else if(key==='read'){
+      status.append(tpForestChip(checkbox?.checked?'今天已完成':'可安靜練習'));
+    }
+    if(status.childElementCount)actions.before(status);
+    const primary=actions.querySelector('[data-tp="'+spec.act+'"]');
+    if(primary)primary.classList.add('tp-daily-forest-go');
+    if(checkbox){const wrap=checkbox.closest('label');wrap.classList.add('tp-daily-forest-check');actions.append(wrap);}
+    if(para.length){
+      const tip=document.createElement('div');tip.dataset.forestTip=key;
+      const labelCopy=document.createElement('b');labelCopy.textContent=label.textContent;
+      tip.append(labelCopy,...para);tips.append(tip);
+    }
+  }
+  grid.after(guide);
+  const firstBox=guide.nextElementSibling;
+  if(firstBox?.querySelector(':scope>b')?.textContent==='開始前做一回基準卷')
+    firstBox.classList.add('tp-daily-forest-baseline');
+}
+function tpForestPocket(){
+  const host=el('tp17Daily'), sources=el('tp17Sources'), whole=el('tp17Whole');
+  if(!host||!sources||!whole)return;
+  const plan=el('topik17Plan');
+  let head=el('tpDailyForestPocket');
+  if(!head){
+    head=document.createElement('div');head.id='tpDailyForestPocket';head.className='tp-daily-forest-pocket';
+    head.innerHTML='<span class="tp-daily-pocket-kicker">✦ 手帳後頁</span><h4>小狐狸的備考口袋</h4>'+
+      '<p>暖身卷、自己的題庫，還有完整課表。</p>';
+  }
+  const guide=host.querySelector(':scope > .tp-daily-forest-guide');
+  const ticket=host.querySelector(':scope > .tp-daily-forest-baseline');
+  if(ticket)ticket.before(head);else sources.before(head);
+  for(const [key,details] of [['banks',sources],['weeks',whole]]){
+    details.dataset.forestPocket=key;
+    const summary=details.querySelector(':scope > summary');
+    if(!summary||summary.querySelector('.tp-daily-pocket-friend'))continue;
+    const icon=document.createElement('i');icon.className='tp-daily-pocket-friend';
+    icon.setAttribute('aria-hidden','true');summary.prepend(icon);
+  }
+  if(ticket){
+    ticket.dataset.forestPocket='warm';
+    const headText=ticket.querySelector(':scope > b');
+    const image=document.createElement('i');image.className='tp-daily-pocket-friend';image.setAttribute('aria-hidden','true');
+    if(headText&&!headText.querySelector('.tp-daily-pocket-friend'))headText.prepend(image);
+    ticket.querySelector('[data-tp="muse17-record"]')?.classList.add('tp-daily-pocket-score');
+  }
+  if(plan&&guide)plan.classList.add('tp-forest-daily-handbook');
+}
+const tpForestPrevDraw=muse17DrawDaily;
+muse17DrawDaily=function(){
+  const open=!!el('tp17Daily')?.querySelector('.tp-daily-forest-guide')?.open;
+  const result=tpForestPrevDraw.apply(this,arguments);
+  tpForestDress(open);
+  tpForestPocket();
+  return result;
+};
