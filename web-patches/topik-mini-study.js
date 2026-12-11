@@ -37,7 +37,7 @@ function miniFoxDraw(focus){
     '<span id="tpQuietProgress" role="status">已讀 '+readCount+'/'+(regular?muse17Goal:words.length)+'</span></header>'+
     (countGroups?'<div class="bana-mini-fox-controls"><label>組別 <select id="banaMiniFoxGroup">'+groupText+'</select></label>'+
     '<div class="bana-mini-fox-covers" role="group" aria-label="遮住單字欄位">'+covers+'</div></div>'+
-    '<div class="bana-mini-fox-columns" aria-hidden="true"><span '+(miniFoxCover==='ko'?'hidden':'')+'>韓文</span><span '+(miniFoxCover==='zh'?'hidden':'')+'>中文翻譯</span><span></span></div>'+
+    '<div class="bana-mini-fox-columns" aria-hidden="true"><span '+(miniFoxCover==='ko'?'hidden':'')+'>韓文</span><span '+(miniFoxCover==='zh'?'hidden':'')+'>中文翻譯</span></div>'+
     '<ol id="banaMiniFoxRows" aria-label="TOPIK 單字與翻譯">'+rows+'</ol>'+
     '<div class="bana-mini-fox-actions"><button type="button" id="banaMiniFoxAll" '+(readCount===words.length?'disabled':'')+'>標記全部已讀</button>'+
     muse17Button('muse17-review','複習這週')+'</div>':'<p>目前沒有可讀的單字。你可以到備考計畫勾選現有題庫。</p>')+
@@ -224,3 +224,4 @@ museQuietDraw=function(focus){
 const miniOriginalTick=tick;
 tick=function(){if(!miniRestore)miniOriginalTick();};
 window.banaTopik.setMiniStudy=setMiniStudy;
+
