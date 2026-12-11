@@ -79,6 +79,7 @@ jobs:
           python3 web-patches/apply-topik-mini-study.py index.html
           python3 web-patches/apply-fox-completed-sync.py index.html
           python3 web-patches/apply-topik-split-practice.py index.html
+          python3 web-patches/apply-topik-bottom-nav.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

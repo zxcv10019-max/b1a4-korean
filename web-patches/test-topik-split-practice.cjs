@@ -18,8 +18,17 @@ const {resolve} = require('node:path');
       await page.evaluate(()=>{
         window.banaTopikPlayer.voice=()=>null;
         window.banaTopikPlayer.play=text=>window.topikAudioCalls.push(text);
-        window.banaTopik.open();
       });
+      const nav = page.locator('.bottom-nav button[data-tab="topik"]');
+      assert.equal(await nav.innerText(),'TOPIK');
+      await nav.click();
+      assert.equal(await nav.getAttribute('aria-expanded'),'true');
+      await page.locator('#tpMask').waitFor();
+      assert.ok(await page.locator('#tpSplitTitle').evaluate(t=>document.activeElement===t));
+      assert.equal(await page.locator('#tpMask .tp-dialog').evaluate(d=>{
+        const title=d.querySelector('#tpSplitTitle');
+        return Math.abs(title.getBoundingClientRect().top-d.getBoundingClientRect().top)<16;
+      }),true);
     }
     const tp = key => page.locator('#tpMask [data-tp="'+key+'"]');
     async function audioCount(n) { assert.equal(await page.evaluate(()=>window.topikAudioCalls.length),n); }
@@ -44,6 +53,9 @@ const {resolve} = require('node:path');
     await tp('home').click();
     assert.match(await page.locator('.tp-split-parts').textContent(),/閱讀待補 · 已答 1\/10/);
     await tp('close').click();
+    const bottom = page.locator('#banaTopikBottomNav');
+    assert.equal(await bottom.getAttribute('aria-expanded'),'false');
+    assert.ok(await bottom.evaluate(b=>b===document.activeElement));
     await page.reload();
     await openTopik();
     assert.match(await page.locator('.tp-split-parts').textContent(),/已答 1\/10/);
