@@ -15,6 +15,7 @@ function tpResetDraft(day,includePreview){
   const a=tpResetClone(state), daily=tpResetClone(muse17Store), grammar=tpResetClone(tpdgStore), prep=tpResetClone(prepPlan);
   delete daily.days?.[day];
   delete daily.wordDays?.[day];
+  delete daily.srsReviewDays?.[day];
   delete grammar[day];
   if(includePreview&&day===muse17Period-1)delete grammar[muse17Period];
   if(prep.iiDay===day)prep.iiDay=null;

@@ -1,0 +1,31 @@
+#tpMask .tp-space-summary{
+ display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;
+ margin:6px 0 0;padding:6px 8px;border:1px dashed #d8dfc3;border-radius:10px;background:#f5f7e8;color:#425f46;
+}
+#tpMask .tp-space-summary b{font-size:13px}
+#tpMask .tp-space-summary p{margin:2px 0;font-size:11px;line-height:1.35}
+#tpMask .tp-space-summary button,#tpMask .tp-space-head button{padding:5px 8px;font-size:12px;min-height:38px}
+#tpMask .tp-space-cover{
+ position:relative;display:grid;grid-template-columns:minmax(0,1fr) 58px;align-items:center;gap:5px;
+ margin:7px 0;padding:8px;border:1px solid #ead4c4;border-radius:13px;
+ background:radial-gradient(#ddbbb078 .8px,transparent 1px) 0 0/11px 11px,#fff2e6;color:#415942;
+}
+#tpMask .tp-space-cover::after{
+ content:"";position:absolute;right:12px;top:-3px;width:33px;height:8px;transform:rotate(7deg);
+ background:repeating-linear-gradient(45deg,#e9beae 0 3px,#f8e0cf 3px 6px);
+}
+#tpMask .tp-space-cover>span{
+ display:block;width:53px;height:57.9px;background:var(--bana-friends) left center/400% 100% no-repeat;
+}
+#tpMask .tp-space-cover h3{margin:2px 0;font-size:17px}
+#tpMask .tp-space-cover p,#tpMask .tp-space-cover small{margin:2px 0;font-size:12px}
+#tpMask .tp-space-word{padding:8px;border:1px solid #e5ddc9;border-radius:10px;background:#fff9ed}
+#tpMask .tp-space-word h4{margin:3px 0;font-size:20px}
+#tpMask .tp-space-word p{margin:3px 0;font-size:13px}
+#tpMask .tp-space-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:5px 0}
+#tpMask .tp-space-choices button{font-size:13px;line-height:1.4;min-height:44px;padding:4px 7px;overflow-wrap:anywhere}
+#tpMask .tp-space-choices button:disabled{opacity:1}
+#tpMask .tp-space-choices [data-state=right]{background:#e4eed8;color:#36563b;border-color:#8da979}
+#tpMask .tp-space-choices [data-state=miss]{background:#f8e0dc;color:#774e45;border-color:#d4a89b}
+#tpMask .tp-space-feedback:empty{display:none}
+@media(max-width:350px){#tpMask .tp-space-choices{grid-template-columns:minmax(0,1fr)}}

@@ -95,6 +95,7 @@ jobs:
           python3 web-patches/apply-topik-mobile-compact.py index.html
           python3 web-patches/apply-topik-review-guide.py index.html
           python3 web-patches/apply-topik-reset-day.py index.html
+          python3 web-patches/apply-topik-spacing.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -132,6 +133,7 @@ jobs:
           node web-patches/test-topik-next-grammar.cjs
           node web-patches/test-topik-mobile-compact.cjs
           node web-patches/test-topik-review-guide.cjs
+          node web-patches/test-topik-spacing.cjs
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -146,7 +148,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK 全 70 題新增手帳詳解、題意與正解中文、三關理解計分，以及可備份復原的指定日期重來。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK 新增 70 題手帳解析、三關理解計分、指定日期備份重來，以及不占每日新字的艾賓浩斯舊字回訪。')
           PY
       - name: Publish website and app update
         run: |

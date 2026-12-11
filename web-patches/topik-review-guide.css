@@ -62,3 +62,10 @@
 @media(max-width:370px){
  #tpMask .tp-understand-choices{grid-template-columns:1fr}
 }
+
+/* The compact sticky bar keeps the same pink fox while scrolling the result notes. */
+#tpMask .tp-dialog:has(.tp-understand-cover) .tp-fox-brand{grid-template-columns:33px minmax(0,1fr) auto}
+#tpMask .tp-dialog:has(.tp-understand-cover) .tp-fox-brand-mascot{display:none}
+#tpMask .tp-dialog:has(.tp-understand-cover) .tp-fox-brand::before{
+ content:"";width:33px;height:36.1px;background:var(--bana-friends) left center/400% 100% no-repeat;
+}
