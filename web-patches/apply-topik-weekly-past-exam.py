@@ -32,8 +32,15 @@ css = css_id + '''#tpMask .tp-weekly-past{box-sizing:border-box;margin:12px 0;pa
 #tpMask .tp-weekly-past-field textarea{box-sizing:border-box;max-width:100%;width:100%;font:inherit}
 #tpMask .tp-weekly-past-paste{font-size:.9em;color:#55624a}
 #tpMask .tp-weekly-past-choose select{max-width:100%}
+#tpMask .tp-past-catalog-list{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}
+#tpMask .tp-past-catalog-list li{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;padding:3px 8px;border-radius:7px;background:#fffdf6;border:1px solid #dbe4cd}
+#tpMask .tp-past-catalog-list a{display:inline-flex;align-items:center;min-height:32px}
 #tpMask .tp-weekly-past [role=status]:empty{display:none}'''+'</style>'
-if css_id not in merged:
+if css_id in merged:
+    css_start = merged.index(css_id)
+    css_end = merged.index('</style>',css_start)+len('</style>')
+    merged = merged[:css_start]+css+merged[css_end:]
+else:
     merged = merged.replace('<script id="bana-topik-script">', css+'\n<script id="bana-topik-script">',1)
 path.write_text(merged,encoding='utf-8')
 

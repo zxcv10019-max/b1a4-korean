@@ -5,6 +5,7 @@
 const editions=Object.freeze([35,36,37,41,47,52,60,64,83,91,96,102]);
 const panels=Object.freeze({read:{label:'閱讀',minutes:60,questions:40},listen:{label:'聽力',minutes:40,questions:30}});
 const officialHub='https://www.topik.com.tw/news_ii.html?nID=71';
+const officialArchive='https://www.topik.go.kr/TWSTDY/TWSTDY0100.do';
 const storage='bana_topik_weekly_past_v1';
 function parsedState(){
   try{
@@ -82,6 +83,7 @@ function weeklyPastDraw(force=false,message=''){
   const sum=complete?row.read+row.listen:null;
   const badge=complete?'本週已完成':row.read!==null?'閱讀已完成，聽力待補':row.listen!==null?'聽力已完成，閱讀待補':'本週尚未記分';
   const label=isReview?'重做／複習':'未記錄做過';
+  const catalogOpen=panel.querySelector('#tpPastCatalog')?.open;
   panel.innerHTML='<div class="tp-weekly-past-head"><h4 id="tpWeeklyPastTitle">每週一回 TOPIK I 歷屆真題</h4>'+
     '<p class="tp-weekly-past-meta">第 '+week+' 週｜'+e(muse17Dates(week))+'｜第 '+row.edition+' 屆 · '+label+'</p></div>'+
     '<div id="tpWeeklyPastStatus" aria-live="polite"><b>'+badge+'</b>'+
@@ -96,6 +98,15 @@ function weeklyPastDraw(force=false,message=''){
       '<small>'+conf.questions+' 題 · '+conf.minutes+' 分鐘'+(score===null?'':'｜'+score+' / 100')+'</small></div>';
     }).join('')+'</div>'+
     '<p>可以先做閱讀，下班再補聽力。官方網站點「결과 보기」會自動計分；把結果的「총 점수」記在這裡。兩科都記分才算完成，不是正式成績證明。</p>'+
+    '<details id="tpPastCatalog" '+(catalogOpen?'open':'')+'><summary>全部已驗證歷屆題（'+editions.length+' 屆）</summary>'+
+    '<p>不用更換本週試卷，隨時可選任何一屆。閱讀、聽力各自在官網作答、自動計分；這裡的連結不會改動本週成績。</p>'+
+    '<ul class="tp-past-catalog-list">'+[...editions].reverse().map(edition=>
+      '<li data-edition="'+edition+'"><b>第 '+edition+' 屆</b>'+
+      muse17Link(availableSite(edition,'read'),'第 '+edition+' 屆閱讀 ↗')+
+      muse17Link(availableSite(edition,'listen'),'第 '+edition+' 屆聽力 ↗')+'</li>'
+    ).join('')+'</ul>'+
+    '<p class="tp-weekly-past-meta">想用紙本練習：'+muse17Link(officialArchive,'韓國官網的學習資料室 ↗')+
+    '（選「기출문제」）提供試題與配分表，需自行對答案，不會自動評分。部分年度未公開；若資料室顯示公告，可先用上面的線上試卷。</p></details>'+
     '<details id="tpWeeklyPastRecord" '+(message?'open':'')+'><summary>記分數（或貼上官方結果）</summary>'+
     '<form id="tpWeeklyPastScoreForm">'+['read','listen'].map(section=>{
       const conf=panels[section],score=row[section],id='tpWeeklyPast-'+section;

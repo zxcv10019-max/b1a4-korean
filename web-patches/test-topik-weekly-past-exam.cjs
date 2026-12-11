@@ -35,6 +35,33 @@ const assert=require('node:assert/strict');
   await s('listen-paste').fill('총 문제 수 : 30\n푼 문제 수 : 30\n총 점수 : 70 점');
   await panel.getByText('儲存本週分數',{exact:true}).click();
   assert.match(await txt(),/本週已完成.*144 \/ 200.*達 TOPIK I 2 級門檻/);
+  // Catalog links must remain available after weekly score/edition lock.
+  const catalog=panel.locator('#tpPastCatalog');
+  await panel.getByText('切換本週試卷',{exact:true}).click();
+  assert.equal(await panel.locator('#tpWeeklyPastEdition').isDisabled(),true);
+  await panel.getByText('全部已驗證歷屆題（12 屆）',{exact:true}).click();
+  const editions=[102,96,91,83,64,60,52,47,41,37,36,35];
+  assert.deepEqual(await catalog.locator('[data-edition]').evaluateAll(rows=>rows.map(row=>Number(row.dataset.edition))),editions);
+  for(const edition of editions){
+    for(const [section,label] of [['r','閱讀'],['h','聽力']]){
+      const link=catalog.getByRole('link',{name:'第 '+edition+' 屆'+label+' ↗',exact:true});
+      assert.equal(await link.getAttribute('href'),'https://www.topik.go.kr/TWSTDY/TWSTDY0090.do?sGrade=1&sNo='+edition+'&sType='+section);
+      assert.equal(await link.getAttribute('target'),'_blank');
+    }
+  }
+  assert.match(await catalog.innerText(),/自行對答案，不會自動評分/);
+  assert.equal(await catalog.getByRole('link',{name:/學習資料室/}).getAttribute('href'),'https://www.topik.go.kr/TWSTDY/TWSTDY0100.do');
+  // Actually activate a different edition from the locked week. Stub third-party
+  // response and assert the new tab navigates without changing local records.
+  const prior=await page.evaluate(()=>localStorage.getItem('bana_topik_weekly_past_v1'));
+  const catalogURL='https://www.topik.go.kr/TWSTDY/TWSTDY0090.do?sGrade=1&sNo=102&sType=r';
+  await page.context().route(catalogURL,route=>route.fulfill({status:200,contentType:'text/plain',body:'Official exam link test stub'}));
+  const [officialTab]=await Promise.all([page.waitForEvent('popup'),catalog.getByRole('link',{name:'第 102 屆閱讀 ↗',exact:true}).click()]);
+  await officialTab.waitForLoadState();
+  assert.equal(officialTab.url(),catalogURL);
+  await officialTab.close();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('bana_topik_weekly_past_v1')),prior);
+  assert.match(await txt(),/144 \/ 200/);
   const week=page.locator('#tp17Week');
   await week.selectOption('2');
   assert.match(await panel.innerText(),/第 2 週.*第 36 屆/);
@@ -53,6 +80,6 @@ const assert=require('node:assert/strict');
   assert.match(await txt(),/144 \/ 200/);
   const mobile=await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+2);
   assert.equal(mobile,true);
-  console.log('Weekly TOPIK official paper: app launch, separate official section links, partial/reload, score import validation, level thresholds, locked weekly editions, repeats and history.');
+  console.log('Weekly TOPIK official paper: app launch, separate official section links, partial/reload, score import validation, level thresholds, locked weekly editions, independent 12-edition catalog, external popup, repeats and history.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -22,6 +22,12 @@ def use_original_fox(tag):
         raise RuntimeError('Could not locate the vocabulary tab image')
     return tag
 
+# A newer content release already put TOPIK in the former Fox slot.
+if 'id="banaTopikBottomNav"' in source:
+    if source.count('id="banaTopikBottomNav"') != 1:
+        raise RuntimeError('Expected one TOPIK shortcut')
+    raise SystemExit(0)
+
 if 'data-fox-workbook-nav' in source:
     current = bottom_button('flash')
     updated = use_original_fox(current)
