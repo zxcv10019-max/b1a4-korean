@@ -13,6 +13,7 @@ const {resolve} = require('node:path');
     });
     await page.route(/^https?:/,route=>route.abort());
     page.on('dialog',d=>d.accept());
+    await page.clock.setFixedTime(new Date('2026-12-12T02:00:00Z'));
     await page.goto(pathToFileURL(resolve(process.argv[2]||'index.html')).href);
     async function openTopik() {
       await page.evaluate(()=>{
@@ -24,11 +25,17 @@ const {resolve} = require('node:path');
       await nav.click();
       assert.equal(await nav.getAttribute('aria-expanded'),'true');
       await page.locator('#tpMask').waitFor();
-      assert.ok(await page.locator('#tpSplitTitle').evaluate(t=>document.activeElement===t));
+      assert.ok(await page.locator('#tpDailyForestTitle').evaluate(t=>document.activeElement===t));
       assert.equal(await page.locator('#tpMask .tp-dialog').evaluate(d=>{
-        const title=d.querySelector('#tpSplitTitle');
-        return Math.abs(title.getBoundingClientRect().top-d.getBoundingClientRect().top)<16;
+        const title=d.querySelector('#tpDailyForestTitle'),header=d.querySelector('.tp-head');
+        const daily=d.querySelector('#tp17Daily'),practice=d.querySelector('.tp-split-practice'),plan=d.querySelector('#topik17Plan');
+        const periodic=d.querySelector('#tpbiCard'), guide=daily.querySelector('.tp-daily-forest-guide');
+        return d.scrollTop<2 && title.getBoundingClientRect().top>=header.getBoundingClientRect().bottom &&
+          plan.firstElementChild===daily && guide.nextElementSibling===practice && practice.dataset.topikEntry==='after-daily' &&
+          practice.nextElementSibling.id==='tpDailyForestPocket' &&
+          !!(practice.compareDocumentPosition(periodic)&Node.DOCUMENT_POSITION_FOLLOWING);
       }),true);
+      assert.deepEqual(await page.locator('#tp17Daily [data-forest-subject] header b').allTextContents(),['單字','文法','聽力','閱讀']);
     }
     const tp = key => page.locator('#tpMask [data-tp="'+key+'"]');
     async function audioCount(n) { assert.equal(await page.evaluate(()=>window.topikAudioCalls.length),n); }
@@ -41,6 +48,27 @@ const {resolve} = require('node:path');
     }
     await openTopik();
     assert.equal(await page.locator('#tpSplitTitle').textContent(),'TOPIK 練習｜本回 20 題');
+    if(process.env.SPLIT_FRONT_PREVIEW){
+      await page.screenshot({path:process.env.SPLIT_FRONT_PREVIEW});
+      if(process.env.SPLIT_NEXT_PREVIEW){
+        await page.evaluate(()=>{
+          const pane=document.querySelector('#tpMask .tp-dialog'), block=document.querySelector('.tp-split-practice');
+          const head=pane.querySelector('.tp-head');
+          pane.scrollTop+=block.getBoundingClientRect().top-head.getBoundingClientRect().bottom-22;
+        });
+        await page.screenshot({path:process.env.SPLIT_NEXT_PREVIEW});
+      }
+    }
+    await page.locator('#tpMask [data-tp=prep-level][data-i="2"]').click();
+    assert.equal(await page.locator('.tp-split-practice').getAttribute('data-topik-entry'),'first');
+    assert.ok(await tp('split-read').isVisible());
+    await page.locator('#tpMask [data-tp=prep-level][data-i="1"]').click();
+    assert.equal(await page.locator('.tp-split-practice').getAttribute('data-topik-entry'),'after-daily');
+    const done=page.locator('#tp17Daily input[data-muse17-check="read"]');
+    await done.check();
+    assert.equal(await page.locator('#tp17Daily .tp-daily-forest-guide + .tp-split-practice').count(),1);
+    await done.uncheck();
+    assert.equal(await page.locator('#tp17Daily .tp-daily-forest-guide + .tp-split-practice').count(),1);
     assert.equal(await tp('short').count(),0);
     assert.ok(await tp('full').isVisible());
     assert.ok(await tp('read').isVisible());

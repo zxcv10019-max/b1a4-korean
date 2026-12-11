@@ -99,10 +99,28 @@ function tpSplitHome() {
     '<p id="tpSplitNotice" role="status" tabindex="-1"></p>';
   modes.querySelector('[data-tp="short"]')?.closest('article')?.remove();
   const heading = modes.previousElementSibling;
-  if (heading?.tagName === 'H3') {
-    heading.textContent = '完整模考與閱讀加練';
-    heading.before(box);
-  } else modes.before(box);
+  if (heading?.tagName === 'H3') heading.textContent = '完整模考與閱讀加練';
+  body.prepend(box);
+  tpSplitPlaceAfterDaily();
+}
+function tpSplitPlaceAfterDaily() {
+  const body=el('tpBody'), prep=el('tpPrep2027'), plan=el('topik17Plan'), daily=el('tp17Daily');
+  const box=el('tpSplitTitle')?.closest('.tp-split-practice'), notice=el('tpNotice');
+  if(!body||!box)return;
+  if(prep&&plan&&!plan.hidden&&daily?.parentElement===plan){
+    if(plan.parentElement===prep&&prep.firstElementChild!==plan)prep.prepend(plan);
+    if(plan.firstElementChild!==daily)plan.prepend(daily);
+    const next=daily.querySelector(':scope > .tp-daily-forest-guide')||daily;
+    if(next.nextElementSibling!==box)next.after(box);
+    box.dataset.topikEntry='after-daily';
+    return;
+  }
+  const oldTrack=el('tpPrepTrack1'), dailyNotice=el('tp17Notice');
+  if(plan?.parentElement===prep&&oldTrack&&oldTrack.nextElementSibling!==plan)oldTrack.after(plan);
+  if(dailyNotice?.parentElement===plan&&daily?.parentElement===plan&&daily.nextElementSibling!==dailyNotice)dailyNotice.before(daily);
+  if(notice?.parentElement===body)notice.after(box);
+  else body.prepend(box);
+  box.dataset.topikEntry='first';
 }
 const tpSplitOriginalHome = home, tpSplitOriginalClose = close, tpSplitOriginalDraw = drawExam;
 const tpSplitOriginalFinish = finish, tpSplitOriginalResult = drawResult, tpSplitOriginalAction = action;
@@ -162,6 +180,11 @@ action = function(ev) {
   const btn = ev.target.closest('[data-tp]');
   if (btn && !btn.disabled) {
     const act = btn.dataset.tp;
+    if (act==='prep-level') {
+      const result=tpSplitOriginalAction(ev);
+      tpSplitPlaceAfterDaily();
+      return result;
+    }
     if (act==='split-read'||act==='split-listen') return tpSplitStart(act.slice(6));
     if (act==='split-defer') {
       tpSplitPark(); home();

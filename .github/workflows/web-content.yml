@@ -135,7 +135,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK 換成奶油森林手帳，四科任務、基準卷、題庫和 17 週課表更好找；原有測驗與進度保留。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK 打開先顯示任務森林四科，再接 20 題聽讀與定期測驗；原有題目與進度保留。')
           PY
       - name: Publish website and app update
         run: |

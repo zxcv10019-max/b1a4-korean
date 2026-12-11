@@ -99,9 +99,12 @@ function tpForestPocket(){
 }
 const tpForestPrevDraw=muse17DrawDaily;
 muse17DrawDaily=function(){
-  const open=!!el('tp17Daily')?.querySelector('.tp-daily-forest-guide')?.open;
+  const host=el('tp17Daily'), open=!!host?.querySelector('.tp-daily-forest-guide')?.open;
+  const shortPractice=el('tpSplitTitle')?.closest('.tp-split-practice');
+  if(shortPractice&&host?.contains(shortPractice))host.after(shortPractice);
   const result=tpForestPrevDraw.apply(this,arguments);
   tpForestDress(open);
   tpForestPocket();
+  if(shortPractice&&typeof tpSplitPlaceAfterDaily==='function')tpSplitPlaceAfterDaily();
   return result;
 };

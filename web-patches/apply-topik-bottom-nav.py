@@ -41,11 +41,12 @@ if (tpBottomNav) {
     openedFromBottom = true;
     tpBottomNav.setAttribute('aria-expanded','true');
     open();
-    const title = el('tpSplitTitle');
+    const plan = el('topik17Plan');
+    const title = (plan && !plan.hidden ? el('tpDailyForestTitle') || el('tp17Daily') : null) || el('tpSplitTitle');
     if (title) {
       title.tabIndex = -1;
       title.focus({preventScroll:true});
-      title.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+      el('tpMask').querySelector('.tp-dialog')?.scrollTo({top:0,left:0,behavior:'instant'});
     }
   });
 }
