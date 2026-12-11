@@ -1,0 +1,60 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url');
+const {resolve}=require('node:path');
+
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
+  try{
+    const p=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+    const day=new Date('2026-12-12T02:00:00Z'),due=new Date('2026-12-25T02:00:00Z');
+    const dayId=Math.floor((Number(day)+8*3600000)/86400000);
+    const plan='bana_topik_april_17week_v1', grammar='bana_topik_daily_grammar_v1', retest='bana_topik_biweekly_mistakes_v1';
+    const id='next-review-integration-bank';
+    const storage={'b1a4_green_study_empty_v3':[{name:'整合測試題庫',languageFolderId:id,content:'기차\t火車\n버스\t公車'}],
+      [plan]:{days:{},wordDays:{},banks:['id:'+id]}};
+    await p.clock.setFixedTime(day);
+    await p.addInitScript(data=>{for(const [key,val] of Object.entries(data))if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(val));},storage);
+    await p.route(/^https?:/,route=>route.abort());
+    const errors=[]; p.on('pageerror',e=>errors.push(e.message));
+    await p.goto(pathToFileURL(resolve(process.argv[2]||'index.html')).href);
+    const topik=async()=>{await p.locator('#banaTopikBottomNav').click(); await p.locator('#tpMask').waitFor();};
+    const tp=act=>p.locator('#tpMask [data-tp="'+act+'"]');
+    const close=()=>tp('close').click();
+    const learned=()=>p.evaluate(({plan,grammar,dayId})=>({word:JSON.parse(localStorage.getItem(plan)).wordDays[dayId],grammar:JSON.parse(localStorage.getItem(grammar))}),{plan,grammar,dayId});
+    await p.locator('#banaTopikToday [data-prep-home="prep-words"]').click();
+    await tp('muse17-vocab-start').click();
+    assert.match(await p.locator('#tpBody .tp17-box h3').textContent(),/火車/);
+    await p.locator('#tp17DictationInput').fill('버스');
+    await p.locator('#tp17DictationForm button').click();
+    assert.match(await p.locator('#tpBody [role="status"]').textContent(),/不正確/);
+    await close();
+    await topik();
+    await tp('tpdg-open').click();
+    await tp('tpdg-read').first().click();
+    await tp('tpdg-start').first().click();
+    const wrongPrompt=await p.locator('#tpdgPrompt').textContent();
+    await tp('tpdg-grade').getByText('標記動作的受詞',{exact:true}).click();
+    assert.match(await p.locator('#tpdgFeedback').textContent(),/不正確/);
+    await close();
+    const before=await learned();
+    assert.deepEqual(before.word.dictationRetestV1.wrong,['기차']);
+    assert.equal(await p.evaluate(()=>window.banaTopikGrammarReviewV1.getMistakes().length),1);
+    await p.clock.setFixedTime(due);
+    await p.reload();
+    await topik();
+    await tp('tpbi-open').filter({hasText:/第 2 週/}).first().click();
+    assert.match(await p.locator('#tpbiProgress').textContent(),/1\s*\/\s*2 題 · 單字/);
+    await p.locator('#tpbiWordAnswer').fill('기차');
+    await p.locator('#tpbiDictation button').click();
+    assert.match(await p.locator('#tpbiProgress').textContent(),/2\s*\/\s*2 題 · 文法/);
+    assert.notEqual(await p.locator('.tpbi-prompt').textContent(),wrongPrompt);
+    const pick=await p.evaluate(k=>JSON.parse(localStorage.getItem(k))['2'].items[1].index,retest);
+    await tp('tpbi-choice').nth(pick).click();
+    const outcome=await p.locator('#tpbiScores').textContent();
+    assert.match(outcome,/單字：1\/1/);assert.match(outcome,/文法：1\/1/);
+    assert.deepEqual(await learned(),before);
+    assert.deepEqual(errors,[]);
+    console.log('TOPIK end-to-end: genuine earlier dictation/grammar misses become distinct biweekly questions, scores separated and source progress immutable.');
+  }finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});
