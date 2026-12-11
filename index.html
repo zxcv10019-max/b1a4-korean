@@ -16620,6 +16620,105 @@ window.banaBankLocationModel={fromBank,fromNode};
 #tpMask .tp-quiet-page button[aria-pressed="true"]{background:#e1ebd8}
 #tpMask #tpQuietNotice:empty{display:none}
 </style>
+<style id="bana-topik-mini-style">html.bana-mini-study body > :not(#tpMask):not(#bana-desktop-tools) { display:none !important; }
+html.bana-mini-study #tpMask {
+  inset:40px 0 0 !important; display:block; padding:0 !important;
+  background:#fffdf6; backdrop-filter:none;
+}
+html.bana-mini-study .bana-mini-dialog {
+  display:block; width:100%; height:100%; max-width:none; max-height:none;
+  border:0; border-radius:0; box-shadow:none; padding:0; overflow:auto;
+}
+.bana-mini-head { padding:12px 16px; border-bottom:1px solid #cbd3bd; color:#30422d; background:#edf1e2; }
+.bana-mini-head small { font-weight:600; }
+.bana-mini-head h1 { font-size:1.2rem; margin:.2rem 0 .65rem; }
+.bana-mini-head nav { display:flex; flex-wrap:wrap; gap:6px; }
+.bana-mini-head nav button { min-height:36px; padding:4px 12px; }
+.bana-mini-head nav button[aria-pressed=true] { background:#315236; color:white; }
+html.bana-mini-study #tpBody { padding:12px 16px; }
+html.bana-mini-study #tpBody .tp-quiet-page > nav,
+html.bana-mini-study #tpBody .tp-quiet-page > header,
+html.bana-mini-study #tpBody [data-tp="home"],
+html.bana-mini-study #tpBody [data-tp="prep-wrong"],
+html.bana-mini-study #tpBody .tp17-word-modes,
+html.bana-mini-study #tpMask[data-mini-view="words"] section[aria-labelledby="tpQuietGrammarTitle"],
+html.bana-mini-study #tpMask[data-mini-view="grammar"] section[aria-labelledby="tpQuietWordsTitle"] { display:none; }
+html.bana-mini-study #tpBody .tp-quiet-page { width:100%; margin:0; }
+html.bana-mini-study #tpBody .tp17-dictation-form input { width:100%; box-sizing:border-box; }
+html.bana-mini-study #tpBody .mini-personal { margin-top:1rem; }
+html.bana-mini-study #tpBody .mini-personal details { margin:.4rem 0; padding-left:.75rem; }
+html.bana-mini-study #tpBody :focus-visible { outline:2px solid #315236; outline-offset:2px; }
+
+.bana-mini-fox { float:right; width:50px; height:50px; object-fit:contain; margin-left:12px; }
+.bana-mini-head #tp17Notice:empty { display:none; }
+
+/* Match the original Fox notebook in the native TOPIK word tab only. */
+html.bana-mini-study #tpMask[data-mini-view="words"] .bana-mini-head {
+  padding:7px 10px; background:#fbf7eb; border-color:#e3e4d5;
+}
+html.bana-mini-study #tpMask[data-mini-view="words"] .bana-mini-head > :is(small,.bana-mini-fox) {display:none}
+html.bana-mini-study #tpMask[data-mini-view="words"] .bana-mini-head > h1 {
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+html.bana-mini-study #tpMask[data-mini-view="words"] .bana-mini-head nav button {min-height:30px}
+html.bana-mini-study #tpMask[data-mini-view="words"] #tpBody {padding:7px 8px 12px}
+.bana-mini-fox-sheet {
+  box-sizing:border-box; width:100%; padding:10px; border:1px solid #e3e4d5;
+  border-radius:18px; background:#fbf7eb; color:#38523c;
+}
+.bana-mini-fox-sheet [hidden] {display:none!important}
+.bana-mini-fox-heading {display:flex; align-items:center; gap:8px; min-width:0; margin-bottom:9px}
+.bana-mini-fox-mascot {display:block;width:40px;height:40px;flex:0 0 40px;object-fit:contain}
+.bana-mini-fox-heading h2 { margin:0; color:inherit; font-size:clamp(17px,4.5vw,23px); line-height:1.25 }
+.bana-mini-fox-sheet p {margin:0; font-size:12px; line-height:1.55; color:#536650}
+.bana-mini-fox-heading #tpQuietProgress {font-size:11px; margin-left:auto; flex-shrink:0; white-space:nowrap; color:#536650}
+.bana-mini-fox-controls,.bana-mini-fox-covers,.bana-mini-fox-actions {display:flex; flex-wrap:wrap; align-items:center; gap:5px}
+.bana-mini-fox-controls {justify-content:space-between; margin:6px 0 9px}
+.bana-mini-fox-controls label {font-size:12px}
+.bana-mini-fox-sheet select,.bana-mini-fox-sheet button {
+  box-sizing:border-box; min-height:34px; margin:0; padding:3px 8px;
+  border:1px solid #d5dacb; border-radius:9px; background:#fffdf5; color:#38523c;
+  font:inherit; font-size:12px; box-shadow:none;
+}
+.bana-mini-fox-sheet select {border-color:#a9bda1}
+.bana-mini-fox-covers button[aria-pressed="true"] {background:#e6eddc; border-color:#94a88a}
+.bana-mini-fox-columns,#banaMiniFoxRows li {
+  box-sizing:border-box; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) 31px; align-items:stretch; min-width:0;
+}
+.bana-mini-fox-sheet:not([data-cover=""]) :is(.bana-mini-fox-columns,#banaMiniFoxRows li) {grid-template-columns:minmax(0,1fr) 31px}
+.bana-mini-fox-columns {font-size:11px; padding:1px 8px 4px; color:#5c6a50}
+#banaMiniFoxRows { display:grid; gap:4px; margin:0; padding:0; list-style:none }
+#banaMiniFoxRows li {min-height:36px; border:1px solid #e5ddcb; border-radius:10px; background:#f6efdf}
+#banaMiniFoxRows li:nth-child(even) {background:#edf0e2; border-color:#e0e6d7}
+.bana-mini-fox-cell {align-content:center; min-width:0; padding:3px 7px; overflow-wrap:anywhere; font-size:13px; font-weight:600; line-height:1.35}
+.bana-mini-fox-ko {display:flex; align-items:center; gap:2px; color:#365944}
+.bana-mini-fox-ko span {min-width:0}
+.bana-mini-fox-sheet[data-cover=""] .bana-mini-fox-zh {border-left:1px solid #dbe0ce}
+#banaMiniFoxRows :is(.bana-mini-fox-heart,.bana-mini-fox-read) {
+  display:grid; place-items:center; background:none; border:0; border-radius:7px;
+  width:28px; min-height:29px; padding:0; margin:0; align-self:center; justify-self:center;
+}
+#banaMiniFoxRows .bana-mini-fox-heart {color:#896665; flex:0 0 28px}
+.bana-mini-fox-heart svg {width:13px;height:13px;pointer-events:none}
+#banaMiniFoxRows .bana-mini-fox-heart[data-bana-speech-state="playing"] {background:#ecddda}
+#banaMiniFoxRows .bana-mini-fox-read {font-size:13px; color:#65745c}
+#banaMiniFoxRows .bana-mini-fox-read[aria-pressed="true"] {background:#dde9d4; color:#315236}
+.bana-mini-fox-actions {margin-top:8px}
+#banaMiniFoxNotice:empty {display:none}
+
+html.bana-mini-study #tpMask[data-mini-view="words"] .bana-mini-head nav button {
+  min-height:30px; height:auto; padding:3px 11px; border-radius:8px; font-size:12px;
+}
+html.bana-mini-study #tpMask[data-mini-view="words"] .bana-mini-head nav button[aria-pressed="true"] {
+  background:#e6eddc; color:#38523c; border-color:#a9bda1;
+}
+html.bana-mini-study #tpMask .bana-mini-fox-heading h2 {margin:0}
+html.bana-mini-study #tpMask .bana-mini-fox-heading p {margin:1px 0 0;font-size:11px}
+html.bana-mini-study #tpMask .bana-mini-fox-controls label {display:inline-flex; align-items:center; gap:5px; margin:0}
+html.bana-mini-study #tpMask .bana-mini-fox-controls :is(button,select),
+html.bana-mini-study #tpMask .bana-mini-fox-actions button {
+  width:auto; min-height:32px; padding:3px 8px; margin:0; font-size:11px;
+}</style>
 <style id="bana-topik-prep-2027-style">#tpMask .tp-prep{padding:16px;margin-bottom:16px;border:1px solid #dbe4cd;border-radius:16px;background:#f1f5e8}
 #tpMask .tp-prep-kicker{color:#566842;font-size:12px;font-weight:bold;letter-spacing:.08em}
 #tpMask .tp-prep h3{margin:3px 0 4px;font-size:20px;line-height:1.4}
@@ -16736,38 +16835,6 @@ window.banaBankLocationModel={fromBank,fromNode};
 <style id="bana-topik-home-replacement-style">
 #home #dailyChallengeCard,#home>.bt-today[data-replaced-by-topik="true"]{display:none!important}
 @media(min-width:900px){#home.bt-home:has(>.bt-today[data-replaced-by-topik="true"])>.bt-practice{grid-column:1/-1}}
-</style>
-<style id="bana-topik-mini-style">html.bana-mini-study body > :not(#tpMask):not(#bana-desktop-tools) { display:none !important; }
-html.bana-mini-study #tpMask {
-  inset:40px 0 0 !important; display:block; padding:0 !important;
-  background:#fffdf6; backdrop-filter:none;
-}
-html.bana-mini-study .bana-mini-dialog {
-  display:block; width:100%; height:100%; max-width:none; max-height:none;
-  border:0; border-radius:0; box-shadow:none; padding:0; overflow:auto;
-}
-.bana-mini-head { padding:12px 16px; border-bottom:1px solid #cbd3bd; color:#30422d; background:#edf1e2; }
-.bana-mini-head small { font-weight:600; }
-.bana-mini-head h1 { font-size:1.2rem; margin:.2rem 0 .65rem; }
-.bana-mini-head nav { display:flex; flex-wrap:wrap; gap:6px; }
-.bana-mini-head nav button { min-height:36px; padding:4px 12px; }
-.bana-mini-head nav button[aria-pressed=true] { background:#315236; color:white; }
-html.bana-mini-study #tpBody { padding:12px 16px; }
-html.bana-mini-study #tpBody .tp-quiet-page > nav,
-html.bana-mini-study #tpBody .tp-quiet-page > header,
-html.bana-mini-study #tpBody [data-tp="home"],
-html.bana-mini-study #tpBody [data-tp="prep-wrong"],
-html.bana-mini-study #tpBody .tp17-word-modes,
-html.bana-mini-study #tpMask[data-mini-view="words"] section[aria-labelledby="tpQuietGrammarTitle"],
-html.bana-mini-study #tpMask[data-mini-view="grammar"] section[aria-labelledby="tpQuietWordsTitle"] { display:none; }
-html.bana-mini-study #tpBody .tp-quiet-page { width:100%; margin:0; }
-html.bana-mini-study #tpBody .tp17-dictation-form input { width:100%; box-sizing:border-box; }
-html.bana-mini-study #tpBody .mini-personal { margin-top:1rem; }
-html.bana-mini-study #tpBody .mini-personal details { margin:.4rem 0; padding-left:.75rem; }
-html.bana-mini-study #tpBody :focus-visible { outline:2px solid #315236; outline-offset:2px; }
-
-.bana-mini-fox { float:right; width:50px; height:50px; object-fit:contain; margin-left:12px; }
-.bana-mini-head #tp17Notice:empty { display:none; }
 </style>
 <script id="bana-topik-script">(function(){
 'use strict';
@@ -17593,11 +17660,85 @@ prepRefreshDashboard=function(){
 
 /* The same renderer and progress model are used in the normal and mini shells. */
 let miniRestore=null, miniView='words';
+let miniFoxDay=null, miniFoxGroup=0, miniFoxCover='';
 const miniRegular=()=>['study','baseline'].includes(muse17DayType());
 const miniQuietPreview=()=>{
   if(miniRegular())muse17Vocab();
   museQuietDraw();
 };
+function miniFoxDraw(focus){
+  const regular=miniRegular(), day=muse17Day(), pool=muse17WordPool();
+  if(day!==miniFoxDay){miniFoxDay=day;miniFoxGroup=0;}
+  const words=regular
+    ?(muse17Store.wordDays?.[day]?.keys||[]).map(key=>pool.get(key)).filter(Boolean)
+    :muse17WeeklyWords().slice(0,20);
+  const countGroups=Math.ceil(words.length/10);
+  miniFoxGroup=Math.min(miniFoxGroup,Math.max(0,countGroups-1));
+  const start=miniFoxGroup*10, group=words.slice(start,start+10);
+  const read=new Set(museQuietStored(day).read);
+  const readCount=words.filter(row=>read.has(row.ko)).length;
+  const groupText=Array.from({length:countGroups},(_,i)=>
+    '<option value="'+i+'" '+(i===miniFoxGroup?'selected':'')+'>第 '+(i+1)+' 組 · '+(i*10+1)+'–'+Math.min((i+1)*10,words.length)+'</option>').join('');
+  const covers=[['ko','韓文'],['zh','中文']].map(([field,label])=>
+    '<button type="button" data-mini-fox-cover="'+field+'" aria-pressed="'+(miniFoxCover===field)+'" aria-controls="banaMiniFoxRows">'+(miniFoxCover===field?'顯示':'遮住')+label+'</button>').join('');
+  const heart='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>';
+  const body=el('tpBody');
+  const logo=document.querySelector('.bana-mini-head .bana-mini-fox');
+  const rows=group.map((row,i)=>{
+    const current=read.has(row.ko), n=i+start, label='第 '+(n+1)+' 個單字';
+    return '<li>'+
+      '<div class="bana-mini-fox-cell bana-mini-fox-ko" '+(miniFoxCover==='ko'?'hidden':'')+'>'+
+      '<span lang="ko">'+e(row.ko)+'</span><button type="button" class="bana-mini-fox-heart" data-mini-fox-play="'+i+'" aria-label="播放 '+e(row.ko)+'">'+heart+'</button></div>'+
+      '<div class="bana-mini-fox-cell bana-mini-fox-zh" '+(miniFoxCover==='zh'?'hidden':'')+'>'+e(row.zh)+'</div>'+
+      '<button type="button" class="bana-mini-fox-read" data-mini-fox-i="'+i+'" aria-pressed="'+current+'" title="切換已讀" aria-label="'+label+'已讀">'+(current?'✓':'○')+'</button></li>';
+  }).join('');
+  body.innerHTML='<section class="bana-mini-fox-sheet" aria-labelledby="banaMiniFoxTitle" data-cover="'+miniFoxCover+'">'+
+    '<header class="bana-mini-fox-heading"><div><h2 id="banaMiniFoxTitle">狐狸的單字練習本</h2><p>TOPIK I · '+(regular?'每日 30 字':'本週複習')+'</p></div>'+
+    '<span id="tpQuietProgress" role="status">已讀 '+readCount+'/'+(regular?muse17Goal:words.length)+'</span></header>'+
+    (countGroups?'<div class="bana-mini-fox-controls"><label>組別 <select id="banaMiniFoxGroup">'+groupText+'</select></label>'+
+    '<div class="bana-mini-fox-covers" role="group" aria-label="遮住單字欄位">'+covers+'</div></div>'+
+    '<div class="bana-mini-fox-columns" aria-hidden="true"><span '+(miniFoxCover==='ko'?'hidden':'')+'>韓文</span><span '+(miniFoxCover==='zh'?'hidden':'')+'>中文翻譯</span><span></span></div>'+
+    '<ol id="banaMiniFoxRows" aria-label="TOPIK 單字與翻譯">'+rows+'</ol>'+
+    '<div class="bana-mini-fox-actions"><button type="button" id="banaMiniFoxAll" '+(readCount===words.length?'disabled':'')+'>標記全部已讀</button>'+
+    muse17Button('muse17-review','複習這週')+'</div>':'<p>目前沒有可讀的單字。你可以到備考計畫勾選現有題庫。</p>')+
+    '<p id="banaMiniFoxNotice" role="status"></p></section>';
+  if(logo){
+    const image=logo.cloneNode();
+    image.className='bana-mini-fox-mascot';
+    body.querySelector('.bana-mini-fox-heading').prepend(image);
+  }
+  const redraw=(selector,save=false)=>{
+    const dialog=el('tpMask')?.querySelector('.tp-dialog'), y=dialog?.scrollTop;
+    window.banaTopikPlayer.stopWithin(body);
+    if(save)prepRefreshDashboard();
+    miniFoxDraw(selector);
+    if(dialog)dialog.scrollTop=y;
+  };
+  const picker=el('banaMiniFoxGroup');
+  if(picker)picker.onchange=()=>{miniFoxGroup=Number(picker.value);redraw('#banaMiniFoxGroup');};
+  for(const b of body.querySelectorAll('[data-mini-fox-cover]'))b.onclick=()=>{
+    const field=b.dataset.miniFoxCover;
+    miniFoxCover=miniFoxCover===field?'':field;
+    redraw('[data-mini-fox-cover="'+field+'"]');
+  };
+  for(const b of body.querySelectorAll('[data-mini-fox-play]'))b.onclick=()=>{
+    window.banaTopikPlayer.play(group[Number(b.dataset.miniFoxPlay)].ko,b,{status:el('banaMiniFoxNotice')});
+  };
+  for(const b of body.querySelectorAll('[data-mini-fox-i]'))b.onclick=()=>{
+    const i=Number(b.dataset.miniFoxI), key=group[i].ko;
+    if(read.has(key))read.delete(key);else read.add(key);
+    if(museQuietSave({quietWords:[...read]}))redraw('[data-mini-fox-i="'+i+'"]',true);
+    else el('banaMiniFoxNotice').textContent='目前無法儲存已讀進度。';
+  };
+  const all=el('banaMiniFoxAll');
+  if(all)all.onclick=()=>{
+    if(museQuietSave({quietWords:[...new Set([...read,...words.map(row=>row.ko)])]}))redraw('#tpQuietProgress',true);
+    else el('banaMiniFoxNotice').textContent='目前無法儲存已讀進度。';
+  };
+  const next=focus?body.querySelector(focus):null;
+  if(next?.id==='tpQuietProgress')next.tabIndex=-1;
+  next?.focus({preventScroll:true});
+}
 function miniPersonalGrammar(){
   const rows=Array.isArray(grammarPoints)?grammarPoints:[];
   const part=document.createElement('details');part.className='mini-personal';
@@ -17634,6 +17775,9 @@ function miniRender(view){
     if(d&&muse17WordState(d)!=='dictation')muse17SwitchWordMode('dictation');
   }else if(view==='dictation'){
     miniReviewDictation();
+  }else if(view==='words'){
+    if(miniRegular())muse17Vocab();
+    miniFoxDraw();
   }else{
     miniQuietPreview();
   }
@@ -17734,14 +17878,12 @@ museQuietDraw=function(focus){
   if(!miniRestore)return;
   const content=el('tpBody').querySelector('.tp-quiet-page');
   if(miniView==='grammar')content?.append(miniPersonalGrammar());
-  else if(miniView==='words')content?.querySelector('section')?.insertAdjacentHTML('beforeend',muse17Button('muse17-review','複習這週'));
 };
 // Timed practice continues by its real deadline. While mini is open its ticks
 // cannot replace the study DOM; returning to the full page catches up.
 const miniOriginalTick=tick;
 tick=function(){if(!miniRestore)miniOriginalTick();};
 window.banaTopik.setMiniStudy=setMiniStudy;
-
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',prepDashboardInit,{once:true});else prepDashboardInit();
 document.addEventListener('visibilitychange',()=>{if(state.attempt){persist();if(!document.hidden&&el('tpMask'))tick()}});
 })();
