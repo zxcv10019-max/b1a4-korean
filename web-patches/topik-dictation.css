@@ -1,0 +1,5 @@
+#tpMask .tp17-word-modes{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#tpMask .tp17-word-modes [aria-pressed="true"]{background:#e4edd8;border-color:#8ca67b;color:#294b33;font-weight:bold}
+#tpMask .tp17-dictation-form{display:grid;gap:6px;max-width:30em;margin:8px 0}
+#tpMask .tp17-dictation-form input{font:inherit;font-size:16px;line-height:1.6;padding:9px;border:1px solid #aaba99;border-radius:9px;background:#fffdf5;color:#344832}
+#tpMask .tp17-dictation-form button{justify-self:start}

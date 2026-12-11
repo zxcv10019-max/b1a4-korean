@@ -69,16 +69,21 @@ async function personalFlow(browser){
   await wait(p,'.tp17-words li');
   assert.equal(await p.locator('.tp17-words li').count(),20);
   assert.equal(await p.locator('.tp17-words li:first-child b').textContent(),'기차');
+  assert.equal(await p.locator('[data-mode="dictation"]').getAttribute('aria-pressed'),'true');
   await p.locator('[data-tp="muse17-vocab-start"]').click();
+  const dict=p.locator('#tp17DictationInput');
+  await dict.fill('기침');
+  await p.locator('#tp17DictationForm button').click();
+  assert.match(await p.locator('#tpBody [role="status"]').textContent(),/不正確.*기차/);
+  await p.locator('[data-mode="recognition"]').click();
   assert.equal(await p.locator('#tpBody input[type="text"]').count(),0);
   assert.equal(await p.locator('[data-tp="muse17-vocab-answer"]').count(),4);
-  await p.getByRole('button',{name:'火車',exact:true}).click();
+  await p.locator('[data-mode="dictation"]').click();
+  assert.equal(await p.locator('#tp17DictationInput').getAttribute('lang'),'ko');
+  await p.locator('#tp17DictationInput').fill('버스'.normalize('NFD'));
+  await p.locator('#tp17DictationForm button').click();
   await wait(p,'[data-tp="muse17-vocab-next"]');
   assert.match(await p.locator('#tpBody [role="status"]').textContent(),/正確/);
-  await p.locator('[data-tp="muse17-vocab-next"]').click();
-  const wrong=p.locator('[data-tp="muse17-vocab-answer"]').filter({hasNotText:'公車'}).first();
-  await wrong.click();
-  assert.match(await p.locator('#tpBody [role="status"]').textContent(),/不正確/);
   await p.locator('[data-tp="close"]').click();
   assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/1\/20 字/);
   await p.reload({waitUntil:'domcontentloaded'});
@@ -90,7 +95,7 @@ async function personalFlow(browser){
   assert.match(await p.locator('.tp17-review details:first-child').textContent(),/這週答錯過/);
   assert.equal(await shown(p,'.tp17-review details:first-child p'),false);
   await p.locator('.tp17-review details:first-child summary').click();
-  assert.equal(await p.locator('.tp17-review details:first-child p').textContent(),'버스');
+  assert.equal(await p.locator('.tp17-review details:first-child p').textContent(),'기차');
   await p.locator('[data-tp="home"]').click();
   assert.equal(await p.locator('[data-muse17-check="grammar"]').isChecked(),true);
   await p.locator('[data-tp="prep-level"][data-i="2"]').click();
@@ -102,6 +107,25 @@ async function personalFlow(browser){
     const folders=JSON.parse(localStorage.getItem(folderKey)),old=JSON.parse(localStorage.getItem(lesson)).mistakes.old;
     return folders.find(f=>f.name===fixture.name).content===fixture.content&&old.answer==='慢慢地';
   },{fixture,folderKey,lesson}),true);
+  await p.close();
+}
+async function recognitionMigration(browser){
+  const iso='2026-12-12T02:00:00Z',day=Math.floor((Date.parse(iso)+8*3600000)/86400000);
+  const p=await pageAt(browser,iso,{storage:{
+    [folderKey]:[fixture],
+    [planKey]:{banks:['id:'+fixture.languageFolderId],days:{},wordDays:{[day]:{keys:['기차'],passed:['기차'],missed:[],pos:0,quiz:true}}}
+  }});
+  await p.locator('#banaTopikToday [data-prep-home="prep-words"]').click();
+  assert.equal(await p.locator('[data-mode="dictation"]').getAttribute('aria-pressed'),'true');
+  await p.locator('#tp17DictationInput').fill('기차');
+  await p.locator('#tp17DictationForm button').click();
+  const result=await p.evaluate(({planKey,day})=>JSON.parse(localStorage.getItem(planKey)).wordDays[day],{planKey,day});
+  assert.deepEqual(result.passed,['기차']);
+  assert.deepEqual(result.passesByMode,{recognition:['기차'],dictation:['기차']});
+  await p.locator('[data-tp="muse17-vocab-next"]').click();
+  assert.match(await p.locator('#tpBody').textContent(),/本組默寫已做完/);
+  await p.locator('[data-mode="recognition"]').click();
+  assert.match(await p.locator('#tpBody').textContent(),/本組認讀已做完/);
   await p.close();
 }
 async function studyAndCalendar(browser){
@@ -141,6 +165,6 @@ async function studyAndCalendar(browser){
 }
 (async()=>{
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
-  try{await personalFlow(browser);await studyAndCalendar(browser);console.log('TOPIK 17-week schedule, word bank reuse, review, listening, reading and exam dates passed.');}
+  try{await personalFlow(browser);await recognitionMigration(browser);await studyAndCalendar(browser);console.log('TOPIK dictation and recognition, shared progress, existing banks and 17-week schedule passed.');}
   finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
