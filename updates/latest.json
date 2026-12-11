@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1079,
-  "version": "2026.12.11.1079",
+  "versionCode": 1080,
+  "version": "2026.12.11.1080",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1079-2026.12.11.1079.zip",
-  "bytes": 14901710,
-  "sha256": "cf7f56004f1c955581834382ae7779b6f42c95122359341956dd3504601c3035",
-  "notes": "TOPIK 備考：今日單字與弱字重考、每週五個文法與小考、歷屆真題及分數紀錄。"
+  "bundleUrl": "bana-web-1080-2026.12.11.1080.zip",
+  "bytes": 14924997,
+  "sha256": "8491f229949d436f1f3d109642c7f74df420f94d44e416e1b4c8b6399d22ce5e",
+  "notes": "TOPIK 每日兩個文法與十題練習、雙週重考單字與文法錯題；AI 校對同時比對韓文與中文詞義。"
 }
