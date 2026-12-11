@@ -35,7 +35,7 @@ const boot=process.env.TOPIK_NATIVE_BOOT?readFileSync(process.env.TOPIK_NATIVE_B
     assert.match(await p.locator('#tp17Daily').textContent(),/文法已讀/);
     assert.match(await p.locator('#tpdgDailyCard').textContent(),/已掌握 0\/2/,'legacy quiet reading must not mark either daily grammar point as mastered');
     await p.locator('#topik17Plan [data-tp="muse17-vocab"]').click();
-    assert.equal(await p.locator('.tp17-words li:first-child b').textContent(),first);
+    assert.equal(await p.locator('#tpFoxRows li:first-child b').textContent(),first);
     await p.locator('[data-tp="close"]').click();
     assert.match(await home.locator('#banaTopikQuietProgress').textContent(),/單字已讀 30\/30.*文法已讀/);
     await p.reload({waitUntil:'domcontentloaded'});

@@ -1,0 +1,134 @@
+/* The paper, hand-drawn fox and rose-heart details match the existing workbook. */
+#tpMask .tp-head.tp-fox-brand{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;
+  background:#fff9ec;border-bottom:1px solid #e9dfca;padding:10px 14px;
+}
+#tpMask .tp-fox-brand:not(:has(.tp-fox-brand-mascot)){grid-template-columns:minmax(0,1fr) auto}
+#tpMask .tp-fox-brand-mascot{display:block;width:36px;height:36px;object-fit:contain}
+#tpMask .tp-fox-brand h2{font-size:clamp(16px,4.5vw,24px);line-height:1.2}
+#tpMask .tp-fox-brand small{font-size:10px;letter-spacing:.12em;color:#5e674e}
+#tpMask .tp-fox-brand [data-tp=close]{font-size:12px;min-height:40px;padding:5px 8px;border-radius:12px}
+#tpMask .tp-dialog:has(.tp-fox-brand){background:#faf7ec}
+#tpMask .tp-dialog:has(.tp-fox-brand) :is(.tp17-task,.tp17-box,.tpbi-card){border-radius:15px}
+#tpMask #tpBody:has(.tp-fox-notebook){padding:10px;scroll-margin-top:52px}
+#tpMask .tp-fox-notebook{
+  box-sizing:border-box;width:min(100%,600px);margin:0 auto;
+  padding:clamp(9px,2.4vw,16px);
+  border:1px solid #e5dac3;border-radius:18px;
+  background:radial-gradient(#e8ddc8 0.7px,transparent 0.7px) 0 0/12px 12px,#fffbef;
+  color:#314b3b;
+}
+#tpMask .tp-fox-nav,#tpMask .tp-fox-tools,#tpMask .tp-fox-footer{
+  display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;
+}
+#tpMask .tp-fox-nav span{font-size:12px;color:#4c6344;background:#edf0de;border-radius:999px;padding:4px 8px}
+#tpMask .tp-fox-page-head{display:flex;align-items:center;gap:10px;margin:7px 0 8px;padding:6px 4px;color:#203e32}
+#tpMask .tp-fox-page-copy{min-width:0}
+#tpMask .tp-fox-page-copy h3{padding:0;margin:0 0 2px;font-size:clamp(18px,5.1vw,26px);line-height:1.25}
+#tpMask .tp-fox-page-copy p,#tpMask .tp-fox-footer p{padding:0;margin:0;color:#516246;font-size:12px;line-height:1.5}
+#tpMask .tp-fox-sticker{
+  position:relative;flex:none;width:57px;height:53px;
+  display:grid;place-items:center;transform:rotate(-4deg);
+  border:1px solid #e3d9c4;border-radius:14px;background:#f6efdf;
+}
+#tpMask .tp-fox-sticker img{display:block;max-width:40px;max-height:41px;width:100%;object-fit:contain}
+#tpMask .tp-fox-sticker svg{
+  position:absolute;width:15px;height:15px;right:-4px;bottom:-2px;
+  padding:2px;box-sizing:border-box;border:1px solid #eed5c6;border-radius:50%;background:#fff4ed;color:#8c5958;
+}
+#tpMask .tp-fox-cover,#tpMask .tp-fox-modes{display:flex;gap:5px;flex-wrap:wrap}
+#tpMask .tp-fox-modes{margin-bottom:8px}
+#tpMask .tp-fox-notebook :is(button,select){
+  border:1px solid #c8d2ba;border-radius:10px;background:#fffdf6;color:#344e39;
+  font:inherit;font-size:12px;min-height:40px;padding:4px 8px;
+}
+#tpMask .tp-fox-notebook button[aria-pressed=true]{background:#e5ecd7;border-color:#809767;color:#2f4b36}
+#tpMask .tp-fox-notebook :is(button,select):focus-visible{outline:2px solid #5a7549;outline-offset:2px}
+#tpMask .tp-fox-notebook button.primary{background:#426544;border-color:#426544;color:#fffdf5;padding:5px 14px}
+#tpMask .tp-fox-tools label{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;font-size:12px}
+#tpMask :is(.tp-fox-cols,.tp-fox-rows li){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-width:0}
+#tpMask .tp-fox-notebook:not([data-covered=""]) :is(.tp-fox-cols,.tp-fox-rows li){grid-template-columns:minmax(0,1fr)}
+#tpMask .tp-fox-tools #tpFoxGroup{width:auto;max-width:100%;min-width:115px}
+#tpMask .tp-fox-cols{margin:6px 0 3px;padding:0 8px;color:#536348;font-size:11px}
+#tpMask .tp-fox-rows{display:grid;gap:4px;list-style:none;margin:0;padding:0}
+#tpMask .tp-fox-rows li{border:1px solid #e2e4d4;border-radius:10px;background:#f2f2e4;min-height:38px}
+#tpMask .tp-fox-ko,#tpMask .tp-fox-zh{min-width:0;padding:0 8px;overflow-wrap:anywhere}
+#tpMask .tp-fox-ko{display:flex;align-items:center;gap:2px;font-size:14px;line-height:1.3;color:#315541}
+#tpMask .tp-fox-zh{display:grid;align-content:center;padding-block:4px;color:#334c36;font-size:13px;line-height:1.35}
+#tpMask .tp-fox-ko + .tp-fox-zh{border-left:1px solid #dde2ce}
+#tpMask .tp-fox-notebook .tp-fox-heart{
+  display:grid;place-items:center;flex:0 0 34px;min-height:38px;
+  margin:0;padding:0;border:0;box-shadow:none;background:transparent;color:#895b61;
+}
+#tpMask .tp-fox-heart svg{width:14px;height:14px;pointer-events:none}
+#tpMask .tp-fox-heart:active,#tpMask .tp-fox-heart[aria-busy=true]{background:#f1dfdb}
+#tpMask #tpFoxAudio{min-height:0;color:#6c4b46;font-size:12px;margin:5px 0}
+#tpMask #tpFoxAudio:empty{display:none}
+#tpMask .tp-fox-footer{position:sticky;z-index:1;bottom:0;margin-top:8px;border-top:1px solid #e8dfc9;padding:6px 0 3px;background:#fffbef;border-radius:0 0 8px 8px}
+@media(max-width:430px){
+  #tpMask .tp-head.tp-fox-brand{gap:6px;padding:8px 10px}
+  #tpMask .tp-dialog:has(.tp-fox-notebook) .tp-fox-brand-mascot{display:none}
+  #tpMask .tp-dialog:has(.tp-fox-notebook) .tp-fox-brand{grid-template-columns:minmax(0,1fr) auto}
+}
+
+/* Storybook cover: peach gingham tape, small blush-colored labels and a fox reading. */
+#tpMask .tp-fox-notebook{
+  background:radial-gradient(#eadfc9 .7px,transparent .7px) 0 0/12px 12px,#fffbf1;
+  border-color:#ecdcc5;
+  box-shadow:0 2px 0 #f1dfc9;
+}
+#tpMask .tp-fox-nav span{background:#e9efdd;color:#436043;border:1px dashed #bacda6;padding:3px 8px}
+#tpMask .tp-fox-notebook .tp-fox-nav button{min-height:34px;color:#745142;border-color:#e8d9c3;background:#fff8ed}
+#tpMask .tp-fox-page-head{
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(83px,26vw,118px);
+  gap:0;position:relative;isolation:isolate;align-items:center;
+  margin:8px 0;padding:7px 4px 7px 11px;min-height:87px;
+  border:1px solid #eed4c4;border-radius:16px;
+  background:linear-gradient(100deg,#fff1e5,#ffeddd 64%,#fae4d8);
+}
+#tpMask .tp-fox-page-head::before{
+  content:"";position:absolute;z-index:-1;right:12px;top:-5px;
+  width:39px;height:12px;opacity:.67;transform:rotate(7deg);
+  background:repeating-linear-gradient(90deg,#e5a59466 0 4px,transparent 4px 8px),
+    repeating-linear-gradient(0deg,#e5a59466 0 4px,transparent 4px 8px),#f5cab5;
+  clip-path:polygon(0 0,100% 0,95% 25%,100% 49%,95% 76%,100% 100%,0 100%,5% 75%,0 50%,5% 25%);
+}
+#tpMask .tp-fox-page-copy .tp-fox-label{
+  display:inline-block;padding:2px 5px;margin:0 0 3px;border-radius:5px;
+  background:#fae0d4;color:#70473c;font-size:10px;line-height:1.3;
+}
+#tpMask .tp-fox-page-copy h3{
+  font-size:clamp(16.5px,4.8vw,26px);letter-spacing:.015em;
+  margin-bottom:1px;color:#334b39;overflow-wrap:normal;
+}
+#tpMask .tp-fox-page-copy p{font-size:11px;color:#735348}
+#tpMask .tp-fox-cover-art{position:relative;align-self:center;min-width:0}
+#tpMask .tp-fox-story-art{display:block;width:100%;height:auto;max-height:94px;overflow:visible;margin:auto}
+#tpMask .tp-fox-sticker{
+  position:absolute;width:24px;height:23px;right:1px;bottom:1px;
+  background:#fff9e9;border-color:#e4c8ae;border-radius:7px;transform:rotate(8deg);
+}
+#tpMask .tp-fox-sticker img{width:17px;height:17px;object-fit:contain}
+#tpMask .tp-fox-study-bar{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:0 0 6px}
+#tpMask .tp-fox-study-bar .tp-fox-modes{margin:0}
+#tpMask .tp-fox-count{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:999px;
+  color:#784c4b;background:#fae6df;font-size:11px;white-space:nowrap;
+}
+#tpMask .tp-fox-count svg{width:10px;height:10px}
+#tpMask .tp-fox-modes button[aria-pressed=true]{background:#e4edda;border-color:#9eb38c}
+#tpMask .tp-fox-cover button{border-color:#e6d4c0}
+#tpMask .tp-fox-rows li{background:#f5f2e5;border-color:#e9e2d2}
+#tpMask .tp-fox-ko + .tp-fox-zh{border-left:1px dashed #dcdcc9}
+#tpMask .tp-fox-heart svg{fill:#f8ded8;stroke:#9b6463}
+#tpMask .tp-fox-footer{background:#fffbf1}
+@media(max-width:360px){
+  #tpMask .tp-fox-page-head{min-height:75px;padding-left:7px}
+  #tpMask .tp-fox-page-copy .tp-fox-label{font-size:9px}
+}
+@media(max-width:430px){
+  #tpMask .tp-fox-rows{gap:3px}
+  #tpMask .tp-fox-rows li{min-height:36px}
+  #tpMask .tp-fox-notebook .tp-fox-heart{min-height:36px}
+  #tpMask .tp-fox-cols{margin-top:4px}
+}

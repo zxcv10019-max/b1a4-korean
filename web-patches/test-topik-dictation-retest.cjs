@@ -28,6 +28,7 @@ const fixture={name:'默寫測試',languageFolderId:'test-today-30',content:Arra
     const t=x=>p.locator('#tpBody [data-tp="'+x+'"]');
     const state=()=>p.evaluate(({plan,dayNumber})=>JSON.parse(localStorage.getItem(plan)).wordDays[dayNumber],{plan,dayNumber});
     const words=p.locator('#tpBody .tp17-words li b');
+    const preview=p.locator('#tpFoxRows li b'), pick=p.locator('#tpFoxGroup');
     const input=p.locator('#tp17DictationInput');
     const question=p.locator('#tpBody .tp17-box h3');
     const submit=async (inputText)=>{
@@ -36,14 +37,18 @@ const fixture={name:'默寫測試',languageFolderId:'test-today-30',content:Arra
       await t('muse17-vocab-next').click();
     };
     await start.click();
-    assert.equal(await p.locator('#tpTodayVocabTitle').textContent(),'今天的單字');
-    assert.deepEqual(await words.allTextContents(),Array.from({length:30},(_,i)=>'단어'+(i+1)));
+    assert.equal(await p.locator('#tpTodayVocabTitle').textContent(),'狐狸的單字練習本');
+    assert.equal(await pick.locator('option').count(),3);
+    for(let g=0;g<3;g++){
+      await pick.selectOption(String(g));
+      assert.deepEqual(await preview.allTextContents(),Array.from({length:10},(_,i)=>'단어'+(i+g*10+1)));
+    }
     await t('muse17-vocab-start').first().click();
     assert.equal(await question.textContent(),'詞義1');
     await submit('wrong');
     assert.equal(await question.textContent(),'詞義2');
     await t('muse17-vocab-list').click();
-    assert.equal(await words.count(),30);
+    assert.equal(await preview.count(),10);
     await t('muse17-vocab-start').first().click();
     assert.equal(await question.textContent(),'詞義2');
     for(let i=2;i<=30;i++){

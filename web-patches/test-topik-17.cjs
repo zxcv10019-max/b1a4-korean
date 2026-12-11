@@ -75,9 +75,10 @@ async function personalFlow(browser){
   assert.equal(await p.locator('.tpdg-cards li:first-child [data-tp="tpdg-start"]').isEnabled(),true);
   await p.locator('[data-tp="tpdg-back"]').click();
   await p.locator('.tp17-task [data-tp="muse17-vocab"]').click();
-  await wait(p,'.tp17-words li');
-  assert.equal(await p.locator('.tp17-words li').count(),30);
-  assert.equal(await p.locator('.tp17-words li:first-child b').textContent(),'기차');
+  await wait(p,'#tpFoxRows li');
+  assert.equal(await p.locator('#tpFoxRows li').count(),10);
+  assert.equal(await p.locator('#tpFoxGroup option').count(),3);
+  assert.equal(await p.locator('#tpFoxRows li:first-child b').textContent(),'기차');
   assert.equal(await p.locator('[data-mode="dictation"]').getAttribute('aria-pressed'),'true');
   await p.locator('[data-tp="muse17-vocab-start"]').click();
   const dict=p.locator('#tp17DictationInput');
