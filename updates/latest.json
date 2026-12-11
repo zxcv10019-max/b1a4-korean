@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1080,
-  "version": "2026.12.11.1080",
+  "versionCode": 1081,
+  "version": "2026.12.11.1081",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1080-2026.12.11.1080.zip",
-  "bytes": 14924997,
-  "sha256": "8491f229949d436f1f3d109642c7f74df420f94d44e416e1b4c8b6399d22ce5e",
-  "notes": "TOPIK 每日兩個文法與十題練習、雙週重考單字與文法錯題；AI 校對同時比對韓文與中文詞義。"
+  "bundleUrl": "bana-web-1081-2026.12.11.1081.zip",
+  "bytes": 14929771,
+  "sha256": "8fea725c50e10019d4fbf08f2137d88e3e2df030316fcb7b7540d40982f89c4a",
+  "notes": "TOPIK 今日單字換成插畫狐狸手帳：每日 30 字分三組，有愛心發音及遮住韓中欄位；保留文法、雙週回測和練習進度。"
 }
