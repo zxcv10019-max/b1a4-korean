@@ -16,17 +16,17 @@ const pairs=[
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--no-sandbox']});
   try{
-    for(const [previous,complete] of [[true,true],[false,true],[false,false]]){
+    for(const [previous,complete,legacy] of [[true,true,false],[false,true,false],[false,false,false],[false,false,true]]){
       const at=previous?'2026-12-11T14:54:00Z':'2026-12-12T02:00:00Z';
       const dayId=Math.floor((Date.parse(at)+8*3600000)/86400000);
       const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
       await p.clock.setFixedTime(new Date(at));
-      await p.addInitScript(({pairs,plan,dayId,complete})=>{
+      await p.addInitScript(({pairs,plan,dayId,complete,legacy})=>{
         const test='agenda-test', bank='b1a4_green_study_empty_v3', keys=pairs.map(x=>x[0]);
         localStorage.setItem(bank,JSON.stringify([{name:'測試單字',languageFolderId:test,content:pairs.map(x=>x.join('\t')).join('\n')}]));
-        const known=complete?keys:keys.slice(0,29);
-        localStorage.setItem(plan,JSON.stringify({days:{},banks:['id:'+test],wordDays:{[dayId]:{keys,passed:known,missed:[],quiz:true,pos:0,passesByMode:{recognition:known,dictation:[]}}}}));
-      },{pairs,plan,dayId,complete});
+        const known=complete?keys:keys.slice(0,legacy?1:29);
+        localStorage.setItem(plan,JSON.stringify({days:{},banks:['id:'+test],wordDays:{[dayId]:{keys:legacy?keys.slice(0,1):keys,passed:known,missed:[],quiz:true,pos:0,passesByMode:{recognition:known,dictation:[]}}}}));
+      },{pairs,plan,dayId,complete,legacy});
       await p.route('**/*',r=>r.request().url()===url?r.fulfill({body:html,contentType:'text/html; charset=utf-8'}):r.fulfill({status:404,body:''}));
       await p.goto(url,{waitUntil:'domcontentloaded'});
       const home=p.locator('#banaTopikToday'), homeWords=home.locator('[data-prep-home="prep-words"]');

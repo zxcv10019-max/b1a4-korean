@@ -7,7 +7,7 @@ function tpForestAgenda(){
     ...(d?.passed||[]),...(d?.passesByMode?.recognition||[]),...(d?.passesByMode?.dictation||[])
   ]);
   // Count distinct words practiced only for directing the day's flow, not either mode score.
-  const wordsDone=pending.length>0&&pending.every(item=>learned.has(item.ko));
+  const wordsDone=pending.length>=muse17Goal&&pending.every(item=>learned.has(item.ko));
   if(!wordsDone)return null;
   const week=muse17Week(), offset=tpdgOffset(week), ids=tpdgIds(week,offset);
   const grammarPending=ids.some(id=>!tpdgMastered(tpdgState(week,offset,id)));
