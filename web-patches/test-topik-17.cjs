@@ -1,0 +1,146 @@
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {chromium}=require('playwright');
+const url='http://127.0.0.1:49607/index.html';
+const source=readFileSync(process.argv[2]||'index.html');
+const native=process.env.TOPIK_NATIVE_BOOT?readFileSync(process.env.TOPIK_NATIVE_BOOT):null;
+const shown=(p,s)=>p.locator(s).isVisible();
+const wait=(p,s)=>p.locator(s).first().waitFor();
+const lesson='bana_fox_workbook_v2', folderKey='b1a4_green_study_empty_v3', planKey='bana_topik_april_17week_v1';
+const fixture={
+  name:'自備詞庫：旅行',
+  languageFolderId:'muse-private-test-vocab',
+  content:[
+    ['기차','火車'],['버스','公車'],['정류장','站牌'],['공항','機場'],['공원','公園'],
+    ['사진','照片'],['시장','市場'],['가게','店家'],['호텔','飯店'],['식당','餐廳'],
+    ['바다','大海'],['산','山'],['길','路'],['표','票'],['지하철','地鐵'],
+    ['도착','抵達'],['출발','出發'],['여행','旅行'],['지도','地圖'],['친구','朋友']
+  ].map(w=>w.join('\t')).join('\n'),
+  direction:'termToDefinition',practice:0,groupId:'',subfolderId:''
+};
+async function pageAt(browser,iso,{mobile=true,storage={}}={}){
+  const p=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1300,height:900},isMobile:mobile,hasTouch:mobile});
+  await p.clock.setFixedTime(new Date(iso));
+  await p.addInitScript(({native,storage})=>{
+    for(const [k,v] of Object.entries(storage))if(localStorage.getItem(k)===null)localStorage.setItem(k,JSON.stringify(v));
+    const spoken=[];window.topik17Spoken=spoken;
+    if(native){
+      window.BanaAndroid={readLocalState:()=> '{}',saveLocalState:()=>{},stopSpeech:()=>{},speak:(t,rate,id)=>{spoken.push(t);setTimeout(()=>window.__banaSpeechDone(id,false),10)}};
+      return;
+    }
+    Object.defineProperty(window,'SpeechSynthesisUtterance',{configurable:true,value:class{constructor(text){this.text=text}}});
+    Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+      getVoices:()=>[{lang:'ko-KR',name:'Test Korean voice'}],cancel(){},addEventListener(){},removeEventListener(){},
+      speak:u=>{spoken.push(u.text);setTimeout(()=>u.onend?.(),10)}
+    }});
+  },{native:Boolean(native),storage});
+  await p.route('**/*',r=>r.request().url()===url?r.fulfill({body:source,contentType:'text/html; charset=utf-8'}):
+    native&&r.request().url().endsWith('/android-boot.js')?r.fulfill({body:native,contentType:'application/javascript'}):r.fulfill({status:404,body:''}));
+  p.on('dialog',d=>d.accept());
+  await p.goto(url,{waitUntil:'domcontentloaded'});
+  await wait(p,'#banaTopikToday');
+  return p;
+}
+const openPlan=p=>p.locator('#banaTopikToday [data-prep-home="plan"]').click();
+async function personalFlow(browser){
+  const start='2026-12-12T02:00:00Z';
+  const oldMistake={id:'old',kind:'translate',prompt:'천천히',answer:'慢慢地',label:'舊錯題',reviewed:false,times:1,lastWrong:0};
+  const p=await pageAt(browser,start,{storage:{[folderKey]:[fixture],[lesson]:{sessions:{},last:null,mistakeBookIntroduced:true,mistakes:{old:oldMistake}}}});
+  const home=p.locator('#banaTopikToday');
+  assert.match(await home.locator('.btp-hint').textContent(),/第 1 \/ 17 週 · 約 60 分鐘 · 每週 6 天/);
+  assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/20 個新字/);
+  await openPlan(p);
+  await wait(p,'#topik17Plan');
+  assert.match(await p.locator('#tp17WeekSummary').textContent(),/12\/12～12\/18/);
+  assert.deepEqual(await p.locator('#tp17Daily article header span').allTextContents(),['15 分鐘','20 分鐘','15 分鐘','10 分鐘']);
+  assert.equal(await p.locator('#topik17Plan').evaluate(el=>el.scrollWidth>el.clientWidth+2),false);
+  if(process.env.TOPIK17_SCREENSHOT)await p.locator('#topik17Plan').screenshot({path:process.env.TOPIK17_SCREENSHOT});
+  await p.getByText('加進我的現有題庫',{exact:true}).click();
+  await p.locator('#tp17Banks').getByRole('checkbox',{name:/自備詞庫：旅行/}).check();
+  assert.match(await p.locator('#tp17BanksStatus').textContent(),/已連接 1 本/);
+  await p.locator('#tp17Week').selectOption('16');
+  assert.match(await p.locator('#tp17Daily').textContent(),/150 分以上/);
+  assert.equal(await p.locator('#tp17Daily a[href*="sNo=96"]').count(),2);
+  await p.locator('[data-tp="muse17-today"]').click();
+  const grammar=p.locator('[data-muse17-check="grammar"]');
+  await grammar.check();
+  assert.equal(await grammar.isChecked(),true);
+  await p.locator('.tp17-task [data-tp="muse17-vocab"]').click();
+  await wait(p,'.tp17-words li');
+  assert.equal(await p.locator('.tp17-words li').count(),20);
+  assert.equal(await p.locator('.tp17-words li:first-child b').textContent(),'기차');
+  await p.locator('[data-tp="muse17-vocab-start"]').click();
+  assert.equal(await p.locator('#tpBody input[type="text"]').count(),0);
+  assert.equal(await p.locator('[data-tp="muse17-vocab-answer"]').count(),4);
+  await p.getByRole('button',{name:'火車',exact:true}).click();
+  await wait(p,'[data-tp="muse17-vocab-next"]');
+  assert.match(await p.locator('#tpBody [role="status"]').textContent(),/正確/);
+  await p.locator('[data-tp="muse17-vocab-next"]').click();
+  const wrong=p.locator('[data-tp="muse17-vocab-answer"]').filter({hasNotText:'公車'}).first();
+  await wrong.click();
+  assert.match(await p.locator('#tpBody [role="status"]').textContent(),/不正確/);
+  await p.locator('[data-tp="close"]').click();
+  assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/1\/20 字/);
+  await p.reload({waitUntil:'domcontentloaded'});
+  await wait(p,'#banaTopikToday');
+  assert.match(await home.locator('[data-prep-home="prep-words"]').textContent(),/1\/20 字/);
+  await openPlan(p);
+  await p.locator('[data-tp="muse17-review"]').click();
+  assert.equal(await p.locator('.tp17-review details').count(),2);
+  assert.match(await p.locator('.tp17-review details:first-child').textContent(),/這週答錯過/);
+  assert.equal(await shown(p,'.tp17-review details:first-child p'),false);
+  await p.locator('.tp17-review details:first-child summary').click();
+  assert.equal(await p.locator('.tp17-review details:first-child p').textContent(),'버스');
+  await p.locator('[data-tp="home"]').click();
+  assert.equal(await p.locator('[data-muse17-check="grammar"]').isChecked(),true);
+  await p.locator('[data-tp="prep-level"][data-i="2"]').click();
+  assert.equal(await shown(p,'#topik17Plan'),false);
+  assert.equal(await shown(p,'#tpPrepTrack2'),true);
+  await p.locator('#tpPrepTrack2 [data-tp="prep-writing"]').click();
+  assert.equal(await shown(p,'#tpPrepAnswer0'),true);
+  assert.equal(await p.evaluate(({fixture,folderKey,lesson})=>{
+    const folders=JSON.parse(localStorage.getItem(folderKey)),old=JSON.parse(localStorage.getItem(lesson)).mistakes.old;
+    return folders.find(f=>f.name===fixture.name).content===fixture.content&&old.answer==='慢慢地';
+  },{fixture,folderKey,lesson}),true);
+  await p.close();
+}
+async function studyAndCalendar(browser){
+  const p=await pageAt(browser,'2027-01-23T02:00:00Z',{mobile:false});
+  await openPlan(p);
+  assert.match(await p.locator('#tp17WeekSummary').textContent(),/第 7 週/);
+  await p.locator('[data-tp="muse17-listen"]').click();
+  assert.match(await p.locator('.tp-exam-top b').textContent(),/聽力 · 1\/10/);
+  assert.match(await p.locator('#tpTimer').textContent(),/15:00/);
+  await p.locator('[data-tp="play"]').click();
+  assert.equal(await p.evaluate(()=>window.topik17Spoken.length),1);
+  if(native)assert.equal(await p.evaluate(()=>typeof window.__banaSpeechDone),'function');
+  for(let i=0;i<10;i++){
+    await p.locator('[data-tp="answer"][data-i="0"]').click();
+    if(i<9)await p.locator('[data-tp="next"]').click();
+  }
+  await p.locator('[data-tp="submit"]').click();
+  await wait(p,'.tp-result');
+  await p.locator('.tp-actions [data-tp="home"]').click();
+  assert.match(await p.locator('#tp17WeekSummary').textContent(),/聽力 1\/2/);
+  await p.locator('[data-tp="muse17-read"]').click();
+  assert.match(await p.locator('.tp-exam-top b').textContent(),/閱讀 · 1\/10/);
+  assert.match(await p.locator('#tpTimer').textContent(),/10:00/);
+  await p.locator('[data-tp="home"]').click();
+  await p.locator('[data-tp="muse17-listen"]').click();
+  assert.match(await p.locator('#tp17Notice').textContent(),/未交卷/);
+  await p.locator('[data-tp="resume"]').click();
+  assert.match(await p.locator('.tp-exam-top b').textContent(),/閱讀/);
+  await p.close();
+  for(const [date,text] of [['2027-01-29T02:00:00Z','複習 60 分鐘'],['2027-04-04T02:00:00Z','考前收尾'],['2027-04-08T02:00:00Z','考前收尾'],['2027-04-11T02:00:00Z','今天應考']]){
+    const x=await pageAt(browser,date);
+    assert.match(await x.locator('#banaTopikToday .btp-hint').textContent(),new RegExp(text));
+    await openPlan(x);
+    assert.equal(await shown(x,'.tp17-task [data-tp="muse17-vocab"]'),false);
+    await x.close();
+  }
+}
+(async()=>{
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
+  try{await personalFlow(browser);await studyAndCalendar(browser);console.log('TOPIK 17-week schedule, word bank reuse, review, listening, reading and exam dates passed.');}
+  finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});
