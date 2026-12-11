@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1077,
-  "version": "2026.12.11.1077",
+  "versionCode": 1078,
+  "version": "2026.12.11.1078",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1077-2026.12.11.1077.zip",
-  "bytes": 14885082,
-  "sha256": "ba3032dc6f0f421651e2e4d96483bd5d104995fed424aa9ebb6c33f4c575e7e9",
+  "bundleUrl": "bana-web-1078-2026.12.11.1078.zip",
+  "bytes": 14885283,
+  "sha256": "d0d90f401802675a0b4475513db126e126d18e7807c494c79259be4f9663aad2",
   "notes": "狐狸練習本可合併同步已背單字；Windows 小狐狸讀書窗連接同一份題庫。"
 }
