@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1068,
-  "version": "2026.12.10.1068",
+  "versionCode": 1069,
+  "version": "2026.12.11.1069",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1068-2026.12.10.1068.zip",
-  "bytes": 14857543,
-  "sha256": "d9c9dea264f7e488042bfb527abfaa0b5f14c7fbf91f1894e3f14c1b79a09adb",
-  "notes": "首頁新增 TOPIK 每日練習、2–3 級備考計畫、官方試題、模考自記分數和自學寫作。"
+  "bundleUrl": "bana-web-1069-2026.12.11.1069.zip",
+  "bytes": 14867849,
+  "sha256": "59d271581dbaf964723cae52b97a9e65fefb6cd9b30ba2cdc20c92b448d01c8d",
+  "notes": "TOPIK I 新增 17 週 60 分鐘課表、每日 20 字認讀與現有題庫連接。"
 }
