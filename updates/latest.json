@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1091,
-  "version": "2026.12.11.1091",
+  "versionCode": 1092,
+  "version": "2026.12.11.1092",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1091-2026.12.11.1091.zip",
-  "bytes": 14962018,
-  "sha256": "231efa37b678df196f925783281efad2767279ac22a2cf6c9d579986107b7210",
-  "notes": "TOPIK 全 70 題新增手帳詳解、題意與正解中文、三關理解計分，以及可備份復原的指定日期重來。"
+  "bundleUrl": "bana-web-1092-2026.12.11.1092.zip",
+  "bytes": 14964527,
+  "sha256": "7e8c160d7ce9ddfbf297dc4d5ed25b5c9496fd570711fb7cfe2ca431191728d5",
+  "notes": "TOPIK 新增 70 題手帳解析、三關理解計分、指定日期備份重來，以及不占每日新字的艾賓浩斯舊字回訪。"
 }

@@ -20544,6 +20544,7 @@ function tpResetDraft(day,includePreview){
   const a=tpResetClone(state), daily=tpResetClone(muse17Store), grammar=tpResetClone(tpdgStore), prep=tpResetClone(prepPlan);
   delete daily.days?.[day];
   delete daily.wordDays?.[day];
+  delete daily.srsReviewDays?.[day];
   delete grammar[day];
   if(includePreview&&day===muse17Period-1)delete grammar[muse17Period];
   if(prep.iiDay===day)prep.iiDay=null;
@@ -20654,6 +20655,117 @@ home=function(){
   return result;
 };
 // BANA_TOPIK_RESET_DAY_END
+// BANA_TOPIK_SPACING_START
+// Local TOPIK vocabulary review; not part of new words, dictation scores or exam results.
+const tpSpaceIntervals=[1,3,7,14,30];
+const tpSpaceBatch=20;
+let tpSpaceRun=null;
+function tpSpaceSeeds(day){
+  const seeds=new Map();
+  for(const [stamp,record] of Object.entries(muse17Store.wordDays||{})){
+    const n=Number(stamp);
+    if(!Number.isInteger(n)||n>day||!Array.isArray(record?.keys))continue;
+    const keys=new Set(record.keys), passed=[
+      ...(record.passed||[]),...(record.passesByMode?.recognition||[]),...(record.passesByMode?.dictation||[])
+    ];
+    for(const key of passed)if(typeof key==='string'&&keys.has(key)&&(!seeds.has(key)||n<seeds.get(key).first))
+      seeds.set(key,{first:n,due:n+tpSpaceIntervals[0],step:0,last:null,wrong:false});
+  }
+  const events=Object.entries(muse17Store.srsReviewDays||{}).map(([stamp,items])=>[Number(stamp),items])
+    .filter(([n,items])=>Number.isInteger(n)&&n<=day&&items&&typeof items==='object')
+    .sort(([a],[b])=>a-b);
+  for(const [n,items] of events)for(const [key,ok] of Object.entries(items)){
+    const word=seeds.get(key);
+    if(!word||n<word.first||typeof ok!=='boolean')continue;
+    word.step=ok?Math.min(word.step+1,tpSpaceIntervals.length-1):0;
+    word.due=n+tpSpaceIntervals[word.step];word.last=n;word.wrong=!ok;
+  }
+  return seeds;
+}
+function tpSpaceList(day=muse17Day(),pool=muse17WordPool()){
+  return [...tpSpaceSeeds(day)].filter(([key,entry])=>pool.has(key)&&entry.due<=day)
+    .map(([key,entry])=>({...pool.get(key),...entry}))
+    .sort((a,b)=>a.due-b.due||Number(b.wrong)-Number(a.wrong)||a.ko.localeCompare(b.ko,'ko'));
+}
+function tpSpaceRecord(key,ok,day){
+  if(day!==muse17Day())return false;
+  const table=muse17Store.srsReviewDays, previous=table?.[day]||{};
+  if(Object.hasOwn(previous,key))return false;
+  muse17Store.srsReviewDays={...table,[day]:{...previous,[key]:ok}};
+  if(muse17Write())return true;
+  if(table)muse17Store.srsReviewDays=table;else delete muse17Store.srsReviewDays;
+  return false;
+}
+function tpSpaceLabel(day){
+  const d=new Date(day*86400000);
+  return (d.getUTCMonth()+1)+'/'+d.getUTCDate();
+}
+function tpSpaceRender(){
+  const run=tpSpaceRun, host=el('tpBody');
+  if(!run||!host)return;
+  screen='topik-spacing';
+  const current=run.words[run.pos];
+  const due=tpSpaceList().length;
+  const top='<div class="tp-space-head"><button type="button" data-tp="home">‹ 回備考頁</button></div>'+
+    '<header class="tp-space-cover"><div><small>✦ 艾賓浩斯 · 間隔複習</small><h3>小狐狸的舊字回訪</h3>'+
+    '<p>舊字另外複習，不占每日 30 個新字。</p></div><span aria-hidden="true"></span></header>';
+  if(!current){
+    host.innerHTML='<section class="tp-space-page">'+top+
+      '<p class="tp-space-summary">'+(run.words.length?'這輪完成：熟悉 '+run.correct+' 字，明天再見 '+run.wrong+' 字。':'今天沒有到期的舊字。先練新字，答對的會從隔天開始回訪。')+'</p>'+
+      (due?'<button type="button" data-tp="tp-space-open">再練到期的 '+due+' 字</button>':'')+'</section>';
+    return;
+  }
+  const choices=run.choices.map((text,i)=>{
+    const f=run.feedback;
+    return '<button type="button" data-tp="tp-space-answer" data-i="'+i+'"'+(f?' disabled':'')+
+      (f&&text===current.zh?' data-state="right"':f&&i===f.picked?' data-state="miss"':'')+'>'+e(text)+'</button>';
+  }).join('');
+  const feedback=run.feedback;
+  const next=feedback?'<p class="tp-space-feedback" role="status">'+(feedback.ok?'答對了':'沒記熟')+
+     '：<b lang="ko">'+e(current.ko)+'</b>＝'+e(current.zh)+'。下次回訪：'+tpSpaceLabel(feedback.due)+'</p>'+
+     '<button type="button" data-tp="tp-space-next">下一個</button>':'<p class="tp-space-feedback" role="status"></p>';
+  host.innerHTML='<section class="tp-space-page">'+top+'<article class="tp-space-word">'+
+    '<small>本輪 '+(run.pos+1)+'/'+run.words.length+' · 到期舊字</small><h4 lang="ko">'+e(current.ko)+'</h4>'+
+    '<p>選出這個單字的中文意思：</p><div class="tp-space-choices" role="group" aria-label="中文意思">'+choices+'</div>'+next+'</article></section>';
+}
+const tpSpacePreviousDraw=muse17DrawDaily;
+muse17DrawDaily=function(){
+  const result=tpSpacePreviousDraw.apply(this,arguments), root=el('tp17Daily');
+  if(!root||prepLevel()!==1||['exam','past'].includes(muse17DayType())||tpdgShownWeek()!==muse17Week())return result;
+  const total=tpSpaceList().length, guide=document.createElement('aside');
+  guide.className='tp-space-summary';
+  guide.innerHTML='<div><b>🦊 艾賓浩斯舊字回訪</b><p>今日到期 '+total+' 字 · 1、3、7、14、30 天逐步拉長</p></div>'+
+    '<button type="button" data-tp="tp-space-open">'+(total?'開始複習':'查看舊字複習')+'</button>';
+  const word=root.querySelector('[data-forest-subject=word] .tp17-task-actions');
+  if(word)word.after(guide);else root.append(guide);
+  return result;
+};
+const tpSpacePreviousRoute=prepRouteStart;
+prepRouteStart=function(act,button){
+  if(act==='tp-space-open'){
+    const day=muse17Day(),pool=muse17WordPool(), words=tpSpaceList(day,pool).slice(0,tpSpaceBatch);
+    tpSpaceRun={day,pool,words,pos:0,correct:0,wrong:0,feedback:null,choices:words.length?muse17WordChoices(words[0],pool):[]};
+    tpSpaceRender();el('tpMask')?.querySelector('.tp-dialog')?.scrollTo(0,0);return true;
+  }
+  if(act==='tp-space-answer'&&tpSpaceRun&&screen==='topik-spacing'){
+    const run=tpSpaceRun,picked=Number(button.dataset.i),word=run.words[run.pos];
+    if(!word||run.feedback||!Number.isInteger(picked)||run.choices[picked]===undefined)return true;
+    if(run.day!==muse17Day())return prepRouteStart('tp-space-open',button);
+    const ok=run.choices[picked]===word.zh;
+    if(!tpSpaceRecord(word.ko,ok,run.day)){
+      el('tpBody').querySelector('[role=status]').textContent='這筆複習未能儲存，請再試一次。';return true;
+    }
+    run.feedback={picked,ok,due:run.day+tpSpaceIntervals[ok?Math.min(word.step+1,tpSpaceIntervals.length-1):0]};
+    if(ok)run.correct++;else run.wrong++;tpSpaceRender();return true;
+  }
+  if(act==='tp-space-next'&&tpSpaceRun&&screen==='topik-spacing'&&tpSpaceRun.feedback){
+    const r=tpSpaceRun;r.pos++;r.feedback=null;
+    r.choices=r.words[r.pos]?muse17WordChoices(r.words[r.pos],r.pool):[];
+    tpSpaceRender();return true;
+  }
+  return tpSpacePreviousRoute.apply(this,arguments);
+};
+// BANA_TOPIK_SPACING_END
 })();
 </script><script id="bana-simple-daily-script">(function(){
 let editing=null,location=null,returnFocus=null,locations=[];
@@ -25605,6 +25717,13 @@ window.addEventListener('bana-fox-sync-render',()=>{
 @media(max-width:370px){
  #tpMask .tp-understand-choices{grid-template-columns:1fr}
 }
+
+/* The compact sticky bar keeps the same pink fox while scrolling the result notes. */
+#tpMask .tp-dialog:has(.tp-understand-cover) .tp-fox-brand{grid-template-columns:33px minmax(0,1fr) auto}
+#tpMask .tp-dialog:has(.tp-understand-cover) .tp-fox-brand-mascot{display:none}
+#tpMask .tp-dialog:has(.tp-understand-cover) .tp-fox-brand::before{
+ content:"";width:33px;height:36.1px;background:var(--bana-friends) left center/400% 100% no-repeat;
+}
 </style>
 <style id="bana-topik-reset-day-style">
 #tpMask .tp-reset-day{
@@ -25618,6 +25737,39 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-reset-body .tp-actions{gap:4px;margin:5px 0}
 #tpMask .tp-reset-body button{font-size:12px;padding:4px 8px}
 #tpMask .tp-reset-feedback:empty{display:none}
+</style>
+<style id="bana-topik-spacing-style">
+#tpMask .tp-space-summary{
+ display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;
+ margin:6px 0 0;padding:6px 8px;border:1px dashed #d8dfc3;border-radius:10px;background:#f5f7e8;color:#425f46;
+}
+#tpMask .tp-space-summary b{font-size:13px}
+#tpMask .tp-space-summary p{margin:2px 0;font-size:11px;line-height:1.35}
+#tpMask .tp-space-summary button,#tpMask .tp-space-head button{padding:5px 8px;font-size:12px;min-height:38px}
+#tpMask .tp-space-cover{
+ position:relative;display:grid;grid-template-columns:minmax(0,1fr) 58px;align-items:center;gap:5px;
+ margin:7px 0;padding:8px;border:1px solid #ead4c4;border-radius:13px;
+ background:radial-gradient(#ddbbb078 .8px,transparent 1px) 0 0/11px 11px,#fff2e6;color:#415942;
+}
+#tpMask .tp-space-cover::after{
+ content:"";position:absolute;right:12px;top:-3px;width:33px;height:8px;transform:rotate(7deg);
+ background:repeating-linear-gradient(45deg,#e9beae 0 3px,#f8e0cf 3px 6px);
+}
+#tpMask .tp-space-cover>span{
+ display:block;width:53px;height:57.9px;background:var(--bana-friends) left center/400% 100% no-repeat;
+}
+#tpMask .tp-space-cover h3{margin:2px 0;font-size:17px}
+#tpMask .tp-space-cover p,#tpMask .tp-space-cover small{margin:2px 0;font-size:12px}
+#tpMask .tp-space-word{padding:8px;border:1px solid #e5ddc9;border-radius:10px;background:#fff9ed}
+#tpMask .tp-space-word h4{margin:3px 0;font-size:20px}
+#tpMask .tp-space-word p{margin:3px 0;font-size:13px}
+#tpMask .tp-space-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:5px 0}
+#tpMask .tp-space-choices button{font-size:13px;line-height:1.4;min-height:44px;padding:4px 7px;overflow-wrap:anywhere}
+#tpMask .tp-space-choices button:disabled{opacity:1}
+#tpMask .tp-space-choices [data-state=right]{background:#e4eed8;color:#36563b;border-color:#8da979}
+#tpMask .tp-space-choices [data-state=miss]{background:#f8e0dc;color:#774e45;border-color:#d4a89b}
+#tpMask .tp-space-feedback:empty{display:none}
+@media(max-width:350px){#tpMask .tp-space-choices{grid-template-columns:minmax(0,1fr)}}
 </style>
 </body>
 </html>
