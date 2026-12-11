@@ -12,6 +12,12 @@ const skin=readFileSync('desktop-transparent/skin.js','utf8');
     await p.clock.setFixedTime(new Date('2026-12-12T02:00:00Z'));
     await p.addInitScript(()=>{
       window.opEvents=[];
+      window.foxPlayed=[];
+      window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
+      Object.defineProperty(window,'speechSynthesis',{value:{
+        getVoices:()=>[{lang:'ko-KR'}],cancel(){},
+        speak:u=>{window.foxPlayed.push({text:u.text,lang:u.lang,rate:u.rate});},
+      }});
       window.banaDesktop={
         opacity:async()=>100,setOpacity:async n=>window.opEvents.push(n),
         onOpacity(){},onStudyMode(fn){window.testStudyMode=fn;},studyMode:async()=>false,onStudyUnavailable(){},
@@ -29,11 +35,34 @@ const skin=readFileSync('desktop-transparent/skin.js','utf8');
     const grammarLength=await p.evaluate(()=>JSON.parse(localStorage.getItem('b1a4GrammarPoints')).length);
     await p.evaluate(()=>window.banaDesktop.selectStudy(true));
     const study=p.locator('.bana-mini-dialog'),bar=p.locator('#bana-desktop-tools');
-    assert.equal(await study.getByRole('heading',{name:'小狐狸讀書窗'}).isVisible(),true);
+    assert.equal(await study.getByRole('heading',{name:'狐狸的單字練習本'}).isVisible(),true);
     assert.equal(await study.getByRole('button',{name:'背單字'}).isVisible(),true);
-    assert.equal(await study.locator('.tp-quiet-words li').count(),30);
-    await study.locator('[data-quiet-i="0"]').check();
+    const rows=study.locator('#banaMiniFoxRows li'), group=study.locator('#banaMiniFoxGroup');
+    assert.equal(await rows.count(),10);
+    assert.equal(await group.locator('option').count(),3);
+    assert.equal(await rows.first().locator('[lang="ko"]').textContent(),first);
+    assert.notEqual(await rows.first().evaluate(e=>getComputedStyle(e).backgroundColor),await rows.nth(1).evaluate(e=>getComputedStyle(e).backgroundColor));
+    assert.equal(await rows.last().evaluate(e=>e.getBoundingClientRect().right<=innerWidth),true);
+    await rows.first().locator('[data-mini-fox-play]').click();
+    assert.deepEqual(await p.evaluate(()=>window.foxPlayed),[{text:first,lang:'ko-KR',rate:.85}]);
+    await study.getByRole('button',{name:'遮住韓文',exact:true}).click();
+    assert.equal(await rows.first().locator('[lang="ko"]').isVisible(),false);
+    assert.equal(await rows.first().locator('.bana-mini-fox-zh').isVisible(),true);
+    await study.getByRole('button',{name:'遮住中文',exact:true}).click();
+    assert.equal(await rows.first().locator('[lang="ko"]').isVisible(),true);
+    assert.equal(await rows.first().locator('.bana-mini-fox-zh').isVisible(),false);
+    await study.getByRole('button',{name:'顯示中文',exact:true}).click();
+    const before=await p.evaluate(()=>localStorage.getItem('bana_fox_workbook_v2'));
+    await study.locator('[data-mini-fox-i="0"]').click();
     assert.equal(await study.locator('#tpQuietProgress').textContent(),'已讀 1/30');
+    await group.selectOption('1');
+    assert.notEqual(await rows.first().locator('[lang="ko"]').textContent(),first);
+    await group.selectOption('2');
+    assert.equal(await rows.count(),10);
+    await group.selectOption('0');
+    assert.equal(await study.locator('[data-mini-fox-i="0"]').getAttribute('aria-pressed'),'true');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('bana_fox_workbook_v2')),before);
+    if(process.env.MINI_SCREENSHOT)await p.screenshot({path:process.env.MINI_SCREENSHOT});
     const range=bar.locator('input');
     assert.equal(await range.getAttribute('min'),'10');
     await range.evaluate(e=>{e.value='65';e.dispatchEvent(new Event('input',{bubbles:true}));});
@@ -63,6 +92,6 @@ const skin=readFileSync('desktop-transparent/skin.js','utf8');
     await p.reload({waitUntil:'domcontentloaded'});
     await p.evaluate(()=>window.banaTopik.setMiniStudy(true));
     assert.equal(await p.locator('#tpQuietProgress').textContent(),'已讀 1/30');
-    console.log('PASS: compact study, native-slider IPC contract, dictation and grammar, full mode reads same progress, and reload retains progress');
+    console.log('PASS: Fox workbook layout, groups of ten, covers, Korean heart, native-slider IPC contract, dictation and grammar, full mode reads same progress, and reload retains progress');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

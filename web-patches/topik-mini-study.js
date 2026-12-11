@@ -1,10 +1,84 @@
 /* The same renderer and progress model are used in the normal and mini shells. */
 let miniRestore=null, miniView='words';
+let miniFoxDay=null, miniFoxGroup=0, miniFoxCover='';
 const miniRegular=()=>['study','baseline'].includes(muse17DayType());
 const miniQuietPreview=()=>{
   if(miniRegular())muse17Vocab();
   museQuietDraw();
 };
+function miniFoxDraw(focus){
+  const regular=miniRegular(), day=muse17Day(), pool=muse17WordPool();
+  if(day!==miniFoxDay){miniFoxDay=day;miniFoxGroup=0;}
+  const words=regular
+    ?(muse17Store.wordDays?.[day]?.keys||[]).map(key=>pool.get(key)).filter(Boolean)
+    :muse17WeeklyWords().slice(0,20);
+  const countGroups=Math.ceil(words.length/10);
+  miniFoxGroup=Math.min(miniFoxGroup,Math.max(0,countGroups-1));
+  const start=miniFoxGroup*10, group=words.slice(start,start+10);
+  const read=new Set(museQuietStored(day).read);
+  const readCount=words.filter(row=>read.has(row.ko)).length;
+  const groupText=Array.from({length:countGroups},(_,i)=>
+    '<option value="'+i+'" '+(i===miniFoxGroup?'selected':'')+'>第 '+(i+1)+' 組 · '+(i*10+1)+'–'+Math.min((i+1)*10,words.length)+'</option>').join('');
+  const covers=[['ko','韓文'],['zh','中文']].map(([field,label])=>
+    '<button type="button" data-mini-fox-cover="'+field+'" aria-pressed="'+(miniFoxCover===field)+'" aria-controls="banaMiniFoxRows">'+(miniFoxCover===field?'顯示':'遮住')+label+'</button>').join('');
+  const heart='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>';
+  const body=el('tpBody');
+  const logo=document.querySelector('.bana-mini-head .bana-mini-fox');
+  const rows=group.map((row,i)=>{
+    const current=read.has(row.ko), n=i+start, label='第 '+(n+1)+' 個單字';
+    return '<li>'+
+      '<div class="bana-mini-fox-cell bana-mini-fox-ko" '+(miniFoxCover==='ko'?'hidden':'')+'>'+
+      '<span lang="ko">'+e(row.ko)+'</span><button type="button" class="bana-mini-fox-heart" data-mini-fox-play="'+i+'" aria-label="播放 '+e(row.ko)+'">'+heart+'</button></div>'+
+      '<div class="bana-mini-fox-cell bana-mini-fox-zh" '+(miniFoxCover==='zh'?'hidden':'')+'>'+e(row.zh)+'</div>'+
+      '<button type="button" class="bana-mini-fox-read" data-mini-fox-i="'+i+'" aria-pressed="'+current+'" title="切換已讀" aria-label="'+label+'已讀">'+(current?'✓':'○')+'</button></li>';
+  }).join('');
+  body.innerHTML='<section class="bana-mini-fox-sheet" aria-labelledby="banaMiniFoxTitle" data-cover="'+miniFoxCover+'">'+
+    '<header class="bana-mini-fox-heading"><div><h2 id="banaMiniFoxTitle">狐狸的單字練習本</h2><p>TOPIK I · '+(regular?'每日 30 字':'本週複習')+'</p></div>'+
+    '<span id="tpQuietProgress" role="status">已讀 '+readCount+'/'+(regular?muse17Goal:words.length)+'</span></header>'+
+    (countGroups?'<div class="bana-mini-fox-controls"><label>組別 <select id="banaMiniFoxGroup">'+groupText+'</select></label>'+
+    '<div class="bana-mini-fox-covers" role="group" aria-label="遮住單字欄位">'+covers+'</div></div>'+
+    '<div class="bana-mini-fox-columns" aria-hidden="true"><span '+(miniFoxCover==='ko'?'hidden':'')+'>韓文</span><span '+(miniFoxCover==='zh'?'hidden':'')+'>中文翻譯</span><span></span></div>'+
+    '<ol id="banaMiniFoxRows" aria-label="TOPIK 單字與翻譯">'+rows+'</ol>'+
+    '<div class="bana-mini-fox-actions"><button type="button" id="banaMiniFoxAll" '+(readCount===words.length?'disabled':'')+'>標記全部已讀</button>'+
+    muse17Button('muse17-review','複習這週')+'</div>':'<p>目前沒有可讀的單字。你可以到備考計畫勾選現有題庫。</p>')+
+    '<p id="banaMiniFoxNotice" role="status"></p></section>';
+  if(logo){
+    const image=logo.cloneNode();
+    image.className='bana-mini-fox-mascot';
+    body.querySelector('.bana-mini-fox-heading').prepend(image);
+  }
+  const redraw=(selector,save=false)=>{
+    const dialog=el('tpMask')?.querySelector('.tp-dialog'), y=dialog?.scrollTop;
+    window.banaTopikPlayer.stopWithin(body);
+    if(save)prepRefreshDashboard();
+    miniFoxDraw(selector);
+    if(dialog)dialog.scrollTop=y;
+  };
+  const picker=el('banaMiniFoxGroup');
+  if(picker)picker.onchange=()=>{miniFoxGroup=Number(picker.value);redraw('#banaMiniFoxGroup');};
+  for(const b of body.querySelectorAll('[data-mini-fox-cover]'))b.onclick=()=>{
+    const field=b.dataset.miniFoxCover;
+    miniFoxCover=miniFoxCover===field?'':field;
+    redraw('[data-mini-fox-cover="'+field+'"]');
+  };
+  for(const b of body.querySelectorAll('[data-mini-fox-play]'))b.onclick=()=>{
+    window.banaTopikPlayer.play(group[Number(b.dataset.miniFoxPlay)].ko,b,{status:el('banaMiniFoxNotice')});
+  };
+  for(const b of body.querySelectorAll('[data-mini-fox-i]'))b.onclick=()=>{
+    const i=Number(b.dataset.miniFoxI), key=group[i].ko;
+    if(read.has(key))read.delete(key);else read.add(key);
+    if(museQuietSave({quietWords:[...read]}))redraw('[data-mini-fox-i="'+i+'"]',true);
+    else el('banaMiniFoxNotice').textContent='目前無法儲存已讀進度。';
+  };
+  const all=el('banaMiniFoxAll');
+  if(all)all.onclick=()=>{
+    if(museQuietSave({quietWords:[...new Set([...read,...words.map(row=>row.ko)])]}))redraw('#tpQuietProgress',true);
+    else el('banaMiniFoxNotice').textContent='目前無法儲存已讀進度。';
+  };
+  const next=focus?body.querySelector(focus):null;
+  if(next?.id==='tpQuietProgress')next.tabIndex=-1;
+  next?.focus({preventScroll:true});
+}
 function miniPersonalGrammar(){
   const rows=Array.isArray(grammarPoints)?grammarPoints:[];
   const part=document.createElement('details');part.className='mini-personal';
@@ -41,6 +115,9 @@ function miniRender(view){
     if(d&&muse17WordState(d)!=='dictation')muse17SwitchWordMode('dictation');
   }else if(view==='dictation'){
     miniReviewDictation();
+  }else if(view==='words'){
+    if(miniRegular())muse17Vocab();
+    miniFoxDraw();
   }else{
     miniQuietPreview();
   }
@@ -141,7 +218,6 @@ museQuietDraw=function(focus){
   if(!miniRestore)return;
   const content=el('tpBody').querySelector('.tp-quiet-page');
   if(miniView==='grammar')content?.append(miniPersonalGrammar());
-  else if(miniView==='words')content?.querySelector('section')?.insertAdjacentHTML('beforeend',muse17Button('muse17-review','複習這週'));
 };
 // Timed practice continues by its real deadline. While mini is open its ticks
 // cannot replace the study DOM; returning to the full page catches up.
