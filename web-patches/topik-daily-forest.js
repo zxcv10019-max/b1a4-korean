@@ -46,7 +46,7 @@ function tpForestDress(hintsOpen){
       if(pass)status.append(tpForestChip('已通過 '+pass[1]));
     }else if(key==='grammar'){
       const mastered=desc.match(/已掌握\s*([0-9]+\/[0-9]+)/);
-      if(mastered)status.append(tpForestChip('已掌握 '+mastered[1]));
+      if(mastered)status.append(tpForestChip('已掌握 '+mastered[1]+(desc.includes('今日完成')?' · 今日完成':'')));
       if(desc.includes('速讀：文法已讀'))status.append(tpForestChip('安靜讀已看過'));
     }else if(key==='listen'){
       status.append(tpForestChip(checkbox?.checked?'今天已完成':'下班再補也可以'));
