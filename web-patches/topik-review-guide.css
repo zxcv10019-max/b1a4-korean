@@ -1,0 +1,64 @@
+#tpMask .tp-understand-cover{
+ position:relative;display:grid;grid-template-columns:minmax(0,1fr) 56px;align-items:center;gap:7px;
+ margin:8px 0;padding:8px 10px;border:1px solid #e7ccbe;border-radius:14px;
+ background:radial-gradient(#dcb9ac90 .8px,transparent 1px) 0 0/12px 12px,#fff2e8;
+ color:#3b5540;
+}
+#tpMask .tp-understand-cover::after{
+ content:"";position:absolute;right:15px;top:-4px;width:36px;height:9px;border-radius:2px;transform:rotate(8deg);
+ background:repeating-linear-gradient(44deg,#eabaa9 0 3px,#f7dfc8 3px 6px);
+}
+#tpMask .tp-understand-cover h3{margin:3px 0;font-size:18px;line-height:1.2}
+#tpMask .tp-understand-cover p{margin:3px 0;font-size:12px;line-height:1.5}
+#tpMask .tp-understand-kicker{font-size:11px;color:#775349}
+#tpMask .tp-understand-totals{font-weight:700}
+#tpMask .tp-understand-fox{display:block;width:53px;height:57.9px;background:var(--bana-friends) left center/400% 100% no-repeat}
+#tpMask .tp-reviews>details[data-review-guide]{
+ padding:5px 8px;margin:6px 0;border:1px solid #e4ddc9;border-radius:11px;background:#fff9ec;
+}
+#tpMask .tp-reviews>details[data-review-guide]>summary{min-height:40px;padding:5px 0;box-sizing:border-box}
+#tpMask .tp-understand-badge{
+ display:inline-block;padding:2px 6px;border-radius:25px;font-size:11px;color:#526047;background:#f0efdf;
+}
+#tpMask [data-understanding=pass]>.tp-understand-badge,#tpMask [data-understanding=pass]>summary .tp-understand-badge{
+ background:#e0edd5;color:#3a5a3f;
+}
+#tpMask [data-understanding=miss]>summary .tp-understand-badge{background:#f7e1db;color:#774d43}
+#tpMask .tp-understand-raw-status{color:#666250;font-size:11px}
+#tpMask .tp-understand-mini,#tpMask .tp-understand-explain{
+ border:1px solid #e2d8c1;border-radius:9px;margin:5px 0;padding:0 7px;background:#fffdf4;
+}
+#tpMask .tp-understand-mini{background:#f3f6e8;border-color:#d9e3cd}
+#tpMask .tp-understand-mini>summary,#tpMask .tp-understand-explain>summary{padding:9px 2px;font-size:13px;color:#3c5842}
+#tpMask .tp-understand-step{padding:6px;margin-bottom:5px;border-radius:8px;border:1px dashed #d7dfc8;background:#fffdf2}
+#tpMask .tp-understand-step h5,#tpMask .tp-guide-card h5{margin:0 0 3px;font-size:13px;color:#415e46}
+#tpMask .tp-understand-step p,#tpMask .tp-guide-card p{margin:3px 0;line-height:1.5}
+#tpMask .tp-understand-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:5px 0}
+#tpMask .tp-understand-choices button{
+ min-height:44px;padding:5px 7px;font-size:13px;line-height:1.3;text-align:left;
+ border-radius:8px;white-space:normal;overflow-wrap:anywhere;
+}
+#tpMask .tp-understand-choices button:disabled{opacity:1}
+#tpMask .tp-understand-choices [data-choice-state=correct]{background:#e6f0db;border-color:#88a676;color:#36533b}
+#tpMask .tp-understand-choices [data-choice-state=miss]{background:#fae5de;border-color:#d4a699;color:#734b43}
+#tpMask .tp-understand-choices span{font-size:10px;white-space:nowrap}
+#tpMask .tp-understand-feedback{font-size:12px;color:#466248}
+#tpMask .tp-understand-feedback:empty{display:none}
+#tpMask .tp-guide-card{padding:7px;margin:0 0 5px;border-radius:8px;background:#f9f2e4;border:1px solid #ebe0ca}
+#tpMask .tp-guide-card .tp-stimulus{
+ padding:6px;margin:4px 0;border-radius:6px;font-size:15px;line-height:1.45;
+ background:#fffbef;
+}
+#tpMask .tp-guide-evidence{padding:5px;border-radius:6px;background:#edf1df;color:#415742}
+#tpMask .tp-guide-evidence span,#tpMask .tp-guide-note{font-size:12px;color:#5e6c51}
+#tpMask .tp-guide-options{list-style:decimal;padding-left:1.4em;margin:5px 0 0;font-size:12px}
+#tpMask .tp-guide-options li{padding:2px 3px;border-radius:5px}
+#tpMask .tp-guide-options li span+span{margin-inline-start:6px}
+#tpMask .tp-guide-options li[data-right]{background:#e7efda;color:#36563a}
+#tpMask .tp-guide-vocab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:0}
+#tpMask .tp-guide-vocab div{min-width:0;padding:5px;border-radius:7px;background:#fffaf1;border:1px solid #ede1ce;overflow-wrap:anywhere}
+#tpMask .tp-guide-vocab dt{font-weight:600;color:#425f47}
+#tpMask .tp-guide-vocab dd{font-size:12px;margin:0;color:#5e5c48}
+@media(max-width:370px){
+ #tpMask .tp-understand-choices{grid-template-columns:1fr}
+}

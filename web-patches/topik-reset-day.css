@@ -1,0 +1,11 @@
+#tpMask .tp-reset-day{
+ border:1px dashed #ddd6c1;border-radius:10px;background:#fff8e9;margin:9px 0;padding:4px 8px;color:#4b6047;
+}
+#tpMask .tp-reset-day summary{font-size:13px;padding:4px 0}
+#tpMask .tp-reset-body p{font-size:12px;line-height:1.5;margin:5px 0}
+#tpMask .tp-reset-body label{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:5px 0;font-size:13px}
+#tpMask .tp-reset-body label[hidden]{display:none}
+#tpMask .tp-reset-body input[type=date]{font:inherit;font-size:16px;max-width:100%}
+#tpMask .tp-reset-body .tp-actions{gap:4px;margin:5px 0}
+#tpMask .tp-reset-body button{font-size:12px;padding:4px 8px}
+#tpMask .tp-reset-feedback:empty{display:none}
