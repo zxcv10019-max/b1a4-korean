@@ -39,7 +39,9 @@ function tpwgDaily(){
   const old=root.querySelector('[data-tp="muse17-user-grammar"]')?.closest('article');
   const panel=document.createElement('article');
   panel.id='tpwgDailyCard';panel.className='tp17-task';
-  panel.innerHTML='<header><b>文法</b><span>20 分鐘</span></header><p>'+e(sentence)+'</p><div class="tp17-task-actions">'+
+  const quietRead=week===muse17Week() && museQuietStored().grammar;
+  panel.innerHTML='<header><b>文法</b><span>20 分鐘</span></header><p>'+e(sentence)+
+    (quietRead?' <small>安靜讀：今日文法已讀</small>':'')+'</p><div class="tp17-task-actions">'+
     tpwgButton('tpwg-study',tpwgStudyLabel(week))+muse17Button('muse17-user-grammar','我的文法')+'</div>';
   if(old)old.replaceWith(panel);else root.prepend(panel);
 }

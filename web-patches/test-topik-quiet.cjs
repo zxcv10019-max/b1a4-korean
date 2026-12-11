@@ -33,7 +33,7 @@ const boot=process.env.TOPIK_NATIVE_BOOT?readFileSync(process.env.TOPIK_NATIVE_B
     await reading.getByRole('button',{name:'‹ 備考計畫',exact:true}).click();
     assert.match(await p.locator('#tp17Daily').textContent(),/已讀 30\/30；已通過 0\/30/);
     assert.match(await p.locator('#tp17Daily').textContent(),/文法已讀/);
-    assert.equal(await p.locator('[data-muse17-check="grammar"]').isChecked(),false);
+    assert.match(await p.locator('#tpwgDailyCard').textContent(),/讀過 0\/5/,'legacy quiet reading must not mark the weekly grammar cards or quiz as passed');
     await p.locator('#topik17Plan [data-tp="muse17-vocab"]').click();
     assert.equal(await p.locator('.tp17-words li:first-child b').textContent(),first);
     await p.locator('[data-tp="close"]').click();
