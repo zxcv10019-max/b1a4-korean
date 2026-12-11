@@ -4721,6 +4721,88 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
  #tpMask .tp-forest-tickets button{padding-inline:5px}
 }
 </style>
+<style id="bana-topik-mode-progress-style">
+#tpMask .tp-fox-mode-progress{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:3px 0 6px;
+}
+#tpMask .tp-fox-mode-progress span{
+ display:flex;align-items:center;justify-content:center;gap:6px;
+ min-width:0;border-radius:999px;border:1px solid #d9e4d0;padding:4px 5px;
+ background:#eef3e5;color:#3f5741;font-size:12px;line-height:1.23;white-space:nowrap;
+}
+#tpMask .tp-fox-mode-progress [data-progress-mode=dictation]{
+ border-color:#edd7ce;background:#faebe3;color:#704b42;
+}
+#tpMask .tp-fox-mode-progress b{font-variant-numeric:tabular-nums}
+</style>
+<style id="bana-topik-quiz-stickers-style">
+#tpMask .tp-dialog:has(.tp-sticker-quiz-cover) .tp-fox-brand{grid-template-columns:33px minmax(0,1fr) auto}
+#tpMask .tp-dialog:has(.tp-sticker-quiz-cover) .tp-fox-brand-mascot{display:none}
+#tpMask .tp-dialog:has(.tp-sticker-quiz-cover) .tp-fox-brand::before{
+ content:"";width:33px;height:36.1px;background:var(--bana-friends) left center/400% 100% no-repeat;
+}
+#tpMask .tp-sticker-quiz-cover{
+ --quiz-paper:#fff0e9;--quiz-border:#e9ccc2;--quiz-ink:#684b43;
+ display:grid;grid-template-columns:minmax(0,1fr) 61px;align-items:center;gap:4px;
+ position:relative;margin:7px 0;padding:8px 9px;border:1px solid var(--quiz-border);border-radius:15px;
+ background:radial-gradient(#e4bbae77 .8px,transparent .9px) 0 0/11px 11px,var(--quiz-paper);
+}
+#tpMask .tp-sticker-quiz-cover[data-sticker-quiz=recognition]{
+ --quiz-paper:#f1f5e6;--quiz-border:#dce5ce;--quiz-ink:#496449;
+ background:radial-gradient(#c6d6ae88 .8px,transparent .9px) 0 0/11px 11px,var(--quiz-paper);
+}
+#tpMask .tp-sticker-quiz-cover::after{
+ content:"";position:absolute;right:9px;top:-4px;width:35px;height:9px;opacity:.8;transform:rotate(8deg);
+ background:repeating-linear-gradient(45deg,#e3bcb1 0 3px,#fae0d5 3px 6px);pointer-events:none;
+}
+#tpMask .tp-sticker-quiz-cover h3{color:#344c39;font-size:clamp(18px,5.6vw,27px);margin:3px 0 4px;line-height:1.15}
+#tpMask .tp-sticker-quiz-label{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--quiz-ink)}
+#tpMask .tp-sticker-quiz-label svg{width:14px;height:14px}
+#tpMask .tp-sticker-quiz-counts{display:flex;flex-wrap:wrap;gap:4px}
+#tpMask .tp-sticker-quiz-counts span{
+ border-radius:99px;padding:2px 6px;font-size:11px;white-space:nowrap;line-height:1.22;
+ color:#456044;background:#e6efdb;border:1px solid #dae7d0;
+}
+#tpMask .tp-sticker-quiz-counts span+span{color:#6d4c42;background:#f8e4db;border-color:#ecd2c7}
+#tpMask .tp-sticker-quiz-mascot{
+ width:59px;height:64.6px;display:block;background:var(--bana-friends) left center/400% 100% no-repeat;
+}
+#tpMask .tp-sticker-quiz-modes{margin:5px 0 7px}
+#tpMask .tp-sticker-quiz-modes button,#tpMask button.tp-sticker-quiz-back,#tpMask .tp-sticker-quiz-footer button{
+ min-height:44px;padding:4px 9px;border-radius:10px;font-size:13px;
+}
+#tpMask .tp-sticker-quiz-modes [aria-pressed=true]{background:#f6e1d8;color:#67443d;border-color:#dfbdb1}
+#tpMask .tp-sticker-quiz-modes [data-mode=recognition][aria-pressed=true]{background:#e9f0de;color:#405941;border-color:#cbdcbd}
+#tpMask .tp-sticker-quiz-card{
+ position:relative;margin:0 0 7px;padding:9px;border:1px solid #e7ddc9;border-radius:14px;
+ background:#fffaef;box-shadow:0 2px 0 #e9e1d2a0;
+}
+#tpMask .tp-sticker-quiz-card h3{
+ font-size:clamp(20px,6vw,30px);background:#f4ecdc;border:1px dashed #e4d3ba;border-radius:10px;
+ margin:7px 0;padding:8px 9px;color:#354e39;line-height:1.2;overflow-wrap:anywhere;
+}
+#tpMask .tp-sticker-card-progress{margin:0;color:#53614d;font-size:12px}
+#tpMask .tp-sticker-quiz-card .tp-options{gap:5px;margin:4px 0}
+#tpMask .tp-sticker-quiz-card .tp-options button{
+ display:flex;align-items:center;gap:7px;min-height:44px;min-width:0;
+ padding:5px 8px;font-size:15px;line-height:1.25;text-align:left;
+ background:#fffdf7;border:1px solid #dce4cc;border-radius:10px;overflow-wrap:anywhere;
+}
+#tpMask .tp-sticker-quiz-card .tp-options button:nth-child(even){background:#faf6ed}
+#tpMask .tp-sticker-answer-tag{
+ color:#694b40;background:#f4e2d9;border-radius:7px;font:600 11px/21px sans-serif;
+ height:21px;width:21px;flex:none;text-align:center;
+}
+#tpMask .tp-sticker-quiz-card form{margin:4px 0 0}
+#tpMask .tp-sticker-quiz-card form label{font-size:13px}
+#tpMask .tp-sticker-quiz-card form input{min-height:44px;background:#fffef8;border-radius:10px}
+#tpMask .tp-sticker-quiz-card button:focus-visible,#tpMask .tp-sticker-quiz-modes button:focus-visible{
+ outline:2px solid #416741;outline-offset:2px;
+}
+#tpMask .tp-sticker-quiz-footer{margin-top:4px}
+
+#tpMask .tp-sticker-answer-tag::before{content:attr(data-letter)}
+</style>
 </head>
 <body>
 <div class="app">
@@ -17777,6 +17859,13 @@ function muse17WordCount(day=muse17Day()){
   const d=muse17Store.wordDays?.[day];
   return d&&Array.isArray(d.passed)?d.passed.length:0;
 }
+function muse17ModeProgress(d, words) {
+  const keys = new Set(words.map(w=>w.ko));
+  const count = list => new Set((Array.isArray(list)?list:[]).filter(k=>keys.has(k))).size;
+  // Legacy records without mode metadata were recognition-only (previous migration).
+  const recognition = d?.passesByMode ? d.passesByMode.recognition : d?.passed;
+  return {recognition:count(recognition),dictation:count(d?.passesByMode?.dictation),total:keys.size};
+}
 function muse17Vocab(startQuiz=false){
   const pool=muse17WordPool(), day=muse17Day();
   const days=muse17Store.wordDays ||= {};
@@ -17822,8 +17911,13 @@ function muse17SwitchWordMode(mode){
   if(!['dictation','recognition'].includes(mode))return;
   const d=muse17Store.wordDays?.[muse17WordDay];if(!d)return;
   const prev=muse17WordState(d);
+  const previousPositions=d.positionsByMode, previousPosition=d.pos;
+  d.positionsByMode={...previousPositions,[prev]:previousPosition};
   d.mode=mode;
-  if(!muse17Write()){d.mode=prev;return;}
+  d.pos=d.positionsByMode[mode]??0;
+  if(!muse17Write()){
+    d.mode=prev;d.pos=previousPosition;d.positionsByMode=previousPositions;return;
+  }
   muse17WordQuestion=null;
   muse17WordFeedback=null;
   muse17DrawVocab();
@@ -17841,11 +17935,11 @@ function muse17DrawVocab(){
   const mode=muse17WordState(d),dictation=mode==='dictation',done=d.passesByMode[mode];
   const tabs='<div class="tp17-word-modes" role="group" aria-label="單字測驗方式">'+
     ['dictation','recognition'].map(key=>'<button type="button" data-tp="muse17-vocab-mode" data-mode="'+key+'" aria-pressed="'+(mode===key)+'">'+(key==='dictation'?'默寫韓文':'認讀意思')+'</button>').join('')+'</div>'+
-    '<p class="tp17-sub">任一種答對就算進今天的進度，切換不會清掉已做的題目。</p>';
+    '<p class="tp17-sub">認讀與默寫各自計分，切換不會清掉已做的題目。</p>';
   const remain=words.filter(w=>!done.includes(w.ko));
   const result=muse17WordFeedback;
   if(!remain.length&&!result){
-    body.innerHTML=shell+tabs+'<div class="tp17-box"><b>今天已通過 '+d.passed.length+'/'+muse17Goal+' 個新字</b><p>'+(dictation?'本組默寫':'本組認讀')+'已做完。答錯過的字會留在本週複習。</p></div>'+muse17Button('muse17-review','複習這週');
+    body.innerHTML=shell+tabs+'<div class="tp17-box"><b>'+ (dictation?'默寫':'認讀') +'已通過 '+done.length+'/'+words.length+' 字</b><p>'+(dictation?'本組默寫':'本組認讀')+'已做完。答錯過的字會留在本週複習。</p></div>'+muse17Button('muse17-review','複習這週');
     prepRefreshDashboard();return;
   }
   if(!d.quiz){
@@ -17859,7 +17953,7 @@ function muse17DrawVocab(){
     '<form id="tp17DictationForm" class="tp17-dictation-form"><label for="tp17DictationInput">看中文，寫出韓文單字</label><input type="text" id="tp17DictationInput" lang="ko" autocomplete="off" spellcheck="false" autocapitalize="off" enterkeyhint="done" maxlength="120" required><button type="submit" class="primary">確認</button></form>':
     '<div class="tp-options">'+muse17WordQuestion.choices.map((value,i)=>'<button type="button" data-tp="muse17-vocab-answer" data-i="'+i+'">'+e(value)+'</button>').join('')+'</div>';
   const feedback=result?'<p role="status">'+(result.correct?'正確。':'不正確。')+' <span lang="'+(dictation?'ko':'zh-Hant')+'">'+e(dictation?result.ko:result.zh)+'</span></p>'+muse17Button('muse17-vocab-next','下一題','primary'):'';
-  body.innerHTML=shell+tabs+'<div class="tp17-box"><p>今日已通過 '+d.passed.length+'/'+muse17Goal+' 個 · 本模式 '+done.length+'/'+words.length+'</p><h3 lang="'+(dictation?'zh-Hant':'ko')+'">'+e(prompt)+'</h3>'+controls+feedback+'</div>';
+  body.innerHTML=shell+tabs+'<div class="tp17-box"><p>'+ (dictation?'默寫':'認讀') +'進度 · 本模式 '+done.length+'/'+words.length+'</p><h3 lang="'+(dictation?'zh-Hant':'ko')+'">'+e(prompt)+'</h3>'+controls+feedback+'</div>';
   const form=el('tp17DictationForm');
   if(form)form.onsubmit=ev=>{
     ev.preventDefault();
@@ -18013,13 +18107,13 @@ function muse17DrawDaily(){
     root.innerHTML='<div class="tp17-box"><b>'+content+'</b><p>'+muse17Button('muse17-review','複習這週')+' '+muse17Button('prep-wrong','開原有錯題本')+'</p></div>'+mock;
     return;
   }
-  const stats=muse17WordCount();
+  const stats=muse17ModeProgress(muse17Store.wordDays?.[muse17Day()],tdWords(muse17Store.wordDays?.[muse17Day()]));
   const prepBase=(type==='baseline'||w===1)?'<div class="tp17-box"><b>開始前做一回基準卷</b><p>如果還沒有起步測驗，可以做第 83 屆的聽讀；已有起步分數就不用重做。</p><p>'+muse17MockLinks(83)+' · '+muse17Button('muse17-record','記分數')+'</p></div>':'';
   const checks=w===7||w===8?'<div class="tp17-box"><b>1 月底複測 · 目標 10/12</b><p>做一回 12 題的聽讀小測，用相近難度的題目對照起步成績。</p>'+muse17Button('muse17-check','做 12 題複測')+'</div>':
     w===12?'<div class="tp17-box"><b>2 月底 · 半回模考</b><p>挑一回未做的官方題，各做聽力、閱讀前半，分別計 20／30 分鐘。按這半回的配分等比例換算，目標約 110/200；只是練習參考，不和整回分數直接比較。</p>'+muse17MockLinks(null)+'</div>':'';
   const officialEdition=[83,91][Math.floor((w-1)/3)%2];
   root.innerHTML='<div class="tp17-daily">'+
-    muse17TaskBox('單字',15,'30 個新字，預設看中文默寫韓文；也可切換認讀。已讀 '+museQuietCount()+'/'+muse17Goal+'；已通過 '+Math.min(stats,muse17Goal)+'/'+muse17Goal+' 字。',muse17Button('muse17-vocab','練 30 個新字','primary')+muse17Button('muse17-quiet','安靜讀')+muse17Button('muse17-review','複習這週'),'')+
+    muse17TaskBox('單字',15,'30 個新字，預設看中文默寫韓文；也可切換認讀。已讀 '+museQuietCount()+'/'+muse17Goal+'；認讀 '+stats.recognition+'/'+(stats.total||muse17Goal)+'，默寫 '+stats.dictation+'/'+(stats.total||muse17Goal)+'。',muse17Button('muse17-vocab','練 30 個新字','primary')+muse17Button('muse17-quiet','安靜讀')+muse17Button('muse17-review','複習這週'),'')+
     muse17TaskBox('文法',20,'<b lang="ko">'+e(weekly.grammar)+'</b><br>'+e(weekly.exercise)+' 每天挑 1 個句型，寫 3 句。'+(museQuietStored().grammar?' <b>✓ 文法已讀</b>':''),muse17Button('grammar','TOPIK 文法')+muse17Button('muse17-user-grammar','我的文法'),'grammar')+
     muse17TaskBox('聽力',15,e(weekly.listen)+' 先看選項，再聽短對話。',muse17Button('muse17-listen','站內聽力')+muse17Link(muse17Past(officialEdition,'listen'),'官方聽力'),'listen')+
     muse17TaskBox('閱讀',10,e(weekly.read)+' 限時做 8～10 題，錯題回原文找依據。',muse17Button('muse17-read','站內閱讀')+muse17Link(muse17Past(officialEdition,'read'),'官方閱讀'),'read')+
@@ -18137,10 +18231,11 @@ prepRefreshDashboard=function(){
     words.querySelector('small').textContent=dayType==='exam'?'4/11 正式考試':'不排新字';
     words.dataset.done='false';
   }else{
-    const done=muse17WordCount();
+    const d=muse17Store.wordDays?.[muse17Day()], progress=muse17ModeProgress(d,tdWords(d));
+    const total=progress.total||muse17Goal;
     words.querySelector('b').textContent='練 30 個新字';
-    words.querySelector('small').textContent=(done>=muse17Goal?'✓ ':'')+Math.min(done,muse17Goal)+'/'+muse17Goal+' 字';
-    words.dataset.done=String(done>=muse17Goal);
+    words.querySelector('small').textContent='認讀 '+progress.recognition+'/'+total+' · 默寫 '+progress.dictation+'/'+total;
+    words.dataset.done=String(progress.total>0&&Math.max(progress.recognition,progress.dictation)>=total);
   }
   skill.querySelector('b').textContent='聽力、閱讀';
   skill.querySelector('small').textContent=on?((flags.listen?1:0)+(flags.read?1:0))+'/2 科':'看今日安排';
@@ -19805,7 +19900,7 @@ function tpFoxDrawPreview(d,words,focus){
   if(tpFoxDay!==muse17WordDay){tpFoxDay=muse17WordDay;tpFoxGroup=0;}
   tpFoxGroup=Math.min(Math.max(0,tpFoxGroup),groups-1);
   const start=tpFoxGroup*tpFoxGroupSize, group=words.slice(start,start+tpFoxGroupSize);
-  const count=d.passed.filter(key=>words.some(w=>w.ko===key)).length;
+  const progress=muse17ModeProgress(d,words);
   const tabs=Array.from({length:groups},(_,idx)=>{
     const from=idx*tpFoxGroupSize+1,to=Math.min((idx+1)*tpFoxGroupSize,words.length),active=idx===tpFoxGroup;
     return '<button type="button" role="tab" id="tpFoxGroupTab'+idx+'" data-tpfox-group="'+idx+
@@ -19826,7 +19921,10 @@ function tpFoxDrawPreview(d,words,focus){
     '<button type="button" data-tp="muse17-vocab-mode" data-mode="'+value+'" aria-pressed="'+(value===mode)+'">'+label+'</button>').join('');
   body.innerHTML='<section class="tp-fox-notebook" data-covered="'+tpFoxCover+'" aria-labelledby="tpTodayVocabTitle">'+
     '<div class="tp-fox-nav"><button type="button" data-tp="home">‹ 回備考頁</button>'+
-    '<span class="tp-fox-count">今日 '+words.length+' 字<b aria-hidden="true"> · </b>已通過 '+count+'/'+words.length+'</span></div>'+
+    '<span class="tp-fox-count">今日 '+words.length+' 字</span></div>'+
+    '<div class="tp-fox-mode-progress" role="group" aria-label="今日單字的兩種進度">'+
+    '<span data-progress-mode="recognition">認讀 <b>'+progress.recognition+'/'+progress.total+'</b></span>'+
+    '<span data-progress-mode="dictation">默寫 <b>'+progress.dictation+'/'+progress.total+'</b></span></div>'+
     '<div class="tp-fox-page-head">'+
     '<div class="tp-fox-page-copy"><span class="tp-fox-label">'+tpFoxStrawberry+' 貼紙手帳</span>'+
     '<h3 id="tpTodayVocabTitle" tabindex="-1">狐狸的單字練習本</h3>'+
@@ -19960,9 +20058,11 @@ function tpForestDress(hintsOpen){
     const status=document.createElement('div');status.className='tp-daily-forest-status';
     const checkbox=card.querySelector(':scope > label input[data-muse17-check]');
     if(key==='word'){
-      const read=desc.match(/已讀\s*([0-9]+\/[0-9]+)/),pass=desc.match(/已通過\s*([0-9]+\/[0-9]+)/);
+      const read=desc.match(/已讀\s*([0-9]+\/[0-9]+)/);
+      const recognition=desc.match(/認讀\s*([0-9]+\/[0-9]+)/),dictation=desc.match(/默寫\s*([0-9]+\/[0-9]+)/);
       if(read)status.append(tpForestChip('已讀 '+read[1]));
-      if(pass)status.append(tpForestChip('已通過 '+pass[1]));
+      if(recognition)status.append(tpForestChip('認讀 '+recognition[1]));
+      if(dictation)status.append(tpForestChip('默寫 '+dictation[1]));
     }else if(key==='grammar'){
       const mastered=desc.match(/已掌握\s*([0-9]+\/[0-9]+)/);
       if(mastered)status.append(tpForestChip('已掌握 '+mastered[1]+(desc.includes('今日完成')?' · 今日完成':'')));
@@ -20102,6 +20202,46 @@ start=function(mode){
   return result;
 };
 // BANA_TOPIK_DAILY_FOREST_END
+// BANA_TOPIK_QUIZ_STICKERS_START
+// Only the two ordinary vocabulary answer screens; leave mini study and test logic alone.
+const tpStickersPreviousDraw=muse17DrawVocab;
+muse17DrawVocab=function(){
+  const result=tpStickersPreviousDraw.apply(this,arguments);
+  const d=muse17Store.wordDays?.[muse17WordDay], body=el('tpBody');
+  if(!body||!d?.quiz||body.querySelector('.tp-fox-notebook,.tp-sticker-quiz-cover')||
+     document.documentElement.classList.contains('bana-mini-study'))return result;
+  const modes=body.querySelector(':scope > .tp17-word-modes');
+  const card=body.querySelector(':scope > .tp17-box'), title=body.querySelector(':scope > h3');
+  const back=body.querySelector(':scope > [data-tp="home"]');
+  if(!modes||!card||!title||!back)return result;
+  const dict=muse17WordState(d)==='dictation';
+  const progress=muse17ModeProgress(d,tdWords(d));
+  const cover=document.createElement('header');
+  cover.className='tp-sticker-quiz-cover';
+  cover.dataset.stickerQuiz=dict?'dictation':'recognition';
+  cover.innerHTML='<div class="tp-sticker-quiz-intro"><span class="tp-sticker-quiz-label">'+tpFoxStrawberry+
+    (dict?' 小狐狸的默寫貼紙':' 小狐狸的認讀貼紙')+'</span>'+
+    '<div class="tp-sticker-quiz-counts"><span>認讀 '+progress.recognition+'/'+progress.total+
+    '</span><span>默寫 '+progress.dictation+'/'+progress.total+'</span></div></div>'+
+    '<span class="tp-sticker-quiz-mascot" aria-hidden="true"></span>';
+  title.textContent=dict?'看中文，寫韓文':'看韓文，選意思';
+  cover.querySelector('.tp-sticker-quiz-label').after(title);
+  back.after(cover);
+  modes.classList.add('tp-sticker-quiz-modes');
+  body.querySelector(':scope > .tp17-sub')?.remove();
+  card.classList.add('tp-sticker-quiz-card');
+  // Recognize a quiz option only by its own button action; no change to titles or answers.
+  card.querySelectorAll('[data-tp="muse17-vocab-answer"]').forEach((button,i)=>{
+    const tag=document.createElement('i');
+    tag.className='tp-sticker-answer-tag';tag.dataset.letter=['A','B','C','D'][i]||'·';
+    tag.setAttribute('aria-hidden','true');button.prepend(tag);
+  });
+  card.querySelector(':scope > p:not([role])')?.classList.add('tp-sticker-card-progress');
+  back.classList.add('tp-sticker-quiz-back');
+  body.querySelector(':scope > .tp-actions')?.classList.add('tp-sticker-quiz-footer');
+  return result;
+};
+// BANA_TOPIK_QUIZ_STICKERS_END
 })();
 </script><script id="bana-simple-daily-script">(function(){
 let editing=null,location=null,returnFocus=null,locations=[];

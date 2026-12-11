@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1086,
-  "version": "2026.12.11.1086",
+  "versionCode": 1087,
+  "version": "2026.12.11.1087",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1086-2026.12.11.1086.zip",
-  "bytes": 14935297,
-  "sha256": "a4b7c668e649fa8d19f04da5132e8f082011a9977965ddfb8a8211b6940a74a8",
-  "notes": "TOPIK 今日單字改用三個粉紅頁籤，直接換組，不用下拉；保留模考小考券、原題庫及練習紀錄。"
+  "bundleUrl": "bana-web-1087-2026.12.11.1087.zip",
+  "bytes": 14937150,
+  "sha256": "443075f07f127ed68b7d79b6804d9dc60d2598c31d366ec033ffbd501b3034fe",
+  "notes": "TOPIK 單字認讀與默寫各自計分，兩個作答頁換成粉紅狐狸貼紙手帳；保留原題庫與答題紀錄。"
 }
