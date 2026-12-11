@@ -78,6 +78,7 @@ jobs:
           python3 web-patches/apply-topik-quota30.py index.html
           python3 web-patches/apply-topik-mini-study.py index.html
           python3 web-patches/apply-fox-completed-sync.py index.html
+          python3 web-patches/apply-topik-split-practice.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -101,6 +102,7 @@ jobs:
           node web-patches/test-topik-quiet.cjs
           node web-patches/test-topik-mini-study.cjs
           node web-patches/test-fox-completed-sync.cjs
+          node web-patches/test-topik-split-practice.cjs
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
