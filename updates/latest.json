@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1071,
-  "version": "2026.12.11.1071",
+  "versionCode": 1072,
+  "version": "2026.12.11.1072",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1071-2026.12.11.1071.zip",
-  "bytes": 14869068,
-  "sha256": "ea5253809b7f801835639af1bcce09f6b5d09f9f4114496ad0027b15ae82d0d5",
-  "notes": "首頁用 TOPIK 取代舊的 30 字挑戰。17 週每日 60 分鐘，20 字可默寫或認讀。"
+  "bundleUrl": "bana-web-1072-2026.12.11.1072.zip",
+  "bytes": 14873548,
+  "sha256": "aae4e39a0b6457e2947b285f56dae81c7562645336f5bfafd3393352c8659e38",
+  "notes": "TOPIK 每日 30 個新字；安靜讀連回每日進度，單字庫和聽力測驗共用播放器。"
 }
