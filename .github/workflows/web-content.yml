@@ -135,7 +135,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK 打開先顯示任務森林四科，再接 20 題聽讀與定期測驗；原有題目與進度保留。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK 模考區新增奶油森林小考券：完整模考、靜音閱讀和韓語試播更好找；原有題目、計時與進度保留。')
           PY
       - name: Publish website and app update
         run: |

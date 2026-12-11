@@ -108,3 +108,77 @@ muse17DrawDaily=function(){
   if(shortPractice&&typeof tpSplitPlaceAfterDaily==='function')tpSplitPlaceAfterDaily();
   return result;
 };
+
+// Dress the two original timed routes without touching exam logic, banks, or progress.
+function tpForestExamTickets(){
+  const body=el('tpBody'), modes=body?.querySelector(':scope > .tp-modes');
+  if(!modes||modes.closest('.tp-forest-exam-desk'))return;
+  const heading=modes.previousElementSibling;
+  const sound=body.querySelector(':scope > [data-tp="sound"]'), audio=el('tpAudioStatus');
+  const oldSoundHeading=sound?.previousElementSibling;
+  const options=[
+    {mode:'full',title:'完整模考',tag:'70 題',facts:['聽力 30 題 · 40 分','閱讀 40 題 · 60 分'],cta:'開始模考'},
+    {mode:'read',title:'閱讀加練',tag:'不用開聲音',facts:['閱讀 40 題 · 60 分'],cta:'開始閱讀'}
+  ].map(spec=>({...spec,button:modes.querySelector('[data-tp="'+spec.mode+'"]')}));
+  if(heading?.tagName!=='H3'||oldSoundHeading?.tagName!=='H3'||audio?.parentElement!==body||
+     options.some(x=>x.button?.closest('article')?.parentElement!==modes))return;
+
+  const desk=document.createElement('section');
+  desk.className='tp-forest-exam-desk';
+  desk.setAttribute('aria-labelledby','tpForestExamTitle');
+  const top=document.createElement('header');top.className='tp-forest-exam-top';
+  const mark=document.createElement('small');mark.className='tp-forest-exam-mark';
+  mark.textContent='✦ TOPIK I · 原創計時練習';
+  heading.id='tpForestExamTitle';heading.textContent='模考與閱讀加練';
+  heading.before(desk);top.append(mark,heading);desk.append(top);
+  const resume=body.querySelector(':scope > .tp-resume');
+  if(resume)desk.append(resume);
+  modes.classList.add('tp-forest-tickets');desk.append(modes);
+
+  for(const spec of options){
+    const card=spec.button.closest('article'), title=card.querySelector('h4');
+    card.dataset.forestTicket=spec.mode;
+    const sticker=document.createElement('span');sticker.className='tp-forest-ticket-sticker';sticker.setAttribute('aria-hidden','true');
+    const detail=document.createElement('div');detail.className='tp-forest-ticket-body';
+    const row=document.createElement('div');row.className='tp-forest-ticket-label';
+    const tag=document.createElement('span');tag.className='tp-forest-ticket-tag';tag.textContent=spec.tag;
+    title.textContent=spec.title;row.append(title,tag);
+    const facts=document.createElement('p');
+    for(const fact of spec.facts){
+      const line=document.createElement('span');line.textContent=fact;facts.append(line);
+    }
+    detail.append(row,facts);
+    spec.button.textContent=spec.cta;
+    card.replaceChildren(sticker,detail,spec.button);
+  }
+  const controls=document.createElement('div');controls.className='tp-forest-exam-audio';
+  sound.textContent='▶ 試播韓語';
+  audio.textContent='裝置韓語朗讀，非真人錄音。';
+  controls.append(audio,sound);
+  oldSoundHeading.remove();desk.append(controls);
+  const warning=document.createElement('p');
+  warning.id='tpForestExamWarning';warning.setAttribute('role','status');
+  warning.tabIndex=-1;warning.hidden=true;desk.append(warning);
+}
+const tpForestPreviousHome=home;
+home=function(){
+  const result=tpForestPreviousHome.apply(this,arguments);
+  tpForestExamTickets();
+  return result;
+};
+const tpForestPreviousStart=start;
+start=function(mode){
+  const warning=mode==='full'&&el('tpForestExamWarning');
+  const notice=el('tpNotice');
+  if(warning){
+    warning.hidden=true;warning.textContent='';
+    if(notice?.textContent.startsWith('找不到韓語語音'))notice.textContent='';
+  }
+  const result=tpForestPreviousStart.apply(this,arguments);
+  // The original notice lives at the very top, out of view when starting this mock.
+  if(warning?.isConnected&&notice?.textContent.startsWith('找不到韓語語音')){
+    warning.textContent='找不到韓語語音。可以先練閱讀，或到裝置設定安裝韓語語音。';
+    warning.hidden=false;warning.focus();
+  }
+  return result;
+};

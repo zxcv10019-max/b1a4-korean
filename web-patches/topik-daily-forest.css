@@ -265,3 +265,93 @@
 #tpMask:has(#topik17Plan:not([hidden])) .tp-split-parts article p{font-size:12px;line-height:1.45}
 #tpMask:has(#topik17Plan:not([hidden])) .tp-split-parts article small{color:#58684c;font-size:11px}
 #tpMask:has(#topik17Plan:not([hidden])) .tp-split-parts button{padding:4px 8px;min-height:33px;font-size:12px;margin-top:0}
+
+/* Compact exam tickets continue the cream and sage stationery below the study plan. */
+#tpMask .tp-forest-exam-desk{
+ position:relative;isolation:isolate;box-sizing:border-box;
+ margin:13px 0;padding:10px;border:1px solid #dedbc7;border-radius:16px;
+ background:radial-gradient(#ded8b880 .8px,transparent .9px) 0 0/12px 12px,#faf6e9;
+ color:#3d5541;box-shadow:0 2px 0 #e9e2d1a0;
+}
+#tpMask .tp-forest-exam-top{
+ position:relative;display:grid;justify-items:start;gap:4px;margin:0 1px 9px;
+}
+#tpMask .tp-forest-exam-top::after{
+ content:"";position:absolute;top:2px;right:2px;width:34px;height:9px;opacity:.72;
+ background:repeating-linear-gradient(50deg,#e8c2b6 0 3px,#fae5d7 3px 6px);
+ transform:rotate(9deg);border-radius:2px;pointer-events:none;
+}
+#tpMask .tp-forest-exam-mark{
+ display:inline-block;padding:3px 6px;border-radius:6px;background:#f2e1d9;
+ color:#694d43;font-size:11px;line-height:1.13;
+}
+#tpMask #tpForestExamTitle{
+ color:#364f3a;font-size:clamp(17px,4.8vw,23px);line-height:1.2;margin:0;
+}
+#tpMask .tp-modes.tp-forest-tickets{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0;
+}
+#tpMask .tp-modes.tp-forest-tickets article{
+ --ticket-ink:#3d5840;--ticket-paper:#f0f4e7;--ticket-line:#d9e4ce;--ticket-sprite:0%;
+ display:grid;grid-template-columns:39px minmax(0,1fr) auto;align-items:center;gap:7px;
+ min-width:0;box-sizing:border-box;padding:6px 7px;
+ border:1px solid var(--ticket-line);border-radius:12px;
+ background:var(--ticket-paper);color:var(--ticket-ink);
+}
+#tpMask .tp-modes.tp-forest-tickets article[data-forest-ticket=read]{
+ --ticket-ink:#665248;--ticket-paper:#fcf0e6;--ticket-line:#ecd8c9;--ticket-sprite:100%;
+}
+#tpMask .tp-forest-ticket-sticker{
+ width:37px;height:41px;display:grid;place-items:center;
+ border:1px solid var(--ticket-line);border-radius:10px;background:#fffaf1;
+ transform:rotate(-4deg);
+}
+#tpMask .tp-forest-ticket-sticker::before{
+ content:"";width:31px;height:33.9px;
+ background-image:var(--bana-friends);background-size:400% 100%;
+ background-position:var(--ticket-sprite) center;background-repeat:no-repeat;
+}
+#tpMask .tp-forest-ticket-label{
+ display:flex;flex-wrap:wrap;align-items:center;column-gap:5px;row-gap:2px;min-width:0;
+}
+#tpMask .tp-forest-ticket-label h4{
+ margin:0;color:var(--ticket-ink);font-size:16px;line-height:1.2;white-space:nowrap;
+}
+#tpMask .tp-forest-ticket-tag{
+ border:1px solid var(--ticket-line);border-radius:999px;
+ padding:1px 4px;background:#fffaf1;color:var(--ticket-ink);font-size:10px;white-space:nowrap;
+}
+#tpMask .tp-forest-ticket-body p{
+ display:grid;gap:1px;margin:4px 0 0;color:var(--ticket-ink);font-size:13px;line-height:1.3;
+}
+#tpMask .tp-forest-tickets button,#tpMask .tp-forest-exam-audio button{
+ padding:4px 8px;min-height:44px;font-size:12px;line-height:1.2;white-space:nowrap;
+ border-radius:9px;color:var(--ticket-ink,#49604a);background:#fffaf1;border:1px solid var(--ticket-line,#dedccc);
+}
+#tpMask .tp-forest-tickets [data-forest-ticket=full] button.primary{
+ background:#526f50;border-color:#526f50;color:#fffdf4;
+}
+#tpMask .tp-forest-exam-desk button:focus-visible{
+ outline:2px solid #3f6645;outline-offset:2px;
+}
+#tpMask .tp-forest-exam-audio{
+ display:flex;justify-content:space-between;align-items:center;gap:6px;
+ margin-top:7px;padding:0 0 0 2px;border-top:1px dashed #ded7c1;
+}
+#tpMask .tp-forest-exam-audio button{background:transparent;border-color:transparent;padding-inline:6px}
+#tpMask .tp-forest-exam-audio #tpAudioStatus{font-size:11px;line-height:1.3;margin:0;color:#58614d}
+#tpMask #tpForestExamWarning{
+ margin:2px 0 0;padding:5px 7px;border-radius:7px;background:#f8e7d9;color:#743f2b;font-size:12px;
+}
+#tpMask .tp-forest-exam-desk .tp-resume{margin:0 0 7px;border-radius:10px}
+@media(max-width:730px){
+ #tpMask .tp-modes.tp-forest-tickets{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:360px){
+ #tpMask .tp-forest-exam-desk{padding:7px}
+ #tpMask .tp-modes.tp-forest-tickets article{grid-template-columns:29px minmax(0,1fr) auto;gap:5px;padding-inline:5px}
+ #tpMask .tp-forest-ticket-sticker{width:27px;height:32px}
+ #tpMask .tp-forest-ticket-sticker::before{width:24px;height:26.3px}
+ #tpMask .tp-forest-ticket-body p{font-size:11px}
+ #tpMask .tp-forest-tickets button{padding-inline:5px}
+}
