@@ -1,0 +1,6 @@
+#wordListOverlay .bana-topik-player-button,#bnWordMask .bana-topik-player-button,#wfSpeak.bana-topik-player-button{border:1px solid #cfdabe;border-radius:9px;background:#fffdf7;color:#354631;padding:4px 8px;line-height:1.4}
+#wordListOverlay .bana-topik-player-button{font-size:12px;font-weight:700;min-height:30px;min-width:32px;padding:4px 7px}
+#wordListOverlay .bana-topik-player-button[data-bana-speech-state="playing"],#bnWordMask .bana-topik-player-button[data-bana-speech-state="playing"],#tpMask button[data-bana-speech-state="playing"],#wfSpeak[data-bana-speech-state="playing"]{background:#e1ecd9;border-color:#829b75}
+.fox-heart-play[data-bana-speech-state="playing"] svg{filter:drop-shadow(0 0 2px #df9eaa)}
+#banaSpeechNotice{position:fixed;left:50%;bottom:85px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 30px);z-index:30100;box-sizing:border-box;padding:8px 11px;margin:0;border:1px solid #d6ddc7;border-radius:10px;background:#fffdf5;color:#405439;font-size:13px;box-shadow:0 2px 8px #20302118}
+#banaSpeechNotice[hidden]{display:none}

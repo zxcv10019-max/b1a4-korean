@@ -1,0 +1,17 @@
+#banaTopikQuietLaunch{min-height:44px;padding:4px 7px;border:1px solid #ded9c4;border-radius:10px;background:#fff5dc;color:#4b5f42;white-space:nowrap;font-size:12px}
+#banaTopikToday header:has(#banaTopikQuietLaunch){gap:5px}
+#banaTopikToday #banaTopikQuietLaunch[hidden],#banaTopikQuietProgress[hidden]{display:none}
+#banaTopikQuietProgress{display:block;color:#52684a;font-size:11px;margin:2px 0 0}
+#tpMask .tp-quiet-page header{background:#f2f4e7;padding:9px 12px;border-radius:10px;margin:8px 0}
+#tpMask .tp-quiet-page h3{margin:2px 0;font-size:20px}
+#tpMask .tp-quiet-page header p,#tpMask .tp-quiet-page section p{margin:4px 0}
+#tpMask .tp-quiet-page section{border:1px solid #e0e3d2;border-radius:11px;margin:9px 0;padding:9px 11px;background:#fffdf5}
+#tpMask .tp-quiet-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#tpMask .tp-quiet-head h4{margin:1px 0 5px}
+#tpMask .tp-quiet-head span{font-size:12px;color:#4a6543}
+#tpMask .tp-quiet-words{list-style:none;padding:0;margin:0 0 7px}
+#tpMask .tp-quiet-words li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) 33px;gap:6px;align-items:center;border-bottom:1px solid #e9eadf;min-height:32px;overflow-wrap:anywhere}
+#tpMask .tp-quiet-words label{display:flex;min-height:32px;align-items:center;justify-content:center}
+#tpMask .tp-quiet-words input{width:17px;height:17px;accent-color:#55714a}
+#tpMask .tp-quiet-page button[aria-pressed="true"]{background:#e1ebd8}
+#tpMask #tpQuietNotice:empty{display:none}

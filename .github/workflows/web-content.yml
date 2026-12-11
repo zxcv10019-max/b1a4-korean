@@ -73,6 +73,8 @@ jobs:
           python3 web-patches/apply-topik-17-week.py index.html
           python3 web-patches/apply-topik-dictation.py index.html
           python3 web-patches/apply-topik-home.py index.html
+          python3 web-patches/apply-topik-shared-player.py index.html
+          python3 web-patches/apply-topik-quiet.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -92,6 +94,8 @@ jobs:
           node web-patches/test-concurrent-reading-and-order.cjs
           node web-patches/test-fox-notebook.cjs
           node web-patches/test-topik-17.cjs
+          node web-patches/test-topik-shared-player.cjs
+          node web-patches/test-topik-quiet.cjs
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -106,7 +110,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'首頁用 TOPIK 取代舊的 30 字挑戰。17 週每日 60 分鐘，20 字可默寫或認讀。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'首頁新增 TOPIK 安靜讀，已讀連回每日進度；單字庫沿用 TOPIK 測驗播放器。')
           PY
       - name: Publish website and app update
         run: |
