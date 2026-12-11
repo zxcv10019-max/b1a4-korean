@@ -40,8 +40,13 @@ const pairs=[
    }
    await launch();
    assert.equal(await page.locator('#tpTodayVocabTitle').textContent(),'狐狸的單字練習本');
-   assert.equal(await book.locator('.tp-fox-page-mascot[src]').count(),1);
-   assert.equal(await book.locator('.tp-fox-story-art').count(),1);
+   const sprites=await page.evaluate(()=>{
+    const fox=getComputedStyle(document.querySelector('.tp-fox-home-mascot'));
+    const home=getComputedStyle(document.querySelector('.hero-topbar-logo'),'::before');
+    return {same:fox.backgroundImage===home.backgroundImage&&fox.backgroundImage!=='none'&&fox.backgroundPosition===home.backgroundPosition&&fox.backgroundSize===home.backgroundSize,box:document.querySelector('.tp-fox-home-mascot').getBoundingClientRect().width};
+   });
+   assert.ok(sprites.same&&sprites.box>=64,'TOPIK uses precisely the Home header fox crop');
+   assert.equal(await book.locator('.tp-fox-story-art,.tp-fox-sticker').count(),0);
    assert.match(await book.locator('.tp-fox-count').textContent(),/已通過 0\/30/);
    assert.equal(await book.locator('#tpFoxGroup option').count(),3);
    assert.deepEqual(await row.locator('b').allTextContents(),pairs.slice(0,10).map(x=>x[0]));

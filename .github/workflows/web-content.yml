@@ -133,7 +133,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK 今日單字換成插畫狐狸手帳：每日 30 字分三組，有愛心發音及遮住韓中欄位；保留文法、雙週回測和練習進度。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK 單字手帳封面改用首頁同一隻粉紅狐狸；版面、題庫、默寫、測驗與進度不變。')
           PY
       - name: Publish website and app update
         run: |
