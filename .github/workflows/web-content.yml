@@ -80,6 +80,9 @@ jobs:
           python3 web-patches/apply-fox-completed-sync.py index.html
           python3 web-patches/apply-topik-split-practice.py index.html
           python3 web-patches/apply-topik-bottom-nav.py index.html
+          python3 web-patches/apply-topik-dictation-retest.py index.html
+          python3 web-patches/apply-topik-weekly-grammar.py index.html
+          python3 web-patches/apply-topik-weekly-past-exam.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -104,6 +107,9 @@ jobs:
           node web-patches/test-topik-mini-study.cjs
           node web-patches/test-fox-completed-sync.cjs
           node web-patches/test-topik-split-practice.cjs
+          node web-patches/test-topik-dictation-retest.cjs
+          node web-patches/test-topik-weekly-grammar.cjs
+          node web-patches/test-topik-weekly-past-exam.cjs
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -118,7 +124,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'狐狸練習本可合併同步已背單字；Windows 小狐狸讀書窗連接同一份題庫。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.11.'+str(code),'TOPIK 備考：今日單字與弱字重考、每週五個文法與小考、歷屆真題及分數紀錄。')
           PY
       - name: Publish website and app update
         run: |

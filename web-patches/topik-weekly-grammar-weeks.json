@@ -1,0 +1,19 @@
+[
+ ["topic","subject","copula","not-copula","exists"],
+ ["object","at","action-at","with","also"],
+ ["present","past","future","not","ongoing"],
+ ["want","because","purpose","cannot","ability"],
+ ["but","if","must","allow","forbid"],
+ ["topic","subject","object","at","action-at"],
+ ["from","until","each","count","minute"],
+ ["at","action-at","by","position","direction"],
+ ["please","and","than","most","only"],
+ ["suggest","lets","decided","honor","when"],
+ ["before","after","if","while","then"],
+ ["present","past","future","and","because"],
+ ["at","action-at","from","until","by"],
+ ["past","future","because","but","if"],
+ ["please","suggest","decided","before","after"],
+ ["object","only","than","allow","forbid"],
+ ["topic","subject","past","because","if"]
+]

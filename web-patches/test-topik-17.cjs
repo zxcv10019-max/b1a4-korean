@@ -67,9 +67,12 @@ async function personalFlow(browser){
   assert.match(await p.locator('#tp17Daily').textContent(),/150 分以上/);
   assert.equal(await p.locator('#tp17Daily a[href*="sNo=96"]').count(),2);
   await p.locator('[data-tp="muse17-today"]').click();
-  const grammar=p.locator('[data-muse17-check="grammar"]');
-  await grammar.check();
-  assert.equal(await grammar.isChecked(),true);
+  const grammar=p.locator('#tpwgDailyCard [data-tp="tpwg-study"]');
+  await grammar.click();
+  assert.equal(await p.locator('.tpwg-cards li').count(),5);
+  await p.locator('.tpwg-cards li:first-child [data-tp="tpwg-read"]').click();
+  assert.match(await p.locator('#tpwgProgress').textContent(),/讀過 1\/5/);
+  await p.locator('[data-tp="tpwg-back"]').click();
   await p.locator('.tp17-task [data-tp="muse17-vocab"]').click();
   await wait(p,'.tp17-words li');
   assert.equal(await p.locator('.tp17-words li').count(),30);
@@ -102,7 +105,7 @@ async function personalFlow(browser){
   await p.locator('.tp17-review details:first-child summary').click();
   assert.equal(await p.locator('.tp17-review details:first-child p').textContent(),'기차');
   await p.locator('[data-tp="home"]').click();
-  assert.equal(await p.locator('[data-muse17-check="grammar"]').isChecked(),true);
+  assert.match(await p.locator('#tpwgDailyCard').textContent(),/讀過 1\/5/);
   await p.locator('[data-tp="prep-level"][data-i="2"]').click();
   assert.equal(await shown(p,'#topik17Plan'),false);
   assert.equal(await shown(p,'#tpPrepTrack2'),true);
