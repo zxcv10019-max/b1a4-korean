@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1067,
-  "version": "2026.12.10.1067",
+  "versionCode": 1068,
+  "version": "2026.12.10.1068",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1067-2026.12.10.1067.zip",
-  "bytes": 14847909,
-  "sha256": "eb26b9411d47fec85df408664c393631f76f46bd8829481a7ab7506802dd59f9",
-  "notes": "首頁的單字練習可一鍵打開最近練習題庫的狐狸練習本。"
+  "bundleUrl": "bana-web-1068-2026.12.10.1068.zip",
+  "bytes": 14857543,
+  "sha256": "d9c9dea264f7e488042bfb527abfaa0b5f14c7fbf91f1894e3f14c1b79a09adb",
+  "notes": "首頁新增 TOPIK 每日練習、2–3 級備考計畫、官方試題、模考自記分數和自學寫作。"
 }
