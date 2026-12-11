@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1069,
-  "version": "2026.12.11.1069",
+  "versionCode": 1070,
+  "version": "2026.12.11.1070",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1069-2026.12.11.1069.zip",
-  "bytes": 14867849,
-  "sha256": "59d271581dbaf964723cae52b97a9e65fefb6cd9b30ba2cdc20c92b448d01c8d",
-  "notes": "TOPIK I 新增 17 週 60 分鐘課表、每日 20 字認讀與現有題庫連接。"
+  "bundleUrl": "bana-web-1070-2026.12.11.1070.zip",
+  "bytes": 14868704,
+  "sha256": "358d146e5b722277f60f5e659c395dac38fbb8e2ce4b0592908bab5b75755268",
+  "notes": "TOPIK I 17 週 60 分鐘課表：每日 20 字可默寫或認讀，兩種共用進度。"
 }
