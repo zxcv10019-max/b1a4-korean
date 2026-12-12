@@ -1,0 +1,6 @@
+#tpMask .tp-today-sync{padding:10px 12px;margin:9px 0;border:1px solid #d8e0c7;border-radius:13px;background:#f5f6ea;color:#3e5a43}
+#tpMask .tp-today-sync p{margin:4px 0;font-size:12px;line-height:1.5}
+#tpMask .tp-today-sync-actions{display:flex;flex-wrap:wrap;gap:6px 8px}
+#tpMask .tp-today-sync button{min-height:44px;border:1px solid #d3dfc6;background:#fffdf2;border-radius:10px;padding:5px 10px;color:#37553c}
+#tpMask .tp-today-sync [hidden]{display:none!important}
+#tpMask .tp-today-sync button:disabled{opacity:.55}
