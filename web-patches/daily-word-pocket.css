@@ -1,0 +1,64 @@
+.bwp-entry, #banaDailyWordsPage .bwp-shell{
+  --bwp-ink:#304936;--bwp-muted:#526356;--bwp-line:#e4d5bb;--bwp-cream:#fffbef;
+  --bwp-pink:#f7e2e3;--bwp-sage:#edf1df;color:var(--bwp-ink)
+}
+#home .bwp-entry,#practiceHub .bwp-entry{
+  position:relative;display:flex;align-items:center;gap:9px;width:100%;min-width:0;
+  margin:0 0 9px;padding:6px 10px;border:1px solid var(--bwp-line);border-radius:14px;
+  background:linear-gradient(120deg,#fff5ef,#fffbef 55%,#faf5e7);box-shadow:0 2px #eae2cc;text-align:left
+}
+#practiceHub .bwp-entry{margin:0 0 12px}
+.bwp-entry .bwp-entry-copy{display:grid;min-width:0;gap:2px;flex:1}
+.bwp-entry .bwp-entry-copy strong{font-size:15px;line-height:1.2}
+.bwp-entry .bwp-entry-copy small{font-size:11px;line-height:1.3;color:var(--bwp-muted)}
+.bwp-art{display:block;width:40px;height:40px;object-fit:contain;flex:none}
+.bwp-tag{display:inline-flex;align-items:center;padding:4px 7px;border-radius:999px;background:var(--bwp-pink);
+  color:#78424a;font-size:11px;white-space:nowrap;font-weight:700}
+.bwp-tag[data-finished=true]{background:var(--bwp-sage);color:#3b5b42}
+.bwp-arrow{font-size:18px;color:#90605a}
+#banaDailyWordsPage .bwp-shell{max-width:650px;margin:0 auto 24px;padding:12px 15px 15px;border:1px solid var(--bwp-line);
+  background:var(--bwp-cream);border-radius:20px;box-shadow:0 3px #eee4cd;box-sizing:border-box}
+.bwp-shell :is(h1,h2,p){margin:0}
+.bwp-shell h1{font-size:20px;line-height:1.2;outline:0}
+.bwp-shell h2{font-size:16px;line-height:1.3}
+.bwp-shell button{min-height:44px;padding:5px 11px;font:inherit;font-size:13px;
+  color:var(--bwp-ink);border:1px solid var(--bwp-line);background:#fffaf0;border-radius:10px}
+.bwp-shell :is(button,input):focus-visible,.bwp-entry:focus-visible{outline:2px solid #7c5057;outline-offset:2px}
+.bwp-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;padding-bottom:9px;border-bottom:1px solid var(--bwp-line)}
+.bwp-head-copy{flex:1 0 max-content}
+.bwp-head-copy small{display:block;font-size:11px;color:var(--bwp-muted);margin-bottom:2px}
+.bwp-intro{display:flex;align-items:center;gap:10px;margin:10px 0 8px;padding:8px 11px;
+  background:radial-gradient(#d89ca03d 1px,transparent 1px) 0 0/11px 11px,#faeae8;border:1px solid #eed5d7;border-radius:12px}
+.bwp-intro p{color:var(--bwp-muted);font-size:12px;padding-top:3px}
+.bwp-list{display:grid;gap:6px;list-style:none;margin:0 0 10px;padding:0}
+.bwp-word{padding:2px 9px 7px;background:#fffdf7;border:1px solid #e8dfcb;border-radius:10px}
+.bwp-word-line{display:flex;align-items:center;flex-wrap:wrap;gap:0 4px}
+.bwp-word-line strong{font-size:17px;line-height:1.15}
+.bwp-word-line .bwp-heart{border:none;background:transparent;color:#944a5e;font-size:21px;width:44px;padding:0}
+.bwp-meaning{font-size:13px;font-weight:700}
+.bwp-redo{font-size:10px;white-space:nowrap;background:var(--bwp-sage);padding:2px 5px;border-radius:6px}
+.bwp-example{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.bwp-example.bwp-translation{color:var(--bwp-muted);font-size:12px}
+.bwp-audio-status{display:block;font-size:12px}
+.bwp-shell .bwp-primary{background:#416749;color:#fff;border-color:#416749;font-weight:700}
+.bwp-quiz,.bwp-result{margin:10px 0;padding:13px;border:1px solid var(--bwp-line);border-radius:13px;background:#fffdf8}
+.bwp-prompt{display:block;font-size:20px;font-weight:750;line-height:1.3;margin:9px 0;overflow-wrap:anywhere}
+.bwp-quiz input{display:block;width:100%;box-sizing:border-box;min-height:46px;margin-bottom:9px;border:1px solid #b8ba9e;
+  border-radius:9px;padding:8px 10px;background:#fffef8;color:var(--bwp-ink);font:inherit;font-size:16px}
+.bwp-quiz .bwp-skip{margin-left:6px}
+.bwp-hint{padding-top:7px;font-size:12px;color:var(--bwp-muted)}
+.bwp-result{background:#fcf0ed;display:grid;justify-items:start;gap:7px}
+.bwp-result[data-correct=true]{background:#f1f4e7}
+.bwp-result p{font-size:14px}
+.bwp-result .bwp-feedback-answer{font-size:22px;font-weight:800}
+@media(max-width:350px){
+  #home .bwp-entry,#practiceHub .bwp-entry{gap:5px;padding-inline:6px}
+  .bwp-entry .bwp-art{width:33px;height:33px}
+  #banaDailyWordsPage .bwp-shell{padding-inline:8px}
+  .bwp-shell h1{font-size:17px}
+}
+.bwp-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
+.bwp-tabs .bwp-tab{display:flex;justify-content:center;flex-wrap:wrap;align-items:center;gap:1px 6px;
+  padding:4px;border-radius:10px 10px 6px 6px;background:#f9eee7}
+.bwp-tabs .bwp-tab[aria-pressed=true]{background:var(--bwp-pink);border-color:#ba8a91;color:#713a46}
+.bwp-tabs .bwp-tab small{font-size:11px}
