@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1094,
-  "version": "2026.12.12.1094",
+  "versionCode": 1095,
+  "version": "2026.12.12.1095",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1094-2026.12.12.1094.zip",
-  "bytes": 14982593,
-  "sha256": "b03f1531f19982f21530252ed710dc59503d6d185e2d564ea95d8e62cf473b3b",
-  "notes": "新增同一帳號同步今日 TOPIK 單字清單和認讀、默寫進度；只同步單字，保留其他資料。"
+  "bundleUrl": "bana-web-1095-2026.12.12.1095.zip",
+  "bytes": 14983229,
+  "sha256": "6f37752b4bae795cc8bc317a55c41bf1f2793d51a7c5d2aa8d740b75fd2d40fa",
+  "notes": "TOPIK 首輪默寫錯 6 題以上先重讀錯字，再只重考錯字；認讀和已通過的紀錄保留。"
 }
