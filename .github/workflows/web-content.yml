@@ -98,6 +98,7 @@ jobs:
           python3 web-patches/apply-topik-spacing.py index.html
           python3 web-patches/apply-daily-word-pocket.py index.html
           python3 web-patches/apply-topik-today-sync.py index.html
+          python3 web-patches/apply-topik-dictation-reread.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -138,6 +139,7 @@ jobs:
           node web-patches/test-topik-spacing.cjs
           node web-patches/test-daily-word-pocket.cjs
           node web-patches/test-topik-today-sync.cjs
+          node web-patches/test-topik-dictation-reread.cjs
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -152,7 +154,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.12.'+str(code),'新增同一帳號同步今日 TOPIK 單字清單和認讀、默寫進度；只同步單字，保留其他資料。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.12.'+str(code),'TOPIK 首輪默寫錯 6 題以上先重讀錯字，再只重考錯字；認讀和已通過的紀錄保留。')
           PY
       - name: Publish website and app update
         run: |
