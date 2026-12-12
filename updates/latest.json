@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1093,
-  "version": "2026.12.12.1093",
+  "versionCode": 1094,
+  "version": "2026.12.12.1094",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1093-2026.12.12.1093.zip",
-  "bytes": 14977679,
-  "sha256": "583b257b978b68a3da3ebb454b9867ec0a19ff0722e01737b7f2be5af0bf7710",
-  "notes": "新增獨立的每日必背 30 字：三組各 10 字、默寫全對才完成，保留 TOPIK 進度。"
+  "bundleUrl": "bana-web-1094-2026.12.12.1094.zip",
+  "bytes": 14982593,
+  "sha256": "b03f1531f19982f21530252ed710dc59503d6d185e2d564ea95d8e62cf473b3b",
+  "notes": "新增同一帳號同步今日 TOPIK 單字清單和認讀、默寫進度；只同步單字，保留其他資料。"
 }

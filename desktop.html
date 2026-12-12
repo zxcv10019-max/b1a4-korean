@@ -3920,6 +3920,87 @@ class SyncEngine{
 }
 root.BanaSyncCore={SyncEngine,canonical,fingerprint};if(typeof module!=='undefined')module.exports=root.BanaSyncCore;
 })(typeof window!=='undefined'?window:globalThis);
+</script><script id="bana-topik-today-sync-core">
+((root)=>{
+'use strict';
+const fields=['recognition','dictation','missed','seen','wrong','retrySeen'];
+const json=value=>JSON.stringify(value);
+const cleanText=(value,max)=>typeof value==='string'&&value.length<=max?value.trim().normalize('NFC'):'';
+const modeOf=value=>value==='recognition'?'recognition':'dictation';
+const MAX_BYTES=30000;
+function normalize(value) {
+  if(!value||value.v!==1||!Number.isInteger(value.day)||value.day<19000||value.day>50000||
+     !Array.isArray(value.rows)||value.rows.length<1||value.rows.length>30)throw Error('invalid');
+  const rows=[], keys=new Set();
+  for(const row of value.rows){
+    if(!Array.isArray(row)||row.length!==2)throw Error('invalid');
+    const ko=cleanText(row[0],120),zh=cleanText(row[1],300);
+    if(!ko||!zh||keys.has(ko))throw Error('invalid');
+    keys.add(ko);rows.push([ko,zh]);
+  }
+  const result={v:1,day:value.day,rows};
+  for(const field of fields){
+    if(!Array.isArray(value[field])||value[field].length>30)throw Error('invalid');
+    const selected=new Set(value[field]);
+    result[field]=rows.map(row=>row[0]).filter(word=>selected.has(word));
+  }
+  result.seen=rows.map(row=>row[0]).filter(key=>result.seen.includes(key)||result.dictation.includes(key)||result.wrong.includes(key));
+  result.retryStarted=value.retryStarted===true;
+  result.quiz=value.quiz===true;
+  result.mode=modeOf(value.mode);
+  result.cursor=keys.has(value.cursor)?value.cursor:null;
+  return result;
+}
+function decode(raw){
+  if(raw===undefined||raw===null)return null;
+  if(typeof raw!=='string'||raw.length>MAX_BYTES)throw Error('invalid');
+  try{return normalize(JSON.parse(raw));}catch{throw Error('invalid');}
+}
+function encode(value){const raw=json(normalize(value));if(raw.length>MAX_BYTES)throw Error('invalid');return raw;}
+function same(a,b){return !!a&&!!b&&a.day===b.day&&json(a.rows)===json(b.rows);}
+function fromLocal(day,d,lookup) {
+  if(!d?.keys?.length)return null;
+  const rows=d.keys.map(ko=>[ko,lookup.get(ko)?.zh]);
+  // If a bank is missing, do not publish an incomplete substitute for today's deck.
+  if(rows.some(x=>!x[1]))throw Error('missing-words');
+  const mode=d.passesByMode, retry=d.dictationRetestV1;
+  return normalize({v:1,day,rows,recognition:mode?.recognition??d.passed??[],dictation:mode?.dictation??[],
+    missed:d.missed??[],seen:retry?.seen??[],wrong:retry?.wrong??[],retrySeen:retry?.retrySeen??[],
+    retryStarted:retry?.retryStarted,quiz:d.quiz,mode:d.mode,cursor:d.keys[d.pos]});
+}
+function current(raw,day){
+  const saved=decode(raw);
+  if(saved?.day>day)throw Error('time');
+  return saved?.day===day?saved:null;
+}
+function merge(day,remote,local){
+  if(local&&local.day!==day||remote&&remote.day!==day)throw Error('time');
+  if(!remote){if(!local)throw Error('missing');return normalize(local);}
+  if(!local)return normalize(remote);
+  const meanings=new Map(local.rows), allowed=new Set(remote.rows.filter(([ko,zh])=>meanings.get(ko)===zh).map(row=>row[0]));
+  const result={...remote};
+  for(const field of fields)result[field]=[...new Set([...remote[field],...local[field].filter(word=>allowed.has(word))])];
+  if(same(remote,local)){
+    result.quiz=remote.quiz||local.quiz;
+    result.retryStarted=remote.retryStarted||local.retryStarted;
+    // Do not replace canonical mode unless there was no started cloud quiz.
+    if(!remote.quiz&&local.quiz){result.mode=local.mode;result.cursor=local.cursor;}
+  }
+  return normalize(result);
+}
+function apply(saved,prior,local){
+  const compatible=same(saved,local), base=compatible?{...prior}:{};
+  const keys=saved.rows.map(row=>row[0]), active=compatible&&prior.quiz?local:saved;
+  return {...base, keys, passed:keys.filter(key=>saved.recognition.includes(key)||saved.dictation.includes(key)),
+    passesByMode:{recognition:saved.recognition,dictation:saved.dictation},missed:saved.missed,
+    quiz:saved.quiz,mode:active.mode,pos:Math.max(0,keys.indexOf(active.cursor)),
+    dictationRetestV1:{seen:saved.seen,wrong:saved.wrong,retrySeen:saved.retrySeen,retryStarted:saved.retryStarted},
+    topikSyncRowsV1:saved.rows};
+}
+const api={current,normalize,encode,fromLocal,same,merge,apply};
+root.BanaTopikTodaySync=api;
+if(typeof module!=='undefined')module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);
 </script><script id="bana-fox-completed-sync-core">/* Separate, append-only account data: completed Fox words, not workbook sessions. */
 (function(root){
 'use strict';
@@ -4032,6 +4113,36 @@ window.banaSyncInstall=function(){if(installDone)return;installDone=true;
 try{if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);firebaseAuth=firebase.auth();firebaseDb=firebase.firestore();cloudReady=true;
 if(window.BanaAndroid){try{appConfig=JSON.parse(BanaAndroid.googleConfig())}catch(e){appConfig={ready:false}}}
 const refs=uid=>firebaseDb.collection(CLOUD_COLLECTION).doc(uid);
+// Shared with the app's existing authenticated, uid-scoped document.
+// Use a single field and no whole-document writes or automatic upload.
+const topikTodayField='_banaTopikTodayWordsV1';
+window.banaTopikTodayCloud={
+  uid:()=>firebaseAuth.currentUser?.uid||null,
+  async read(uid,day){
+    if(this.uid()!==uid)throw Error('auth');
+    const snap=await refs(uid).get({source:'server'});
+    if(this.uid()!==uid)throw Error('auth');
+    if(!snap.exists)throw Error('unready');
+    return window.BanaTopikTodaySync.current(snap.data()?.[topikTodayField],day);
+  },
+  async sync(uid,day,expected,local,active){
+    const api=window.BanaTopikTodaySync;
+    return firebaseDb.runTransaction(async tx=>{
+      if(this.uid()!==uid||!active())throw Error('changed');
+      const ref=refs(uid),snap=await tx.get(ref);
+      if(this.uid()!==uid||!active())throw Error('changed');
+      if(!snap.exists)throw Error('unready');
+      const raw=snap.data()?.[topikTodayField];
+      const remote=api.current(raw,day);
+      if((remote||expected)&&!api.same(remote,expected))throw Error('changed');
+      const result=api.merge(day,remote,local);
+      const next=api.encode(result);
+      if(next!==raw)tx.set(ref,{[topikTodayField]:next},{merge:true});
+      return result;
+    });
+  }
+};
+
 /* Executed inside the existing Firebase connector only after Firebase initialized. */
 const foxProgressField='_banaFoxPassedWordsV1';
 const foxOwnerKey='banaFoxProgressOwnerV1';
@@ -17857,13 +17968,16 @@ try{if(!localStorage.getItem(PACK))ensurePack()}catch(err){console.warn('TOPIK c
 const muse17Goal=30;
 let muse17WordDay=null, muse17WordQuestion=null, muse17WordFeedback=null;
 const muse17WordKey=text=>String(text||'').trim().normalize('NFC');
-function muse17WordPool(){
+function muse17WordPool(day=muse17Day()){
   const picked=new Set(window.banaTopik17BankSources?.()||[]);
   const banks=[...folders.filter(f=>picked.has(f)),...folders.filter(f=>f.topikPackId)];
   const pool=new Map();
   for(const bank of banks)for(const pair of parseCards(bank.content||'')){
     const ko=muse17WordKey(pair.term),zh=String(pair.definition||'').trim();
     if(ko&&zh&&!pool.has(ko))pool.set(ko,{ko,zh,bank:bank.name||'未命名題庫'});
+  }
+  for(const [ko,zh] of muse17Store.wordDays?.[day]?.topikSyncRowsV1||[]){
+    pool.set(ko,{ko,zh,bank:'今日同步清單'});
   }
   return pool;
 }
@@ -17920,7 +18034,7 @@ function muse17Vocab(startQuiz=false){
   const d=days[day];
   if(!d){el('tp17Notice').textContent='目前無法儲存今日單字。';return;}
   const active=d.keys.filter(k=>pool.has(k));
-  if(active.length<d.keys.length||active.length<muse17Goal){
+  if(!d.topikSyncRowsV1&&(active.length<d.keys.length||active.length<muse17Goal)){
     const seen=new Set(Object.values(days).flatMap(value=>value?.passed||[]));
     for(const term of window.banaTopik17AlreadyLearned?.()||[])seen.add(muse17WordKey(term));
     for(const k of active)seen.add(k);
@@ -18032,10 +18146,11 @@ function muse17VocabGrade(answer){
 }
 
 function muse17WeeklyWords(){
-  const now=muse17Day(), start=muse17Period+(muse17Week(now)-1)*7, pool=muse17WordPool();
+  const now=muse17Day(), start=muse17Period+(muse17Week(now)-1)*7;
   const collected=new Map();
   for(const [day,d] of Object.entries(muse17Store.wordDays||{})){
     if(Number(day)<start||Number(day)>now)continue;
+    const pool=muse17WordPool(day);
     for(const key of d.passed||[])if(pool.has(key))collected.set(key,{...pool.get(key),wasWrong:false});
     for(const key of d.missed||[])if(pool.has(key))collected.set(key,{...pool.get(key),wasWrong:true});
   }
@@ -20769,6 +20884,128 @@ prepRouteStart=function(act,button){
   return tpSpacePreviousRoute.apply(this,arguments);
 };
 // BANA_TOPIK_SPACING_END
+// Sync only today's TOPIK vocabulary. Login, main backups, notes, and scores
+// for all other activities retain their existing behavior.
+const tpTodaySyncOwnerKey='banaTopikTodayOwnerV1';
+const tpTodaySyncCopy=value=>JSON.stringify(value||null);
+let tpTodaySyncBusy=false,tpTodaySyncMessage='';
+const tpTodaySyncBackupKey=(uid,day)=>'banaTopikTodayBackupV1:'+uid+':'+day;
+const tpTodaySyncDay=()=>muse17Day();
+const tpTodaySyncStoredDay=day=>JSON.parse(localStorage.getItem(muse17Key)||'null')?.wordDays?.[day];
+const tpTodaySyncCheckpoint=d=>tpTodaySyncCopy({keys:d?.keys,passed:d?.passed,
+  passesByMode:d?.passesByMode,missed:d?.missed,
+  seen:d?.dictationRetestV1?.seen,wrong:d?.dictationRetestV1?.wrong,retrySeen:d?.dictationRetestV1?.retrySeen});
+function tpTodaySyncReadBackup(uid,day){
+  try{return JSON.parse(localStorage.getItem(tpTodaySyncBackupKey(uid,day))||'null');}catch{return null;}
+}
+function tpTodaySyncAuthority(uid){
+  if(!uid||window.banaTopikTodayCloud?.uid()!==uid)return false;
+  return [localStorage.getItem('banaSyncOwner'),localStorage.getItem(tpTodaySyncOwnerKey)].every(owner=>!owner||owner===uid);
+}
+function tpTodaySyncEdit(day,replacement,extra=[]){
+  const daily={...muse17Store.wordDays};
+  if(replacement)daily[day]=replacement;else delete daily[day];
+  const next={...muse17Store,wordDays:daily};
+  if(!tpResetTransaction([...extra,[muse17Key,JSON.stringify(next)]]))throw Error('storage');
+  muse17Store=next;
+  window.banaFlushLocalState?.();
+}
+function tpTodaySyncPaint(text=tpTodaySyncMessage){
+  tpTodaySyncMessage=text;
+  const status=el('tpTodaySyncStatus');
+  if(status)status.textContent=text;
+  const sync=el('tpTodaySyncNow');
+  if(sync)sync.disabled=tpTodaySyncBusy;
+  const restore=el('tpTodaySyncRestore'),uid=window.banaTopikTodayCloud?.uid();
+  if(restore){restore.disabled=tpTodaySyncBusy;restore.hidden=!uid||!tpTodaySyncReadBackup(uid,tpTodaySyncDay())?.after;}
+}
+const tpTodaySyncErrors={
+  auth:'請先到「我的」用 Google 登入，兩支手機要用同一個帳號。',
+  owner:'這台的學習資料屬於另一個帳號，沒有上傳，請切回原帳號。',
+  unready:'這個帳號的雲端還沒準備好。請先到「我的」確認登入與連線，不用按「使用雲端資料」。',
+  missing:'雲端還沒有今天的清單。先開「今日單字」，再回來同步。',
+  'missing-words':'本機清單有字找不到原題庫，先保留原紀錄，沒有上傳不完整的清單。',
+  changed:'同步期間帳號、日期或清單有變動，沒有替換本機；請再按一次同步。',
+  storage:'無法寫入本機；原本的清單和進度保留。',
+  time:'兩支手機的日期不一致。請確認日期和時間後重試。',
+  invalid:'雲端格式不符，沒有覆蓋任何資料。'
+};
+async function tpTodaySyncNow(){
+  if(tpTodaySyncBusy)return;
+  const cloud=window.banaTopikTodayCloud,api=window.BanaTopikTodaySync,uid=cloud?.uid(),day=tpTodaySyncDay();
+  if(!uid)return tpTodaySyncPaint(tpTodaySyncErrors.auth);
+  let prior,before,persisted;
+  try{
+    if(!tpTodaySyncAuthority(uid))return tpTodaySyncPaint(tpTodaySyncErrors.owner);
+    prior=muse17Store.wordDays?.[day]||null;
+    before=tpTodaySyncCopy(prior);persisted=tpTodaySyncCopy(tpTodaySyncStoredDay(day));
+  }catch{return tpTodaySyncPaint(tpTodaySyncErrors.storage);}
+  const active=()=>tpTodaySyncAuthority(uid)&&tpTodaySyncDay()===day&&
+    before===tpTodaySyncCopy(muse17Store.wordDays?.[day])&&
+    persisted===tpTodaySyncCopy(tpTodaySyncStoredDay(day));
+  tpTodaySyncBusy=true;
+  tpTodaySyncPaint('正在查看這個帳號今天的單字…');
+  try{
+    const remote=await cloud.read(uid,day);
+    if(!active())throw Error('changed');
+    let local=null;
+    try{local=api.fromLocal(day,prior,muse17WordPool());}
+    catch(error){if(!remote||error.message!=='missing-words')throw error;}
+    if(!remote&&!local)throw Error('missing');
+    const replace=!!prior?.keys?.length&&!!remote&&!api.same(remote,local);
+    if(replace&&!confirm('這台和雲端的今日單字不一樣。先備份這台的今日清單，再用雲端同一份；相同單字和詞義的認讀、默寫會合併。其他 TOPIK 練習、題庫和筆記不動。要繼續嗎？')){
+      tpTodaySyncPaint('已取消，兩邊原本的資料都沒動。');return;
+    }
+    if(!active())throw Error('changed');
+    // A cloud refresh never clears local data. Backup and replacement commit
+    // together below, so a failed sync cannot overwrite an existing backup.
+    const backupKey=tpTodaySyncBackupKey(uid,day);
+    const synced=await cloud.sync(uid,day,remote,local,active);
+    if(!active())throw Error('changed');
+    const next=api.apply(synced,prior,local), extra=[[tpTodaySyncOwnerKey,uid]];
+    if(replace)extra.unshift([backupKey,JSON.stringify({prior,after:tpTodaySyncCheckpoint(next)})]);
+    tpTodaySyncEdit(day,next,extra);
+    const status='已同步 '+synced.rows.length+' 字｜認讀 '+synced.recognition.length+'、默寫 '+synced.dictation.length+'。'+
+      (remote?'這台已用同一份今日單字。':'另一支用同帳號也按一次就會接上。');
+    tpTodaySyncMessage=status;
+    if(screen==='home'&&el('tpTodaySync'))home();
+    else prepRefreshDashboard();
+    tpTodaySyncPaint(status);
+  }catch(error){
+    const message=tpTodaySyncErrors[error?.message]||
+      (/permission|unauthenticated/.test(String(error?.code||''))?'雲端拒絕這次同步，本機資料沒有覆蓋。':
+        '暫時連不上雲端，原本的單字和進度還在。');
+    tpTodaySyncPaint(message);
+  }finally{tpTodaySyncBusy=false;tpTodaySyncPaint();}
+}
+function tpTodaySyncRestore(){
+  const uid=window.banaTopikTodayCloud?.uid(),day=tpTodaySyncDay(), backup=uid&&tpTodaySyncReadBackup(uid,day);
+  if(!backup?.after||!tpTodaySyncAuthority(uid))return;
+  const current=tpTodaySyncCheckpoint(muse17Store.wordDays?.[day]);
+  if(current!==backup.after)return tpTodaySyncPaint('這台已有新的作答，為了不蓋掉新進度，保留備份不復原。');
+  if(!confirm('只復原這台原本的今日單字和進度？雲端與另一支手機不會改。'))return;
+  try{tpTodaySyncEdit(day,backup.prior,[[tpTodaySyncBackupKey(uid,day),null]]);home();tpTodaySyncPaint('這台已恢復同步前的今日單字，雲端不變。');}
+  catch{tpTodaySyncPaint(tpTodaySyncErrors.storage);}
+}
+const tpTodaySyncOldHome=home;
+home=function(){
+  const result=tpTodaySyncOldHome.apply(this,arguments);
+  const host=el('topik17Plan'),anchor=el('tp17Daily');
+  if(prepLevel()!==1||!host||!anchor||el('tpTodaySync'))return result;
+  const section=document.createElement('section');
+  section.id='tpTodaySync';section.className='tp-today-sync';
+  // Place below the existing day plan without rearranging the TOPIK home.
+  section.innerHTML='<b>兩支手機接著做</b><p>用同一個 Google 帳號。第一次先在要保留的那支按，再到另一支按。</p>'+
+    '<div class="tp-today-sync-actions"><button type="button" id="tpTodaySyncNow">同步今日 TOPIK 單字</button>'+
+    '<button type="button" id="tpTodaySyncRestore" hidden>復原這台同步前的清單</button></div>'+
+    '<p id="tpTodaySyncStatus" role="status" aria-live="polite"></p>';
+  anchor.after(section);
+  el('tpTodaySyncNow').onclick=tpTodaySyncNow;
+  el('tpTodaySyncRestore').onclick=tpTodaySyncRestore;
+  tpTodaySyncPaint();
+  return result;
+};
+
 })();
 </script><script id="bana-simple-daily-script">(function(){
 let editing=null,location=null,returnFocus=null,locations=[];
@@ -26197,5 +26434,13 @@ window.addEventListener('bana-fox-sync-render',()=>{
 })();
 </script>
 <!-- BANA_DAILY_WORD_POCKET_END -->
+<style id="bana-topik-today-sync-css">
+#tpMask .tp-today-sync{padding:10px 12px;margin:9px 0;border:1px solid #d8e0c7;border-radius:13px;background:#f5f6ea;color:#3e5a43}
+#tpMask .tp-today-sync p{margin:4px 0;font-size:12px;line-height:1.5}
+#tpMask .tp-today-sync-actions{display:flex;flex-wrap:wrap;gap:6px 8px}
+#tpMask .tp-today-sync button{min-height:44px;border:1px solid #d3dfc6;background:#fffdf2;border-radius:10px;padding:5px 10px;color:#37553c}
+#tpMask .tp-today-sync [hidden]{display:none!important}
+#tpMask .tp-today-sync button:disabled{opacity:.55}
+</style>
 </body>
 </html>
