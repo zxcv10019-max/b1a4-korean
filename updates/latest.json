@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1092,
-  "version": "2026.12.11.1092",
+  "versionCode": 1093,
+  "version": "2026.12.12.1093",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1092-2026.12.11.1092.zip",
-  "bytes": 14964527,
-  "sha256": "7e8c160d7ce9ddfbf297dc4d5ed25b5c9496fd570711fb7cfe2ca431191728d5",
-  "notes": "TOPIK 新增 70 題手帳解析、三關理解計分、指定日期備份重來，以及不占每日新字的艾賓浩斯舊字回訪。"
+  "bundleUrl": "bana-web-1093-2026.12.12.1093.zip",
+  "bytes": 14977679,
+  "sha256": "583b257b978b68a3da3ebb454b9867ec0a19ff0722e01737b7f2be5af0bf7710",
+  "notes": "新增獨立的每日必背 30 字：三組各 10 字、默寫全對才完成，保留 TOPIK 進度。"
 }

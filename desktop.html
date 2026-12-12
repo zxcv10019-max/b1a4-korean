@@ -5044,6 +5044,9 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
         </div>
       </section>
 
+<!-- BANA_DAILY_WORD_POCKET_START -->
+<section id="banaDailyWordsPage" class="page" aria-labelledby="bwpTitle"></section>
+<!-- BANA_DAILY_WORD_POCKET_END -->
       <section id="practiceHub" class="page">
 <header class="bp-heading"><div><div class="studio-eyebrow">BANA FOREST / PRACTICE</div><h1>每天一點，慢慢記住。</h1><p>選一本題庫，從認識單字到寫出答案。</p></div></header>
 
@@ -25771,5 +25774,428 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-space-feedback:empty{display:none}
 @media(max-width:350px){#tpMask .tp-space-choices{grid-template-columns:minmax(0,1fr)}}
 </style>
+<!-- BANA_DAILY_WORD_POCKET_START -->
+<style id="bwpStyles">
+.bwp-entry, #banaDailyWordsPage .bwp-shell{
+  --bwp-ink:#304936;--bwp-muted:#526356;--bwp-line:#e4d5bb;--bwp-cream:#fffbef;
+  --bwp-pink:#f7e2e3;--bwp-sage:#edf1df;color:var(--bwp-ink)
+}
+#home .bwp-entry,#practiceHub .bwp-entry{
+  position:relative;display:flex;align-items:center;gap:9px;width:100%;min-width:0;
+  margin:0 0 9px;padding:6px 10px;border:1px solid var(--bwp-line);border-radius:14px;
+  background:linear-gradient(120deg,#fff5ef,#fffbef 55%,#faf5e7);box-shadow:0 2px #eae2cc;text-align:left
+}
+#practiceHub .bwp-entry{margin:0 0 12px}
+.bwp-entry .bwp-entry-copy{display:grid;min-width:0;gap:2px;flex:1}
+.bwp-entry .bwp-entry-copy strong{font-size:15px;line-height:1.2}
+.bwp-entry .bwp-entry-copy small{font-size:11px;line-height:1.3;color:var(--bwp-muted)}
+.bwp-art{display:block;width:40px;height:40px;object-fit:contain;flex:none}
+.bwp-tag{display:inline-flex;align-items:center;padding:4px 7px;border-radius:999px;background:var(--bwp-pink);
+  color:#78424a;font-size:11px;white-space:nowrap;font-weight:700}
+.bwp-tag[data-finished=true]{background:var(--bwp-sage);color:#3b5b42}
+.bwp-arrow{font-size:18px;color:#90605a}
+#banaDailyWordsPage .bwp-shell{max-width:650px;margin:0 auto 24px;padding:12px 15px 15px;border:1px solid var(--bwp-line);
+  background:var(--bwp-cream);border-radius:20px;box-shadow:0 3px #eee4cd;box-sizing:border-box}
+.bwp-shell :is(h1,h2,p){margin:0}
+.bwp-shell h1{font-size:20px;line-height:1.2;outline:0}
+.bwp-shell h2{font-size:16px;line-height:1.3}
+.bwp-shell button{min-height:44px;padding:5px 11px;font:inherit;font-size:13px;
+  color:var(--bwp-ink);border:1px solid var(--bwp-line);background:#fffaf0;border-radius:10px}
+.bwp-shell :is(button,input):focus-visible,.bwp-entry:focus-visible{outline:2px solid #7c5057;outline-offset:2px}
+.bwp-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;padding-bottom:9px;border-bottom:1px solid var(--bwp-line)}
+.bwp-head-copy{flex:1 0 max-content}
+.bwp-head-copy small{display:block;font-size:11px;color:var(--bwp-muted);margin-bottom:2px}
+.bwp-intro{display:flex;align-items:center;gap:10px;margin:10px 0 8px;padding:8px 11px;
+  background:radial-gradient(#d89ca03d 1px,transparent 1px) 0 0/11px 11px,#faeae8;border:1px solid #eed5d7;border-radius:12px}
+.bwp-intro p{color:var(--bwp-muted);font-size:12px;padding-top:3px}
+.bwp-list{display:grid;gap:6px;list-style:none;margin:0 0 10px;padding:0}
+.bwp-word{padding:2px 9px 7px;background:#fffdf7;border:1px solid #e8dfcb;border-radius:10px}
+.bwp-word-line{display:flex;align-items:center;flex-wrap:wrap;gap:0 4px}
+.bwp-word-line strong{font-size:17px;line-height:1.15}
+.bwp-word-line .bwp-heart{border:none;background:transparent;color:#944a5e;font-size:21px;width:44px;padding:0}
+.bwp-meaning{font-size:13px;font-weight:700}
+.bwp-redo{font-size:10px;white-space:nowrap;background:var(--bwp-sage);padding:2px 5px;border-radius:6px}
+.bwp-example{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.bwp-example.bwp-translation{color:var(--bwp-muted);font-size:12px}
+.bwp-audio-status{display:block;font-size:12px}
+.bwp-shell .bwp-primary{background:#416749;color:#fff;border-color:#416749;font-weight:700}
+.bwp-quiz,.bwp-result{margin:10px 0;padding:13px;border:1px solid var(--bwp-line);border-radius:13px;background:#fffdf8}
+.bwp-prompt{display:block;font-size:20px;font-weight:750;line-height:1.3;margin:9px 0;overflow-wrap:anywhere}
+.bwp-quiz input{display:block;width:100%;box-sizing:border-box;min-height:46px;margin-bottom:9px;border:1px solid #b8ba9e;
+  border-radius:9px;padding:8px 10px;background:#fffef8;color:var(--bwp-ink);font:inherit;font-size:16px}
+.bwp-quiz .bwp-skip{margin-left:6px}
+.bwp-hint{padding-top:7px;font-size:12px;color:var(--bwp-muted)}
+.bwp-result{background:#fcf0ed;display:grid;justify-items:start;gap:7px}
+.bwp-result[data-correct=true]{background:#f1f4e7}
+.bwp-result p{font-size:14px}
+.bwp-result .bwp-feedback-answer{font-size:22px;font-weight:800}
+@media(max-width:350px){
+  #home .bwp-entry,#practiceHub .bwp-entry{gap:5px;padding-inline:6px}
+  .bwp-entry .bwp-art{width:33px;height:33px}
+  #banaDailyWordsPage .bwp-shell{padding-inline:8px}
+  .bwp-shell h1{font-size:17px}
+}
+.bwp-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
+.bwp-tabs .bwp-tab{display:flex;justify-content:center;flex-wrap:wrap;align-items:center;gap:1px 6px;
+  padding:4px;border-radius:10px 10px 6px 6px;background:#f9eee7}
+.bwp-tabs .bwp-tab[aria-pressed=true]{background:var(--bwp-pink);border-color:#ba8a91;color:#713a46}
+.bwp-tabs .bwp-tab small{font-size:11px}
+</style>
+<script id="bwpScript">
+(() => {
+  'use strict';
+  const words = [["설레다", "心裡雀躍、怦怦跳", "내일 만날 생각에 설레요.", "想到明天要見面就好期待。"], ["소식", "消息、近況", "좋은 소식이 있어요.", "有個好消息。"], ["답장", "回覆、回信", "답장이 늦어서 미안해요.", "抱歉這麼晚才回你。"], ["바쁘다", "忙碌", "오늘은 좀 바빠요.", "今天有點忙。"], ["기다리다", "等待", "기다려 줘서 고마워요.", "謝謝你等我。"], ["퇴근하다", "下班", "이제 퇴근해요.", "我現在要下班了。"], ["출근하다", "上班（前往公司）", "곧 출근해요.", "我快要去上班了。"], ["피곤하다", "疲倦", "오늘은 많이 피곤해요.", "今天很累。"], ["쉬다", "休息", "집에서 좀 쉬어요.", "在家休息一下。"], ["늦다", "遲、晚", "오늘은 조금 늦어요.", "今天會晚一點。"], ["기대하다", "期待", "다음 공연을 기대해요.", "期待下一場演出。"], ["응원하다", "支持、加油", "항상 응원해요.", "我一直支持你。"], ["보고 싶다", "想見、想念", "친구가 보고 싶어요.", "我想念朋友。"], ["반갑다", "見到很高興", "다시 만나서 반가워요.", "很高興再見到你。"], ["아쉽다", "可惜、覺得遺憾", "시간이 짧아서 아쉬워요.", "時間太短，覺得好可惜。"], ["산책", "散步（名詞）", "저녁에 산책을 해요.", "晚上去散步。"], ["동네", "住家附近、社區", "우리 동네에 카페가 있어요.", "我們家附近有一間咖啡店。"], ["골목", "巷子、小巷", "좁은 골목을 걸어요.", "走過狹窄的小巷。"], ["도착하다", "抵達", "방금 집에 도착했어요.", "剛剛到家了。"], ["챙기다", "帶上、備齊", "우산을 챙겨요.", "記得帶傘。"], ["깜빡하다", "一時忘記", "약속을 깜빡했어요.", "我一時忘了約定。"], ["가끔", "偶爾", "가끔 이 노래를 들어요.", "我偶爾會聽這首歌。"], ["갑자기", "突然", "갑자기 비가 와요.", "突然下雨了。"], ["아까", "剛才、不久前", "아까 사진을 찍었어요.", "剛才拍了照片。"], ["벌써", "已經、這麼快就", "벌써 열 시예요.", "已經十點了。"], ["간식", "點心、零食", "간식을 먹어요.", "吃點心。"], ["따뜻하다", "溫暖", "차가 따뜻해요.", "茶是溫的。"], ["매콤하다", "微辣、帶點辣", "이 떡볶이는 매콤해요.", "這份辣炒年糕有點辣。"], ["고소하다", "有堅果香、芝麻香", "참깨가 고소해요.", "芝麻很香。"], ["포장하다", "打包、包裝", "이건 포장해 주세요.", "這個請幫我打包。"], ["추천하다", "推薦", "이 노래를 추천해요.", "我推薦這首歌。"], ["가사", "歌詞", "가사를 다시 읽어요.", "再讀一次歌詞。"], ["목소리", "嗓音、聲音", "목소리가 정말 좋아요.", "聲音真的很好聽。"], ["무대", "舞台", "무대가 정말 멋졌어요.", "舞台表演真的很精彩。"], ["공연", "演出、表演（名詞）", "공연을 보러 가요.", "要去看演出。"], ["장난", "玩笑、惡作劇", "그냥 장난이에요.", "只是開玩笑。"], ["웃기다", "逗人笑、好笑", "이 영상 진짜 웃겨요.", "這部影片真的很好笑。"], ["귀엽다", "可愛", "이 여우가 귀여워요.", "這隻狐狸好可愛。"], ["뿌듯하다", "有成就感、心滿意足", "끝까지 해서 뿌듯해요.", "做到最後，覺得很有成就感。"], ["부럽다", "羨慕", "콘서트에 간 친구가 부러워요.", "好羨慕有去演唱會的朋友。"], ["우산", "雨傘", "우산을 가져왔어요.", "我帶了雨傘。"], ["바람", "風", "바람이 많이 불어요.", "風很大。"], ["쌀쌀하다", "有點冷、涼颼颼", "밖이 좀 쌀쌀해요.", "外面有點冷。"], ["흐리다", "陰、陰沉（天氣）", "하늘이 흐려요.", "天空陰陰的。"], ["포근하다", "暖呼呼、溫暖舒適", "이 이불은 포근해요.", "這條被子暖呼呼的。"], ["잠들다", "睡著、入睡", "어제 일찍 잠들었어요.", "昨天很早就睡著了。"], ["깨다", "醒來（從睡夢中）", "새벽에 잠이 깼어요.", "凌晨醒了。"], ["늦잠", "睡過頭、睡懶覺（名詞）", "주말에 늦잠을 잤어요.", "週末睡了懶覺。"], ["주말", "週末", "주말에 뭐 해요?", "週末要做什麼？"], ["푹", "充分地（如好好睡、好好休息）", "오늘은 푹 쉬어요.", "今天好好休息。"], ["예약하다", "預約、預訂", "식당을 예약했어요.", "已經訂好餐廳了。"], ["줄", "隊伍（一列人）", "줄이 길어요.", "隊伍很長。"], ["자리", "座位、位置", "여기 자리가 있어요.", "這裡有位子。"], ["계산하다", "結帳、算錢", "먼저 계산할게요.", "我先結帳。"], ["영수증", "收據", "영수증 주세요.", "請給我收據。"], ["듣다", "聽、聆聽", "음악을 듣고 있어요.", "正在聽音樂。"], ["연습하다", "練習（動詞）", "매일 한국어를 연습해요.", "每天練習韓文。"], ["따라 하다", "跟著做、模仿", "따라 해 보세요.", "請試著跟著做。"], ["틀리다", "弄錯、答錯", "이 문제를 틀렸어요.", "這題答錯了。"], ["기억나다", "想起來、有印象", "그 이름이 기억나요.", "我想起那個名字了。"], ["나중에", "晚點、之後", "나중에 다시 연락할게요.", "我晚點再聯絡你。"], ["연락하다", "聯絡", "도착하면 연락해요.", "到了就聯絡。"], ["미루다", "延後、拖到之後", "약속을 내일로 미뤘어요.", "把約定往後改到明天了。"], ["서두르다", "趕快、加快動作", "늦어서 서둘러요.", "因為遲到了所以趕著走。"], ["천천히", "慢慢地", "천천히 말해 주세요.", "請慢慢說。"], ["걱정하다", "擔心", "너무 걱정하지 마세요.", "不要太擔心。"], ["괜찮다", "沒關係、還可以", "저는 괜찮아요.", "我沒事。"], ["든든하다", "讓人安心、覺得有依靠", "친구가 옆에 있어서 든든해요.", "朋友在身邊，覺得很安心。"], ["다행이다", "幸好、真是萬幸", "늦지 않아서 다행이에요.", "幸好沒有遲到。"], ["행복하다", "幸福、感到快樂", "같이 있어서 행복해요.", "能在一起覺得很幸福。"], ["기분", "心情、感覺", "오늘 기분이 좋아요.", "今天心情很好。"], ["근황", "近況", "친구의 근황이 궁금해요.", "我想知道朋友的近況。"], ["궁금하다", "好奇、想知道", "다음 이야기가 궁금해요.", "很好奇接下來的故事。"], ["솔직하다", "坦率、老實", "솔직하게 말해 줘서 고마워요.", "謝謝你坦率地跟我說。"], ["농담", "玩笑話", "그건 농담이었어요.", "那是一句玩笑話。"], ["진심", "真心", "진심으로 고마워요.", "真心謝謝你。"], ["오랜만", "好久不見（隔了一段時間）", "오랜만에 친구를 만났어요.", "隔了好一陣子才見到朋友。"], ["다시", "再、重新", "다시 한번 말해 주세요.", "請再說一遍。"], ["서로", "彼此、互相", "서로 도와줘요.", "我們互相幫忙。"], ["덕분", "多虧（某人或某事）", "덕분에 잘 끝났어요.", "多虧你，順利完成了。"], ["칭찬", "稱讚（名詞）", "친구에게 칭찬을 받았어요.", "收到朋友的稱讚。"], ["기념", "紀念（名詞）", "기념으로 사진을 찍어요.", "拍張照留作紀念。"], ["사진첩", "相簿", "사진첩을 정리했어요.", "我整理了相簿。"], ["영상", "影像、影片", "짧은 영상을 찍었어요.", "我拍了一段短影片。"], ["편집하다", "編輯、剪輯", "집에서 영상을 편집해요.", "在家剪輯影片。"], ["올리다", "上傳、發到網路上", "오늘 찍은 사진을 올렸어요.", "我上傳了今天拍的照片。"], ["공개하다", "公開、發布", "새 사진을 공개했어요.", "發布了新照片。"], ["화면", "畫面、螢幕", "화면이 너무 밝아요.", "螢幕太亮了。"], ["알림", "通知、提醒（名詞）", "알림이 왔어요.", "有一則通知。"], ["끄다", "關掉（電器、燈）", "불을 꺼 주세요.", "請幫我關燈。"], ["켜다", "打開（電器、燈）", "에어컨을 켜요.", "打開冷氣。"], ["충전하다", "充電", "휴대폰을 충전해요.", "幫手機充電。"], ["배터리", "電池、電量", "배터리가 별로 없어요.", "電量不多了。"], ["비밀번호", "密碼", "비밀번호를 바꿨어요.", "我改了密碼。"], ["설정", "設定（名詞）", "앱 설정을 열어요.", "打開 App 設定。"], ["메모", "備忘、簡短筆記", "잊지 않게 메모해요.", "做個筆記，免得忘了。"], ["목록", "清單、列表", "할 일 목록을 만들어요.", "列一張待辦清單。"], ["확인하다", "確認、查看", "시간을 다시 확인해요.", "再確認一下時間。"], ["고르다", "挑選", "마음에 드는 색을 골라요.", "挑一個喜歡的顏色。"], ["바꾸다", "更換、換掉", "다른 색으로 바꿔 주세요.", "請幫我換成別的顏色。"], ["색깔", "顏色", "이 색깔이 마음에 들어요.", "我喜歡這個顏色。"], ["작다", "小、細小", "이 가방은 좀 작아요.", "這個包包有點小。"], ["가볍다", "輕（重量輕）", "이 신발은 가벼워요.", "這雙鞋很輕。"], ["무겁다", "重（重量重）", "짐이 너무 무거워요.", "行李太重了。"], ["편하다", "舒服、方便", "이 의자는 편해요.", "這張椅子坐起來很舒服。"], ["신다", "穿（鞋襪）", "새 운동화를 신어요.", "穿上新運動鞋。"], ["입다", "穿（衣褲）", "따뜻한 옷을 입어요.", "穿上保暖的衣服。"], ["벗다", "脫（衣、鞋）", "신발을 벗어요.", "脫鞋。"], ["거울", "鏡子", "거울을 봐요.", "照鏡子。"], ["서랍", "抽屜", "열쇠가 서랍에 있어요.", "鑰匙在抽屜裡。"], ["대중교통", "大眾運輸", "대중교통으로 출근해요.", "我搭大眾運輸上班。"], ["정류장", "停靠站、公車站", "다음 정류장에서 내려요.", "下一站下車。"], ["갈아타다", "轉乘、換車", "이 역에서 지하철을 갈아타요.", "在這站轉乘地鐵。"], ["막히다", "塞住、塞車", "퇴근길에 길이 막혀요.", "下班路上塞車。"], ["헤매다", "迷路、找不到方向", "길이 낯설어서 좀 헤맸어요.", "路不熟，所以繞了一下。"], ["걸리다", "花費（時間）", "여기까지 한 시간 걸려요.", "到這裡要花一個小時。"], ["건너다", "穿越、過（馬路）", "횡단보도로 길을 건너요.", "走斑馬線過馬路。"], ["모퉁이", "轉角、拐角", "모퉁이에 빵집이 있어요.", "轉角有家麵包店。"], ["가까이", "在近處、靠近", "가까이 와서 봐요.", "靠近一點看。"], ["멀다", "遠", "집에서 역이 멀어요.", "車站離家很遠。"], ["사 오다", "買回來", "오는 길에 빵을 사 와요.", "回來路上買麵包帶回來。"], ["담다", "裝入、盛放", "도시락에 과일을 담아요.", "把水果裝進便當盒。"], ["비다", "空著、沒有東西", "이 병은 비었어요.", "這個瓶子空了。"], ["남다", "剩下", "밥이 조금 남았어요.", "飯剩了一點。"], ["부족하다", "不足、不夠", "시간이 부족해요.", "時間不夠。"], ["넉넉하다", "充足、寬裕", "아직 시간이 넉넉해요.", "時間還很充裕。"], ["싱겁다", "淡（味道不夠鹹）", "국이 조금 싱거워요.", "湯有點淡。"], ["짜다", "鹹（味道過重）", "이 반찬은 좀 짜요.", "這道小菜有點鹹。"], ["달다", "甜（味道）", "복숭아가 달아요.", "水蜜桃很甜。"], ["시키다", "點（餐、飲料）", "커피를 두 잔 시켰어요.", "點了兩杯咖啡。"], ["치우다", "收拾、清走", "먹고 나서 식탁을 치워요.", "吃完後收拾餐桌。"], ["정리하다", "整理", "책상을 정리했어요.", "整理了桌子。"], ["빨래", "洗衣服、待洗衣物（名詞）", "오늘은 빨래를 해요.", "今天洗衣服。"], ["말리다", "晾乾、弄乾", "빨래를 햇볕에 말려요.", "在陽光下把衣物晾乾。"], ["닦다", "擦拭、擦乾淨", "책상을 깨끗하게 닦아요.", "把桌子擦乾淨。"], ["장을 보다", "採買日常食材", "퇴근하고 장을 봐요.", "下班後去買菜。"], ["종이봉투", "紙袋", "종이봉투 하나 주세요.", "請給我一個紙袋。"], ["수리하다", "修理", "고장 난 문을 수리해요.", "修理壞掉的門。"], ["고장", "故障（名詞）", "세탁기가 고장 났어요.", "洗衣機故障了。"], ["영업시간", "營業時間", "영업시간을 확인해요.", "確認一下營業時間。"], ["끼다", "戴（眼鏡、戒指）", "일할 때 안경을 껴요.", "工作時戴眼鏡。"], ["잃어버리다", "弄丟、遺失", "지갑을 잃어버렸어요.", "我把錢包弄丟了。"], ["보관하다", "保管、存放", "냉장고에 보관하세요.", "請放在冰箱保存。"], ["빌리다", "借來、借入", "도서관에서 책을 빌렸어요.", "我在圖書館借了書。"], ["돌려주다", "還給、歸還", "내일 책을 돌려줄게요.", "我明天會把書還你。"], ["별로", "不怎麼（常配否定）", "이 음식은 별로 맵지 않아요.", "這道菜不怎麼辣。"], ["혹시", "萬一、請問是不是", "혹시 시간 있어요?", "請問你有空嗎？"], ["그냥", "就只是、沒特別原因", "그냥 물어봤어요.", "我就只是問一下。"], ["어차피", "反正", "어차피 같은 길이에요.", "反正是同一條路。"], ["드디어", "終於", "드디어 일이 끝났어요.", "工作終於做完了。"]];
+  const byWord = new Map(words.map(row => [row[0], row]));
+  const key = 'bana_daily_word_pocket_v1';
+  const limit = 30, batchSize = 10, maxRedo = 5;
+  const pageId = 'banaDailyWordsPage';
+  const $ = id => document.getElementById(id);
+  const date = (offset = 0) => new Date(Date.now() + (8 + offset * 24) * 3600000).toISOString().slice(0, 10);
+  const normalize = word => String(word).normalize('NFC').trim().replace(/\s+/g, ' ');
+  const els = (tag, cls, value) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (value != null) el.textContent = value;
+    return el;
+  };
+  const button = (value, fn, cls = '') => {
+    const el = els('button', cls, value);
+    el.type = 'button';
+    el.addEventListener('click', fn);
+    return el;
+  };
+  let origin = 'home', activeDate = '', feedback = null, view = '', memory = null, savedLocally = true;
+  function load() {
+    try {
+      if (!savedLocally && memory) return memory;
+      const data = JSON.parse(localStorage.getItem(key) || 'null');
+      if (data && typeof data.days === 'object' && data.days !== null) return data;
+    } catch {}
+    return memory || { days: {}, cursor: 0 };
+  }
+  function save(data) {
+    memory = data;
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+      savedLocally = true;
+    } catch { savedLocally = false; }
+  }
+  function poolFor(previous) {
+    const pool = new Map(byWord);
+    // Already-owned learning banks supplement the authored cards locally.
+    // Do not use the TOPIK collection, notes, or unrelated folders.
+    const banks = typeof folders === 'undefined' ? [] : folders;
+    for (const bank of banks) {
+      const name = [...(window.banaTidyPicker?.pathFor?.(bank) || []), bank.name].join(' › ');
+      if (/TOPIK|토픽|檢定|模考|備考/i.test(name) || !/大家的韓國語|日常|生活|聊天|泡泡|會話/.test(name)) continue;
+      for (const { term, definition } of parseCards(bank.content)) {
+        const word = normalize(term);
+        if (!/^[가-힣]+(?: [가-힣]+){0,3}$/.test(word) || word.length > 24 ||
+            !/[\u3400-\u9fff]/u.test(definition) || definition.length > 100 || pool.has(word)) continue;
+        const meta = bank.cardMeta?.[term], example = Array.isArray(meta?.examples) ? meta.examples[0] : null;
+        const kr = String(meta?.example || example?.kr || example?.example || '').slice(0, 220);
+        const zh = String(meta?.exampleZh || example?.zh || example?.exampleZh || '').slice(0, 220);
+        pool.set(word, [word, definition, kr, zh]);
+      }
+    }
+    const lastWords = previous?.custom || {};
+    for (const word of previous?.missed || []) if (!pool.has(word) && lastWords[word]) pool.set(word, lastWords[word]);
+    return pool;
+  }
+  function model(make = false) {
+    const data = load(), day = date();
+    if (make && !data.days[day]) {
+      const previous = data.days[date(-1)], pool = poolFor(previous);
+      const redo = Array.isArray(previous?.missed) ? [...new Set(previous.missed)].filter(w => pool.has(w)).slice(0, maxRedo) : [];
+      const ids = [...redo], custom = {};
+      let seen = new Set((data.seen || []).filter(word => pool.has(word)));
+      const add = word => {
+        if (ids.length < limit && !ids.includes(word)) { ids.push(word); seen.add(word); }
+      };
+      for (const word of pool.keys()) if (!seen.has(word)) add(word);
+      if (ids.length < limit) {
+        // Start a new round only after assigning the last unseen words.
+        // Prefer not to repeat yesterday other than intentional missed cards.
+        seen = new Set(ids);
+        const yesterday = new Set(previous?.ids || []);
+        for (const word of pool.keys()) if (!yesterday.has(word)) add(word);
+        for (const word of pool.keys()) add(word);
+      }
+      for (const word of ids) if (!byWord.has(word)) custom[word] = pool.get(word);
+      data.seen = [...seen];
+      data.days[day] = { ids, redo, queues: [[], [], []], passed: [], missed: [], started: [false, false, false], group: 0, custom };
+      // Older scores need only IDs and statuses, not a second copy of the bank.
+      for (const oldDay of Object.keys(data.days)) if (oldDay < date(-1)) delete data.days[oldDay].custom;
+      save(data);
+    }
+    return [data, data.days[day]];
+  }
+  const groupWords = (item, group = item.group) => item.ids.slice(group * batchSize, (group + 1) * batchSize);
+  const groupPassed = (item, group = item.group) => groupWords(item, group).filter(word => item.passed.includes(word)).length;
+  const groupDone = item => groupPassed(item) === batchSize;
+  const details = (item, word) => byWord.get(word) || item.custom[word];
+  function shuffled(list) {
+    const order = [...list];
+    for (let pos = order.length - 1; pos > 0; pos--) {
+      const target = Math.floor(Math.random() * (pos + 1));
+      [order[pos], order[target]] = [order[target], order[pos]];
+    }
+    if (order.length > 1 && order.every((word, i) => word === list[i])) order.push(order.shift());
+    return order;
+  }
+  function isComplete(item) {
+    return !!item && item.ids.every(id => item.passed.includes(id));
+  }
+  function focus(el) {
+    el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+  }
+  function art() {
+    const image = els('img', 'bwp-art');
+    image.alt = '';
+    const src = document.querySelector('#banaTopikBottomNav img')?.src;
+    if (src) image.src = src;
+    return image;
+  }
+  function progress(passed) {
+    const s = els('span', 'bwp-tag', passed === limit ? '今日完成 ✓' : `已背會 ${passed}/${limit}`);
+    s.dataset.finished = String(passed === limit);
+    return s;
+  }
+  function summary() {
+    const [, item] = model();
+    const passed = item?.passed.length || 0;
+    for (const [where, host] of [
+      ['home', document.querySelector('#home .bt-practice')],
+      ['practiceHub', $('practiceHub')],
+    ]) {
+      if (!host) continue;
+      let card = host.querySelector('.bwp-entry');
+      if (!card) {
+        card = button('', () => open(where), 'bwp-entry');
+        card.dataset.bwpEntry = where;
+        const text = els('span', 'bwp-entry-copy');
+        text.append(els('strong', '', '每日必背'), els('small', '', '生活・聊天單字，和 TOPIK 分開'));
+        card.append(art(), text, progress(0), els('span', 'bwp-arrow', '›'));
+        const anchor = host.querySelector(where === 'home' ? ':scope > header' : ':scope > .bp-heading');
+        if (anchor) anchor.after(card);
+        else host.prepend(card);
+      }
+      const label = card.querySelector('.bwp-tag');
+      const next = progress(passed);
+      if (label.textContent !== next.textContent) label.replaceWith(next);
+    }
+  }
+  function open(where) {
+    origin = where;
+    const [, item] = model(true);
+    view = item.started[item.group] ? 'quiz' : 'study';
+    feedback = null;
+    activeDate = date();
+    goPage(pageId);
+    draw(true);
+  }
+  function restore() {
+    const [, item] = model(true);
+    if (date() !== activeDate) {
+      activeDate = date();
+      feedback = null;
+      view = item.started[item.group] ? 'quiz' : 'study';
+    }
+    return item;
+  }
+  function selectGroup(group) {
+    const old = restore();
+    if (old.group === group) return;
+    const [data, item] = model();
+    item.group = group;
+    save(data);
+    feedback = null;
+    view = item.started[group] ? 'quiz' : 'study';
+    draw(true);
+  }
+  function sound(word, control, status) {
+    if (window.banaTopikPlayer?.play) window.banaTopikPlayer.play(word, control, { status });
+    else if (typeof speakKorean === 'function') speakKorean(word);
+  }
+  function draw(moveFocus = false) {
+    const host = $(pageId);
+    if (!host || !host.classList.contains('active')) return;
+    const item = restore(), done = isComplete(item);
+    const shell = els('article', 'bwp-shell');
+    const head = els('header', 'bwp-head');
+    const heading = els('h1', '', '小狐狸的每日必背');
+    heading.id = 'bwpTitle';
+    const back = button('‹ 返回', () => goPage(origin), 'bwp-back');
+    const copy = els('div', 'bwp-head-copy');
+    copy.append(els('small', '', '日常韓文手帳 · 不算入 TOPIK'), heading);
+    head.append(back, copy, progress(item.passed.length));
+    shell.append(head);
+    const tabs = els('nav', 'bwp-tabs');
+    tabs.setAttribute('aria-label', '單字組別');
+    for (let group = 0; group < 3; group++) {
+      const tab = button('', () => selectGroup(group), 'bwp-tab');
+      tab.dataset.group = String(group);
+      tab.setAttribute('aria-pressed', String(group === item.group));
+      tab.append(els('b', '', '第 ' + (group + 1) + ' 組'),
+        els('small', '', groupPassed(item, group) + '/' + batchSize));
+      tabs.append(tab);
+    }
+    shell.append(tabs);
+    if (view === 'study') {
+      const introduction = els('div', 'bwp-intro');
+      const wordsIntro = els('div');
+      wordsIntro.append(els('h2', '', '第 ' + (item.group + 1) + ' 組・10 個字'), els('p', '', '先讀例句，等一下看中文默寫韓文。'));
+      introduction.append(art(), wordsIntro);
+      shell.append(introduction);
+      const list = els('ol', 'bwp-list');
+      const audioStatus = els('span', 'bwp-audio-status');
+      audioStatus.setAttribute('role', 'status');
+      for (const word of groupWords(item)) {
+        const [ko, zh, example, translation] = details(item, word);
+        const li = els('li', 'bwp-word');
+        const row = els('div', 'bwp-word-line');
+        const korean = els('strong', '', ko);
+        korean.lang = 'ko';
+        const heart = button('♡', e => sound(ko, e.currentTarget, audioStatus), 'bwp-heart');
+        heart.setAttribute('aria-label', '播放 ' + ko);
+        row.append(korean, heart, els('span', 'bwp-meaning', zh));
+        if (item.redo.includes(word)) row.append(els('span', 'bwp-redo', '再遇一次'));
+        const kr = els('p', 'bwp-example', example);
+        kr.lang = 'ko';
+        li.append(row);
+        if (example) li.append(kr);
+        if (translation) li.append(els('p', 'bwp-example bwp-translation', translation));
+        list.append(li);
+      }
+      shell.append(list, audioStatus);
+      const start = button(groupDone(item) ? '查看完成紀錄' : (item.started[item.group] ? '繼續默寫' : '開始默寫'), startQuiz, 'bwp-primary');
+      start.dataset.bwp = 'start';
+      shell.append(start);
+    } else if (feedback) {
+      const box = els('section', 'bwp-result');
+      box.dataset.correct = String(feedback.correct);
+      box.setAttribute('role', 'status');
+      const label = els('h2', '', feedback.correct ? '答對了！' : '這個字等一下再考');
+      const answer = els('p', 'bwp-feedback-answer', feedback.word);
+      answer.lang = 'ko';
+      const next = button(done ? '看今日結果' : groupDone(item) ? '看本組結果' : '下一題 ›', () => {
+        feedback = null;
+        draw(true);
+      }, 'bwp-primary');
+      next.dataset.bwp = 'next';
+      box.append(label, answer, els('p', '', details(item, feedback.word)[1]), next);
+      shell.append(box);
+    } else if (groupDone(item)) {
+      const box = els('section', 'bwp-result');
+      box.dataset.correct = 'true';
+      if (done) {
+        box.append(art(), els('h2', '', '今天 30 個字都背會了！'),
+          els('p', '', item.missed.length ? '卡住的字，明天再抽最多 5 個來練。' : '今天的小狐狸印章到手！'));
+      } else {
+        const nextGroup = [1, 2].map(offset => (item.group + offset) % 3).find(group => groupPassed(item, group) < batchSize);
+        box.append(art(), els('h2', '', '這組 10 個字都背會了！'), els('p', '', '今天已背會 ' + item.passed.length + '/30。'),
+          button('去第 ' + (nextGroup + 1) + ' 組 ›', () => selectGroup(nextGroup), 'bwp-primary'));
+      }
+      box.append(button('再看這組單字', () => { view = 'study'; draw(true); }, done ? 'bwp-primary' : 'bwp-review'));
+      shell.append(box);
+    } else {
+      const current = item.queues[item.group][0];
+      const form = els('form', 'bwp-quiz');
+      form.noValidate = true;
+      form.append(els('h2', '', '看到中文，寫出韓文原形。'));
+      const label = els('label', 'bwp-prompt', details(item, current)[1]);
+      label.htmlFor = 'bwpResponse';
+      const input = els('input');
+      input.type = 'text';
+      input.id = 'bwpResponse';
+      input.autocomplete = 'off';
+      input.autocapitalize = 'off';
+      input.spellcheck = false;
+      input.maxLength = 120;
+      input.placeholder = '輸入這張卡的韓文';
+      const submit = els('button', 'bwp-primary', '送出答案');
+      submit.type = 'submit';
+      const hint = els('p', 'bwp-hint', '答錯會回到這組後面，三組都寫對才完成今天的任務。');
+      hint.setAttribute('aria-live', 'polite');
+      form.append(label, input, submit, button('想不起來', () => answer(current, ''), 'bwp-skip'), hint);
+      let composing = false;
+      input.addEventListener('compositionstart', () => { composing = true; });
+      input.addEventListener('compositionend', () => { composing = false; });
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && (event.isComposing || composing || event.keyCode === 229)) event.preventDefault();
+      });
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (composing) return;
+        if (input.value.trim()) answer(current, input.value);
+        else {
+          hint.textContent = '先輸入答案，或按「想不起來」。';
+          input.focus({ preventScroll: true });
+        }
+      });
+      shell.append(form, button('先回去看單字', () => { view = 'study'; draw(true); }, 'bwp-review'));
+    }
+    if (!savedLocally) shell.append(els('p', 'bwp-hint', '這個裝置目前無法儲存，重開後可能不會保留進度。'));
+    host.replaceChildren(shell);
+    summary();
+    if (moveFocus) focus(heading);
+  }
+  function startQuiz() {
+    restore();
+    const [data, item] = model();
+    if (!item.started[item.group]) {
+      item.queues[item.group] = shuffled(groupWords(item));
+      item.started[item.group] = true;
+      save(data);
+    }
+    view = 'quiz';
+    draw(true);
+  }
+  function answer(word, response) {
+    if (date() !== activeDate) { draw(true); return; }
+    const [data, item] = model();
+    const queue = item?.queues[item.group];
+    if (!queue || queue[0] !== word) { draw(true); return; }
+    const correct = normalize(response) === word;
+    queue.shift();
+    if (correct) {
+      if (!item.passed.includes(word)) item.passed.push(word);
+    } else {
+      if (!item.missed.includes(word)) item.missed.push(word);
+      queue.push(word);
+    }
+    save(data);
+    feedback = { word, correct };
+    draw(true);
+  }
+  const init = () => {
+    BOTTOM_TAB_MAP[pageId] = 'home';
+    summary();
+    if ($(pageId).classList.contains('active')) {
+      updateBottomNav(pageId);
+      draw();
+    }
+    // The existing router owns browser and Android Back. Refresh only our own
+    // content if a history entry restores this page.
+    window.addEventListener('popstate', () => { summary(); draw(); });
+    window.addEventListener('storage', event => { if (event.key === key) summary(); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        summary();
+        if ($(pageId).classList.contains('active') && date() !== activeDate) draw();
+      }
+    });
+    window.setInterval(() => {
+      if (document.hidden) return;
+      summary();
+      if ($(pageId).classList.contains('active') && date() !== activeDate) draw();
+    }, 60000);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+  else init();
+})();
+</script>
+<!-- BANA_DAILY_WORD_POCKET_END -->
 </body>
 </html>
