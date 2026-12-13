@@ -11,7 +11,8 @@ const synthetic='제83회 TOPIK I 읽기<div id="test_37"><p class="q1">37. 다�
   '<a title="보기 4번" href="javascript:select_answer(a37_4)"><span>4</span> 공원</a></div>'+
   '<div id="test_38"><a title="보기 1번 정답" href="javascript:select_answer(a38_1)">1 가다</a></div>'+
   '<img src="https://fixture.invalid/s-not-fetch" alt="" onerror="window.insecure=1">';
-const report={meaning:'請閱讀文字，選符合內容的地方。',why:'這題原文在說學校。',trap:'朋友不是一個地點。',lines:[{ko:'저는 학교에서 공부합니다.',zh:'我在學校讀書。'},{ko:'누가 왔어요?',zh:'不應憑空加入。'}],vocab:[{ko:'학교',zh:'學校',example:'학교에 가요.',exampleZh:'我去學校。'}]};
+const reading=require('./topik-official-reading-links.json');
+const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀文字，選符合內容的地方。',why:'這題原文在說學校。',trap:'朋友不是一個地點。',lines:[{ko:'저는 학교에서 공부합니다.',zh:'我在學校讀書。'},{ko:'누가 왔어요?',zh:'不應憑空加入。'}],vocab:[{ko:'학교',zh:'學校',example:'학교에 가요.',exampleZh:'我去學校。'}]};
 (async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
  try{
@@ -48,6 +49,14 @@ const report={meaning:'請閱讀文字，選符合內容的地方。',why:'這�
   const panel=p.locator('#tpOfficialMistakes'),status=panel.locator('#tpOfficialMissStatus');
   assert.equal(await panel.locator('[data-om-edition]').inputValue(),'83');
   const grades=await raw(gradeKey);
+  await panel.locator('[data-om-side]').selectOption('listen');
+  assert.match(await panel.locator('.tp-official-miss-source').innerText(),/不用貼音檔/);
+  assert.equal(await panel.locator('.tp-official-miss-source').getByRole('link',{name:'同屆逐字稿 PDF ↗',exact:true}).count(),1);
+  await p.getByRole('button',{name:'整理這屆閱讀錯題',exact:true}).click();
+  assert.equal(await panel.locator('[data-om-edition]').inputValue(),'83');
+  assert.equal(await panel.locator('[data-om-side]').inputValue(),'read');
+  assert.equal(await panel.locator('.tp-official-miss-source').getByRole('link',{name:'同屆閱讀原題 PDF ↗',exact:true}).getAttribute('href'),reading[83].url+'#page=2');
+  assert.equal(await raw(gradeKey),grades);
   await paste('', '총 문제 수 : 40\n정답 : 29\n오답 : 11\n총 점수 : 70 점');
   assert.match(await status.textContent(),/沒讀到逐題/);
   assert.equal(await raw(storeKey),null,'must not fabricate wrong questions from a total');
@@ -62,6 +71,8 @@ const report={meaning:'請閱讀文字，選符合內容的地方。',why:'這�
   assert.deepEqual(external,[],'inert pasted HTML must not request external resources');
   assert.equal(await p.evaluate(()=>window.insecure),undefined);
   const row=panel.locator('[data-om-key="83:read:37"]');
+  assert.equal(await row.getByRole('link',{name:'同屆閱讀原題 PDF ↗',exact:true}).getAttribute('href'),reading[83].url+'#page=3');
+  assert.equal(await row.getByRole('link',{name:'同屆逐字稿 PDF ↗',exact:true}).count(),0);
   await row.getByRole('button',{name:'產生中文解析與單字',exact:true}).click();
   await row.locator('.tp-official-miss-guide').waitFor();
   assert.match(await row.innerText(),/原文／逐字稿不足/);
@@ -74,6 +85,7 @@ const report={meaning:'請閱讀文字，選符合內容的地方。',why:'這�
   assert.match(await row.innerText(),/你選的哪裡不合/);
   assert.match(await row.innerText(),/我去學校/);
   assert.match(await row.innerText(),/我在學校讀書/);
+  assert.match(await row.locator('.tp-official-option-zh').innerText(),/③ 學校/);
   assert.doesNotMatch(await row.innerText(),/不應憑空加入/);
   assert.equal(seen.length,2);
   await row.getByRole('button',{name:'播放單字：학교',exact:true}).click();
@@ -137,6 +149,10 @@ const report={meaning:'請閱讀文字，選符合內容的地方。',why:'這�
   const archive=p.locator('#tpPastCatalog');
   for(const [edition,href] of Object.entries(require('./topik-official-transcript-links.json'))){
     assert.equal(await archive.locator('[data-edition="'+edition+'"]').getByRole('link',{name:'第 '+edition+' 屆逐字稿 ↗',exact:true,includeHidden:true}).getAttribute('href'),href);
+  }
+  for(const [edition,paper] of Object.entries(reading)){
+    const expected=paper.url+'#page='+paper.starts[0][1];
+    assert.equal(await archive.locator('[data-edition="'+edition+'"]').getByRole('link',{name:'第 '+edition+' 屆閱讀原題 PDF ↗',exact:true,includeHidden:true}).getAttribute('href'),expected);
   }
   assert.equal(await raw(gradeKey),grades,'the older score editor must never change the separate weekly score store');
   console.log('Official mistakes: marked rich paste, total-only rejection, edition/subject protection, Android layout, explicit-only AI, vocabulary audio, saved history and score untouched.');

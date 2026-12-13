@@ -111,12 +111,17 @@ function weeklyPastDraw(force=false,message=''){
       '<details class="tp-weekly-transcript"><summary>交卷後看第 '+row.edition+' 屆聽力逐字稿</summary>'+
       muse17Link(tpOfficialTranscripts[row.edition],'開啟第 '+row.edition+' 屆逐字稿 PDF ↗')+
       '<p>在「官方錯題手帳」貼入這題韓文，可做逐句中文對照和中文解析；連結會開啟原稿。</p></details>':'')+
+    (typeof tpOfficialReadingPdf==='function'&&tpOfficialReadingPdf(row.edition)?
+      '<div class="tp-weekly-reading-paper">'+muse17Link(tpOfficialReadingPdf(row.edition),'第 '+row.edition+' 屆閱讀原題 PDF ↗')+
+      ' <button type="button" data-om-reading="'+row.edition+'">整理這屆閱讀錯題</button></div>':'')+
     '<p>官網聽力卡住時，另開同屆原音 MP3，題目頁留著作答。官方網站點「결과 보기」會自動計分；把「총 점수」記在這裡。</p>'+
     '<details id="tpPastCatalog" '+(catalogOpen?'open':'')+'><summary>全部已驗證歷屆題（'+editions.length+' 屆）</summary>'+
     '<p>不用更換本週試卷，隨時可選任何一屆。閱讀、聽力各自在官網作答、自動計分；這裡的連結不會改動本週成績。</p>'+
     '<ul class="tp-past-catalog-list">'+[...editions].reverse().map(edition=>
       '<li data-edition="'+edition+'"><b>第 '+edition+' 屆</b>'+
       muse17Link(availableSite(edition,'read'),'第 '+edition+' 屆閱讀 ↗')+
+      (typeof tpOfficialReadingPdf==='function'&&tpOfficialReadingPdf(edition)?
+        muse17Link(tpOfficialReadingPdf(edition),'第 '+edition+' 屆閱讀原題 PDF ↗'):'')+
       muse17Link(availableSite(edition,'listen'),'第 '+edition+' 屆聽力 ↗')+
       muse17Link(officialAudio(edition),'第 '+edition+' 屆原音 MP3 ↗')+
       (typeof tpOfficialTranscripts!=='undefined'&&tpOfficialTranscripts[edition]?

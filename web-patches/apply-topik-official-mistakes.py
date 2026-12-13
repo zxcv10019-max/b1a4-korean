@@ -18,8 +18,25 @@ assert html.count(before) == 1
 catalog = json.loads((here/'topik-official-transcript-links.json').read_text(encoding='utf-8'))
 assert set(catalog) == {'35','36','37','41','47','52','60','64','83','91','96','102'}
 assert all(url.startswith('https://') for url in catalog.values())
+reading = json.loads((here/'topik-official-reading-links.json').read_text(encoding='utf-8'))
+assert set(reading) == set(catalog)
+for entry in reading.values():
+    assert entry['url'].startswith('https://') and '#' not in entry['url']
+    starts = entry['starts']
+    assert not starts or starts[0][0] == 31
+    assert all(31<=q<=70 and p>0 for q,p in starts)
+    assert all(q1<q2 and p1<p2 for (q1,p1),(q2,p2) in zip(starts,starts[1:]))
+pdf_help = """function tpOfficialReadingPdf(edition,question=31){
+  const paper=tpOfficialReadings[edition];
+  if(!paper)return '';
+  let page=0;
+  for(const [starts,number] of paper.starts){if(starts>question)break;page=number;}
+  return paper.url+(page?'#page='+page:'');
+}
+"""
 html = html.replace(before, '// BANA_TOPIK_TRANSCRIPT_LINKS_START\nconst tpOfficialTranscripts=Object.freeze('+
-                    json.dumps(catalog, ensure_ascii=True,separators=(',',':'))+');\n// BANA_TOPIK_TRANSCRIPT_LINKS_END\n'+before, 1)
+                    json.dumps(catalog, ensure_ascii=True,separators=(',',':'))+');\nconst tpOfficialReadings=Object.freeze('+
+                    json.dumps(reading, ensure_ascii=True,separators=(',',':'))+');\n'+pdf_help+'// BANA_TOPIK_TRANSCRIPT_LINKS_END\n'+before, 1)
 js = (here/'topik-official-mistakes.js').read_text(encoding='utf-8').rstrip()+'\n'+(here/'topik-official-partial-scores.js').read_text(encoding='utf-8').rstrip()
 html = html.replace(anchor, anchor+'// BANA_TOPIK_OFFICIAL_MISTAKES_START\n'+js+'\n// BANA_TOPIK_OFFICIAL_MISTAKES_END\n', 1)
 tag = '<script id="bana-topik-script">'
