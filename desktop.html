@@ -3920,6 +3920,180 @@ class SyncEngine{
 }
 root.BanaSyncCore={SyncEngine,canonical,fingerprint};if(typeof module!=='undefined')module.exports=root.BanaSyncCore;
 })(typeof window!=='undefined'?window:globalThis);
+</script><script id="bana-topik-auto-sync-core">/* TOPIK progress only. The account's notes, decks and backup payload are untouched. */
+((root)=>{
+'use strict';
+const obj=x=>x&&Object.getPrototypeOf(x)===Object.prototype?x:{};
+const arr=x=>Array.isArray(x)?x:[];
+const str=(v,n=200)=>typeof v==='string'&&v.length<=n?v:'';
+const count=(v,m)=>Number.isInteger(v)&&v>=0&&v<=m?v:0;
+const clock=v=>Number.isSafeInteger(v)&&v>=946684800000&&v<=8640000000000000?v:0;
+const dayKey=k=>/^\d{5}$/.test(k)&&+k>=19000&&+k<=50000;
+const weekKey=k=>/^(?:[1-9]|1[0-7])$/.test(k);
+const topicKey=k=>/^[a-z][a-z-]{0,40}$/.test(k);
+const qKey=k=>/^(?:read|listen)\d{1,2}$/.test(k);
+const idKey=k=>/^tp_\d{10,13}(?:-[a-z0-9]{1,20}){0,3}$/.test(k);
+const sides=['read','listen'];
+const modes=new Set(['full','read','short','wrong','short-read','short-listen','prep-read','prep-listen','muse17-read','muse17-listen','muse17-check']);
+const historyLimit=60, maxBytes=420000;
+const bytes=s=>new TextEncoder().encode(s).length;
+const json=x=>JSON.stringify(x);
+const keys=(a,b)=>[...new Set([...Object.keys(obj(a)),...Object.keys(obj(b))])].sort();
+const dict=(a,b,keep,value)=>Object.fromEntries(keys(a,b).filter(keep).flatMap(k=>{
+  const v=value(a?.[k],b?.[k],k);return v===undefined||v===null?[]:[[k,v]];
+}));
+const union=(a,b)=>[...new Set([...arr(a),...arr(b)])].sort();
+function exam(raw,done){
+  const r=obj(raw),mode=r.mode,started=clock(r.started);
+  if(!idKey(str(r.id,80))||!modes.has(mode)||!started||!Array.isArray(r.ids)||r.ids.length<1||r.ids.length>70||
+     new Set(r.ids).size!==r.ids.length||!r.ids.every(id=>qKey(str(id,12)))||!sides.includes(r.section)||
+     !Number.isInteger(r.pos)||r.pos<0||r.pos>=r.ids.length||!clock(r.deadline))return null;
+  const answers=dict(r.answers,null,k=>r.ids.includes(k),x=>Number.isInteger(x)&&x>=0&&x<=3?x:null);
+  const flags=union(r.flags,[]).filter(k=>r.ids.includes(k));
+  const out={id:r.id,mode,ids:r.ids.slice(),answers,flags,pos:r.pos,section:r.section,started,deadline:r.deadline};
+  for(const k of ['shortSectionAnswered','shortRoundComplete'])if(typeof r[k]==='boolean')out[k]=r[k];
+  if(!done)return out;
+  const finished=clock(r.finished);
+  if(!finished)return null;
+  const read=arr(r.ids).filter(x=>x.startsWith('read')).length, listen=r.ids.length-read;
+  const checks=dict(r.banaUnderstandingV1,null,k=>r.ids.includes(k),(x)=>{
+    const row=dict(x,null,k=>k==='prompt'||k==='answer',v=>typeof v?.ok==='boolean'&&str(v.selected,500)?{ok:v.ok,selected:v.selected}:null);
+    return Object.keys(row).length?row:null;
+  });
+  return {...out,finished,score:{listening:{correct:count(r.score?.listening?.correct,listen),total:listen},
+     reading:{correct:count(r.score?.reading?.correct,read),total:read},correct:count(r.score?.correct,r.ids.length),total:r.ids.length},
+     ...(Object.keys(checks).length?{banaUnderstandingV1:checks}:{})};
+}
+function result(a,b){
+  // Original submitted answers are immutable. Do not blend two submissions.
+  if(a.finished!==b.finished||a.mode!==b.mode||json(a.ids)!==json(b.ids)||json(a.answers)!==json(b.answers))
+    return a.finished>b.finished?a:b.finished>a.finished?b:json(a)<=json(b)?a:b;
+  const checks=dict(a.banaUnderstandingV1,b.banaUnderstandingV1,qKey,(x,y)=>dict(x,y,()=>true,(m,n)=>{
+    if(!m||!n)return m||n;
+    // A conflicting comprehension answer must not silently become a pass.
+    return m.ok!==n.ok?(m.ok?n:m):m.selected<=n.selected?m:n;
+  }));
+  return {...a,...(Object.keys(checks).length?{banaUnderstandingV1:checks}:{})};
+}
+function history(x,y){
+  const map=new Map();
+  for(const raw of [...arr(x),...arr(y)]){
+    const r=exam(raw,true);if(!r)continue;
+    map.set(r.id,map.has(r.id)?result(map.get(r.id),r):r);
+  }
+  return [...map.values()].sort((a,b)=>b.finished-a.finished||a.id.localeCompare(b.id)).slice(0,historyLimit);
+}
+function held(raw,side){
+  const attempt=exam(raw?.attempt,false),millis=count(raw?.millis,12*60000);
+  return attempt&&attempt.mode==='short-'+side&&attempt.section===side&&millis?
+    {millis,attempt,parkedAt:clock(raw.parkedAt)||attempt.started}:null;
+}
+function split(x,y,doneHistory){
+  const a=obj(x),b=obj(y),roundAt=Math.max(clock(a.roundAt),clock(b.roundAt));
+  const current=[a,b].filter(r=>clock(r.roundAt)===roundAt);
+  const submitted=new Set(doneHistory.map(r=>r.id));
+  const done={},paused={};
+  for(const side of sides){
+    const finished=current.map(r=>r.done?.[side]).filter(id=>idKey(str(id,80))).sort();
+    if(finished.length)done[side]=finished.at(-1);
+    else{
+      const byId=new Map();
+      for(const round of current){
+        const list=Array.isArray(round.paused?.[side])?round.paused[side]:[round.paused?.[side]];
+        for(const raw of list){
+          const v=held(raw,side);
+          if(!v||submitted.has(v.attempt.id))continue;
+          const prev=byId.get(v.attempt.id);
+          if(!prev||v.parkedAt>prev.parkedAt||v.parkedAt===prev.parkedAt&&json(v)<json(prev))byId.set(v.attempt.id,v);
+        }
+      }
+      if(byId.size)paused[side]=[...byId.values()].sort((a,b)=>Object.keys(b.attempt.answers).length-Object.keys(a.attempt.answers).length||
+        b.parkedAt-a.parkedAt||a.attempt.id.localeCompare(b.attempt.id)).slice(0,6);
+    }
+  }
+  return {roundAt,done,paused};
+}
+function grammar(raw){
+  const s=obj(raw),records=Array.from({length:5},(_,i)=>arr(s.records?.[i]).filter(x=>
+    Number.isInteger(x?.context)&&x.context>=0&&x.context<6&&typeof x.ok==='boolean').slice(0,6).map(x=>({context:x.context,ok:x.ok})));
+  const ledger=arr(s.ledger).filter(x=>Number.isInteger(x?.skill)&&x.skill>=0&&x.skill<5&&Number.isInteger(x.context)&&x.context>=0&&x.context<6&&typeof x.missed==='boolean')
+    .map(x=>({skill:x.skill,context:x.context,missed:x.missed,lastWrongDay:Number.isInteger(x.lastWrongDay)&&dayKey(String(x.lastWrongDay))?x.lastWrongDay:null})).slice(0,30);
+  const ctxt=x=>Number.isInteger(x)&&x>=0&&x<6?x:-1;
+  return {read:s.read===true,records,ledger,cycle:count(s.cycle,10000),
+    usedBefore:Array.from({length:5},(_,i)=>ctxt(s.usedBefore?.[i])),lastContext:ctxt(s.lastContext)};
+}
+function joinGrammar(x,y){
+  const a=grammar(x),b=grammar(y),cycle=Math.max(a.cycle,b.cycle);
+  const ledger=new Map();
+  for(const r of [...a.ledger,...b.ledger]){
+    const key=r.skill+':'+r.context, old=ledger.get(key),d=Math.max(r.lastWrongDay||0,old?.lastWrongDay||0);
+    ledger.set(key,{...r,missed:r.missed||old?.missed===true,lastWrongDay:d||null});
+  }
+  const records=a.records.map((rows,i)=>{
+    const byContext=new Map();
+    for(const [list,c] of [[rows,a.cycle],[b.records[i],b.cycle]]){
+      for(const r of list)if(r.ok||c===cycle)byContext.set(r.context,{context:r.context,ok:r.ok||byContext.get(r.context)?.ok===true});
+    }
+    return [...byContext.values()].sort((a,b)=>a.context-b.context);
+  });
+  const usedBefore=a.usedBefore.map((v,i)=>a.cycle===b.cycle?Math.max(v,b.usedBefore[i]):a.cycle>b.cycle?v:b.usedBefore[i]);
+  const lastContext=a.cycle===b.cycle?Math.max(a.lastContext,b.lastContext):a.cycle>b.cycle?a.lastContext:b.lastContext;
+  return {read:a.read||b.read,records,ledger:[...ledger].sort(([a],[b])=>a.localeCompare(b)).map(([,r])=>r),cycle,usedBefore,lastContext};
+}
+function priorGrammar(a,b){
+  const x=obj(a),y=obj(b),newer=!a?y:!b?x:x.attempts!==y.attempts?(count(x.attempts,1000000)>count(y.attempts,1000000)?x:y):
+    arr(x.answers).length>arr(y.answers).length?x:arr(x.answers).length<arr(y.answers).length?y:json(x)<=json(y)?x:y;
+  const choices=r=>arr(r).slice(0,5).map(s=>str(s,200));
+  const read=union(x.read,y.read).filter(k=>topicKey(str(k,41)));
+  const latest=choices(newer.last);
+  return {read,answers:choices(newer.answers),last:latest.length===5?latest:null,active:!!newer.active,
+    attempts:Math.max(count(x.attempts,1000000),count(y.attempts,1000000)),best:Math.max(count(x.best,5),count(y.best,5))};
+}
+function grade(x,y,weekly){
+  const normal=a=>{
+    if(!Number.isInteger(a?.edition)||a.edition<1||a.edition>300||!clock(a.saved))return null;
+    const part=(k,max=100)=>Number.isInteger(a[k])&&a[k]>=0&&a[k]<=max?a[k]:null;
+    if(weekly)return {edition:a.edition,read:part('read'),listen:part('listen'),saved:a.saved};
+    if(![1,2].includes(a.level))return null;
+    const read=part('read')??0,listen=part('listen')??0,write=a.level===2?part('write')??0:0;
+    return {edition:a.edition,level:a.level,read,listen,write,total:read+listen+write,saved:a.saved};
+  };
+  const a=normal(x),b=normal(y);
+  if(!a||!b)return a||b;
+  const [fresh,old]=a.saved>b.saved||a.saved===b.saved&&json(a)<=json(b)?[a,b]:[b,a];
+  return weekly&&fresh.edition===old.edition?
+    {...fresh,read:fresh.read??old.read,listen:fresh.listen??old.listen}:fresh;
+}
+function join(a,b){
+  const h=history(a?.history,b?.history);
+  const flags=dict(a?.flags,b?.flags,dayKey,(x,y)=>{
+    const row={};
+    for(const k of sides){
+      const mark=v=>v===true?{on:true,at:0}:typeof v?.on==='boolean'&&
+        (v.at===0||clock(v.at))?{on:v.on,at:v.at}:null;
+      const p=mark(x?.[k]),q=mark(y?.[k]);
+      if(p||q)row[k]=!p?q:!q?p:p.at>q.at?p:q.at>p.at?q:p.on?p:q;
+    }
+    return Object.keys(row).length?row:null;
+  });
+  return {v:1,history:h,split:split(a?.split,b?.split,h),flags,
+    grammar:dict(a?.grammar,b?.grammar,dayKey,(x,y)=>dict(x,y,topicKey,joinGrammar)),
+    weeklyGrammar:dict(a?.weeklyGrammar,b?.weeklyGrammar,weekKey,priorGrammar),
+    past:dict(a?.past,b?.past,weekKey,(x,y)=>grade(x,y,true)),
+    records:dict(a?.records,b?.records,k=>/^[12]:\d{1,3}$/.test(k),(x,y)=>grade(x,y,false))};
+}
+const encode=x=>{const s=json(join(x));if(bytes(s)>maxBytes)throw Error('limit');return s;};
+const decode=raw=>{
+  if(raw==null)return join();
+  if(typeof raw!=='string'||bytes(raw)>maxBytes)throw Error('format');
+  const value=JSON.parse(raw);
+  if(value?.v!==1)throw Error('format');
+  return join(value);
+};
+const api={join,encode,decode,bytes,historyLimit,idKey};
+root.BanaTopikPracticeMerge=api;
+if(typeof module!=='undefined')module.exports=api;
+})(typeof window==='undefined'?globalThis:window);
 </script><script id="bana-topik-today-sync-core">
 ((root)=>{
 'use strict';
@@ -4145,6 +4319,44 @@ window.banaTopikTodayCloud={
   }
 };
 
+// BANA_TOPIK_AUTO_TRANSPORT_START
+// Reuse the registered user's existing document and its access rules.
+const topikPracticeField='_banaTopikPracticeV1';
+function topikObservePractice(uid,snap){
+  if(snap.metadata.fromCache||snap.metadata.hasPendingWrites||firebaseAuth.currentUser?.uid!==uid)return;
+  const data=snap.exists?snap.data():null;
+  window.dispatchEvent(new CustomEvent('bana-topik-cloud-snapshot',{detail:{uid,ready:data!==null,
+    practice:data?.[topikPracticeField]??null,words:data?.[topikTodayField]??null}}));
+}
+window.banaTopikPracticeCloud={
+  uid:()=>firebaseAuth.currentUser?.uid||null,
+  run:(uid,active,reduce)=>firebaseDb.runTransaction(async tx=>{
+    if(firebaseAuth.currentUser?.uid!==uid||!active())throw Error('auth');
+    const ref=refs(uid),snap=await tx.get(ref);
+    if(firebaseAuth.currentUser?.uid!==uid||!active())throw Error('auth');
+    if(!snap.exists)throw Error('unready');
+    const doc=snap.data();
+    const previous={practice:doc[topikPracticeField]??null,words:doc[topikTodayField]??null};
+    const next=reduce(previous),patch={};
+    if(next.practice!==null&&next.practice!==previous.practice)patch[topikPracticeField]=next.practice;
+    if(next.words!==null&&next.words!==previous.words)patch[topikTodayField]=next.words;
+    if(Object.keys(patch).length){
+      // Leave headroom for the document's existing deck/notes and Firestore overhead.
+      const bytes=window.BanaTopikPracticeMerge.bytes;
+      const size=Object.entries({...doc,...patch}).reduce((n,[k,v])=>n+bytes(k)+bytes(typeof v==='string'?v:JSON.stringify(v)??'')+8,0);
+      if(size>970000)throw Error('limit');
+      tx.set(ref,patch,{merge:true});
+    }
+    return next;
+  }),
+  async refresh(uid){
+    if(firebaseAuth.currentUser?.uid!==uid)return;
+    const snap=await refs(uid).get({source:'server'});
+    topikObservePractice(uid,snap);
+    return snap.exists;
+  }
+};
+// BANA_TOPIK_AUTO_TRANSPORT_END
 /* Executed inside the existing Firebase connector only after Firebase initialized. */
 const foxProgressField='_banaFoxPassedWordsV1';
 const foxOwnerKey='banaFoxProgressOwnerV1';
@@ -4196,14 +4408,14 @@ function syncFoxExplicit(){
 engine=new BanaSyncCore.SyncEngine({defaults,payload:()=>getCloudPayload(),status,read:uid=>readJSON('banaSyncJournal:'+uid,null),store:(uid,data)=>{try{localStorage.setItem('banaSyncJournal:'+uid,JSON.stringify(data))}catch(e){throw Error('本機儲存空間不足，請先匯出備份')}},owner:()=>localStorage.getItem('banaSyncOwner'),setOwner:uid=>localStorage.setItem('banaSyncOwner',uid),online:()=>navigator.onLine,
 recover:recoverSnapshot,apply:applySnapshot,canApply,
 conflict:(local,remote)=>{paint();$('banaSyncCounts').textContent='本機：'+contentCount(local)+' ／ 雲端：'+(remote?contentCount(remote):'尚無資料')},
-watch:(uid,ok,fail)=>refs(uid).onSnapshot({includeMetadataChanges:true},snap=>{observeFox(uid,snap);ok(snap.exists?snap.data():null,{cache:snap.metadata.fromCache,pending:snap.metadata.hasPendingWrites})},fail),
+watch:(uid,ok,fail)=>refs(uid).onSnapshot({includeMetadataChanges:true},snap=>{topikObservePractice(uid,snap);observeFox(uid,snap);ok(snap.exists?snap.data():null,{cache:snap.metadata.fromCache,pending:snap.metadata.hasPendingWrites})},fail),
 fetch:async uid=>{const snap=await refs(uid).get({source:'server'});return snap.exists?snap.data():null},
 push:async(uid,payload,expected,active)=>firebaseDb.runTransaction(async tx=>{const ref=refs(uid),snap=await tx.get(ref),remote=snap.exists?snap.data():null;if(!active())throw Error('帳號已變更');if(engine.signature(remote)!==expected){const e=Error('資料版本已更新');e.code='conflict';e.remote=remote;throw e}const data={...payload,updatedAt:new Date().toISOString(),_banaSyncRevision:Number(remote?._banaSyncRevision||0)+1};tx.set(ref,data,{merge:true});return data})});
 window.banaSync=engine;
 const tracked=new Set(['b1a4_green_study_empty_v3','b1a4_groups_v1','b1a4_categories_v1','b1a4_green_study_stats_v3','b1a4_collapsed_groups','b1a4_collapsed_categories','b1a4_subfolders_v1','b1a4_collapsed_subfolders','b1a4MasteryData','b1a4WrongBookData','b1a4GraduationData','b1a4FolderPracticeStats','b1a4FlashSeenData','b1a4VoiceSpeed','b1a4ActivityLog','b1a4LyricsSongs','b1a4Favorites','b1a4GrammarPoints','b1a4GrammarCategories','b1a4SentenceEntries','b1a4Novels','b1a4NovelChapters','b1a4Dialogues','b1a4DialogueCategories','bana_oneOnOne_v1']);let changedQueued=false;const priorSet=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){priorSet.call(this,key,value);if(this===localStorage&&tracked.has(String(key))&&!isLoadingCloud&&!engine.applyBusy&&!changedQueued){changedQueued=true;queueMicrotask(()=>{changedQueued=false;if(!isLoadingCloud&&!engine.applyBusy)engine.localChange()})}};
 scheduleCloudSave=function(){if(isLoadingCloud||engine.applyBusy)return;localStorage.setItem('b1a4LastLocalChangeAt',new Date().toISOString());engine.localChange()};uploadCloudNow=()=>engine.sync();loadCloudData=()=>engine.sync();
 const originalLogin=loginWithGoogle;loginWithGoogle=async function(){if(!window.BanaAndroid)return originalLogin();if(nativePending)return;if(!appConfig?.ready){BanaAndroid.importGoogleConfig();return}nativePending=true;status('loading','請在手機的 Google 帳號選擇器登入…');try{BanaAndroid.signInGoogle()}catch(e){nativePending=false;status('error','無法開啟 Google 登入，請更新 App。')}};
-firebaseAuth.onAuthStateChanged(user=>{try{foxProgress.begin(user?.uid||null,localStorage.getItem('banaSyncOwner'));}catch(error){foxProgress.status('無法載入狐狸同步設定；練習本仍保留。');}cloudUser=user||null;cloudDocRef=user?refs(user.uid):null;engine.connect(user?.uid||null).catch(()=>status('error','初始化同步失敗，請先匯出備份再重試。'))});
+firebaseAuth.onAuthStateChanged(user=>{try{foxProgress.begin(user?.uid||null,localStorage.getItem('banaSyncOwner'));}catch(error){foxProgress.status('無法載入狐狸同步設定；練習本仍保留。');}cloudUser=user||null;cloudDocRef=user?refs(user.uid):null;window.dispatchEvent(new Event('bana-topik-cloud-auth'));engine.connect(user?.uid||null).catch(()=>status('error','初始化同步失敗，請先匯出備份再重試。'))});
 window.addEventListener('online',()=>engine.sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden&&engine.uid)engine.sync()});document.addEventListener('input',e=>{const mask=e.target.closest?.('[role="dialog"],.hero-modal-mask,.modal-mask,.overlay');if(mask)mask.dataset.banaSyncDirty='1'},true);setTimeout(paint,0);
 }catch(e){cloudReady=false;status('error','無法初始化雲端服務；本機資料保留。')}};
 })();
@@ -17721,7 +17933,7 @@ function sectionIds(a=state.attempt){return a.ids.filter(id=>question(id).sectio
 function question(id){return DATA.questions.find(q=>q.id===id)}
 function answerCount(a=state.attempt){return a.ids.filter(id=>Number.isInteger(a.answers[id])).length}
 function score(a){const l=a.ids.filter(id=>question(id).section==='listen'),r=a.ids.filter(id=>question(id).section==='read');const right=ids=>ids.filter(id=>a.answers[id]===question(id).answer).length;return {listening:{correct:right(l),total:l.length},reading:{correct:right(r),total:r.length},correct:right(a.ids),total:a.ids.length}}
-function finish(){const a=state.attempt;if(!a)return;window.speechSynthesis?.cancel();a.finished=Date.now();const result={...a,answers:{...a.answers},score:score(a)};muse17RecordAttempt(result);state.history.unshift(result);state.history=state.history.slice(0,20);state.attempt=null;persist();prepRefreshDashboard();reviewWrong=false;screen='result';drawResult(result);clearInterval(timer)}
+function finish(){const a=state.attempt;if(!a)return;window.speechSynthesis?.cancel();a.finished=Date.now();const result={...a,answers:{...a.answers},score:score(a)};muse17RecordAttempt(result);state.history.unshift(result);state.history=state.history.slice(0,60);state.attempt=null;persist();prepRefreshDashboard();reviewWrong=false;screen='result';drawResult(result);clearInterval(timer)}
 function advance(auto=false){const a=state.attempt;if(!a)return;
  if(a.section==='listen'&&a.ids.some(id=>question(id).section==='read')){if(!auto&&!confirm('結束聽力並進入閱讀？進入後不能再修改聽力答案。'))return;window.speechSynthesis?.cancel();a.section='read';a.pos=a.ids.findIndex(id=>question(id).section==='read');a.deadline=Date.now()+(a.mode==='full'?60:12)*60000;persist();drawExam()}else{if(!auto&&!confirm('確定交卷？未作答的題目會計為答錯。'))return;finish()}
 }
@@ -17732,13 +17944,13 @@ function start(mode,wrongIds){
  if(!ids.length)return;
  if(ids.some(id=>question(id).section==='listen')&&!voice()){el('tpNotice').textContent='找不到韓語語音。請先安裝裝置的韓語朗讀語音，或使用「只練閱讀」。';return}
  if(state.attempt&&!confirm('已有未完成的測驗。開始新測驗會取代這份作答，是否繼續？'))return;
- const section=question(ids[0]).section;state.attempt={id:'tp_'+Date.now(),mode,ids,answers:{},flags:[],pos:0,section,started:Date.now(),deadline:Date.now()+(mode==='muse17-listen'?15:mode==='muse17-read'?10:mode.startsWith('prep-')?10:mode==='full'?(section==='listen'?40:60):mode==='read'?60:section==='listen'?8:12)*60000};persist();screen='exam';drawExam();clearInterval(timer);timer=setInterval(tick,1000)
+ const section=question(ids[0]).section;state.attempt={id:'tp_'+Date.now()+'-'+Math.random().toString(36).slice(2,10),mode,ids,answers:{},flags:[],pos:0,section,started:Date.now(),deadline:Date.now()+(mode==='muse17-listen'?15:mode==='muse17-read'?10:mode.startsWith('prep-')?10:mode==='full'?(section==='listen'?40:60):mode==='read'?60:section==='listen'?8:12)*60000};persist();screen='exam';drawExam();clearInterval(timer);timer=setInterval(tick,1000)
 }
 function shell(){if(el('tpMask'))return;oldOverflow=document.body.style.overflow;document.body.style.overflow='hidden';const mask=document.createElement('div');mask.id='tpMask';mask.innerHTML='<div class="tp-dialog" role="dialog" aria-modal="true" aria-labelledby="tpTitle"><header class="tp-head"><div><small>BANA FOREST · TOPIK I / II</small><h2 id="tpTitle">小狐狸的備考森林</h2></div><button type="button" data-tp="close" aria-label="關閉 TOPIK">關閉 ×</button></header><div id="tpBody"></div></div>';document.body.appendChild(mask);mask.addEventListener('click',action);mask.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();close(true)}if(ev.key==='Tab'){const nodes=[...mask.querySelectorAll('button,a,input,select')].filter(x=>!x.disabled&&x.offsetParent!==null);if(!nodes.length)return;if(ev.shiftKey&&document.activeElement===nodes[0]){ev.preventDefault();nodes.at(-1).focus()}else if(!ev.shiftKey&&document.activeElement===nodes.at(-1)){ev.preventDefault();nodes[0].focus()}}});mask.querySelector('button').focus()}
 function open(){shell();screen='home';home();if(state.attempt){clearInterval(timer);timer=setInterval(tick,1000);tick()}}
 function close(ask=true){if(ask&&state.attempt&&!confirm('作答已儲存，離開後計時仍會繼續。確定離開？'))return;window.banaTopikPlayer.stopWithin(el('tpMask'));window.speechSynthesis?.cancel();persist();el('tpMask')?.remove();document.body.style.overflow=oldOverflow;clearInterval(timer);el('tpLaunch')?.focus()}
 function home(){window.banaTopikPlayer.stopWithin(el('tpBody'));window.speechSynthesis?.cancel();screen='home';const b=el('tpBody');if(!b)return;const pack=courseHome();
- b.innerHTML='<div id="tpNotice" role="status"></div>'+prepMarkup+'<details class="tp-legacy-course"><summary>原有 30 字課程與文法</summary><div class="tp-actions"><button data-tp="install">加入／補齊初級題庫</button><button data-tp="grammar">查看 16 個文法</button></div>'+pack+'<p class="tp-note">每天建議學一組；也可自由選組，進度自動保留。詞彙以初級為主，包含生活延伸，為自行整理的備考詞彙，並非官方指定單字表。原有每日挑戰仍保留。</p></details><h3>原創計時練習</h3><div class="tp-modes"><article><h4>20 題短練習</h4><p>聽力10題 · 8分鐘<br>閱讀10題 · 12分鐘</p><button data-tp="short">開始短練習</button></article><article><h4>70 題完整計時版</h4><p>聽力30題 · 40分鐘<br>閱讀40題 · 60分鐘</p><button class="primary" data-tp="full">開始完整模擬考</button></article><article><h4>只練閱讀</h4><p>40題 · 60分鐘<br>無需韓語語音</p><button data-tp="read">開始閱讀</button></article></div>'+(state.attempt?'<div class="tp-resume"><b>有一份未完成的測驗</b><span>已答 '+answerCount()+'/'+state.attempt.ids.length+' 題</span><button data-tp="resume">繼續作答</button></div>':'')+'<h3>先確認聲音</h3><button data-tp="sound">▶ 測試韓語朗讀</button><p id="tpAudioStatus" role="status">使用裝置韓語語音，並非真人錄音。聽力作答時隱藏逐字稿；交卷後可查看。</p><details class="tp-note"><summary>題目與考試規格說明</summary><p>本套為 BANA Forest 原創初級練習題，使用常見生活情境、文法填空及短文理解；未收錄官方歷屆題，題型與難度不等同正式試卷。本版參考 TOPIK I PBT 的題數與時間，與 IBT 不同；不含寫作。分數使用答對題數與正確率，不換算正式級數。</p><a href="https://www.niied.go.kr/web/NIIED/contents/niiedEng/eng_topikOverview" target="_blank" rel="noopener">官方考試介紹</a> · <a href="https://www.niied.go.kr/convert/preview/1764682307493/index.html" target="_blank" rel="noopener">官方考試規定</a></details><h3>此裝置的測驗紀錄</h3><div class="tp-history">'+(state.history.length?state.history.map((h,i)=>'<button data-tp="history" data-i="'+i+'">'+e(new Date(h.finished).toLocaleString('zh-TW'))+' · '+(h.mode==='full'?'完整模擬':h.mode==='read'?'閱讀':h.mode==='wrong'?'錯題重練':h.mode==='prep-listen'?'每日聽力':h.mode==='prep-read'?'每日閱讀':h.mode==='muse17-listen'?'17 週聽力':h.mode==='muse17-read'?'17 週閱讀':h.mode==='muse17-check'?'12 題複測':'短練習')+' · '+h.score.correct+'/'+h.score.total+' →</button>').join(''):'<p>還沒有考試紀錄，完成後會顯示在這裡。</p>')+'</div>';
+ b.innerHTML='<div id="tpNotice" role="status"></div>'+prepMarkup+'<details class="tp-legacy-course"><summary>原有 30 字課程與文法</summary><div class="tp-actions"><button data-tp="install">加入／補齊初級題庫</button><button data-tp="grammar">查看 16 個文法</button></div>'+pack+'<p class="tp-note">每天建議學一組；也可自由選組，進度自動保留。詞彙以初級為主，包含生活延伸，為自行整理的備考詞彙，並非官方指定單字表。原有每日挑戰仍保留。</p></details><h3>原創計時練習</h3><div class="tp-modes"><article><h4>20 題短練習</h4><p>聽力10題 · 8分鐘<br>閱讀10題 · 12分鐘</p><button data-tp="short">開始短練習</button></article><article><h4>70 題完整計時版</h4><p>聽力30題 · 40分鐘<br>閱讀40題 · 60分鐘</p><button class="primary" data-tp="full">開始完整模擬考</button></article><article><h4>只練閱讀</h4><p>40題 · 60分鐘<br>無需韓語語音</p><button data-tp="read">開始閱讀</button></article></div>'+(state.attempt?'<div class="tp-resume"><b>有一份未完成的測驗</b><span>已答 '+answerCount()+'/'+state.attempt.ids.length+' 題</span><button data-tp="resume">繼續作答</button></div>':'')+'<h3>先確認聲音</h3><button data-tp="sound">▶ 測試韓語朗讀</button><p id="tpAudioStatus" role="status">使用裝置韓語語音，並非真人錄音。聽力作答時隱藏逐字稿；交卷後可查看。</p><details class="tp-note"><summary>題目與考試規格說明</summary><p>本套為 BANA Forest 原創初級練習題，使用常見生活情境、文法填空及短文理解；未收錄官方歷屆題，題型與難度不等同正式試卷。本版參考 TOPIK I PBT 的題數與時間，與 IBT 不同；不含寫作。分數使用答對題數與正確率，不換算正式級數。</p><a href="https://www.niied.go.kr/web/NIIED/contents/niiedEng/eng_topikOverview" target="_blank" rel="noopener">官方考試介紹</a> · <a href="https://www.niied.go.kr/convert/preview/1764682307493/index.html" target="_blank" rel="noopener">官方考試規定</a></details><h3>TOPIK 測驗紀錄</h3><div class="tp-history">'+(state.history.length?state.history.map((h,i)=>'<button data-tp="history" data-i="'+i+'">'+e(new Date(h.finished).toLocaleString('zh-TW'))+' · '+(h.mode==='full'?'完整模擬':h.mode==='read'?'閱讀':h.mode==='wrong'?'錯題重練':h.mode==='prep-listen'?'每日聽力':h.mode==='prep-read'?'每日閱讀':h.mode==='muse17-listen'?'17 週聽力':h.mode==='muse17-read'?'17 週閱讀':h.mode==='muse17-check'?'12 題複測':'短練習')+' · '+h.score.correct+'/'+h.score.total+' →</button>').join(''):'<p>還沒有考試紀錄，完成後會顯示在這裡。</p>')+'</div>';
  prepBindHome();
 }
 function drawExam(){window.banaTopikPlayer.stopWithin(el('tpBody'));const a=state.attempt;if(!a){home();return}screen='exam';const q=question(a.ids[a.pos]),ids=sectionIds(),n=ids.indexOf(q.id)+1;el('tpBody').innerHTML='<div class="tp-exam-top"><b>'+(a.section==='listen'?'聽力':'閱讀')+' · '+n+'/'+ids.length+'</b><span id="tpTimer" role="timer" aria-label="本節剩餘時間"></span><button data-tp="home">儲存並返回</button></div><progress max="'+a.ids.length+'" value="'+answerCount()+'" aria-label="作答進度"></progress><p>共 '+answerCount()+'/'+a.ids.length+' 題已作答 · 本節計時結束後自動進入下一節／交卷</p><div class="tp-question"><h3 tabindex="-1" id="tpQuestionTitle">'+e(q.prompt)+'</h3>'+(q.section==='listen'?'<button class="tp-play" data-tp="play">▶ 播放題目</button><p id="tpAudioStatus" role="status">請先聽題目，再選擇答案。可重播；逐字稿將在交卷後顯示。</p>':'<p class="tp-stimulus" lang="ko">'+e(q.stimulus)+'</p>')+'<div class="tp-options" role="group" aria-label="答案選項">'+q.options.map((o,i)=>'<button lang="ko" data-tp="answer" data-i="'+i+'" aria-pressed="'+(a.answers[q.id]===i)+'" class="'+(a.answers[q.id]===i?'selected':'')+'"><span>'+['①','②','③','④'][i]+'</span>'+e(o)+'</button>').join('')+'</div><div class="tp-actions"><button data-tp="prev" '+(n===1?'disabled':'')+'>上一題</button><button data-tp="flag" aria-pressed="'+a.flags.includes(q.id)+'">'+(a.flags.includes(q.id)?'★ 已標記':'☆ 稍後檢查')+'</button><button data-tp="next" '+(n===ids.length?'disabled':'')+'>下一題</button></div></div><details class="tp-map"><summary>查看本節答題卡（'+ids.filter(id=>Number.isInteger(a.answers[id])).length+'/'+ids.length+'）</summary><div>'+ids.map((id,i)=>'<button data-tp="jump" data-id="'+id+'" class="'+(Number.isInteger(a.answers[id])?'answered ':'')+(id===q.id?'current':'')+'" aria-label="第'+(i+1)+'題'+(a.flags.includes(id)?'，已標記':'')+(Number.isInteger(a.answers[id])?'，已作答':'，未作答')+'">'+(i+1)+(a.flags.includes(id)?'★':'')+'</button>').join('')+'</div></details><button class="primary tp-submit" data-tp="submit">'+(a.section==='listen'&&a.ids.some(id=>question(id).section==='read')?'結束聽力，進入閱讀':'交卷查看結果')+'</button>';tick()}
@@ -18902,10 +19114,11 @@ async function tpTodaySyncNow(preferLocal=false){
     const next=api.apply(synced,prior,local), extra=[[tpTodaySyncOwnerKey,uid]];
     if(replace&&!requested)extra.unshift([backupKey,JSON.stringify({prior,after:tpTodaySyncCheckpoint(next)})]);
     tpTodaySyncEdit(day,next,extra);
+    tpAutoHoldWord(day,false);
     tpTodaySyncConflict=null;
     const status='已同步 '+synced.rows.length+' 字｜認讀 '+synced.recognition.length+'、默寫 '+synced.dictation.length+'。'+
-      (requested?'已以這台為主。平板或手機再按一次同步就會接上。':
-      remote?'這台已用同一份今日單字。':'另一支用同帳號也按一次就會接上。')+
+      (requested?'已以這台為主。另一台開啟後會自動接上。':
+      remote?'這台已用同一份今日單字。':'另一台用同帳號開啟後會自動接上。')+
       ' '+muse17Date(day)+' 前三字：'+synced.rows.slice(0,3).map(([ko])=>ko).join('、');
     tpTodaySyncMessage=status;
     if(screen==='home'&&el('tpTodaySync'))home();
@@ -18924,7 +19137,7 @@ function tpTodaySyncRestore(){
   const current=tpTodaySyncCheckpoint(muse17Store.wordDays?.[day]);
   if(current!==backup.after)return tpTodaySyncPaint('這台已有新的作答，為了不蓋掉新進度，保留備份不復原。');
   if(!confirm('只復原這台原本的今日單字和進度？雲端與另一支手機不會改。'))return;
-  try{tpTodaySyncEdit(day,backup.prior,[[tpTodaySyncBackupKey(uid,day),null]]);home();tpTodaySyncPaint('這台已恢復同步前的今日單字，雲端不變。');}
+  try{tpTodaySyncEdit(day,backup.prior,[[tpTodaySyncBackupKey(uid,day),null]]);tpAutoHoldWord(day,true);home();tpTodaySyncPaint('這台已恢復同步前的今日單字，雲端不變。');}
   catch{tpTodaySyncPaint(tpTodaySyncErrors.storage);}
 }
 const tpTodaySyncOldHome=home;
@@ -18961,7 +19174,7 @@ function tpSplitPark() {
   const a = state.attempt, section = tpSplitSection(a);
   if (!section) return false;
   const s = tpSplitState();
-  s.paused[section] = {attempt:a, millis:Math.max(0,a.deadline-Date.now())};
+  s.paused[section] = {attempt:a, millis:Math.max(0,a.deadline-Date.now()),parkedAt:Date.now()};
   state.attempt = null;
   clearInterval(timer);
   window.banaTopikPlayer.stopWithin(el('tpMask'));
@@ -19142,7 +19355,7 @@ action = function(ev) {
       return;
     }
     if (act==='split-new') {
-      if (tpSplitState().done.read && tpSplitState().done.listen) { state.shortPractice = {done:{},paused:{}}; persist(); home(); }
+      if (tpSplitState().done.read && tpSplitState().done.listen) { state.shortPractice = {done:{},paused:{},roundAt:Date.now()}; persist(); home(); }
       return;
     }
   }
@@ -20974,6 +21187,7 @@ function tpResetRender(hold={}){
     if(!tpResetTransaction([[tpResetBackupKey,backup],...Object.entries(changes).map(([k,v])=>[k,v.after])])){
       feedback.textContent='備份或寫入失敗，沒有清除原本的進度。';return;
     }
+    tpAutoLocalReset(day,!option.hidden&&option.querySelector('input').checked);
     tpResetLoad(changes,'after');
     home();const fresh=elBody.querySelector('.tp-reset-day'); fresh?.remove();tpResetRender({value:date.value,message:date.value+' 的進度已清除。開始新練習前可以復原。'});
   });
@@ -20985,6 +21199,8 @@ function tpResetRender(hold={}){
     if(!tpResetTransaction([...Object.entries(backup.changes).map(([k,v])=>[k,v.before]),[tpResetBackupKey,null]])){
       feedback.textContent='復原失敗，備份仍在，請稍後再試。';return;
     }
+    const undoneDate=tpResetDayValue(backup.day),undoGrammar=backup.changes[tpdgKey];
+    tpAutoLocalReset(undoneDate,!!(undoneDate===muse17Period-1&&undoGrammar&&JSON.parse(undoGrammar.before)[muse17Period]&&!JSON.parse(undoGrammar.after)[muse17Period]),true);
     tpResetLoad(backup.changes,'before');
     home();elBody.querySelector('.tp-reset-day')?.remove();tpResetRender({value:date.value,message:'已復原 '+backup.day+' 的練習進度。'});
   });
@@ -21107,6 +21323,329 @@ prepRouteStart=function(act,button){
   return tpSpacePreviousRoute.apply(this,arguments);
 };
 // BANA_TOPIK_SPACING_END
+// BANA_TOPIK_AUTO_SYNC_V1
+const tpAuto=window.BanaTopikPracticeMerge;
+const tpAutoOwnerKey='banaTopikPracticeOwnerV1',tpAutoResetKey='banaTopikPracticeLocalResetV1',
+  tpAutoFlagsKey='banaTopikPracticeChecksV1',tpAutoWordHoldKey='banaTopikPracticeKeepLocalWordsV1';
+const tpAutoPastKey='bana_topik_weekly_past_v1';
+const tpAutoTracked=new Set([KEY,muse17Key,tpdgKey,tpwgKey,prepPlanKey,tpAutoPastKey,tpAutoResetKey,tpAutoFlagsKey,tpAutoWordHoldKey,
+  'banaSyncOwner',tpTodaySyncOwnerKey]);
+let tpAutoSeen=null,tpAutoJob=null,tpAutoWriting=false,tpAutoApplyBusy=false,tpAutoAgain=false;
+let tpAutoLastSig=null,tpAutoStatus='',tpAutoConflict=false,tpAutoEpoch=0,tpAutoRetry=0,tpAutoWeekOffer=false,tpAutoObserveCount=0;
+const tpAutoJson=JSON.stringify;
+function tpAutoRead(k,fallback={}){
+  const s=localStorage.getItem(k);return s===null?fallback:JSON.parse(s);
+}
+function tpAutoPaint(message=tpAutoStatus){
+  tpAutoStatus=message;
+  const node=el('tpAutoSyncStatus');
+  if(node&&node.textContent!==message)node.textContent=message;
+}
+function tpAutoEligible(uid){
+  if(!uid||window.banaTopikPracticeCloud?.uid()!==uid)return false;
+  const owners=['banaSyncOwner',tpTodaySyncOwnerKey,tpAutoOwnerKey].map(k=>localStorage.getItem(k)).filter(Boolean);
+  return owners.includes(uid)&&owners.every(owner=>owner===uid);
+}
+function tpAutoCutoffs(){
+  const out=tpAutoRead(tpAutoResetKey),legacy=tpResetReadBackup();
+  // The old "redo" feature was device-only. Do not put old cloud work back
+  // onto a device that explicitly redid that date before this update.
+  if(!localStorage.getItem(tpAutoResetKey)&&legacy){
+    const day=tpResetDayValue(legacy.day);
+    if(day!==null)out[day]=Date.now();
+    if(day===muse17Period-1&&legacy.changes[tpdgKey]){
+      const g=legacy.changes[tpdgKey];
+      if(JSON.parse(g.before)[muse17Period]&&!JSON.parse(g.after)[muse17Period])out[muse17Period]=Date.now();
+    }
+    localStorage.setItem(tpAutoResetKey,tpAutoJson(out));
+  }
+  return out;
+}
+function tpAutoLocalReset(day,includePreview,undo=false){
+  try{
+    const resets=tpAutoCutoffs(),days=[day,...(includePreview?[muse17Period]:[])];
+    for(const d of days)if(undo)delete resets[d];else resets[d]=Date.now();
+    localStorage.setItem(tpAutoResetKey,tpAutoJson(resets));
+    window.banaFlushLocalState?.();
+  }catch{tpAutoPaint('本機重來已保留；自動同步尚待重新確認。');}
+}
+function tpAutoHoldWord(day,hold){
+  try{
+    const flags=tpAutoRead(tpAutoWordHoldKey);
+    if(hold)flags[day]=true;else delete flags[day];
+    localStorage.setItem(tpAutoWordHoldKey,tpAutoJson(flags));
+  }catch{}
+}
+const tpAutoPreviousMark=muse17Mark;
+muse17Mark=function(piece,done,day=muse17Day()){
+  const result=tpAutoPreviousMark.apply(this,arguments);
+  if(result&&['read','listen'].includes(piece))try{
+    const data=tpAutoRead(tpAutoFlagsKey);
+    data[day]={...data[day],[piece]:{on:Boolean(done),at:Date.now()}};
+    localStorage.setItem(tpAutoFlagsKey,tpAutoJson(data));
+  }catch{}
+  return result;
+};
+function tpAutoTrim(payload,resets){
+  const keep=r=>{
+    if(!Number.isFinite(r?.started))return true;
+    const cutoff=Math.max(resets[prepDay(r.started)]||0,resets[prepDay(r.finished??r.started)]||0);
+    return !cutoff||r.started>=cutoff;
+  };
+  const omitDays=map=>Object.fromEntries(Object.entries(map||{}).filter(([day])=>!resets[day]));
+  const split=payload.split||{},safe={...split,done:{...split.done},paused:{...split.paused}};
+  for(const side of ['read','listen']){
+    const started=Number(/^tp_(\d{10,13})/.exec(safe.done[side]||'')?.[1]);
+    if(started&&!keep({started}))delete safe.done[side];
+    const held=safe.paused[side];
+    if(Array.isArray(held))safe.paused[side]=held.filter(row=>keep(row?.attempt));
+    else if(held&&!keep(held.attempt))delete safe.paused[side];
+  }
+  return {...payload,history:(payload.history||[]).filter(keep),split:safe,
+    flags:omitDays(payload.flags),grammar:omitDays(payload.grammar)};
+}
+function tpAutoLocal(){
+  const m=tpAutoRead(KEY),p=tpAutoRead(muse17Key),day=muse17Day(),resets=tpAutoCutoffs();
+  const marks=tpAutoRead(tpAutoFlagsKey),flags={...p.days};
+  for(const [d,row] of Object.entries(marks))flags[d]={...flags[d],...row};
+  const payload=tpAutoTrim({history:m.history,split:m.shortPractice,flags,grammar:tpAutoRead(tpdgKey),
+    weeklyGrammar:tpAutoRead(tpwgKey),past:tpAutoRead(tpAutoPastKey),records:tpAutoRead(prepPlanKey).records},resets);
+  const d=p.wordDays?.[day],wordApi=window.BanaTopikTodaySync;
+  const wordHold=!!resets[day]||tpAutoRead(tpAutoWordHoldKey)[day]===true;
+  let words=null,wordUnavailable=false;
+  if(!wordHold&&d?.keys?.length){
+    try{words=wordApi.fromLocal(day,d,muse17WordPool(day));}catch{wordUnavailable=true;}
+  }
+  return {payload,d,day,resets,words,wordUnavailable,wordHold,
+    wordsCheckpoint:tpTodaySyncCopy(d),wordBytes:words?wordApi.encode(words):wordUnavailable?'unavailable':null};
+}
+const tpAutoHasAnswers=w=>Boolean(w&&(w.recognition.length||w.dictation.length||w.seen.length||w.missed.length));
+function tpAutoCompute(previous,local){
+  const known=tpAuto.decode(previous.practice),joined=tpAuto.join(known,local.payload);
+  const encoded=tpAuto.encode(joined);
+  let words=previous.words,wordConflict=false,wordError=local.wordUnavailable;
+  if(!local.wordHold&&!wordError){
+    try{
+      const api=window.BanaTopikTodaySync,remote=api.current(words,local.day),own=local.words;
+      if(remote&&own&&!api.same(remote,own)){
+        if(tpAutoHasAnswers(remote)&&tpAutoHasAnswers(own))wordConflict=true;
+        else if(tpAutoHasAnswers(own))words=api.encode(api.merge(local.day,own,remote));
+        else words=api.encode(api.merge(local.day,remote,own));
+      }else if(remote||own)words=api.encode(api.merge(local.day,remote,own));
+    }catch{wordError=true;}
+  }
+  return {practice:previous.practice===null&&encoded===tpAuto.encode(tpAuto.join())?null:encoded,words,wordConflict,wordError};
+}
+function tpAutoSafeToApply(){
+  return !document.hidden&&(!el('tpMask')||screen==='home'&&!state.attempt&&
+    !document.activeElement?.closest('#tpBody input,#tpBody select,#tpBody textarea,#tpBody [contenteditable=true]'));
+}
+function tpAutoApply(saved,submitted){
+  if(!tpAutoSafeToApply())return false;
+  const current=tpAutoLocal(),remote=tpAutoTrim(tpAuto.decode(saved.practice),current.resets),joined=tpAuto.join(remote,current.payload);
+  const matches=r=>r.ids.every(id=>question(id))&&question(r.ids[r.pos])?.section===r.section;
+  const history=tpAuto.historyLimit;
+  // Preserve local-only reset dates and exclude any record this installed bank can't render.
+  const otherIds=new Set(joined.history.map(r=>r.id));
+  const privateHistory=state.history.filter(r=>!otherIds.has(r.id)&&
+    (current.resets[prepDay(r.started)]||!matches(r)));
+  const nextHistory=[...joined.history.filter(matches).map(r=>({...r,score:score(r)})),...privateHistory]
+    .sort((a,b)=>b.finished-a.finished||a.id.localeCompare(b.id)).slice(0,history);
+  const stored=state.shortPractice||{},nextSplit={...stored,roundAt:joined.split.roundAt,done:{...joined.split.done},paused:{}};
+  for(const side of ['read','listen']){
+    const held=stored.paused?.[side], candidates=joined.split.paused[side]||[];
+    if(held?.attempt&&current.resets[prepDay(held.attempt.started)])nextSplit.paused[side]=held;
+    else if(!nextSplit.done[side]){
+      const incoming=(held&&candidates.find(r=>r.attempt.id===held.attempt.id))||candidates.find(r=>matches(r.attempt));
+      if(incoming&&matches(incoming.attempt))nextSplit.paused[side]=incoming;
+    }
+  }
+  // A receiver may have completed the other section of this same round.
+  // Keep both done indicators; opening the recorded result uses the original id.
+  const nextState={...state,history:nextHistory,shortPractice:nextSplit};
+  const nextMuse={...muse17Store,days:{...muse17Store.days}};
+  const oldFlags=tpAutoRead(tpAutoFlagsKey),nextFlags={...oldFlags};
+  for(const [d,row] of Object.entries(joined.flags)){
+    nextFlags[d]=row;
+    nextMuse.days[d]={...nextMuse.days[d],...Object.fromEntries(Object.entries(row).map(([k,v])=>[k,v.on]))};
+  }
+  const nextGrammar={...tpdgStore,...joined.grammar},nextWeekly={...tpwgStore,...joined.weeklyGrammar};
+  const nextPast={...tpAutoRead(tpAutoPastKey),...joined.past};
+  const nextPrep={...prepPlan,records:{...prepPlan.records,...joined.records}};
+  const writes=[],set=(key,value,existing)=>{if(tpAutoJson(value)!==tpAutoJson(existing))writes.push([key,tpAutoJson(value)]);};
+  const api=window.BanaTopikTodaySync;
+  if(!current.wordHold&&!saved.wordConflict&&!saved.wordError&&!tpTodaySyncBusy&&
+    current.day===submitted.day&&current.wordsCheckpoint===submitted.wordsCheckpoint&&saved.words){
+    const w=api.current(saved.words,current.day);
+    if(w){
+      const prior=current.d,replace=prior?.keys?.length&&!api.same(w,current.words);
+      const next=api.apply(w,prior,current.words);
+      if(!prior||tpTodaySyncCopy(next)!==tpTodaySyncCopy(prior)){
+        if(replace){
+          const uid=window.banaTopikPracticeCloud.uid();
+          const backup=tpTodaySyncReadBackup(uid,current.day);
+          if(!backup?.after)writes.push([tpTodaySyncBackupKey(uid,current.day),
+            tpAutoJson({prior,after:tpTodaySyncCheckpoint(next)})]);
+        }
+        nextMuse.wordDays={...nextMuse.wordDays,[current.day]:next};
+      }
+    }
+  }
+  // Avoid creating a history or new empty round on devices without any data.
+  if(!state.shortPractice&&!nextSplit.roundAt&&!Object.keys(nextSplit.done).length&&!Object.keys(nextSplit.paused).length)delete nextState.shortPractice;
+  set(tpAutoFlagsKey,nextFlags,oldFlags);set(KEY,nextState,state);set(muse17Key,nextMuse,muse17Store);set(tpdgKey,nextGrammar,tpdgStore);
+  set(tpwgKey,nextWeekly,tpwgStore);set(tpAutoPastKey,nextPast,tpAutoRead(tpAutoPastKey));set(prepPlanKey,nextPrep,prepPlan);
+  if(!writes.length)return true;
+  tpAutoApplyBusy=true;
+  try{
+    if(!tpResetTransaction(writes))throw Error('storage');
+    state=nextState;muse17Store=nextMuse;tpdgStore=nextGrammar;tpwgStore=nextWeekly;prepPlan=nextPrep;
+    window.banaFlushLocalState?.();
+    prepRefreshDashboard();
+    if(el('tpBody')&&screen==='home'){
+      const dialog=el('tpBody').closest('.tp-dialog'),scroller=dialog?.scrollTop,top=el('tpBody').scrollTop;
+      home();
+      if(dialog)dialog.scrollTop=scroller;
+      if(el('tpBody'))el('tpBody').scrollTop=top;
+    }
+    return true;
+  }finally{tpAutoApplyBusy=false;}
+}
+function tpAutoQueue(delay=650,force=false){
+  if(!window.banaTopikPracticeCloud||tpAutoApplyBusy)return;
+  if(tpAutoWriting){tpAutoAgain=true;return;}
+  clearTimeout(tpAutoJob);tpAutoJob=setTimeout(()=>tpAutoSync(force),delay);
+}
+async function tpAutoSync(force=false){
+  const cloud=window.banaTopikPracticeCloud,uid=cloud?.uid(),epoch=tpAutoEpoch;
+  if(tpAutoWriting)return;
+  if(tpTodaySyncBusy){tpAutoQueue(400,force);return;}
+  if(!uid)return tpAutoPaint('登入同一個 Google 帳號，TOPIK 進度會自動同步。');
+  if(!tpAutoEligible(uid))return tpAutoPaint('等候這台裝置確認帳號；目前練習仍保存在這裡。');
+  if(!navigator.onLine)return tpAutoPaint('目前離線，已存這台；連線後會自動補同步。');
+  const active=()=>epoch===tpAutoEpoch&&tpAutoEligible(uid);
+  tpAutoWriting=true;
+  let repeated=false,refresh=false;
+  try{
+    if(!localStorage.getItem(tpAutoOwnerKey)){
+      // Once associated with the existing signed-in owner, keep the fence
+      // even if the user later switches the separate deck-backup account.
+      localStorage.setItem(tpAutoOwnerKey,uid);
+      window.banaFlushLocalState?.();
+    }
+    if(force||tpAutoSeen?.uid!==uid||!tpAutoSeen.ready){
+      if(!await cloud.refresh(uid))throw Error('unready');
+      if(!active())return;
+    }
+    const remote=tpAutoSeen,local=tpAutoLocal(),snapshot=tpAutoObserveCount;
+    if(!remote?.ready||remote.uid!==uid)throw Error('unready');
+    const sig=tpAutoJson([remote.practice,remote.words,tpAuto.encode(local.payload),local.day,local.wordBytes,local.wordHold,local.resets]);
+    if(!force&&sig===tpAutoLastSig)return;
+    let saved=tpAutoCompute(remote,local);
+    if(saved.practice!==remote.practice||saved.words!==remote.words){
+      tpAutoPaint('正在同步 TOPIK 練習…');
+      saved=await cloud.run(uid,active,fresh=>tpAutoCompute(fresh,local));
+    }
+    if(!active())return;
+    const after=tpAutoLocal();
+    // The user may answer a question while the network is responding.
+    repeated=after.wordBytes!==local.wordBytes||tpAuto.encode(after.payload)!==tpAuto.encode(local.payload);
+    const applied=tpAutoApply(saved,local);
+    tpAutoConflict=!!saved.wordConflict;
+    refresh=snapshot!==tpAutoObserveCount&&
+      (tpAutoSeen.practice!==saved.practice||tpAutoSeen.words!==saved.words);
+    if(!refresh)tpAutoSeen={uid,ready:true,practice:saved.practice,words:saved.words};
+    const now=tpAutoLocal();
+    tpAutoLastSig=applied&&!repeated&&!refresh?tpAutoJson([saved.practice,saved.words,tpAuto.encode(now.payload),now.day,now.wordBytes,now.wordHold,now.resets]):null;
+    tpAutoRetry=0;
+    tpAutoPaint(saved.wordConflict?'文法、聽力、閱讀已同步。兩台的今日單字不同且都已作答，先保留兩份。':
+      saved.wordError?'文法、聽力、閱讀已同步。今日單字仍保留在這台，暫未合併。':
+      local.wordHold?'文法、聽力、閱讀已同步。這台的今日單字依照重來／復原設定保留。':
+      applied?'TOPIK 自動同步已開啟 · 進度已同步。':'已保存目前作答。返回 TOPIK 後會載入另一台的進度。');
+    el('tpAutoWordConflict')?.toggleAttribute('hidden',!tpAutoConflict);
+    if(tpAutoConflict&&!tpTodaySyncBusy&&local.words&&saved.words){
+      const api=window.BanaTopikTodaySync;
+      tpTodaySyncConflict={uid,day:local.day,local:api.encode(local.words),remote:saved.words};
+      tpTodaySyncPaint();
+    }
+    if(tpAutoConflict&&!tpAutoWeekOffer&&applied){tpAutoWeekOffer=true;el('tpAutoWordOptions')?.setAttribute('open','');}
+  }catch(error){
+    if(active()){
+      tpAutoLastSig=null;
+      tpAutoPaint(error?.message==='limit'?'雲端空間不足，TOPIK 已留在這台，沒有覆蓋原紀錄。':
+        error?.message==='unready'?'等候 Google 雲端同步就緒，進度先保存在這台。':
+        error?.message==='storage'?'這台的儲存空間不足，原有進度沒有覆蓋。':
+        'TOPIK 尚未同步，原有作答還在這台；重新連線後會再試。');
+      const code=String(error?.code||'');
+      if(tpAutoRetry<3&&navigator.onLine&&
+        (error?.message==='unready'||/unavailable|aborted|deadline-exceeded/.test(code))){
+        const delay=[2000,6000,15000][tpAutoRetry++];
+        clearTimeout(tpAutoJob);tpAutoJob=setTimeout(()=>tpAutoSync(true),delay);
+      }
+    }
+  }finally{
+    tpAutoWriting=false;
+    if(tpAutoAgain||repeated||refresh){tpAutoAgain=false;tpAutoQueue(300,refresh);}
+  }
+}
+const tpAutoSet=Storage.prototype.setItem;
+Storage.prototype.setItem=function(key,value){
+  tpAutoSet.apply(this,arguments);
+  if(this===localStorage&&tpAutoTracked.has(String(key)))tpAutoQueue();
+};
+window.addEventListener('bana-topik-cloud-auth',()=>{
+  // A response from an earlier login must never touch this device or a new UID.
+  tpAutoEpoch++;tpAutoSeen=null;tpAutoLastSig=null;tpAutoRetry=0;tpAutoConflict=false;
+  tpAutoQueue(150);
+});
+window.addEventListener('bana-topik-cloud-snapshot',ev=>{
+  const value=ev.detail;if(value.uid!==window.banaTopikPracticeCloud?.uid())return;
+  if(value.uid===tpAutoSeen?.uid&&value.ready===tpAutoSeen.ready&&value.practice===tpAutoSeen.practice&&value.words===tpAutoSeen.words)return;
+  tpAutoObserveCount++;tpAutoSeen=value;tpAutoQueue(200);
+});
+window.addEventListener('online',()=>tpAutoQueue(100,true));
+window.addEventListener('offline',()=>tpAutoPaint('目前離線，已存這台；連線後會自動補同步。'));
+document.addEventListener('visibilitychange',()=>tpAutoQueue(document.hidden?0:150,!document.hidden));
+window.addEventListener('pageshow',()=>tpAutoQueue(150,true));
+document.addEventListener('focusout',ev=>{if(ev.target.closest?.('#tpBody input,#tpBody select,#tpBody textarea'))tpAutoQueue(200);});
+const tpAutoPreviousHome=home;
+home=function(){
+  const ret=tpAutoPreviousHome.apply(this,arguments),panel=el('tpTodaySync');
+  if(panel){
+    panel.querySelector('b').textContent='手機、平板接著練';
+    panel.querySelector('p').textContent='登入同一個 Google 帳號，今日單字、文法和站內聽力／閱讀會自動同步。';
+    const status=document.createElement('p');
+    status.id='tpAutoSyncStatus';status.setAttribute('role','status');
+    status.textContent=tpAutoStatus||'登入後會自動同步，不用每次按。';
+    const button=document.createElement('button');button.type='button';button.textContent='立即重試同步';
+    button.onclick=()=>tpAutoQueue(0,true);
+    const options=document.createElement('details');options.id='tpAutoWordOptions';
+    const label=document.createElement('summary');label.textContent='備用同步選項';
+    const tip=document.createElement('p');tip.id='tpAutoWordConflict';
+    tip.textContent='若兩台已有不同的今日單字進度，可手動選一份為主。原清單可復原，不會清空進度。';tip.hidden=!tpAutoConflict;
+    panel.insertBefore(status,panel.children[2]);panel.insertBefore(options,panel.children[3]);
+    options.append(label,button,tip,panel.querySelector('.tp-today-sync-actions'),el('tpTodaySyncStatus'));
+    options.open=!window.banaTopikPracticeCloud||tpAutoConflict;
+  }
+  const box=el('tpSplitTitle')?.closest('.tp-split-practice');
+  [...(box?.querySelectorAll('.tp-split-parts article')||[])].forEach((card,i)=>{
+    const side=['read','listen'][i],id=state.shortPractice?.done?.[side];
+    if(!id||!state.history.some(r=>r.id===id))return;
+    const shortcut=document.createElement('button');shortcut.type='button';
+    shortcut.textContent='看'+tpSplitLabel(side)+'錯題／解析';
+    shortcut.onclick=()=>{
+      const record=state.history.find(r=>r.id===id);
+      if(record){reviewWrong=tpGuideWrong(record).length>0;drawResult(record);}
+    };
+    card.append(shortcut);
+  });
+  tpAutoQueue();
+  return ret;
+};
+const tpAutoPreviousClose=close;
+close=function(){const result=tpAutoPreviousClose.apply(this,arguments);if(!el('tpMask'))tpAutoQueue(0);return result;};
+window.banaTopik.close=close;
+// BANA_TOPIK_AUTO_SYNC_END
 })();
 </script><script id="bana-simple-daily-script">(function(){
 let editing=null,location=null,returnFocus=null,locations=[];
@@ -25886,6 +26425,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-today-sync button{min-height:44px;border:1px solid #d3dfc6;background:#fffdf2;border-radius:10px;padding:5px 10px;color:#37553c}
 #tpMask .tp-today-sync [hidden]{display:none!important}
 #tpMask .tp-today-sync button:disabled{opacity:.55}
+</style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
 <style id="bana-topik-dictation-reread-css">
 #tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}

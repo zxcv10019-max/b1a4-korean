@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1097,
-  "version": "2026.12.13.1097",
+  "versionCode": 1098,
+  "version": "2026.12.13.1098",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1097-2026.12.13.1097.zip",
-  "bytes": 14985051,
-  "sha256": "d93f0ef231dd9f60a3d480a5659bc41bd22ca01b1e41c52092051e3245606c64",
-  "notes": "站內 TOPIK 原創聽力預設放慢、句尾與換人留停頓；每題詳細解析的韓文單字新增小愛心點播。正式歷屆原音不變。"
+  "bundleUrl": "bana-web-1098-2026.12.13.1098.zip",
+  "bytes": 14995958,
+  "sha256": "68177841bce9b3099bb81ec81f2508c9b7166c4644d2f844139b35ee6f0e3440",
+  "notes": "同帳號自動同步 TOPIK 今日單字、文法和站內聽力／閱讀紀錄；已完成的閱讀或聽力可直接打開錯題解析。"
 }
