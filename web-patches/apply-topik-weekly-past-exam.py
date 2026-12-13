@@ -23,6 +23,10 @@ css = css_id + '''#tpMask .tp-weekly-past{box-sizing:border-box;margin:12px 0;pa
 #tpMask .tp-weekly-past h4,#tpMask .tp-weekly-past p{margin:0}
 #tpMask .tp-weekly-past a{overflow-wrap:anywhere}
 #tpMask .tp-weekly-past-score{color:#3c5d30}
+#tpMask .tp-official-today{box-sizing:border-box;padding:7px 9px;border:1px solid #e2dfcf;border-radius:9px;background:#fffaf0;display:grid;gap:2px;min-width:0}
+#tpMask .tp-official-today small{color:#55624a}
+#tpMask .tp-official-today a,#tpMask #tpWeeklyOfficialAudio a{width:fit-content;max-width:100%;min-height:34px;display:inline-flex;align-items:center}
+#tpMask #tpWeeklyOfficialAudio{display:block;font-size:.92em}
 #tpMask .tp-weekly-past-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:6px}
 #tpMask .tp-weekly-past-actions div{border:1px solid #dbe4cd;border-radius:8px;padding:5px 8px;background:#fffdf6}
 #tpMask .tp-weekly-past-actions small,#tpMask .tp-weekly-past-meta{display:block;color:#55624a}

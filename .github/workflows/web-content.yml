@@ -128,6 +128,7 @@ jobs:
           node web-patches/test-topik-dictation-retest.cjs
           node web-patches/test-topik-weekly-grammar.cjs
           node web-patches/test-topik-weekly-past-exam.cjs
+          node web-patches/test-topik-official-links.cjs
           node web-patches/test-topik-daily-grammar.cjs
           node web-patches/test-topik-biweekly-mistakes.cjs
           node web-patches/test-topik-new-reviews-integration.cjs
@@ -159,7 +160,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.13.'+str(code),'修正雲端備份較大時的 TOPIK 自動同步。僅壓縮 TOPIK 練習資料；題庫和筆記不變。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.13.'+str(code),'TOPIK 加入官網每日 5 題，12 屆公開試卷備有正確屆次的原音 MP3。原作答、記分及同步不變。')
           PY
       - name: Publish website and app update
         run: |
