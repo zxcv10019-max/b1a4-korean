@@ -85,6 +85,7 @@ function tpGuideStore(r,id,side,q,d,index,step,host){
 }
 const tpGuidePriorResult=drawResult;
 drawResult=function(r){
+  window.banaTopikPlayer.stopWithin(el('tpBody'));
   const filter=reviewWrong;
   reviewWrong=false;
   try{tpGuidePriorResult.apply(this,arguments);}
@@ -123,7 +124,9 @@ drawResult=function(r){
     const explain=document.createElement('details');explain.className='tp-understand-explain';
     const choice=r.answers[id], chosen=Number.isInteger(choice)&&q.options[choice]!==undefined?
       '<b lang="ko">'+e(q.options[choice])+'</b>（'+e(d.options[choice])+'）':'未作答';
-    const words=d.vocab.map(([ko,zh])=>'<div><dt lang="ko">'+e(ko)+'</dt><dd>'+e(zh)+'</dd></div>').join('');
+    const words=d.vocab.map(([ko,zh],index)=>'<div><dt><span lang="ko">'+e(ko)+'</span>'+
+      '<button type="button" class="tp-fox-heart tp-guide-word-audio" data-tp-guide-word="'+index+
+      '" aria-label="播放單字：'+e(ko)+'">'+tpFoxHeart+'</button></dt><dd>'+e(zh)+'</dd></div>').join('');
     const options=d.options.map((meaning,j)=>'<li'+(j===q.answer?' data-right="true"':'')+'><span lang="ko">'+e(q.options[j])+
       '</span><span>'+e(meaning)+(j===q.answer?' · 正解':j===choice?' · 你選的':'')+'</span></li>').join('');
     explain.innerHTML='<summary>看詳細解析與本題單字</summary>'+
@@ -133,7 +136,17 @@ drawResult=function(r){
       '<p>正解：<b lang="ko">'+e(q.options[q.answer])+'</b>（'+e(d.options[q.answer])+'）</p>'+
       '<p class="tp-guide-evidence"><span>原文線索</span> <b lang="ko">'+e(d.evidence)+'</b></p><p>'+e(d.reason)+'</p>'+
       '<ol class="tp-guide-options">'+options+'</ol></div>'+
-      '<div class="tp-guide-card"><h5>本題單字</h5><dl class="tp-guide-vocab">'+words+'</dl></div>';
+      '<div class="tp-guide-card"><h5>本題單字</h5><dl class="tp-guide-vocab">'+words+
+      '</dl><p class="tp-guide-word-status" role="status" aria-live="polite"></p></div>';
+    const wordStatus=explain.querySelector('.tp-guide-word-status');
+    explain.addEventListener('click',ev=>{
+      const b=ev.target.closest('[data-tp-guide-word]');
+      const word=b&&d.vocab[Number(b.dataset.tpGuideWord)]?.[0];
+      if(word)window.banaTopikPlayer.play(word.replace(/[／/]/gu,', ').replace(/-(?=[가-힣])/gu,''),b,{status:wordStatus});
+    });
+    for(const panel of [entry,explain])panel.addEventListener('toggle',()=>{
+      if(!panel.open)window.banaTopikPlayer.stopWithin(panel);
+    });
     const reading=explain.querySelector('.tp-guide-passage');
     if(passage)reading.querySelector('h5').after(passage);
     if(audio)(passage||reading.querySelector('h5')).after(audio);

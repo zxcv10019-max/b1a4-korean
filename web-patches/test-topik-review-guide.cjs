@@ -22,6 +22,13 @@ const sample={[key]:{attempt:null,history:[recent,first],shortPractice:{done:{re
   await p.addInitScript(x=>{
     for(const [k,v] of Object.entries(x))if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(v));
     window.banaReviewAudio=[];
+    window.banaReviewCancels=0;
+    const voice={lang:'ko-KR'};
+    Object.defineProperty(window,'SpeechSynthesisUtterance',{configurable:true,value:class{constructor(text){this.text=text}}});
+    Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+      getVoices:()=>[voice],addEventListener:()=>{},removeEventListener:()=>{},
+      speak(u){window.banaReviewAudio.push(u);},cancel(){window.banaReviewCancels++}
+    }});
   },sample);
   await p.route('**/*',r=>r.request().url()===url?r.fulfill({body:html,contentType:'text/html; charset=utf-8'}):r.fulfill({status:404,body:''}));
   await p.goto(url,{waitUntil:'domcontentloaded'});
@@ -57,12 +64,37 @@ const sample={[key]:{attempt:null,history:[recent,first],shortPractice:{done:{re
   assert.match(await guide.textContent(),/兩顆和一顆相加/);
   assert.match(await guide.textContent(),/세 개（三顆）/);
   assert.equal(await guide.locator('dt').filter({hasText:'모두'}).count(),1);
+  const spoken=()=>p.evaluate(()=>window.banaReviewAudio.map(u=>[u.text,u.rate,u.lang]));
+  assert.deepEqual(await spoken(),[],'opening a detailed review must be quiet');
+  const heart=guide.getByRole('button',{name:'播放單字：모두',exact:true});
+  assert.equal(await heart.locator('svg').count(),1);
+  await heart.click();
+  assert.deepEqual(await spoken(),[['모두',.85,'ko-KR']]);
+  assert.equal(await heart.getAttribute('aria-busy'),'true');
+  await p.evaluate(()=>window.banaReviewAudio.at(-1).onend());
+  assert.match(await guide.locator('.tp-guide-word-status').textContent(),/播放完畢/);
+  await heart.focus();
+  await p.keyboard.press('Enter');
+  assert.equal((await spoken()).length,2);
+  await guide.locator('summary').click();
+  await p.waitForFunction(()=>!document.querySelector('[data-review-guide="read5"] [data-tp-guide-word][aria-busy]'));
+  await guide.locator('summary').click();
+  const overflow=await guide.locator('.tp-guide-vocab').evaluate(node=>node.scrollWidth>node.clientWidth+1);
+  assert.equal(overflow,false,'vocabulary controls must fit on a phone');
   if(process.env.GUIDE_PREVIEW){
     await guide.scrollIntoViewIfNeeded();
     await p.screenshot({path:process.env.GUIDE_PREVIEW});
   }
   await open('listen1');await card('listen1').getByText('看詳細解析與本題單字').click();
   assert.equal(await card('listen1').locator('[data-tp=review-audio]').isVisible(),true);
+  assert.equal((await spoken()).length,2,'opening a listening explanation must also be quiet');
+  const listenWord=card('listen1').locator('[data-tp-guide-word]').first();
+  const expectedListenWord=(await listenWord.getAttribute('aria-label')).replace('播放單字：','');
+  await listenWord.click();
+  assert.deepEqual((await spoken()).at(-1),[expectedListenWord,.85,'ko-KR']);
+  await card('listen1').locator('[data-tp=review-audio]').click();
+  assert.equal((await spoken()).at(-1)[1],.72,'full listening review must use the new listening pace, not the single-word pace');
+  assert.equal(await listenWord.getAttribute('aria-busy'),null);
   await tp('filter').click();
   assert.equal(await card('read24').count(),0);
   assert.equal(await card('read1').count(),1);
@@ -93,6 +125,6 @@ const sample={[key]:{attempt:null,history:[recent,first],shortPractice:{done:{re
   assert.deepEqual((await read(key)).history,archive.history);
   assert.deepEqual(await read(plan),settings);
   assert.deepEqual(errors,[]);
-  console.log('Detailed reading/listening review, three-part mastery, score retention, filter, reload and exact-date reset/undo passed.');
+  console.log('Detailed reading/listening review, tap-only vocabulary pronunciation, cancellation, mastery, score retention, filter, reload and date reset passed.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

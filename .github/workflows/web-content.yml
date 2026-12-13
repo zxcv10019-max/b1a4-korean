@@ -156,7 +156,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.13.'+str(code),'站內 TOPIK 原創聽力預設放慢，句尾與換人留停頓；正式歷屆試題原音和單字發音不變。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.13.'+str(code),'站內 TOPIK 原創聽力預設放慢、句尾與換人留停頓；每題詳細解析的韓文單字新增小愛心點播。正式歷屆原音不變。')
           PY
       - name: Publish website and app update
         run: |

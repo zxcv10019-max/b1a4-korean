@@ -57,15 +57,16 @@
 #tpMask .tp-guide-options li[data-right]{background:#e7efda;color:#36563a}
 #tpMask .tp-guide-vocab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:0}
 #tpMask .tp-guide-vocab div{min-width:0;padding:5px;border-radius:7px;background:#fffaf1;border:1px solid #ede1ce;overflow-wrap:anywhere}
-#tpMask .tp-guide-vocab dt{font-weight:600;color:#425f47}
+#tpMask .tp-guide-vocab dt{display:flex;align-items:center;justify-content:space-between;gap:1px;font-weight:600;color:#425f47}
+#tpMask .tp-guide-vocab dt span{min-width:0;overflow-wrap:anywhere}
+#tpMask .tp-guide-vocab .tp-guide-word-audio{
+ display:grid;place-items:center;flex:0 0 44px;width:44px;min-height:44px;
+ margin:0;padding:0;border:0;border-radius:10px;background:transparent;box-shadow:none;color:#a25565;
+}
+#tpMask .tp-guide-vocab .tp-guide-word-audio:active,#tpMask .tp-guide-vocab .tp-guide-word-audio[aria-busy=true]{background:#f1dfdb}
+#tpMask .tp-guide-word-status{color:#6c4b46;font-size:12px}
+#tpMask .tp-guide-word-status:empty{display:none}
 #tpMask .tp-guide-vocab dd{font-size:12px;margin:0;color:#5e5c48}
 @media(max-width:370px){
  #tpMask .tp-understand-choices{grid-template-columns:1fr}
-}
-
-/* The compact sticky bar keeps the same pink fox while scrolling the result notes. */
-#tpMask .tp-dialog:has(.tp-understand-cover) .tp-fox-brand{grid-template-columns:33px minmax(0,1fr) auto}
-#tpMask .tp-dialog:has(.tp-understand-cover) .tp-fox-brand-mascot{display:none}
-#tpMask .tp-dialog:has(.tp-understand-cover) .tp-fox-brand::before{
- content:"";width:33px;height:36.1px;background:var(--bana-friends) left center/400% 100% no-repeat;
 }

@@ -3,8 +3,14 @@ from pathlib import Path
 import sys
 
 page = Path(sys.argv[1] if len(sys.argv) > 1 else 'index.html')
-html = page.read_text(encoding='utf-8')
+html = original = page.read_text(encoding='utf-8')
+review_audio = "if(act==='review-audio')return speak(question(btn.dataset.id).stimulus,btn);"
+pace_review_audio = "if(act==='review-audio')return speakListeningPractice(question(btn.dataset.id).stimulus,btn);"
+assert html.count(review_audio) + html.count(pace_review_audio) == 1
+html = html.replace(review_audio, pace_review_audio, 1)
 if '// BANA_TOPIK_LISTENING_PACE_V1' in html:
+    if original != html:
+        page.write_text(html,encoding='utf-8')
     sys.exit(0)
 
 
