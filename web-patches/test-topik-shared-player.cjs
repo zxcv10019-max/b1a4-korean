@@ -56,7 +56,7 @@ const native=process.env.TOPIK_NATIVE_BOOT?readFileSync(process.env.TOPIK_NATIVE
     const quiz=p.getByRole('button',{name:/播放題目/});
     await quiz.click();
     const result=await p.evaluate(()=>{const x=window.banaPlayerMock.at(-1);return [x.text,x.rate,x.lang]});
-    assert.equal(result[1],first[1]);
+    assert.equal(result[1],.72); // TOPIK listening uses the same player at an exam-practice pace.
     assert.equal(result[2],first[2]);
     assert.ok(result[0]&&result[0]!==first[0]);
     await p.locator('[data-tp="close"]').click();
@@ -66,6 +66,6 @@ const native=process.env.TOPIK_NATIVE_BOOT?readFileSync(process.env.TOPIK_NATIVE
     assert.equal(await heart.locator('svg').count(),1);
     assert.deepEqual(await p.evaluate(()=>{const x=window.banaPlayerMock.at(-1);return [x.text,x.rate,x.lang]}),first);
     await p.close();
-    console.log('Word-bank row, bear notes, Fox heart and TOPIK quiz use the same Korean player.');
+    console.log('Word-bank row, bear notes, Fox heart and TOPIK quiz use the same Korean player with separate speeds.');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
