@@ -133,6 +133,7 @@ function promptFor(row){
 let draft={edition:0,side:'',rows:[],manual:'',notice:''};
 const pending=new Map();
 const expanded=new Set();
+/* BANA_OFFICIAL_REVIEW_PACKS */
 const pointCell=(x,n)=>esc(x?.[n]||'（未帶入）');
 function choiceOptions(values,selected){
   return values.map(([n,title])=>'<option value="'+esc(n)+'" '+(n===selected?' selected':'')+'>'+esc(title)+'</option>').join('');
@@ -174,12 +175,16 @@ function renderItem(r,key){
   const a=r.parsed,which='第 '+r.edition+' 屆｜'+sides[r.side]+' '+r.q+' 題';
   const choices=[1,2,3,4].filter(i=>r.option?.[i]).map(i=>'<li lang="ko">'+answerText(i)+' '+pointCell(r.option,i)+'</li>').join('');
   const busy=pending.has(key);
-  const hasContext=!!r.context||a?.pasted===true;
+  const hasContext=r.packed||!!r.context||a?.pasted===true;
+  const grade=r.mine===null?'未作答':r.mine===r.right?'答對':'答錯';
   return '<details class="tp-official-miss-card" data-om-key="'+esc(key)+'"'+(expanded.has(key)?' open':'')+'>'+
-    '<summary><b>'+esc(which)+'</b> <span>你選 '+answerText(r.mine)+(r.verifiedMark?' · 正解 ':' · 手填正解 ')+answerText(r.right)+'</span></summary>'+
+    '<summary><b>'+esc(which)+'</b> <span>'+(r.packed?grade+' · ':'')+(r.mine===null?'':'你選 '+answerText(r.mine)+' · ')+(r.verifiedMark?'正解 ':'手填正解 ')+answerText(r.right)+'</span></summary>'+
     (r.attachedPrompt?'<p lang="ko">'+esc(r.attachedPrompt)+'</p>':'')+
-    (choices?'<ul class="tp-official-miss-choices">'+choices+'</ul>':'')+
-    '<p>'+muse17Link(official(r.edition,r.side),'開啟這屆官網試題 ↗')+
+    (r.packed&&r.figure?'<img class="tp-miss-pack-figure" src="'+esc(r.figure)+'" alt="'+esc(r.figureAlt||'本題附圖')+'" loading="lazy">':'')+
+    (r.packed&&r.context?'<details><summary>看韓文原題</summary><p class="tp-miss-pack-korean" lang="ko">'+esc(r.context)+'</p>'+
+      (choices?'<ul class="tp-official-miss-choices">'+choices+'</ul>':'')+'</details>':
+      (choices?'<ul class="tp-official-miss-choices">'+choices+'</ul>':'') )+
+    (r.packed?'':'<p>'+muse17Link(official(r.edition,r.side),'開啟這屆官網試題 ↗')+
     (r.side==='listen'&&typeof tpOfficialTranscripts!=='undefined'&&tpOfficialTranscripts[r.edition]?' · '+
       muse17Link(tpOfficialTranscripts[r.edition],'同屆逐字稿 PDF ↗'):'')+
     (r.side==='read'&&tpOfficialReadingPdf(r.edition,r.q)?' · '+
@@ -191,7 +196,7 @@ function renderItem(r,key){
     '<button type="button" data-om-action="copy">複製這題給 ChatGPT</button>'+
     '<small>只有按「產生」才會用已設定的 OpenAI 金鑰送出本題文字和選項，可能使用 API 用量。</small>'+
     '<details><summary>貼回 ChatGPT 的解析</summary><label>已核對的 JSON 解析<textarea data-om-pasted rows="2" maxlength="14000" placeholder="貼回 ChatGPT 回傳的 JSON"></textarea></label>'+
-    '<button type="button" data-om-action="paste-analysis">儲存這份解析</button></details>'+
+    '<button type="button" data-om-action="paste-analysis">儲存這份解析</button></details>')+
     '<p role="status" data-om-item-status></p>'+
     (a?'<div class="tp-official-miss-guide"><h5>題目與選項意思</h5><p>'+esc(a.meaning)+'</p>'+
       (Array.isArray(a.options)&&a.options.length?'<div class="tp-official-option-zh"><h5>各選項的中文</h5>'+
@@ -200,9 +205,14 @@ function renderItem(r,key){
         a.lines.map(line=>'<div><p lang="ko">'+esc(line.ko)+'</p><p lang="zh-Hant">'+esc(line.zh)+'</p></div>').join('')+'</section>':'')+
       (hasContext&&a.why?'<h5>為什麼選這個？</h5><p>'+esc(a.why)+'</p>':'<p class="tp-note">原文／逐字稿不足，先整理看得到的單字和選項，不猜正解理由。</p>')+
       (hasContext&&a.trap?'<h5>你選的哪裡不合？</h5><p>'+esc(a.trap)+'</p>':'')+
+      (r.packed&&r.prior?.length?'<details class="tp-miss-pack-meta"><summary>比較之前這題</summary>'+
+        r.prior.map(x=>'<p>'+esc(x.date)+'：'+(x.mine===null?'未作答':'你選 '+answerText(x.mine))+' · 正解 '+answerText(x.right)+'</p>').join('')+'</details>':'')+
       '<h5>本題單字</h5><dl>'+a.vocab.map((w,i)=>'<div><dt><b lang="ko">'+esc(w.ko)+'</b>'+
         '<button type="button" class="tp-fox-heart" data-om-action="speak" data-index="'+i+'" aria-label="播放單字：'+esc(w.ko)+'">'+tpFoxHeart+'</button></dt>'+
-        '<dd>'+esc(w.zh)+(w.example?'<small><span lang="ko">'+esc(w.example)+'</span> '+esc(w.exampleZh)+'</small>':'')+'</dd></div>').join('')+'</dl></div>':'')+'</details>';
+        '<dd>'+esc(w.zh)+(w.example?'<small><span lang="ko">'+esc(w.example)+'</span> '+esc(w.exampleZh)+'</small>':'')+'</dd></div>').join('')+'</dl></div>':'')+
+    (r.packed?'<div class="tp-miss-pack-note"><label>我的小筆記：我當時卡在哪？<textarea maxlength="600" rows="2" placeholder="例：我沒看到題目要選「不符合」，或是不認識這個字。">'+
+      esc(r.note)+'</textarea></label><button type="button" data-om-action="review-note" data-pack="'+esc(r.packId)+'" data-q="'+r.q+'">儲存這題筆記</button>'+
+      '<small role="status" data-om-note-status></small></div>':'')+'</details>';
 }
 function renderPanel(panel){
   const wasOpen=panel.open;
@@ -218,6 +228,7 @@ function renderPanel(panel){
       (draft.side==='read'&&tpOfficialReadingPdf(draft.edition)?muse17Link(tpOfficialReadingPdf(draft.edition),'同屆閱讀原題 PDF ↗'):'')+
       (draft.side==='listen'&&tpOfficialTranscripts[draft.edition]?muse17Link(tpOfficialTranscripts[draft.edition],'同屆逐字稿 PDF ↗'):'')+
       '<small>'+(draft.side==='read'?'可先單做閱讀。交卷後貼這科的結果。':'不用貼音檔。請貼交卷後有逐題對錯標記的題目區。')+'</small></div>':'')+
+    reviewUi()+
     '<label>貼上官網逐題結果<textarea id="tpOfficialMissPaste" rows="2" placeholder="交卷後複製整頁或選取錯題區再貼上"></textarea></label>'+
     '<details class="tp-official-miss-manual"><summary>只有題號和答案？手動記錄</summary>'+
     '<label>每行：題號、你的選項、正解<textarea id="tpOfficialMissManual" rows="2" maxlength="4000" placeholder="聽力例：3,2,4；閱讀例：37,2,4">'+esc(draft.manual)+'</textarea></label>'+
@@ -250,8 +261,14 @@ function mount(force=false){
       if(event.target.matches('[data-om-edition],[data-om-side]')){
         if(event.target.matches('[data-om-edition]'))draft.edition=Number(event.target.value);
         else draft.side=event.target.value;
-        draft.rows=[];draft.notice='';
+        draft.rows=[];draft.notice='';selectedPack='';reviewFilter='needs';
         mount(true);
+      }else if(event.target.matches('[data-om-review-file]')){
+        reviewFileSelected(event.target.files?.[0]);
+      }else if(event.target.matches('[data-om-review-select],[data-om-review-jump]')){
+        const p=getReview()[event.target.value];if(!p)return;
+        selectedPack=p.id;draft.edition=p.edition;draft.side=p.side;
+        reviewFilter='needs';draft.rows=[];mount(true);
       }
     });
     panel.addEventListener('paste',event=>{
@@ -271,6 +288,7 @@ function mount(force=false){
       preview(rows,data);
     });
     panel.addEventListener('click',handle);
+    panel.addEventListener('toggle',event=>{if(event.target===panel&&panel.open)queueReviewSync(250);});
   }
   if(weekly.dataset.officialReadShortcut!=='1'){
     weekly.dataset.officialReadShortcut='1';
@@ -300,13 +318,14 @@ async function handle(event){
   const btn=event.target.closest('[data-om-action]');
   if(!btn)return;
   const what=btn.dataset.omAction;
+  if(handleReview(what,btn))return;
   if(what==='manual'){
     const p=fromLines(draft.manual);
     if(p.bad.length){message('有 '+p.bad.length+' 行格式不符或重複，請用「題號、你的答案、正解」。例如 3,2,4。');return;}
     return preview(p.rows);
   }
   if(what==='save')return storageSave();
-  const card=btn.closest('[data-om-key]'),key=card?.dataset.omKey,r=current()[key];
+  const card=btn.closest('[data-om-key]'),key=card?.dataset.omKey,r=reviewPackedRow(key)||current()[key];
   if(!r)return;
   if(what==='speak'){
     const word=r.parsed?.vocab?.[Number(btn.dataset.index)]?.ko;
@@ -361,6 +380,24 @@ async function handle(event){
     itemMessage(key,error?.name==='AbortError'?'這次解析逾時，原錯題還在。':'暫時無法產生解析，原錯題還在。');
   }finally{clearTimeout(timeout);pending.delete(key);if(btn.isConnected){btn.disabled=false;btn.textContent='產生中文解析與單字';}}
 }
+function addHomeReviewShortcut(){
+  const host=el('home');
+  if(!host||el('banaOfficialReviewHome'))return;
+  const button=document.createElement('button');
+  button.id='banaOfficialReviewHome';button.type='button';button.setAttribute('aria-haspopup','dialog');
+  const art=host.querySelector('[onclick="banaStartHomeWords()"] .bana-learning-icon img');
+  if(art){const copy=document.createElement('img');copy.src=art.getAttribute('src')||'';copy.alt='';button.append(copy);}
+  const copy=document.createElement('span');copy.innerHTML='<b>歷屆試題錯題</b><small>看原題、中文解析和我的小筆記</small>';button.append(copy);
+  const hint=document.createElement('span');hint.className='tp-review-home-arrow';hint.setAttribute('aria-hidden','true');hint.textContent='›';button.append(hint);
+  button.addEventListener('click',()=>{
+    if(!el('tpMask'))el('banaTopikBottomNav')?.click();
+    mount(true);
+    const panel=el('tpOfficialMistakes');
+    if(panel){panel.open=true;const heading=el('tpOfficialReviewHeading');heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'start'});}
+  });
+  host.insertBefore(button,host.querySelector(':scope > .home-learning-dashboard')||host.firstChild);
+}
+addHomeReviewShortcut();
 const previous=home;
 home=function(...args){
   const result=previous.apply(this,args);

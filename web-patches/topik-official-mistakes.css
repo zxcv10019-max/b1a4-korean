@@ -27,3 +27,21 @@
 #tpMask .tp-official-miss-source small{flex-basis:100%}
 #tpMask .tp-weekly-reading-paper button{padding:5px 8px;min-height:34px;border-radius:9px}
 #tpMask .tp-official-option-zh{background:#fffdfa;border:1px dashed #e5cfc0;border-radius:7px;padding:4px 7px;margin:5px 0}
+#tpMask .tp-miss-packs,#tpMask .tp-miss-pack-result,#tpMask .tp-miss-pack-preview{min-width:0;border:1px solid #e6cec5;border-radius:10px;padding:7px 9px;background:#fffaf4}
+#tpMask .tp-miss-pack-result,#tpMask .tp-miss-pack-preview{margin-top:6px}
+#tpMask .tp-miss-pack-result{background:#fff5ef}
+#tpMask .tp-miss-file input{display:block;width:100%;font:inherit;margin:4px 0;color:#465948}
+#tpMask .tp-miss-file input::file-selector-button{padding:4px 8px;min-height:32px;border-radius:7px;border:1px solid #dec9c0;background:#fff1e9;color:#523d35;font:inherit;cursor:pointer}
+#tpMask .tp-miss-pack-filters{display:flex;flex-wrap:wrap;gap:3px}
+#tpMask .tp-miss-pack-filters button[aria-pressed=true]{background:#e8edde;border-color:#b6ccb1;color:#324d32}
+#tpMask .tp-miss-pack-figure{display:block;max-width:100%;width:min(330px,100%);height:auto;margin:5px auto;border:1px solid #eadad4;border-radius:8px;background:white}
+#tpMask .tp-miss-pack-korean{white-space:pre-wrap}
+#banaOfficialReviewHome{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:10px;text-align:left;color:#4c3f40;background:#fff2e9;border:1px solid #eacdc8;border-radius:13px;padding:8px 12px;margin:8px 0 12px;box-shadow:0 2px 1px #e9c7c633;font:inherit;cursor:pointer}
+#banaOfficialReviewHome img,#tpMask #tpOfficialReviewHeading img{width:36px;height:36px;object-fit:contain;flex:none}
+#banaOfficialReviewHome small,#tpMask #tpOfficialReviewHeading small{display:block;font-size:.84em;color:#606951}
+#banaOfficialReviewHome .tp-review-home-arrow{margin-inline-start:auto;font-size:1.3em;color:#a56f73}
+#tpMask #tpOfficialReviewHeading{display:flex;align-items:center;gap:8px;margin:0 0 6px;color:#5d464b;scroll-margin:7px}
+#tpMask .tp-miss-pack-meta,#tpMask .tp-miss-pack-note{margin:6px 0 2px;padding:6px 7px;background:#fffaf6;border:1px dashed #e3c7c5;border-radius:8px}
+#tpMask .tp-miss-pack-note label{color:#644e4d;font-weight:700}
+#tpMask .tp-miss-pack-note textarea{font-weight:400}
+#tpMask .tp-miss-pack-meta input{min-height:32px;margin:3px 0 4px;padding:3px 6px;border:1px solid #e3cfc4;border-radius:7px;background:white;color:#514543;max-width:100%;font:inherit}

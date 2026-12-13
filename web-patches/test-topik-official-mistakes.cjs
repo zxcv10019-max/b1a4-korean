@@ -38,7 +38,10 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
    if(url.includes('fixture.invalid'))external.push(url);
    return r.fulfill({status:200,body:''});
   });
-  const start=async()=>{await p.locator('#banaTopikBottomNav').click();await p.locator('#tpOfficialMistakes > summary').click();};
+  const start=async()=>{
+    await p.getByRole('button',{name:/歷屆試題錯題/}).click();
+    assert.equal(await p.locator('#tpOfficialMistakes').evaluate(el=>el.open),true);
+  };
   const raw=k=>p.evaluate(k=>localStorage.getItem(k),k);
   const paste=(fixture,text='')=>p.locator('#tpOfficialMissPaste').evaluate((node,[fixture,text])=>{
     const dt=new DataTransfer();if(fixture)dt.setData('text/html',fixture);if(text)dt.setData('text/plain',text);
@@ -155,6 +158,82 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     assert.equal(await archive.locator('[data-edition="'+edition+'"]').getByRole('link',{name:'第 '+edition+' 屆閱讀原題 PDF ↗',exact:true,includeHidden:true}).getAttribute('href'),expected);
   }
   assert.equal(await raw(gradeKey),grades,'the older score editor must never change the separate weekly score store');
-  console.log('Official mistakes: marked rich paste, total-only rejection, edition/subject protection, Android layout, explicit-only AI, vocabulary audio, saved history and score untouched.');
+  const sample={format:'bana-topik-official-review-v1',id:'test-83-read-1',edition:83,side:'read',date:'2026-12-14',
+    updated:1797178500000,score:32,items:[37,38,39].map((q,i)=>({q,mine:[2,null,3][i],right:3,
+      prompt:'最適合的選項是哪個？',context:'저는 학교에서 공부합니다.',option:{1:'집',2:'친구',3:'학교',4:'공원'},
+      parsed:{...report,options:[{n:1,zh:'家'},{n:2,zh:'朋友'},{n:3,zh:'學校'},{n:4,zh:'公園'}]}}))};
+  let server={},owner='testOwner1';const clients=[p];
+  const setup=async page=>{
+    await page.exposeFunction('fixtureReadReview',uid=>{assert.equal(uid,owner);return server;});
+    await page.exposeFunction('fixtureRunReview',(uid,map)=>{
+      assert.equal(uid,owner,'must not cross accounts');
+      server={...server,...map};return server;
+    });
+    await page.evaluate(uid=>{
+      window.fixtureOwner=uid;
+      window.banaTopikOfficialReviewCloud={uid:()=>window.fixtureOwner,
+        run:async(uid,active,merge)=>{if(!active())throw Error('auth');return await window.fixtureRunReview(uid,merge(await window.fixtureReadReview(uid)));}};
+    },owner);
+  };
+  await setup(p);
+  {
+    let payload={name:'閱讀錯題包.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(sample))};
+    await panel.locator('[data-om-review-file]').setInputFiles(payload);
+    await panel.getByText('第 83 屆 閱讀 · 3 題',{exact:true}).waitFor();
+    const pk='bana_topik_official_packs_v1';
+    assert.equal(await raw(pk),null,'preview must not save or sync');
+    assert.deepEqual(server,{});
+    await panel.getByRole('button',{name:'匯入整份解析'}).click();
+    await panel.getByText('錯題包已同步',{exact:true}).waitFor();
+    assert.equal(JSON.parse(await raw(pk))['account:testOwner1'][sample.id].items[1].mine,null);
+    const review=panel.locator('.tp-miss-pack-result');
+    assert.match(await review.innerText(),/閱讀 32／100/);
+    assert.equal(await review.locator('[data-om-key]').count(),2);
+    await review.getByRole('button',{name:'全部 3'}).click();
+    assert.equal(await review.locator('[data-om-key]').count(),3);
+    const pkRow=review.locator('[data-om-key="pack:test-83-read-1:38"]');
+    assert.match(await pkRow.locator(':scope > summary').innerText(),/未作答.*正解/);
+    await pkRow.locator(':scope > summary').click();
+    await pkRow.getByText('看韓文原題').click();
+    assert.match(await pkRow.innerText(),/저는 학교에서 공부합니다/);
+    assert.match(await pkRow.innerText(),/③ 學校/);
+    assert.equal(await pkRow.getByRole('button',{name:'播放單字：학교'}).count(),1);
+    await pkRow.getByRole('textbox',{name:/我當時卡在哪/}).fill('沒注意到是選不符合');
+    await pkRow.getByRole('button',{name:'儲存這題筆記'}).click();
+    await pkRow.getByText('小筆記已存。',{exact:true}).waitFor();
+    await review.getByText('編輯測驗日期與分數',{exact:true}).click();
+    await review.locator('[data-om-review-date]').fill('2026-12-15');
+    await review.locator('[data-om-review-score]').fill('33');
+    await review.getByRole('button',{name:'儲存日期和分數'}).click();
+    await review.getByText(/2026-12-15 · 閱讀 33／100/).waitFor();
+    await panel.getByText('錯題包已同步',{exact:true}).waitFor();
+    assert.equal(server[sample.id].notes['38'].text,'沒注意到是選不符合');
+    assert.equal(server[sample.id].metadata.score,33);
+    assert.equal(await raw(gradeKey),grades);
+    await panel.locator('[data-om-review-file]').setInputFiles({...payload,buffer:Buffer.from(JSON.stringify({...sample,side:'listen'}))});
+    await panel.getByText('這不是可讀的小狐狸錯題包，原本紀錄沒有改動。').waitFor();
+    assert.equal(Object.keys(server).length,1);
+  }
+  {
+    const device=await b.newPage({viewport:{width:390,height:800},isMobile:true,hasTouch:true});
+    clients.push(device);
+    await device.route('**/*',r=>r.request().url()===entry?r.fulfill({body:html,contentType:'text/html; charset=utf-8'}):r.fulfill({status:200,body:''}));
+    await device.goto(entry,{waitUntil:'domcontentloaded'});
+    await setup(device);
+    await device.locator('#banaTopikBottomNav').click();
+    await device.locator('#tpOfficialMistakes > summary').click();
+    const other=device.locator('#tpOfficialMistakes');
+    await other.getByText('錯題包已同步',{exact:true}).waitFor();
+    await other.locator('[data-om-review-jump]').selectOption(sample.id);
+    assert.match(await other.locator('.tp-miss-pack-result').innerText(),/2026-12-15 · 閱讀 33／100/);
+    const otherRow=other.locator('[data-om-key="pack:test-83-read-1:38"]');
+    await otherRow.locator(':scope > summary').click();
+    assert.equal(await otherRow.getByRole('textbox',{name:/我當時卡在哪/}).inputValue(),'沒注意到是選不符合');
+    owner='separateUser';server={};
+    await device.evaluate(()=>{window.fixtureOwner='separateUser';window.dispatchEvent(new Event('bana-topik-cloud-auth'));});
+    assert.equal(await other.locator('.tp-miss-pack-result').count(),0);
+    assert.equal(await other.locator('[data-om-review-jump]').count(),0);
+  }
+  console.log('Official mistakes and private packet import: two-device merge, account isolation, scored display, unanswered state, source and option review, vocabulary audio.');
  }finally{await b.close();}    
 })().catch(e=>{console.error(e);process.exitCode=1});

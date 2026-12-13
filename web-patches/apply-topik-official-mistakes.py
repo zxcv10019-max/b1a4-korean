@@ -37,7 +37,16 @@ pdf_help = """function tpOfficialReadingPdf(edition,question=31){
 html = html.replace(before, '// BANA_TOPIK_TRANSCRIPT_LINKS_START\nconst tpOfficialTranscripts=Object.freeze('+
                     json.dumps(catalog, ensure_ascii=True,separators=(',',':'))+');\nconst tpOfficialReadings=Object.freeze('+
                     json.dumps(reading, ensure_ascii=True,separators=(',',':'))+');\n'+pdf_help+'// BANA_TOPIK_TRANSCRIPT_LINKS_END\n'+before, 1)
+# Wire the private packet storage into the existing authenticated backup closure.
+html = re.sub(r'// BANA_TOPIK_OFFICIAL_REVIEW_TRANSPORT_START\n.*?// BANA_TOPIK_OFFICIAL_REVIEW_TRANSPORT_END\n', '', html, flags=re.S)
+transport_anchor='// BANA_TOPIK_AUTO_TRANSPORT_END\n'
+assert html.count(transport_anchor)==1
+transport=(here/'topik-official-review-transport.js').read_text(encoding='utf-8').rstrip()
+html=html.replace(transport_anchor,transport_anchor+'// BANA_TOPIK_OFFICIAL_REVIEW_TRANSPORT_START\n'+transport+'\n// BANA_TOPIK_OFFICIAL_REVIEW_TRANSPORT_END\n',1)
 js = (here/'topik-official-mistakes.js').read_text(encoding='utf-8').rstrip()+'\n'+(here/'topik-official-partial-scores.js').read_text(encoding='utf-8').rstrip()
+pack=(here/'topik-official-review-packs.js').read_text(encoding='utf-8').rstrip()
+assert js.count('/* BANA_OFFICIAL_REVIEW_PACKS */')==1
+js=js.replace('/* BANA_OFFICIAL_REVIEW_PACKS */',pack,1)
 html = html.replace(anchor, anchor+'// BANA_TOPIK_OFFICIAL_MISTAKES_START\n'+js+'\n// BANA_TOPIK_OFFICIAL_MISTAKES_END\n', 1)
 tag = '<script id="bana-topik-script">'
 assert html.count(tag) == 1
