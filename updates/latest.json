@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1098,
-  "version": "2026.12.13.1098",
+  "versionCode": 1099,
+  "version": "2026.12.13.1099",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1098-2026.12.13.1098.zip",
-  "bytes": 14995958,
-  "sha256": "68177841bce9b3099bb81ec81f2508c9b7166c4644d2f844139b35ee6f0e3440",
-  "notes": "同帳號自動同步 TOPIK 今日單字、文法和站內聽力／閱讀紀錄；已完成的閱讀或聽力可直接打開錯題解析。"
+  "bundleUrl": "bana-web-1099-2026.12.13.1099.zip",
+  "bytes": 14997643,
+  "sha256": "f7a4f64e53a1603c80f2004c8e0bde4776cef8f467bca5386171686d8d895630",
+  "notes": "修正雲端備份較大時的 TOPIK 自動同步。僅壓縮 TOPIK 練習資料；題庫和筆記不變。"
 }
