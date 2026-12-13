@@ -17298,6 +17298,7 @@ window.banaBankLocationModel={fromBank,fromNode};
   function stop(){
     if(!active)return;
     const old=active;active=null;
+    clearTimeout(old.gapTimer);
     setState(old.button,null);
     if(old.status?.isConnected)old.status.textContent='';
     try{window.speechSynthesis?.cancel()}catch{}
@@ -17316,7 +17317,9 @@ window.banaBankLocationModel={fromBank,fromNode};
     }
     stop();
     if(notice)notice.hidden=true;
-    const token={button,status};
+    const token={button,status,gapTimer:null};
+    const spokenRate=Number.isFinite(options.rate)?options.rate:rate;
+    const parts=options.parts?.length?options.parts:[{text,after:0}];
     active=token;
     const finish=(event,error)=>{
       if(active!==token)return;
@@ -17332,13 +17335,25 @@ window.banaBankLocationModel={fromBank,fromNode};
     };
     try{
       engine.cancel();
-      const u=new SpeechSynthesisUtterance(text);
-      u.lang='ko-KR';if(chosen)u.voice=chosen;u.rate=rate;
-      u.onend=e=>finish(e,false);
-      u.onerror=e=>finish(e,true);
+      const speakPart=i=>{
+        if(active!==token)return;
+        if(button&&!button.isConnected){stop();return}
+        try{
+          const u=new SpeechSynthesisUtterance(parts[i].text);
+          u.lang='ko-KR';if(chosen)u.voice=chosen;u.rate=spokenRate;
+          u.onend=e=>{
+            if(active!==token)return;
+            if(i+1===parts.length)finish(e,false);
+            else token.gapTimer=setTimeout(()=>speakPart(i+1),parts[i].after);
+          };
+          u.onerror=e=>finish(e,true);
+          engine.speak(u);
+        }catch(error){finish(error,true);return false}
+        return true;
+      };
       setState(button,'playing');
       sayStatus(status,'播放中…',false);
-      engine.speak(u);
+      if(!speakPart(0))return false;
       return true;
     }catch(e){
       finish(e,true);
@@ -17682,6 +17697,25 @@ function ensurePack(){
 function openBank(i){const idx=folders.findIndex(f=>f.topikPackId==='bana_topik_i_words_'+i);if(idx<0){el('tpNotice').textContent='這份題庫尚未加入，請先按「加入／補齊題庫」。';return}close(false);goPage('library');editFolderFromCard(idx)}
 function voice(){return window.banaTopikPlayer.voice()}
 function speak(text,button=null){return window.banaTopikPlayer.play(text,button,{status:el('tpAudioStatus')})}
+// BANA_TOPIK_LISTENING_PACE_V1
+// A lower speech-engine rate plus explicit phrasing for the original questions.
+// Speaker tags are transcript labels, not part of the spoken Korean.
+const tpListeningPracticeRate=.72, tpListeningSentenceGap=240, tpListeningTurnGap=500;
+function tpListeningPracticeParts(text){
+  const chunks=String(text||'').split(/(?:^|\s)(?:가|나|남자|여자)\s*[:：]\s*/u);
+  const parts=[];
+  for(const turn of chunks.map(value=>value.trim()).filter(Boolean)){
+    const sentences=turn.split(/(?<=[.!?。！？])\s+/u).map(value=>value.trim()).filter(Boolean);
+    sentences.forEach((sentence,i)=>parts.push({text:sentence,after:i===sentences.length-1?tpListeningTurnGap:tpListeningSentenceGap}));
+  }
+  return parts;
+}
+function speakListeningPractice(text,button){
+  const parts=tpListeningPracticeParts(text);
+  return window.banaTopikPlayer.play(parts.map(x=>x.text).join(' '),button,{
+    status:el('tpAudioStatus'),rate:tpListeningPracticeRate,parts
+  });
+}
 function remaining(a=state.attempt){return a?Math.max(0,Math.ceil((a.deadline-Date.now())/1000)):0}
 function sectionIds(a=state.attempt){return a.ids.filter(id=>question(id).section===a.section)}
 function question(id){return DATA.questions.find(q=>q.id===id)}
@@ -17703,16 +17737,16 @@ function start(mode,wrongIds){
 function shell(){if(el('tpMask'))return;oldOverflow=document.body.style.overflow;document.body.style.overflow='hidden';const mask=document.createElement('div');mask.id='tpMask';mask.innerHTML='<div class="tp-dialog" role="dialog" aria-modal="true" aria-labelledby="tpTitle"><header class="tp-head"><div><small>BANA FOREST · TOPIK I / II</small><h2 id="tpTitle">小狐狸的備考森林</h2></div><button type="button" data-tp="close" aria-label="關閉 TOPIK">關閉 ×</button></header><div id="tpBody"></div></div>';document.body.appendChild(mask);mask.addEventListener('click',action);mask.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();close(true)}if(ev.key==='Tab'){const nodes=[...mask.querySelectorAll('button,a,input,select')].filter(x=>!x.disabled&&x.offsetParent!==null);if(!nodes.length)return;if(ev.shiftKey&&document.activeElement===nodes[0]){ev.preventDefault();nodes.at(-1).focus()}else if(!ev.shiftKey&&document.activeElement===nodes.at(-1)){ev.preventDefault();nodes[0].focus()}}});mask.querySelector('button').focus()}
 function open(){shell();screen='home';home();if(state.attempt){clearInterval(timer);timer=setInterval(tick,1000);tick()}}
 function close(ask=true){if(ask&&state.attempt&&!confirm('作答已儲存，離開後計時仍會繼續。確定離開？'))return;window.banaTopikPlayer.stopWithin(el('tpMask'));window.speechSynthesis?.cancel();persist();el('tpMask')?.remove();document.body.style.overflow=oldOverflow;clearInterval(timer);el('tpLaunch')?.focus()}
-function home(){window.speechSynthesis?.cancel();screen='home';const b=el('tpBody');if(!b)return;const pack=courseHome();
+function home(){window.banaTopikPlayer.stopWithin(el('tpBody'));window.speechSynthesis?.cancel();screen='home';const b=el('tpBody');if(!b)return;const pack=courseHome();
  b.innerHTML='<div id="tpNotice" role="status"></div>'+prepMarkup+'<details class="tp-legacy-course"><summary>原有 30 字課程與文法</summary><div class="tp-actions"><button data-tp="install">加入／補齊初級題庫</button><button data-tp="grammar">查看 16 個文法</button></div>'+pack+'<p class="tp-note">每天建議學一組；也可自由選組，進度自動保留。詞彙以初級為主，包含生活延伸，為自行整理的備考詞彙，並非官方指定單字表。原有每日挑戰仍保留。</p></details><h3>原創計時練習</h3><div class="tp-modes"><article><h4>20 題短練習</h4><p>聽力10題 · 8分鐘<br>閱讀10題 · 12分鐘</p><button data-tp="short">開始短練習</button></article><article><h4>70 題完整計時版</h4><p>聽力30題 · 40分鐘<br>閱讀40題 · 60分鐘</p><button class="primary" data-tp="full">開始完整模擬考</button></article><article><h4>只練閱讀</h4><p>40題 · 60分鐘<br>無需韓語語音</p><button data-tp="read">開始閱讀</button></article></div>'+(state.attempt?'<div class="tp-resume"><b>有一份未完成的測驗</b><span>已答 '+answerCount()+'/'+state.attempt.ids.length+' 題</span><button data-tp="resume">繼續作答</button></div>':'')+'<h3>先確認聲音</h3><button data-tp="sound">▶ 測試韓語朗讀</button><p id="tpAudioStatus" role="status">使用裝置韓語語音，並非真人錄音。聽力作答時隱藏逐字稿；交卷後可查看。</p><details class="tp-note"><summary>題目與考試規格說明</summary><p>本套為 BANA Forest 原創初級練習題，使用常見生活情境、文法填空及短文理解；未收錄官方歷屆題，題型與難度不等同正式試卷。本版參考 TOPIK I PBT 的題數與時間，與 IBT 不同；不含寫作。分數使用答對題數與正確率，不換算正式級數。</p><a href="https://www.niied.go.kr/web/NIIED/contents/niiedEng/eng_topikOverview" target="_blank" rel="noopener">官方考試介紹</a> · <a href="https://www.niied.go.kr/convert/preview/1764682307493/index.html" target="_blank" rel="noopener">官方考試規定</a></details><h3>此裝置的測驗紀錄</h3><div class="tp-history">'+(state.history.length?state.history.map((h,i)=>'<button data-tp="history" data-i="'+i+'">'+e(new Date(h.finished).toLocaleString('zh-TW'))+' · '+(h.mode==='full'?'完整模擬':h.mode==='read'?'閱讀':h.mode==='wrong'?'錯題重練':h.mode==='prep-listen'?'每日聽力':h.mode==='prep-read'?'每日閱讀':h.mode==='muse17-listen'?'17 週聽力':h.mode==='muse17-read'?'17 週閱讀':h.mode==='muse17-check'?'12 題複測':'短練習')+' · '+h.score.correct+'/'+h.score.total+' →</button>').join(''):'<p>還沒有考試紀錄，完成後會顯示在這裡。</p>')+'</div>';
  prepBindHome();
 }
-function drawExam(){const a=state.attempt;if(!a){home();return}screen='exam';const q=question(a.ids[a.pos]),ids=sectionIds(),n=ids.indexOf(q.id)+1;el('tpBody').innerHTML='<div class="tp-exam-top"><b>'+(a.section==='listen'?'聽力':'閱讀')+' · '+n+'/'+ids.length+'</b><span id="tpTimer" role="timer" aria-label="本節剩餘時間"></span><button data-tp="home">儲存並返回</button></div><progress max="'+a.ids.length+'" value="'+answerCount()+'" aria-label="作答進度"></progress><p>共 '+answerCount()+'/'+a.ids.length+' 題已作答 · 本節計時結束後自動進入下一節／交卷</p><div class="tp-question"><h3 tabindex="-1" id="tpQuestionTitle">'+e(q.prompt)+'</h3>'+(q.section==='listen'?'<button class="tp-play" data-tp="play">▶ 播放題目</button><p id="tpAudioStatus" role="status">請先聽題目，再選擇答案。可重播；逐字稿將在交卷後顯示。</p>':'<p class="tp-stimulus" lang="ko">'+e(q.stimulus)+'</p>')+'<div class="tp-options" role="group" aria-label="答案選項">'+q.options.map((o,i)=>'<button lang="ko" data-tp="answer" data-i="'+i+'" aria-pressed="'+(a.answers[q.id]===i)+'" class="'+(a.answers[q.id]===i?'selected':'')+'"><span>'+['①','②','③','④'][i]+'</span>'+e(o)+'</button>').join('')+'</div><div class="tp-actions"><button data-tp="prev" '+(n===1?'disabled':'')+'>上一題</button><button data-tp="flag" aria-pressed="'+a.flags.includes(q.id)+'">'+(a.flags.includes(q.id)?'★ 已標記':'☆ 稍後檢查')+'</button><button data-tp="next" '+(n===ids.length?'disabled':'')+'>下一題</button></div></div><details class="tp-map"><summary>查看本節答題卡（'+ids.filter(id=>Number.isInteger(a.answers[id])).length+'/'+ids.length+'）</summary><div>'+ids.map((id,i)=>'<button data-tp="jump" data-id="'+id+'" class="'+(Number.isInteger(a.answers[id])?'answered ':'')+(id===q.id?'current':'')+'" aria-label="第'+(i+1)+'題'+(a.flags.includes(id)?'，已標記':'')+(Number.isInteger(a.answers[id])?'，已作答':'，未作答')+'">'+(i+1)+(a.flags.includes(id)?'★':'')+'</button>').join('')+'</div></details><button class="primary tp-submit" data-tp="submit">'+(a.section==='listen'&&a.ids.some(id=>question(id).section==='read')?'結束聽力，進入閱讀':'交卷查看結果')+'</button>';tick()}
+function drawExam(){window.banaTopikPlayer.stopWithin(el('tpBody'));const a=state.attempt;if(!a){home();return}screen='exam';const q=question(a.ids[a.pos]),ids=sectionIds(),n=ids.indexOf(q.id)+1;el('tpBody').innerHTML='<div class="tp-exam-top"><b>'+(a.section==='listen'?'聽力':'閱讀')+' · '+n+'/'+ids.length+'</b><span id="tpTimer" role="timer" aria-label="本節剩餘時間"></span><button data-tp="home">儲存並返回</button></div><progress max="'+a.ids.length+'" value="'+answerCount()+'" aria-label="作答進度"></progress><p>共 '+answerCount()+'/'+a.ids.length+' 題已作答 · 本節計時結束後自動進入下一節／交卷</p><div class="tp-question"><h3 tabindex="-1" id="tpQuestionTitle">'+e(q.prompt)+'</h3>'+(q.section==='listen'?'<button class="tp-play" data-tp="play">▶ 播放題目</button><p id="tpAudioStatus" role="status">請先聽題目，再選擇答案。可重播；逐字稿將在交卷後顯示。</p>':'<p class="tp-stimulus" lang="ko">'+e(q.stimulus)+'</p>')+'<div class="tp-options" role="group" aria-label="答案選項">'+q.options.map((o,i)=>'<button lang="ko" data-tp="answer" data-i="'+i+'" aria-pressed="'+(a.answers[q.id]===i)+'" class="'+(a.answers[q.id]===i?'selected':'')+'"><span>'+['①','②','③','④'][i]+'</span>'+e(o)+'</button>').join('')+'</div><div class="tp-actions"><button data-tp="prev" '+(n===1?'disabled':'')+'>上一題</button><button data-tp="flag" aria-pressed="'+a.flags.includes(q.id)+'">'+(a.flags.includes(q.id)?'★ 已標記':'☆ 稍後檢查')+'</button><button data-tp="next" '+(n===ids.length?'disabled':'')+'>下一題</button></div></div><details class="tp-map"><summary>查看本節答題卡（'+ids.filter(id=>Number.isInteger(a.answers[id])).length+'/'+ids.length+'）</summary><div>'+ids.map((id,i)=>'<button data-tp="jump" data-id="'+id+'" class="'+(Number.isInteger(a.answers[id])?'answered ':'')+(id===q.id?'current':'')+'" aria-label="第'+(i+1)+'題'+(a.flags.includes(id)?'，已標記':'')+(Number.isInteger(a.answers[id])?'，已作答':'，未作答')+'">'+(i+1)+(a.flags.includes(id)?'★':'')+'</button>').join('')+'</div></details><button class="primary tp-submit" data-tp="submit">'+(a.section==='listen'&&a.ids.some(id=>question(id).section==='read')?'結束聽力，進入閱讀':'交卷查看結果')+'</button>';tick()}
 function drawResult(r){screen='result';window.banaTopik.lastResult=r;const s=r.score,wrong=r.ids.filter(id=>r.answers[id]!==question(id).answer);el('tpBody').innerHTML='<div class="tp-result"><small>這一回，辛苦了</small><h3>'+s.correct+' <span>/ '+s.total+' 題</span></h3><p>正確率 '+Math.round(s.correct/s.total*100)+'% · 未答 '+(s.total-answerCount(r))+' 題</p><p>聽力 '+s.listening.correct+'/'+s.listening.total+' · 閱讀 '+s.reading.correct+'/'+s.reading.total+'</p><p class="tp-note">本成績僅反映這份原創題的表現，不等同正式 TOPIK 分數或級數。</p></div><div class="tp-actions"><button data-tp="home">返回備考首頁</button><button data-tp="wrong" '+(!wrong.length?'disabled':'')+'>重練 '+wrong.length+' 道錯題</button><button data-tp="filter">'+(reviewWrong?'顯示全部解析':'只看錯題解析')+'</button></div><div id="tpNotice" role="status"></div><div id="tpAudioStatus" role="status"></div><div class="tp-reviews">'+r.ids.filter(id=>!reviewWrong||wrong.includes(id)).map(id=>{const q=question(id),a=r.answers[id],right=a===q.answer;return '<details><summary>'+(right?'✓ 正確':'○ 待加強')+' · '+(q.section==='listen'?'聽力':'閱讀')+' '+q.id.replace(/\D/g,'')+' · '+e(q.prompt)+'</summary><p lang="ko" class="tp-stimulus">'+e(q.stimulus)+'</p>'+(q.section==='listen'?'<button data-tp="review-audio" data-id="'+id+'">▶ 聽逐字稿</button>':'')+'<p>你的答案：'+(Number.isInteger(a)?e(q.options[a]):'未作答')+'<br>正確答案：<b lang="ko">'+e(q.options[q.answer])+'</b></p><p>'+e(q.explanation)+'</p></details>'}).join('')+'</div>'}
 function grammar(){screen='grammar';el('tpBody').innerHTML='<button data-tp="home">← 返回備考首頁</button><h3>TOPIK I 基礎文法 · 16 個</h3><p>也會加入題庫內的「文法」，可以自行補充、編輯。</p>'+DATA.grammar.map(g=>'<details class="tp-grammar"><summary>'+e(g.title)+' <span>'+e(g.meaning)+'</span></summary><p>'+e(g.rule)+'</p><p lang="ko" class="tp-stimulus">'+e(g.kr)+'</p><p>'+e(g.zh)+'</p></details>').join('')}
 function action(ev){const btn=ev.target.closest('[data-tp]');if(!btn||btn.disabled)return;const a=state.attempt,act=btn.dataset.tp;
- if(prepRouteStart(act,btn)||courseAction(act,btn))return;if(act==='close')return close(true);if(act==='home'){home();return}if(act==='install'){ensurePack();home();el('tpNotice').textContent='已加入／補齊50組 TOPIK I 題庫與例句。';return}if(act==='bank')return openBank(Number(btn.dataset.i));if(act==='grammar')return grammar();if(act==='sound')return speak('안녕하세요. 오늘은 한국어를 공부해요.',btn);if(['full','short','read'].includes(act))return start(act);if(act==='resume'){tick();if(state.attempt){drawExam();clearInterval(timer);timer=setInterval(tick,1000)}return}if(act==='history'){reviewWrong=false;return drawResult(state.history[Number(btn.dataset.i)])}if(act==='wrong'){const r=window.banaTopik.lastResult;return start('wrong',r.ids.filter(id=>r.answers[id]!==question(id).answer))}if(act==='filter'){reviewWrong=!reviewWrong;return drawResult(window.banaTopik.lastResult)}if(act==='review-audio')return speak(question(btn.dataset.id).stimulus,btn);
- if(!a)return;const beforeSection=a.section,beforePos=a.pos;tick();if(!state.attempt||state.attempt!==a||a.section!==beforeSection||a.pos!==beforePos)return;const q=question(a.ids[a.pos]);if(act==='play')return speak(q.stimulus,btn);if(act==='submit')return advance(false);
+ if(prepRouteStart(act,btn)||courseAction(act,btn))return;if(act==='close')return close(true);if(act==='home'){home();return}if(act==='install'){ensurePack();home();el('tpNotice').textContent='已加入／補齊50組 TOPIK I 題庫與例句。';return}if(act==='bank')return openBank(Number(btn.dataset.i));if(act==='grammar')return grammar();if(act==='sound')return speakListeningPractice('안녕하세요. 오늘은 한국어를 공부해요.',btn);if(['full','short','read'].includes(act))return start(act);if(act==='resume'){tick();if(state.attempt){drawExam();clearInterval(timer);timer=setInterval(tick,1000)}return}if(act==='history'){reviewWrong=false;return drawResult(state.history[Number(btn.dataset.i)])}if(act==='wrong'){const r=window.banaTopik.lastResult;return start('wrong',r.ids.filter(id=>r.answers[id]!==question(id).answer))}if(act==='filter'){reviewWrong=!reviewWrong;return drawResult(window.banaTopik.lastResult)}if(act==='review-audio')return speakListeningPractice(question(btn.dataset.id).stimulus,btn);
+ if(!a)return;const beforeSection=a.section,beforePos=a.pos;tick();if(!state.attempt||state.attempt!==a||a.section!==beforeSection||a.pos!==beforePos)return;const q=question(a.ids[a.pos]);if(act==='play')return speakListeningPractice(q.stimulus,btn);if(act==='submit')return advance(false);
  if(act==='answer'){a.answers[q.id]=Number(btn.dataset.i);persist();drawExam();el('tpBody').querySelector('[data-tp="answer"][data-i="'+btn.dataset.i+'"]').focus();return}if(act==='flag'){a.flags=a.flags.includes(q.id)?a.flags.filter(id=>id!==q.id):a.flags.concat(q.id)}else if(act==='jump'&&sectionIds().includes(btn.dataset.id)){a.pos=a.ids.indexOf(btn.dataset.id)}else if(act==='prev'&&question(a.ids[a.pos-1])?.section===a.section){a.pos--}else if(act==='next'&&question(a.ids[a.pos+1])?.section===a.section){a.pos++}persist();drawExam();el('tpQuestionTitle')?.focus()
 }
 const COURSE_KEY='bana_topik_50day_v1';let course={groups:{}},studyGroup=0,studyMode='read',saveFailed=false;
@@ -20754,6 +20788,7 @@ function tpGuideStore(r,id,side,q,d,index,step,host){
 }
 const tpGuidePriorResult=drawResult;
 drawResult=function(r){
+  window.banaTopikPlayer.stopWithin(el('tpBody'));
   const filter=reviewWrong;
   reviewWrong=false;
   try{tpGuidePriorResult.apply(this,arguments);}
@@ -20792,7 +20827,9 @@ drawResult=function(r){
     const explain=document.createElement('details');explain.className='tp-understand-explain';
     const choice=r.answers[id], chosen=Number.isInteger(choice)&&q.options[choice]!==undefined?
       '<b lang="ko">'+e(q.options[choice])+'</b>（'+e(d.options[choice])+'）':'未作答';
-    const words=d.vocab.map(([ko,zh])=>'<div><dt lang="ko">'+e(ko)+'</dt><dd>'+e(zh)+'</dd></div>').join('');
+    const words=d.vocab.map(([ko,zh],index)=>'<div><dt><span lang="ko">'+e(ko)+'</span>'+
+      '<button type="button" class="tp-fox-heart tp-guide-word-audio" data-tp-guide-word="'+index+
+      '" aria-label="播放單字：'+e(ko)+'">'+tpFoxHeart+'</button></dt><dd>'+e(zh)+'</dd></div>').join('');
     const options=d.options.map((meaning,j)=>'<li'+(j===q.answer?' data-right="true"':'')+'><span lang="ko">'+e(q.options[j])+
       '</span><span>'+e(meaning)+(j===q.answer?' · 正解':j===choice?' · 你選的':'')+'</span></li>').join('');
     explain.innerHTML='<summary>看詳細解析與本題單字</summary>'+
@@ -20802,7 +20839,17 @@ drawResult=function(r){
       '<p>正解：<b lang="ko">'+e(q.options[q.answer])+'</b>（'+e(d.options[q.answer])+'）</p>'+
       '<p class="tp-guide-evidence"><span>原文線索</span> <b lang="ko">'+e(d.evidence)+'</b></p><p>'+e(d.reason)+'</p>'+
       '<ol class="tp-guide-options">'+options+'</ol></div>'+
-      '<div class="tp-guide-card"><h5>本題單字</h5><dl class="tp-guide-vocab">'+words+'</dl></div>';
+      '<div class="tp-guide-card"><h5>本題單字</h5><dl class="tp-guide-vocab">'+words+
+      '</dl><p class="tp-guide-word-status" role="status" aria-live="polite"></p></div>';
+    const wordStatus=explain.querySelector('.tp-guide-word-status');
+    explain.addEventListener('click',ev=>{
+      const b=ev.target.closest('[data-tp-guide-word]');
+      const word=b&&d.vocab[Number(b.dataset.tpGuideWord)]?.[0];
+      if(word)window.banaTopikPlayer.play(word.replace(/[／/]/gu,', ').replace(/-(?=[가-힣])/gu,''),b,{status:wordStatus});
+    });
+    for(const panel of [entry,explain])panel.addEventListener('toggle',()=>{
+      if(!panel.open)window.banaTopikPlayer.stopWithin(panel);
+    });
     const reading=explain.querySelector('.tp-guide-passage');
     if(passage)reading.querySelector('h5').after(passage);
     if(audio)(passage||reading.querySelector('h5')).after(audio);
@@ -25846,6 +25893,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -26020,17 +26073,18 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-guide-options li[data-right]{background:#e7efda;color:#36563a}
 #tpMask .tp-guide-vocab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:0}
 #tpMask .tp-guide-vocab div{min-width:0;padding:5px;border-radius:7px;background:#fffaf1;border:1px solid #ede1ce;overflow-wrap:anywhere}
-#tpMask .tp-guide-vocab dt{font-weight:600;color:#425f47}
+#tpMask .tp-guide-vocab dt{display:flex;align-items:center;justify-content:space-between;gap:1px;font-weight:600;color:#425f47}
+#tpMask .tp-guide-vocab dt span{min-width:0;overflow-wrap:anywhere}
+#tpMask .tp-guide-vocab .tp-guide-word-audio{
+ display:grid;place-items:center;flex:0 0 44px;width:44px;min-height:44px;
+ margin:0;padding:0;border:0;border-radius:10px;background:transparent;box-shadow:none;color:#a25565;
+}
+#tpMask .tp-guide-vocab .tp-guide-word-audio:active,#tpMask .tp-guide-vocab .tp-guide-word-audio[aria-busy=true]{background:#f1dfdb}
+#tpMask .tp-guide-word-status{color:#6c4b46;font-size:12px}
+#tpMask .tp-guide-word-status:empty{display:none}
 #tpMask .tp-guide-vocab dd{font-size:12px;margin:0;color:#5e5c48}
 @media(max-width:370px){
  #tpMask .tp-understand-choices{grid-template-columns:1fr}
-}
-
-/* The compact sticky bar keeps the same pink fox while scrolling the result notes. */
-#tpMask .tp-dialog:has(.tp-understand-cover) .tp-fox-brand{grid-template-columns:33px minmax(0,1fr) auto}
-#tpMask .tp-dialog:has(.tp-understand-cover) .tp-fox-brand-mascot{display:none}
-#tpMask .tp-dialog:has(.tp-understand-cover) .tp-fox-brand::before{
- content:"";width:33px;height:36.1px;background:var(--bana-friends) left center/400% 100% no-repeat;
 }
 </style>
 <style id="bana-topik-reset-day-style">

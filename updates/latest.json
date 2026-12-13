@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1096,
-  "version": "2026.12.13.1096",
+  "versionCode": 1097,
+  "version": "2026.12.13.1097",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1096-2026.12.13.1096.zip",
-  "bytes": 14984126,
-  "sha256": "dc5fd86e01fd594cef3a2aa06ba1a0c43a8656f806796962e94505df2937f03d",
-  "notes": "TOPIK 今日清單不一致時，可備份後選擇以目前裝置為主，讓手機和平板接續同一份單字和認讀、默寫進度。"
+  "bundleUrl": "bana-web-1097-2026.12.13.1097.zip",
+  "bytes": 14985051,
+  "sha256": "d93f0ef231dd9f60a3d480a5659bc41bd22ca01b1e41c52092051e3245606c64",
+  "notes": "站內 TOPIK 原創聽力預設放慢、句尾與換人留停頓；每題詳細解析的韓文單字新增小愛心點播。正式歷屆原音不變。"
 }
