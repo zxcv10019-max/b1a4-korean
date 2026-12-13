@@ -57,6 +57,8 @@ assert.throws(()=>core.merge(day,null,null),/missing/);
        }
      };
      const firebaseAuth=()=>state;firebaseAuth.GoogleAuthProvider=function(){};
+     // This fixture exercises the manual fallback with no automatic transport.
+     Object.defineProperty(window,'banaTopikPracticeCloud',{get:()=>undefined,set:()=>{},configurable:true});
      window.firebase={apps:[{}],initializeApp(){},auth:firebaseAuth,firestore:()=>db};
    },{side,day,aWords,bWords,auth,owner,sourceSession,key,bankKey,wordState});
    await p.route('**/*',r=>r.request().url()===url?r.fulfill({body:content,contentType:'text/html; charset=utf-8'}):r.fulfill({status:200,body:''}));
@@ -72,7 +74,7 @@ assert.throws(()=>core.merge(day,null,null),/missing/);
    const a=A.p,bp=B.p,f=F.p;
    const initialB=await local(bp,key), bankBefore=await local(bp,bankKey);
    await sync(a);
-   await status(a).getByText(/另一支用同帳號也按一次就會接上/).waitFor();
+   await status(a).getByText(/另一台用同帳號開啟後會自動接上/).waitFor();
    assert.deepEqual(core.current(data[field],day).recognition,aWords.slice(0,2));
    assert.equal(writes,1);
    bp.once('dialog',d=>d.dismiss());
@@ -137,7 +139,7 @@ assert.throws(()=>core.merge(day,null,null),/missing/);
    const phoneInitial=(await local(phone.p,key)).wordDays[day];
    delete data[field];
    await sync(tablet.p);
-   await status(tablet.p).getByText(/另一支用同帳號也按一次就會接上/).waitFor();
+   await status(tablet.p).getByText(/另一台用同帳號開啟後會自動接上/).waitFor();
    const cloudBefore=data[field];
    assert.deepEqual(core.current(cloudBefore,day).rows.map(x=>x[0]),bWords);
    const useThis=phone.p.locator('#tpTodaySyncPreferLocal');
