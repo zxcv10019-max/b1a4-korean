@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1099,
-  "version": "2026.12.13.1099",
+  "versionCode": 1100,
+  "version": "2026.12.13.1100",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1099-2026.12.13.1099.zip",
-  "bytes": 14997643,
-  "sha256": "f7a4f64e53a1603c80f2004c8e0bde4776cef8f467bca5386171686d8d895630",
-  "notes": "修正雲端備份較大時的 TOPIK 自動同步。僅壓縮 TOPIK 練習資料；題庫和筆記不變。"
+  "bundleUrl": "bana-web-1100-2026.12.13.1100.zip",
+  "bytes": 14998088,
+  "sha256": "b2b3de9f2f14bdf53d1986bc4a88705b06f359c8d99919c813784816c00f4b4c",
+  "notes": "TOPIK 加入官網每日 5 題，12 屆公開試卷備有正確屆次的原音 MP3。原作答、記分及同步不變。"
 }

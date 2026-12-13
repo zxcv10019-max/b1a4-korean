@@ -17832,6 +17832,10 @@ html.bana-mini-study #tpMask .bana-mini-fox-actions button {
 #tpMask .tp-weekly-past h4,#tpMask .tp-weekly-past p{margin:0}
 #tpMask .tp-weekly-past a{overflow-wrap:anywhere}
 #tpMask .tp-weekly-past-score{color:#3c5d30}
+#tpMask .tp-official-today{box-sizing:border-box;padding:7px 9px;border:1px solid #e2dfcf;border-radius:9px;background:#fffaf0;display:grid;gap:2px;min-width:0}
+#tpMask .tp-official-today small{color:#55624a}
+#tpMask .tp-official-today a,#tpMask #tpWeeklyOfficialAudio a{width:fit-content;max-width:100%;min-height:34px;display:inline-flex;align-items:center}
+#tpMask #tpWeeklyOfficialAudio{display:block;font-size:.92em}
 #tpMask .tp-weekly-past-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:6px}
 #tpMask .tp-weekly-past-actions div{border:1px solid #dbe4cd;border-radius:8px;padding:5px 8px;background:#fffdf6}
 #tpMask .tp-weekly-past-actions small,#tpMask .tp-weekly-past-meta{display:block;color:#55624a}
@@ -19826,6 +19830,12 @@ const editions=Object.freeze([35,36,37,41,47,52,60,64,83,91,96,102]);
 const panels=Object.freeze({read:{label:'閱讀',minutes:60,questions:40},listen:{label:'聽力',minutes:40,questions:30}});
 const officialHub='https://www.topik.com.tw/news_ii.html?nID=71';
 const officialArchive='https://www.topik.go.kr/TWSTDY/TWSTDY0100.do';
+const officialToday='https://www.topik.go.kr/TWSTDY/TWSTDY0010.do?todayTopik=7';
+// These 12 publisher-hosted files were independently checked as MPEG audio.
+// The selected edition supplies both parts of the path; never silently swap editions.
+function officialAudio(edition){
+  return editions.includes(edition)?'https://www.topik.go.kr/asset/exam/exam'+edition+'/mp3/'+edition+'_1.mp3':null;
+}
 const storage='bana_topik_weekly_past_v1';
 function parsedState(){
   try{
@@ -19909,21 +19919,26 @@ function weeklyPastDraw(force=false,message=''){
     '<div id="tpWeeklyPastStatus" aria-live="polite"><b>'+badge+'</b>'+
     (sum===null?'':'<strong class="tp-weekly-past-score"> '+sum+' / 200</strong> · '+qualification(sum))+
     '</div>'+
+    '<section id="tpOfficialToday" class="tp-official-today" aria-label="官網每日短練習"><b>官網每日 5 題</b>'+
+    '<small>可選 TOPIK I／II、閱讀或聽力。在官網作答，不計入每週模考分數。</small>'+
+    muse17Link(officialToday,'開啟今日 TOPIK ↗')+'</section>'+
     (isReview?'<p class="tp-weekly-past-meta">'+(linked.length?'這份也排在第 '+linked.join('、')+' 週。 ':'')+
       (older?'舊的備考紀錄已有這一屆。 ':'')+(week>editions.length?'目前排入 '+editions.length+' 屆公開真題，本週為重練，不算新試卷。':'')+'</p>':'')+
     '<div class="tp-weekly-past-actions">'+
     ['read','listen'].map(section=>{
       const conf=panels[section],score=row[section];
       return '<div>'+muse17Link(availableSite(row.edition,section),'開啟官方'+conf.label+' ↗')+
-      '<small>'+conf.questions+' 題 · '+conf.minutes+' 分鐘'+(score===null?'':'｜'+score+' / 100')+'</small></div>';
+      '<small>'+conf.questions+' 題 · '+conf.minutes+' 分鐘'+(score===null?'':'｜'+score+' / 100')+'</small>'+
+      (section==='listen'?'<span id="tpWeeklyOfficialAudio">'+muse17Link(officialAudio(row.edition),'第 '+row.edition+' 屆原音 MP3 ↗')+'</span>':'')+'</div>';
     }).join('')+'</div>'+
-    '<p>可以先做閱讀，下班再補聽力。官方網站點「결과 보기」會自動計分；把結果的「총 점수」記在這裡。兩科都記分才算完成，不是正式成績證明。</p>'+
+    '<p>官網聽力卡住時，另開同屆原音 MP3，題目頁留著作答。官方網站點「결과 보기」會自動計分；把「총 점수」記在這裡。</p>'+
     '<details id="tpPastCatalog" '+(catalogOpen?'open':'')+'><summary>全部已驗證歷屆題（'+editions.length+' 屆）</summary>'+
     '<p>不用更換本週試卷，隨時可選任何一屆。閱讀、聽力各自在官網作答、自動計分；這裡的連結不會改動本週成績。</p>'+
     '<ul class="tp-past-catalog-list">'+[...editions].reverse().map(edition=>
       '<li data-edition="'+edition+'"><b>第 '+edition+' 屆</b>'+
       muse17Link(availableSite(edition,'read'),'第 '+edition+' 屆閱讀 ↗')+
-      muse17Link(availableSite(edition,'listen'),'第 '+edition+' 屆聽力 ↗')+'</li>'
+      muse17Link(availableSite(edition,'listen'),'第 '+edition+' 屆聽力 ↗')+
+      muse17Link(officialAudio(edition),'第 '+edition+' 屆原音 MP3 ↗')+'</li>'
     ).join('')+'</ul>'+
     '<p class="tp-weekly-past-meta">想用紙本練習：'+muse17Link(officialArchive,'韓國官網的學習資料室 ↗')+
     '（選「기출문제」）提供試題與配分表，需自行對答案，不會自動評分。部分年度未公開；若資料室顯示公告，可先用上面的線上試卷。</p></details>'+
@@ -26542,6 +26557,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-today-sync button{min-height:44px;border:1px solid #d3dfc6;background:#fffdf2;border-radius:10px;padding:5px 10px;color:#37553c}
 #tpMask .tp-today-sync [hidden]{display:none!important}
 #tpMask .tp-today-sync button:disabled{opacity:.55}
+</style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
 <style id="bana-topik-dictation-reread-css">
 #tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
