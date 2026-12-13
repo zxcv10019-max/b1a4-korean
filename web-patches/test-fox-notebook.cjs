@@ -1,7 +1,8 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const { resolve } = require('node:path');
-const { pathToFileURL } = require('node:url');
+const { readFileSync } = require('node:fs');
+const testUrl='http://127.0.0.1:49315/index.html';
+const html=readFileSync(process.argv[2] || 'index.html');
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args:['--no-sandbox'] });
@@ -29,6 +30,7 @@ const { pathToFileURL } = require('node:url');
       localStorage.setItem('b1a4OpenAiKey', 'test-fixture-only');
     }, Boolean(process.env.FOX_NATIVE));
     await page.route(/^https?:/, async route => {
+      if (route.request().url()===testUrl) return route.fulfill({body:html,contentType:'text/html; charset=utf-8'});
       if (!route.request().url().startsWith('https://api.openai.com/')) return route.abort();
       const sent = route.request().postDataJSON().messages[0].content;
       prompts.push(sent);
@@ -36,7 +38,8 @@ const { pathToFileURL } = require('node:url');
       const questions = sentences.slice(0,3).map((_,i)=>({sentenceIndex:i,wrong:['我在上班','我在喝水','昨天很冷']}));
       await route.fulfill({json:{choices:[{message:{content:JSON.stringify({title:'測試故事',sentences,questions})}}]}});
     });
-    await page.goto(pathToFileURL(resolve(process.argv[2] || 'index.html')).href);
+    // A regular origin gives reloads consistent localStorage across Chrome runners.
+    await page.goto(testUrl);
     await page.evaluate(() => {
       folders.push({
         name:'測試題庫', languageFolderId:'fox-test',
