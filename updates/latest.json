@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1095,
-  "version": "2026.12.12.1095",
+  "versionCode": 1096,
+  "version": "2026.12.13.1096",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1095-2026.12.12.1095.zip",
-  "bytes": 14983229,
-  "sha256": "6f37752b4bae795cc8bc317a55c41bf1f2793d51a7c5d2aa8d740b75fd2d40fa",
-  "notes": "TOPIK 首輪默寫錯 6 題以上先重讀錯字，再只重考錯字；認讀和已通過的紀錄保留。"
+  "bundleUrl": "bana-web-1096-2026.12.13.1096.zip",
+  "bytes": 14984126,
+  "sha256": "dc5fd86e01fd594cef3a2aa06ba1a0c43a8656f806796962e94505df2937f03d",
+  "notes": "TOPIK 今日清單不一致時，可備份後選擇以目前裝置為主，讓手機和平板接續同一份單字和認讀、默寫進度。"
 }
