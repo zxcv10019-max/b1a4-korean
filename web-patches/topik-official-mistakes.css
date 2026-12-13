@@ -45,3 +45,13 @@
 #tpMask .tp-miss-pack-note label{color:#644e4d;font-weight:700}
 #tpMask .tp-miss-pack-note textarea{font-weight:400}
 #tpMask .tp-miss-pack-meta input{min-height:32px;margin:3px 0 4px;padding:3px 6px;border:1px solid #e3cfc4;border-radius:7px;background:white;color:#514543;max-width:100%;font:inherit}
+#tpMask .tp-transcript-local{background:#fff6ef;border:1px solid #e8cec8;border-radius:12px;padding:8px 10px;margin:5px 0;scroll-margin:8px;min-width:0}
+#tpMask .tp-transcript-local strong{color:#68514d}
+#tpMask .tp-transcript-local input[type=file],#tpMask .tp-transcript-local input[type=search]{display:block;width:100%;box-sizing:border-box;min-width:0;margin-top:4px}
+#tpMask .tp-transcript-local img{display:block;width:min(100%,620px);height:auto;margin:6px auto;border-radius:8px;border:1px solid #ebdccf}
+#tpMask .tp-transcript-tools{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+#tpMask .tp-transcript-tools select{width:auto;display:inline-block}
+#tpMask .tp-transcript-text{white-space:pre-wrap;padding:7px;color:#435b46;background:#fffdfa;border-radius:8px;overflow-wrap:anywhere}
+#tpMask .tp-transcript-ticket{display:inline-block;min-width:0}
+#tpMask .tp-transcript-ticket small{color:#6d675b}
+#tpMask .tp-transcript-ticket button{min-height:32px;font:inherit;border-radius:8px;padding:5px 7px}

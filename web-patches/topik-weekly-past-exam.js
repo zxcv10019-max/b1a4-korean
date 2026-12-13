@@ -107,10 +107,7 @@ function weeklyPastDraw(force=false,message=''){
       '<small>'+conf.questions+' 題 · '+conf.minutes+' 分鐘'+(score===null?'':'｜'+score+' / 100')+'</small>'+
       (section==='listen'?'<span id="tpWeeklyOfficialAudio">'+muse17Link(officialAudio(row.edition),'第 '+row.edition+' 屆原音 MP3 ↗')+'</span>':'')+'</div>';
     }).join('')+'</div>'+
-    (typeof tpOfficialTranscripts!=='undefined'&&tpOfficialTranscripts[row.edition]?
-      '<details class="tp-weekly-transcript"><summary>交卷後看第 '+row.edition+' 屆聽力逐字稿</summary>'+
-      muse17Link(tpOfficialTranscripts[row.edition],'開啟第 '+row.edition+' 屆逐字稿 PDF ↗')+
-      '<p>在「官方錯題手帳」貼入這題韓文，可做逐句中文對照和中文解析；連結會開啟原稿。</p></details>':'')+
+    (typeof tpTranscriptButton==='function'?tpTranscriptButton(row.edition):'')+
     (typeof tpOfficialReadingPdf==='function'&&tpOfficialReadingPdf(row.edition)?
       '<div class="tp-weekly-reading-paper">'+muse17Link(tpOfficialReadingPdf(row.edition),'第 '+row.edition+' 屆閱讀原題 PDF ↗')+
       ' <button type="button" data-om-reading="'+row.edition+'">整理這屆閱讀錯題</button></div>':'')+
@@ -124,8 +121,7 @@ function weeklyPastDraw(force=false,message=''){
         muse17Link(tpOfficialReadingPdf(edition),'第 '+edition+' 屆閱讀原題 PDF ↗'):'')+
       muse17Link(availableSite(edition,'listen'),'第 '+edition+' 屆聽力 ↗')+
       muse17Link(officialAudio(edition),'第 '+edition+' 屆原音 MP3 ↗')+
-      (typeof tpOfficialTranscripts!=='undefined'&&tpOfficialTranscripts[edition]?
-        muse17Link(tpOfficialTranscripts[edition],'第 '+edition+' 屆逐字稿 ↗'):'')+'</li>'
+      (typeof tpTranscriptButton==='function'?tpTranscriptButton(edition):'')+'</li>'
     ).join('')+'</ul>'+
     '<p class="tp-weekly-past-meta">想用紙本練習：'+muse17Link(officialArchive,'韓國官網的學習資料室 ↗')+
     '（選「기출문제」）提供試題與配分表，需自行對答案，不會自動評分。部分年度未公開；若資料室顯示公告，可先用上面的線上試卷。</p></details>'+
@@ -155,6 +151,7 @@ function weeklyPastDraw(force=false,message=''){
     catch{errTarget.textContent='無法儲存資料，請查看裝置的儲存空間。';return;}
     const scroll=el('tpMask')?.querySelector('.tp-dialog'), prior=scroll?.scrollTop;
     weeklyPastDraw(true,good);
+    window.dispatchEvent(new Event('bana-transcript-evidence'));
     if(scroll)scroll.scrollTop=prior;
   }
   scoreForm.onsubmit=ev=>{

@@ -185,8 +185,7 @@ function renderItem(r,key){
       (choices?'<ul class="tp-official-miss-choices">'+choices+'</ul>':'')+'</details>':
       (choices?'<ul class="tp-official-miss-choices">'+choices+'</ul>':'') )+
     (r.packed?'':'<p>'+muse17Link(official(r.edition,r.side),'開啟這屆官網試題 ↗')+
-    (r.side==='listen'&&typeof tpOfficialTranscripts!=='undefined'&&tpOfficialTranscripts[r.edition]?' · '+
-      muse17Link(tpOfficialTranscripts[r.edition],'同屆逐字稿 PDF ↗'):'')+
+    (r.side==='listen'?' · '+tpTranscriptButton(r.edition):'')+
     (r.side==='read'&&tpOfficialReadingPdf(r.edition,r.q)?' · '+
       muse17Link(tpOfficialReadingPdf(r.edition,r.q),'同屆閱讀原題 PDF ↗'):'')+'</p>'+
     '<label>補這題的'+(r.side==='listen'?'聽力逐字稿':'閱讀原文')+'或題幹'+
@@ -226,8 +225,9 @@ function renderPanel(panel){
     (draft.side?'<div class="tp-official-miss-source">'+
       muse17Link(official(draft.edition,draft.side),'開啟第 '+draft.edition+' 屆'+sides[draft.side]+' ↗')+
       (draft.side==='read'&&tpOfficialReadingPdf(draft.edition)?muse17Link(tpOfficialReadingPdf(draft.edition),'同屆閱讀原題 PDF ↗'):'')+
-      (draft.side==='listen'&&tpOfficialTranscripts[draft.edition]?muse17Link(tpOfficialTranscripts[draft.edition],'同屆逐字稿 PDF ↗'):'')+
+
       '<small>'+(draft.side==='read'?'可先單做閱讀。交卷後貼這科的結果。':'不用貼音檔。請貼交卷後有逐題對錯標記的題目區。')+'</small></div>':'')+
+    (draft.side==='listen'?tpTranscriptShelf(draft.edition):'')+
     reviewUi()+
     '<label>貼上官網逐題結果<textarea id="tpOfficialMissPaste" rows="2" placeholder="交卷後複製整頁或選取錯題區再貼上"></textarea></label>'+
     '<details class="tp-official-miss-manual"><summary>只有題號和答案？手動記錄</summary>'+
@@ -242,6 +242,8 @@ function renderPanel(panel){
   panel.open=wasOpen;
   const manual=panel.querySelector('.tp-official-miss-manual');
   if(draft.manual)manual.open=true;
+  if(draft.side==='listen')tpTranscriptRefresh(draft.edition);
+  tpReleaseTranscriptPictures();
 }
 function mount(force=false){
   const weekly=el('tpWeeklyPast');
@@ -398,6 +400,14 @@ function addHomeReviewShortcut(){
   host.insertBefore(button,host.querySelector(':scope > .home-learning-dashboard')||host.firstChild);
 }
 addHomeReviewShortcut();
+tpTranscriptPackDone=edition=>Object.values(getReview()).some(p=>p.edition===edition&&p.side==='listen'&&Number.isInteger(effectiveMeta(p).score));
+tpTranscriptNavigate=edition=>{
+  if(!tpTranscriptEvidence(edition)||!el('tpWeeklyPast'))return;
+  draft={...draft,edition,side:'listen',rows:[],manual:'',notice:''};
+  mount(true);
+  const panel=el('tpOfficialMistakes'),shelf=tpTranscriptShelfDom(edition);
+  if(panel&&shelf){panel.open=true;shelf.scrollIntoView({block:'start'});shelf.querySelector('input')?.focus({preventScroll:true});}
+};
 const previous=home;
 home=function(...args){
   const result=previous.apply(this,args);

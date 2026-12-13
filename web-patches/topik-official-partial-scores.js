@@ -15,6 +15,7 @@ function save(key,previous,next,notice){
   }
   window.banaFlushLocalState?.();
   prepShowScores(notice);
+  window.dispatchEvent(new Event('bana-transcript-evidence'));
   return true;
 }
 function record(edition,level,previous){

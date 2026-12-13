@@ -34,9 +34,10 @@ pdf_help = """function tpOfficialReadingPdf(edition,question=31){
   return paper.url+(page?'#page='+page:'');
 }
 """
-html = html.replace(before, '// BANA_TOPIK_TRANSCRIPT_LINKS_START\nconst tpOfficialTranscripts=Object.freeze('+
-                    json.dumps(catalog, ensure_ascii=True,separators=(',',':'))+');\nconst tpOfficialReadings=Object.freeze('+
-                    json.dumps(reading, ensure_ascii=True,separators=(',',':'))+');\n'+pdf_help+'// BANA_TOPIK_TRANSCRIPT_LINKS_END\n'+before, 1)
+local=(here/'topik-listening-transcript-local.js').read_text(encoding='utf-8').rstrip()
+html = html.replace(before, '// BANA_TOPIK_TRANSCRIPT_LINKS_START\nconst tpOfficialReadings=Object.freeze('+
+                    json.dumps(reading, ensure_ascii=True,separators=(',',':'))+');\n'+pdf_help+local+
+                    '\n// BANA_TOPIK_TRANSCRIPT_LINKS_END\n'+before, 1)
 # Wire the private packet storage into the existing authenticated backup closure.
 html = re.sub(r'// BANA_TOPIK_OFFICIAL_REVIEW_TRANSPORT_START\n.*?// BANA_TOPIK_OFFICIAL_REVIEW_TRANSPORT_END\n', '', html, flags=re.S)
 transport_anchor='// BANA_TOPIK_AUTO_TRANSPORT_END\n'

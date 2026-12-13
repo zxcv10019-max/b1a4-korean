@@ -54,7 +54,12 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
   const grades=await raw(gradeKey);
   await panel.locator('[data-om-side]').selectOption('listen');
   assert.match(await panel.locator('.tp-official-miss-source').innerText(),/不用貼音檔/);
-  assert.equal(await panel.locator('.tp-official-miss-source').getByRole('link',{name:'同屆逐字稿 PDF ↗',exact:true}).count(),1);
+  assert.equal(await panel.locator('[data-tptr-shelf="83"] [data-tptr-file]').count(),1);
+  assert.equal(await panel.getByRole('link',{name:'下載第 83 屆官方逐字稿 PDF ↗',exact:true}).count(),1);
+  await panel.locator('[data-om-edition]').selectOption('35');
+  assert.match(await panel.locator('[data-tptr-shelf="35"]').innerText(),/聽力交卷並記分後/);
+  assert.equal(await panel.locator('[data-tptr-shelf="35"] [data-tptr-file]').count(),0);
+  await panel.locator('[data-om-edition]').selectOption('83');
   await p.getByRole('button',{name:'整理這屆閱讀錯題',exact:true}).click();
   assert.equal(await panel.locator('[data-om-edition]').inputValue(),'83');
   assert.equal(await panel.locator('[data-om-side]').inputValue(),'read');
@@ -135,6 +140,8 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
   await set('#tpPrepEdition','96');await set('#tpPrepSL','80');await submit();
   let p96=(await plan()).records['1:96'];
   assert.equal(p96.listen,80);assert.equal(p96.read,null);assert.equal(p96.total,null);
+  await set('#tpPrepEdition','52');await set('#tpPrepSR','68');await submit();
+  assert.equal(await p.locator('#tpPastCatalog [data-edition="52"] [data-tptr-open]').count(),0);
   await set('#tpPrepEdition','96');await set('#tpPrepSR','70');await submit();
   p96=(await plan()).records['1:96'];
   assert.equal(p96.listen,80);assert.equal(p96.read,70);assert.equal(p96.total,150);
@@ -150,8 +157,10 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
   assert.equal(merged[0].read,null,'other devices must not restore an old mistaken zero');
   assert.equal(merged[1].total,150,'independent per-device scores merge into the same edition');
   const archive=p.locator('#tpPastCatalog');
-  for(const [edition,href] of Object.entries(require('./topik-official-transcript-links.json'))){
-    assert.equal(await archive.locator('[data-edition="'+edition+'"]').getByRole('link',{name:'第 '+edition+' 屆逐字稿 ↗',exact:true,includeHidden:true}).getAttribute('href'),href);
+  for(const edition of Object.keys(reading)){
+    const item=archive.locator('[data-edition="'+edition+'"]');
+    assert.equal(await item.locator('[data-tptr-open]').count(),[83,91,96].includes(Number(edition))?1:0);
+    assert.equal(await item.getByRole('link',{name:/逐字稿/,includeHidden:true}).count(),0);
   }
   for(const [edition,paper] of Object.entries(reading)){
     const expected=paper.url+'#page='+paper.starts[0][1];

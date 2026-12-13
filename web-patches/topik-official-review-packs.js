@@ -120,6 +120,7 @@ async function syncReview(){
     const next=combinePacks(getReview(uid),merged);
     if(!writeReview(uid,next))throw Error('local');
     reviewSyncState='錯題包已同步';
+    window.dispatchEvent(new Event('bana-transcript-evidence'));
     // Do not interrupt someone writing in a notebook field.
     if(reviewJSON(before)!==reviewJSON(next)&&!document.activeElement?.matches('#tpOfficialMistakes :is(textarea,input,select)'))mount(true);
   }catch(error){
@@ -159,6 +160,7 @@ function reviewSave(){
   draft.edition=p.edition;draft.side=p.side;selectedPack=p.id;packet=null;reviewFilter='needs';
   if(uid)reviewSyncState='已儲存在這台，等候同步';
   message('已匯入，可以直接展開題目閱讀，不必開官網。',true);
+  window.dispatchEvent(new Event('bana-transcript-evidence'));
   queueReviewSync(0);
 }
 function reviewList(){
