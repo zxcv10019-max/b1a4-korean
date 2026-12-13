@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1103,
-  "version": "2026.12.14.1103",
+  "versionCode": 1104,
+  "version": "2026.12.14.1104",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1103-2026.12.14.1103.zip",
-  "bytes": 15016543,
-  "sha256": "5ebb110866d02a8caffeeb91a6ae4d749aea38ddfd5d68cff6a18c9203588427",
+  "bundleUrl": "bana-web-1104-2026.12.14.1104.zip",
+  "bytes": 15022289,
+  "sha256": "6dc74e2619c87af091b8b3383d99f15d206aced53cd8a1a37e944918ef23343d",
   "notes": "官方聽力和閱讀可單科記分；12 屆逐字稿入口、錯題韓中對照、解析與單字發音。"
 }
