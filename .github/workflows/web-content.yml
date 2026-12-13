@@ -101,6 +101,7 @@ jobs:
           python3 web-patches/apply-topik-dictation-reread.py index.html
           python3 web-patches/apply-topik-listening-pace.py index.html
           python3 web-patches/apply-topik-auto-sync.py index.html
+          python3 web-patches/apply-topik-official-mistakes.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -129,6 +130,7 @@ jobs:
           node web-patches/test-topik-weekly-grammar.cjs
           node web-patches/test-topik-weekly-past-exam.cjs
           node web-patches/test-topik-official-links.cjs
+          node web-patches/test-topik-official-mistakes.cjs
           node web-patches/test-topik-daily-grammar.cjs
           node web-patches/test-topik-biweekly-mistakes.cjs
           node web-patches/test-topik-new-reviews-integration.cjs
@@ -160,7 +162,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.13.'+str(code),'TOPIK 加入官網每日 5 題，12 屆公開試卷備有正確屆次的原音 MP3。原作答、記分及同步不變。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'新增官方錯題手帳：匯入官網逐題結果或記錄題號，按需整理繁中解析與單字發音。原成績與進度不變。')
           PY
       - name: Publish website and app update
         run: |

@@ -1,0 +1,108 @@
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {chromium}=require('playwright');
+const html=readFileSync(process.argv[2]||'index.html');
+const entry='http://127.0.0.1:49489/index.html';
+const storeKey='bana_topik_official_mistakes_v1',gradeKey='bana_topik_weekly_past_v1';
+const synthetic='제83회 TOPIK I 읽기<div id="test_7"><p class="q1">7. 다음을 읽으십시오.</p>'+
+  '<a title="보기 1번" href="javascript:select_answer(a7_1)"><span class="answer">1</span> 집</a>'+
+  '<a title="보기 2번 오답" href="javascript:select_answer(a7_2)"><span class="answer_no">2</span> 친구</a>'+
+  '<a title="보기 3번 정답" href="javascript:select_answer(a7_3)"><span class="answer_ok">3</span> 학교</a>'+
+  '<a title="보기 4번" href="javascript:select_answer(a7_4)"><span>4</span> 공원</a></div>'+
+  '<div id="test_8"><a title="보기 1번 정답" href="javascript:select_answer(a8_1)">1 가다</a></div>'+
+  '<img src="https://fixture.invalid/s-not-fetch" alt="" onerror="window.insecure=1">';
+const report={meaning:'請閱讀文字，選符合內容的地方。',why:'這題原文在說學校。',trap:'朋友不是一個地點。',vocab:[{ko:'학교',zh:'學校',example:'학교에 가요.',exampleZh:'我去學校。'}]};
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
+ try{
+  const p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+  const seen=[],errors=[],external=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.clock.setFixedTime(new Date('2026-12-13T08:00:00+08:00'));
+  await p.addInitScript(()=>{
+   if(!localStorage.getItem('bana_topik_weekly_past_v1'))localStorage.setItem('bana_topik_weekly_past_v1',JSON.stringify({1:{edition:83,read:70,listen:null,saved:1765620000000}}));
+   localStorage.setItem('b1a4OpenAiKey','fixture-only');
+   window.fixtureSpeech=[];
+   Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{lang:'ko-KR'}],addEventListener(){},cancel(){},speak(u){window.fixtureSpeech.push(u.text);u.onend?.();}}});
+   Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(t){this.text=t}}});
+  });
+  await p.route('**/*',r=>{
+   const url=r.request().url();
+   if(url===entry)return r.fulfill({body:html,contentType:'text/html; charset=utf-8'});
+   if(url==='https://api.openai.com/v1/chat/completions'){
+     seen.push(r.request().postDataJSON());
+     return r.fulfill({json:{choices:[{message:{content:JSON.stringify(report)}}]}});
+   }
+   if(url.includes('fixture.invalid'))external.push(url);
+   return r.fulfill({status:200,body:''});
+  });
+  const start=async()=>{await p.locator('#banaTopikBottomNav').click();await p.locator('#tpOfficialMistakes > summary').click();};
+  const raw=k=>p.evaluate(k=>localStorage.getItem(k),k);
+  const paste=(fixture,text='')=>p.locator('#tpOfficialMissPaste').evaluate((node,[fixture,text])=>{
+    const dt=new DataTransfer();if(fixture)dt.setData('text/html',fixture);if(text)dt.setData('text/plain',text);
+    node.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:dt}));
+  },[fixture,text]);
+  await p.goto(entry,{waitUntil:'domcontentloaded'});
+  await start();
+  const panel=p.locator('#tpOfficialMistakes'),status=panel.locator('#tpOfficialMissStatus');
+  assert.equal(await panel.locator('[data-om-edition]').inputValue(),'83');
+  const grades=await raw(gradeKey);
+  await paste('', '총 문제 수 : 40\n정답 : 29\n오답 : 11\n총 점수 : 70 점');
+  assert.match(await status.textContent(),/沒讀到逐題/);
+  assert.equal(await raw(storeKey),null,'must not fabricate wrong questions from a total');
+  await paste(synthetic);
+  assert.match(await status.textContent(),/找到 1 題/);
+  assert.match(await panel.locator('[data-om-preview]').textContent(),/第 7 題 ② → ③/);
+  assert.equal(await panel.locator('[data-om-side]').inputValue(),'read');
+  assert.equal(seen.length,0,'pasting must not make a paid request');
+  await panel.getByRole('button',{name:'存進錯題手帳',exact:true}).click();
+  assert.deepEqual(Object.keys(JSON.parse(await raw(storeKey))),['83:read:7']);
+  assert.equal(await raw(gradeKey),grades);
+  assert.deepEqual(external,[],'inert pasted HTML must not request external resources');
+  assert.equal(await p.evaluate(()=>window.insecure),undefined);
+  const row=panel.locator('[data-om-key="83:read:7"]');
+  await row.getByRole('button',{name:'產生中文解析與單字',exact:true}).click();
+  await row.locator('.tp-official-miss-guide').waitFor();
+  assert.match(await row.innerText(),/原文／逐字稿不足/);
+  assert.doesNotMatch(await row.locator('.tp-official-miss-guide').innerText(),/朋友不是一個地點/);
+  assert.equal(JSON.parse(await raw(storeKey))['83:read:7'].parsed.why,'');
+  assert.equal(seen.length,1);
+  await row.locator('[data-om-context]').fill('저는 학교에서 공부합니다.');
+  await row.getByRole('button',{name:'產生中文解析與單字',exact:true}).click();
+  await row.getByText(report.why,{exact:true}).waitFor();
+  assert.match(await row.innerText(),/你選的哪裡不合/);
+  assert.match(await row.innerText(),/我去學校/);
+  assert.equal(seen.length,2);
+  await row.getByRole('button',{name:'播放單字：학교',exact:true}).click();
+  assert.deepEqual(await p.evaluate(()=>window.fixtureSpeech),['학교']);
+  assert.equal(await raw(gradeKey),grades);
+  await p.reload();await start();
+  // Selector stays on the stored official week; reveal the exact section again.
+  await panel.locator('[data-om-side]').selectOption('read');
+  const reopened=panel.locator('[data-om-key="83:read:7"]');
+  await reopened.locator(':scope > summary').click();
+  assert.equal(await reopened.getByText(report.why,{exact:true}).isVisible(),true);
+  await panel.locator('[data-om-edition]').selectOption('35');
+  await paste(synthetic);
+  assert.match(await status.textContent(),/官網結果是第 83 屆/);
+  assert.equal(await panel.locator('[data-om-preview]').count(),0);
+  await panel.locator('[data-om-edition]').selectOption('83');
+  await panel.locator('.tp-official-miss-manual summary').click();
+  await panel.locator('#tpOfficialMissManual').fill('9,1,2');
+  await panel.getByRole('button',{name:'預覽手動錯題',exact:true}).click();
+  await panel.getByRole('button',{name:'存進錯題手帳',exact:true}).click();
+  const second=panel.locator('[data-om-key="83:read:9"]');
+  await second.getByRole('button',{name:'產生中文解析與單字',exact:true}).click();
+  assert.match(await second.locator('[data-om-item-status]').textContent(),/只有題號和答案/);
+  assert.equal(seen.length,2,'a question with no evidence must not request AI');
+  await second.getByText('貼回 ChatGPT 的解析',{exact:true}).click();
+  await second.locator('[data-om-pasted]').fill(JSON.stringify(report));
+  await second.getByRole('button',{name:'儲存這份解析',exact:true}).click();
+  assert.equal(await second.getByText(report.why,{exact:true}).isVisible(),true);
+  assert.equal(await raw(gradeKey),grades);
+  await p.setViewportSize({width:320,height:780});
+  assert.equal(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+2),true);
+  assert.deepEqual(errors,[]);
+  console.log('Official mistakes: marked rich paste, total-only rejection, edition/subject protection, Android layout, explicit-only AI, vocabulary audio, saved history and score untouched.');
+ }finally{await b.close();}    
+})().catch(e=>{console.error(e);process.exitCode=1});

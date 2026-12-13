@@ -1,0 +1,22 @@
+#tpMask .tp-official-miss{box-sizing:border-box;margin:8px 0 12px;padding:9px 11px;min-width:0;border:1px solid #e7cfca;border-radius:14px;background:#fff7ee;color:#425444;overflow-wrap:anywhere}
+#tpMask .tp-official-miss>summary{font-weight:750;color:#5d6853;cursor:pointer}
+#tpMask .tp-official-miss-inner,#tpMask .tp-official-miss-card{display:grid;gap:5px;min-width:0}
+#tpMask .tp-official-miss-inner{margin-top:7px}
+#tpMask .tp-official-miss p,#tpMask .tp-official-miss h5{margin:2px 0;line-height:1.5}
+#tpMask .tp-official-miss label,#tpMask .tp-official-miss small{display:block;color:#586451;line-height:1.45}
+#tpMask .tp-official-miss textarea{box-sizing:border-box;display:block;width:100%;max-width:100%;font:inherit;line-height:1.5;min-height:46px;padding:5px 7px;background:#fffefa;border:1px solid #d9dace;border-radius:8px;resize:vertical;color:#33493e}
+#tpMask .tp-official-miss-select{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#tpMask .tp-official-miss-select select{display:block;width:100%;max-width:100%;min-height:33px;color:#33493e;background:#fffefa;border:1px solid #d9dace;border-radius:7px;font:inherit}
+#tpMask .tp-official-miss button{box-sizing:border-box;width:fit-content;max-width:100%;min-height:34px;margin:2px 3px 2px 0;padding:4px 8px;border-radius:8px;white-space:normal}
+#tpMask .tp-official-miss-card{margin:6px 0;padding:7px 9px;background:#fffdfa;border:1px solid #e1d5c9;border-radius:10px}
+#tpMask .tp-official-miss-card>summary{cursor:pointer;line-height:1.4}
+#tpMask .tp-official-miss-card>summary span{color:#765b53}
+#tpMask .tp-official-miss-choices{padding-left:14px;margin:3px 0;list-style:none}
+#tpMask .tp-official-miss-guide{margin-top:5px;padding:8px;background:#f1f4e8;border-radius:9px;min-width:0}
+#tpMask .tp-official-miss-guide dl{margin:2px 0}
+#tpMask .tp-official-miss-guide dl>div{padding:3px 0;border-top:1px dashed #d9ddd0}
+#tpMask .tp-official-miss-guide dd{margin:0}
+#tpMask .tp-official-miss-guide dt{display:flex;align-items:center;flex-wrap:wrap;min-width:0;gap:5px}
+#tpMask .tp-official-miss-guide .tp-fox-heart{display:inline-grid;place-items:center;min-width:32px;min-height:34px;background:#fff6ee;border:1px solid #e4cbc4}
+#tpMask .tp-official-miss-guide dd small{display:block}
+#tpMask .tp-official-miss [role=status]:empty{display:none}
