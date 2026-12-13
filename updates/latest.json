@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1100,
-  "version": "2026.12.13.1100",
+  "versionCode": 1101,
+  "version": "2026.12.14.1101",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1100-2026.12.13.1100.zip",
-  "bytes": 14998088,
-  "sha256": "b2b3de9f2f14bdf53d1986bc4a88705b06f359c8d99919c813784816c00f4b4c",
-  "notes": "TOPIK 加入官網每日 5 題，12 屆公開試卷備有正確屆次的原音 MP3。原作答、記分及同步不變。"
+  "bundleUrl": "bana-web-1101-2026.12.14.1101.zip",
+  "bytes": 15008405,
+  "sha256": "e636ce3bbce033001bfcf83e23797b4ad2942f1711bd8c83fc9e803033eb423b",
+  "notes": "官方聽力和閱讀可單科記分；12 屆逐字稿入口、錯題韓中對照、解析與單字發音。"
 }
