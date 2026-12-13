@@ -3,21 +3,21 @@ from pathlib import Path
 import sys
 
 page = Path(sys.argv[1] if len(sys.argv) > 1 else 'index.html')
-html = original = page.read_text(encoding='utf-8')
+html = page.read_text(encoding='utf-8')
 review_audio = "if(act==='review-audio')return speak(question(btn.dataset.id).stimulus,btn);"
 pace_review_audio = "if(act==='review-audio')return speakListeningPractice(question(btn.dataset.id).stimulus,btn);"
 assert html.count(review_audio) + html.count(pace_review_audio) == 1
 html = html.replace(review_audio, pace_review_audio, 1)
-if '// BANA_TOPIK_LISTENING_PACE_V1' in html:
-    if original != html:
-        page.write_text(html,encoding='utf-8')
-    sys.exit(0)
 
-
+# The shared-player generator replaces its whole script on every build.
+# The TOPIK call-site marker can survive even when the player has reverted.
 def change(before, after):
     global html
-    assert html.count(before) == 1, before[:150]
+    if html.count(after) == 1:
+        return
+    assert html.count(after) == 0 and html.count(before) == 1, before[:150]
     html = html.replace(before, after, 1)
+
 
 
 change(
