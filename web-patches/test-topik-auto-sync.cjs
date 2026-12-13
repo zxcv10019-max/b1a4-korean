@@ -1,13 +1,20 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {readFileSync}=require('node:fs');
+const {gunzipSync}=require('node:zlib');
 const core=require('./topik-auto-sync-core');
 const word=require('./topik-today-sync-core');
 const html=readFileSync(process.argv[2]||'index.html'),url='http://127.0.0.1:49537/index.html';
 const examKey='bana_topik_i_mock_v1',planKey='bana_topik_april_17week_v1',gKey='bana_topik_daily_grammar_v1',scores='bana_topik_weekly_past_v1';
 const at=Date.parse('2026-12-13T14:25:00Z'),day=Math.floor((at+8*3600000)/86400000);
 const auth='same-owner',practice='_banaTopikPracticeV1',words='_banaTopikTodayWordsV1',t=at-360000;
+const packed='_banaTopikCompactV2',full=process.env.BANA_TEST_LARGE_CLOUD==='1';
 const doc={marker:'saved deck and notes unchanged',_banaSyncRevision:8};
+if(full)doc.existingStudyBackup='學'.repeat(326000);
+const cloudRecord=(doc,field)=>{
+  const v=doc[packed];
+  return v?JSON.parse(gunzipSync(Buffer.from(v,'base64')).toString())[field===words?'words':'practice']:doc[field];
+};
 const reader={id:'tp_'+t,mode:'short-read',section:'read',pos:1,started:t,finished:t+10000,deadline:t+720000,
   ids:['read1','read5'],answers:{read1:0,read5:0},flags:[],shortSectionAnswered:true,
   score:{correct:1,total:2,listening:{correct:0,total:0},reading:{correct:1,total:2}},
@@ -61,8 +68,13 @@ assert.throws(()=>core.decode('{"v":0}'),/format/);
    await p.exposeFunction('fireTestWrite', async (u,prior,delta)=>{
      assert.equal(u,uid);
      if(JSON.stringify(raw)!==prior)return false;
-     assert.ok(Object.keys(delta).every(k=>k===practice||k===words),'no change to the main backup');
-     writes++;raw={...raw,...delta};
+     assert.ok(Object.keys(delta).every(k=>k===practice||k===words||k===packed),'no change to the main backup');
+     const next={...raw,...delta};
+     if(full){
+       const size=Object.entries(next).reduce((n,[k,v])=>n+Buffer.byteLength(k)+1+(typeof v==='string'?Buffer.byteLength(v)+1:8),80);
+       if(size>1048576)throw Error('Document exceeds the maximum size of 1048576 bytes');
+     }
+     writes++;raw=next;
      const changed=structuredClone(raw);
      pending=pending.then(()=>Promise.all([...pages].filter(q=>!q.isClosed()).map(q=>q.evaluate(doc=>window.testEmit?.(doc),changed))));
      return true;
@@ -124,10 +136,16 @@ assert.throws(()=>core.decode('{"v":0}'),/format/);
    assert.equal((await local(bp,planKey)).days[day].read,true);
    assert.equal((await local(bp,scores))[1].read,79);
    assert.equal((await local(a,scores))[1].listen,71);
-   const canonical=word.current(raw[words],day);
+   const canonical=word.current(cloudRecord(raw,words),day);
    assert.deepEqual((await local(bp,planKey)).wordDays[day].keys,canonical.rows.map(r=>r[0]));
    assert.equal(canonical.recognition.length,2,'device that already studied keeps its answers');
    assert.deepEqual((await local(bp,bankKey)).filter(f=>f.languageFolderId==='demo'),bank(bWords));
+   if(full){
+     assert.ok(raw[packed],'the old 970 KB guard would have rejected this account');
+     assert.equal(raw[practice],undefined);
+     assert.equal(raw.existingStudyBackup,doc.existingStudyBackup);
+     assert.ok(Buffer.byteLength(raw[packed])<4096,'TOPIK remains compact without rewriting the existing backup');
+   }
    assert.equal(raw.marker,doc.marker);assert.equal(raw._banaSyncRevision,8);
    assert.equal(await a.evaluate(()=>window.mockUtterances.length),0);
    await bp.getByRole('button',{name:'看閱讀錯題／解析',exact:true}).click();
@@ -141,7 +159,7 @@ assert.throws(()=>core.decode('{"v":0}'),/format/);
    // An offline phone's active quiz is not replaced when a cloud snapshot arrives.
    await bp.locator('.tp-exam-top [data-tp=home]').click();
    await wait(bp,/進度已同步/);
-   await eventually(()=>core.decode(raw[practice]).split.paused.listen?.[0]?.parkedAt===at);
+   await eventually(()=>core.decode(cloudRecord(raw,practice)).split.paused.listen?.[0]?.parkedAt===at);
    await bp.getByRole('button',{name:'看閱讀錯題／解析',exact:true}).click();
    await bp.context().setOffline(true);
    const q=bp.locator('[data-review-guide=read1]');
@@ -150,9 +168,9 @@ assert.throws(()=>core.decode('{"v":0}'),/format/);
    await q.locator('[data-meaning-side=answer]').getByRole('button',{name:'學校',exact:true}).click();
    await bp.locator('[data-tp=home]').click();
    await wait(bp,/離線/);
-   assert.equal(core.decode(raw[practice]).history[0].banaUnderstandingV1.read1.answer,undefined);
+   assert.equal(core.decode(cloudRecord(raw,practice)).history[0].banaUnderstandingV1.read1.answer,undefined);
    await bp.context().setOffline(false);
-   await eventually(()=>core.decode(raw[practice]).history[0].banaUnderstandingV1.read1.answer?.ok);
+   await eventually(()=>core.decode(cloudRecord(raw,practice)).history[0].banaUnderstandingV1.read1.answer?.ok);
    await a.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).history[0].banaUnderstandingV1.read1.answer?.ok,examKey);
    const cSeed=payload('tablet');
    cSeed[planKey].wordDays[day]=vocab(bWords,1);
@@ -160,7 +178,7 @@ assert.throws(()=>core.decode('{"v":0}'),/format/);
    await wait(conflict,/兩台的今日單字不同且都已作答/);
    assert.equal((await local(conflict,planKey)).wordDays[day].passesByMode.recognition.length,1);
    assert.equal((await local(conflict,planKey)).wordDays[day].keys[0],bWords[0]);
-   assert.equal(word.current(raw[words],day).rows[0][0],aWords[0]);
+   assert.equal(word.current(cloudRecord(raw,words),day).rows[0][0],aWords[0]);
    await conflict.close();
    const steady=writes;
    await new Promise(r=>setTimeout(r,1250));

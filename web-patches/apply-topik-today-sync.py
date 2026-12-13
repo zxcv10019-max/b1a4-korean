@@ -31,6 +31,8 @@ else:
         i=s.index(start)
         j=s.index(end,i)
         s=s[:i]+replacement+'\n'+s[j:]
+    core_tag='<script id="bana-topik-today-sync-core">'
+    replace_region(core_tag,'</script>',core_tag+'\n'+(here/'topik-today-sync-core.js').read_text().rstrip())
     replace_region("// Shared with the app's existing authenticated, uid-scoped document.",
                    '/* Executed inside the existing Firebase connector only after Firebase initialized. */',
                    (here/'topik-today-sync-transport.js').read_text())

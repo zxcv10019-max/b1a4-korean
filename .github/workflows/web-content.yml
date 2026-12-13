@@ -144,6 +144,7 @@ jobs:
           node web-patches/test-topik-dictation-reread.cjs
           node web-patches/test-topik-listening-pace.cjs
           node web-patches/test-topik-auto-sync.cjs
+          BANA_TEST_LARGE_CLOUD=1 node web-patches/test-topik-auto-sync.cjs
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -158,7 +159,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.13.'+str(code),'同帳號自動同步 TOPIK 今日單字、文法和站內聽力／閱讀紀錄；已完成的閱讀或聽力可直接打開錯題解析。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.13.'+str(code),'修正雲端備份較大時的 TOPIK 自動同步。僅壓縮 TOPIK 練習資料；題庫和筆記不變。')
           PY
       - name: Publish website and app update
         run: |

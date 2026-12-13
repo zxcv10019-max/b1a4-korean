@@ -247,7 +247,7 @@ async function tpAutoSync(force=false){
   }catch(error){
     if(active()){
       tpAutoLastSig=null;
-      tpAutoPaint(error?.message==='limit'?'雲端空間不足，TOPIK 已留在這台，沒有覆蓋原紀錄。':
+      tpAutoPaint(error?.message==='limit'?'這份雲端備份已到容量上限。這台的 TOPIK 紀錄還在，沒有覆蓋原紀錄。':
         error?.message==='unready'?'等候 Google 雲端同步就緒，進度先保存在這台。':
         error?.message==='storage'?'這台的儲存空間不足，原有進度沒有覆蓋。':
         'TOPIK 尚未同步，原有作答還在這台；重新連線後會再試。');
@@ -273,6 +273,7 @@ window.addEventListener('bana-topik-cloud-auth',()=>{
   tpAutoEpoch++;tpAutoSeen=null;tpAutoLastSig=null;tpAutoRetry=0;tpAutoConflict=false;
   tpAutoQueue(150);
 });
+window.addEventListener('bana-topik-cloud-invalid',()=>tpAutoPaint('雲端的 TOPIK 紀錄暫時無法讀取；未更動這台的紀錄。'));
 window.addEventListener('bana-topik-cloud-snapshot',ev=>{
   const value=ev.detail;if(value.uid!==window.banaTopikPracticeCloud?.uid())return;
   if(value.uid===tpAutoSeen?.uid&&value.ready===tpAutoSeen.ready&&value.practice===tpAutoSeen.practice&&value.words===tpAutoSeen.words)return;

@@ -8,10 +8,22 @@ window.banaTopikTodayCloud={
     const snap=await refs(uid).get({source:'server'});
     if(this.uid()!==uid)throw Error('auth');
     if(!snap.exists)throw Error('unready');
-    return window.BanaTopikTodaySync.current(snap.data()?.[topikTodayField],day);
+    const rows=typeof topikReadState==='function'?await topikReadState(snap.data()):{words:snap.data()?.[topikTodayField]};
+    if(this.uid()!==uid)throw Error('auth');
+    return window.BanaTopikTodaySync.current(rows.words,day);
   },
   async sync(uid,day,expected,local,active,preferLocal=false){
     const api=window.BanaTopikTodaySync;
+    if(window.banaTopikPracticeCloud){
+      const next=await window.banaTopikPracticeCloud.run(uid,active,before=>{
+        const remote=api.current(before.words,day);
+        if((remote||expected)&&!api.same(remote,expected))throw Error('changed');
+        if(preferLocal&&(!local||!remote||!expected||api.encode(remote)!==api.encode(expected)))throw Error('changed');
+        const words=api.encode(preferLocal?api.merge(day,local,remote):api.merge(day,remote,local));
+        return {...before,words};
+      });
+      return api.current(next.words,day);
+    }
     return firebaseDb.runTransaction(async tx=>{
       if(this.uid()!==uid||!active())throw Error('changed');
       const ref=refs(uid),snap=await tx.get(ref);

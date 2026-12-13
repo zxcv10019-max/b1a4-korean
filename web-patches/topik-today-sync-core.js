@@ -74,7 +74,7 @@ function apply(saved,prior,local){
     dictationRetestV1:{seen:saved.seen,wrong:saved.wrong,retrySeen:saved.retrySeen,retryStarted:saved.retryStarted},
     topikSyncRowsV1:saved.rows};
 }
-const api={current,normalize,encode,fromLocal,same,merge,apply};
+const api={current,decodeStored:decode,normalize,encode,fromLocal,same,merge,apply};
 root.BanaTopikTodaySync=api;
 if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
