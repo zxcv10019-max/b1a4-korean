@@ -10,7 +10,7 @@ window.banaTopikTodayCloud={
     if(!snap.exists)throw Error('unready');
     return window.BanaTopikTodaySync.current(snap.data()?.[topikTodayField],day);
   },
-  async sync(uid,day,expected,local,active){
+  async sync(uid,day,expected,local,active,preferLocal=false){
     const api=window.BanaTopikTodaySync;
     return firebaseDb.runTransaction(async tx=>{
       if(this.uid()!==uid||!active())throw Error('changed');
@@ -20,7 +20,9 @@ window.banaTopikTodayCloud={
       const raw=snap.data()?.[topikTodayField];
       const remote=api.current(raw,day);
       if((remote||expected)&&!api.same(remote,expected))throw Error('changed');
-      const result=api.merge(day,remote,local);
+      // A replacement must not silently drop a newer same-list submission.
+      if(preferLocal&&(!local||!remote||!expected||api.encode(remote)!==api.encode(expected)))throw Error('changed');
+      const result=preferLocal?api.merge(day,local,remote):api.merge(day,remote,local);
       const next=api.encode(result);
       if(next!==raw)tx.set(ref,{[topikTodayField]:next},{merge:true});
       return result;

@@ -24,8 +24,8 @@ assert.throws(()=>core.merge(day,null,null),/missing/);
 (async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
  let data={untouched:'dont change',_banaSyncRevision:17}, writes=0;
- async function page(side,owner=auth){
-   const p=await b.newPage({viewport:{width:393,height:823},isMobile:true,hasTouch:true});
+ async function page(side,owner=auth,wordState=null){
+   const p=await b.newPage({viewport:side==='b'?{width:820,height:1180}:{width:393,height:823},isMobile:true,hasTouch:true});
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.exposeFunction('mockFirestore', (which,uid,delta=null)=>{
      assert.equal(uid,auth);
@@ -33,9 +33,9 @@ assert.throws(()=>core.merge(day,null,null),/missing/);
      return data;
    });
    await p.clock.setFixedTime(new Date(time));
-   await p.addInitScript(({side,day,aWords,bWords,auth,owner,sourceSession,key,bankKey})=>{
+   await p.addInitScript(({side,day,aWords,bWords,auth,owner,sourceSession,key,bankKey,wordState})=>{
      const words=side==='a'?aWords:bWords;
-     const now=side==='a'?sourceSession:{keys:words,passed:[],missed:[],mode:'dictation',quiz:false,pos:0};
+     const now=wordState||(side==='a'?sourceSession:{keys:words,passed:[],missed:[],mode:'dictation',quiz:false,pos:0});
      if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({banks:[side==='a'?'id:bankA':'id:bankB'],days:{
        [day]:{grammar:side==='a',read:true},[day-1]:{listen:true}
      },wordDays:{[day]:now,[day-1]:{keys:['내일'],passed:['내일'],missed:[]}}}));
@@ -58,7 +58,7 @@ assert.throws(()=>core.merge(day,null,null),/missing/);
      };
      const firebaseAuth=()=>state;firebaseAuth.GoogleAuthProvider=function(){};
      window.firebase={apps:[{}],initializeApp(){},auth:firebaseAuth,firestore:()=>db};
-   },{side,day,aWords,bWords,auth,owner,sourceSession,key,bankKey});
+   },{side,day,aWords,bWords,auth,owner,sourceSession,key,bankKey,wordState});
    await p.route('**/*',r=>r.request().url()===url?r.fulfill({body:content,contentType:'text/html; charset=utf-8'}):r.fulfill({status:200,body:''}));
    await p.goto(url,{waitUntil:'domcontentloaded'});
    await p.locator('.bottom-nav button[data-tab=topik]').click();
@@ -126,5 +126,58 @@ assert.throws(()=>core.merge(day,null,null),/missing/);
    assert.equal(data._banaSyncRevision,17);
    assert.deepEqual([...A.errors,...B.errors,...F.errors],[]);
    console.log('Two independent mobile sessions: one publishes 30 words and 2 recognition passes; the other keeps backup, displays same cards, can restore, and does not modify other data. Account and date guards passed.');
+
+   // The tablet synced a different deck earlier, while the phone already
+   // finished the first 30-word dictation round and has 15 words to reread.
+   const tablet=await page('b');
+   const weak=aWords.slice(0,15), known=aWords.slice(15);
+   const phone=await page('a',auth,{keys:aWords,passed:known,missed:weak,mode:'dictation',quiz:true,pos:15,
+     passesByMode:{recognition:[],dictation:known},
+     dictationRetestV1:{seen:aWords,wrong:weak,retrySeen:[],retryStarted:false}});
+   const phoneInitial=(await local(phone.p,key)).wordDays[day];
+   delete data[field];
+   await sync(tablet.p);
+   await status(tablet.p).getByText(/另一支用同帳號也按一次就會接上/).waitFor();
+   const cloudBefore=data[field];
+   assert.deepEqual(core.current(cloudBefore,day).rows.map(x=>x[0]),bWords);
+   const useThis=phone.p.locator('#tpTodaySyncPreferLocal');
+   assert.equal(await useThis.isVisible(),false);
+   phone.p.once('dialog',d=>d.dismiss());
+   await sync(phone.p);
+   await status(phone.p).getByText(/以這台的清單為主/).waitFor();
+   assert.deepEqual((await local(phone.p,key)).wordDays[day],phoneInitial);
+   assert.equal(data[field],cloudBefore);
+   await useThis.waitFor();
+   phone.p.once('dialog',d=>d.dismiss());
+   await useThis.click();
+   await status(phone.p).getByText(/已取消/).waitFor();
+   assert.equal(data[field],cloudBefore);
+   assert.deepEqual((await local(phone.p,key)).wordDays[day],phoneInitial);
+   phone.p.once('dialog',async d=>{
+     assert.match(d.message(),/默寫 15\/30/);
+     assert.match(d.message(),/가족、부모님、아버지/);
+     await d.accept();
+   });
+   await useThis.click();
+   await status(phone.p).getByText(/默寫 15。已以這台為主/).waitFor();
+   const archive=(await local(phone.p,'banaTopikPriorCloudV1:'+auth+':'+day));
+   assert.deepEqual(archive,[cloudBefore]);
+   assert.deepEqual(core.current(data[field],day).dictation,known);
+   assert.deepEqual(core.current(data[field],day).wrong,weak);
+   assert.deepEqual((await local(phone.p,key)).wordDays[day].passesByMode.dictation,known);
+   tablet.p.once('dialog',d=>d.accept());
+   await sync(tablet.p);
+   await status(tablet.p).getByText(/默寫 15。這台已用同一份/).waitFor();
+   assert.deepEqual((await local(tablet.p,key)).wordDays[day].keys,aWords);
+   assert.deepEqual((await local(tablet.p,key)).wordDays[day].passesByMode.dictation,known);
+   assert.deepEqual((await local(tablet.p,key)).wordDays[day].dictationRetestV1.wrong,weak);
+   assert.deepEqual((await local(tablet.p,'banaTopikTodayBackupV1:'+auth+':'+day)).prior.keys,bWords);
+   for(const device of [phone.p,tablet.p]){
+     await device.locator('#tp17Daily [data-tp=muse17-vocab]').click();
+     assert.equal(await device.getByText('先重讀這 15 個字').count(),1);
+     assert.equal(await device.locator('[data-tp=muse17-vocab-retest]').textContent(),'讀完了，重考錯字');
+   }
+   assert.deepEqual([...phone.errors,...tablet.errors],[]);
+   console.log('Phone 15/30 becomes the shared list after explicit consent. Tablet receives the full reread state. Original tablet and cloud decks are backed up.');
  } finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

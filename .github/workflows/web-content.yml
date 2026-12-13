@@ -154,7 +154,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.12.'+str(code),'TOPIK 首輪默寫錯 6 題以上先重讀錯字，再只重考錯字；認讀和已通過的紀錄保留。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.13.'+str(code),'TOPIK 今日清單不一致時，可備份後選擇以目前裝置為主，讓手機和平板接續同一份單字和認讀、默寫進度。')
           PY
       - name: Publish website and app update
         run: |

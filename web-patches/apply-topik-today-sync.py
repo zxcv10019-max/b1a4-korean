@@ -24,4 +24,17 @@ function muse17WordCount''')
     once('if(Number(day)<start||Number(day)>now)continue;\n    for(const key of d.passed', 'if(Number(day)<start||Number(day)>now)continue;\n    const pool=muse17WordPool(day);\n    for(const key of d.passed')
     once('// BANA_TOPIK_SPACING_END','// BANA_TOPIK_SPACING_END\n'+(here/'topik-today-sync.js').read_text())
     once('</body>','<style id="bana-topik-today-sync-css">\n'+(here/'topik-today-sync.css').read_text()+'</style>\n</body>')
+else:
+    def replace_region(start,end,replacement):
+        global s
+        assert s.count(start)==1,start
+        i=s.index(start)
+        j=s.index(end,i)
+        s=s[:i]+replacement+'\n'+s[j:]
+    replace_region("// Shared with the app's existing authenticated, uid-scoped document.",
+                   '/* Executed inside the existing Firebase connector only after Firebase initialized. */',
+                   (here/'topik-today-sync-transport.js').read_text())
+    replace_region("// Sync only today's TOPIK vocabulary.",
+                   '// BANA_TOPIK_SPLIT_PRACTICE_START',
+                   (here/'topik-today-sync.js').read_text().rstrip())
 page.write_text(s,encoding='utf-8')
