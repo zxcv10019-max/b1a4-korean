@@ -4,14 +4,14 @@ const {chromium}=require('playwright');
 const html=readFileSync(process.argv[2]||'index.html');
 const entry='http://127.0.0.1:49489/index.html';
 const storeKey='bana_topik_official_mistakes_v1',gradeKey='bana_topik_weekly_past_v1';
-const synthetic='제83회 TOPIK I 읽기<div id="test_7"><p class="q1">7. 다음을 읽으십시오.</p>'+
-  '<a title="보기 1번" href="javascript:select_answer(a7_1)"><span class="answer">1</span> 집</a>'+
-  '<a title="보기 2번 오답" href="javascript:select_answer(a7_2)"><span class="answer_no">2</span> 친구</a>'+
-  '<a title="보기 3번 정답" href="javascript:select_answer(a7_3)"><span class="answer_ok">3</span> 학교</a>'+
-  '<a title="보기 4번" href="javascript:select_answer(a7_4)"><span>4</span> 공원</a></div>'+
-  '<div id="test_8"><a title="보기 1번 정답" href="javascript:select_answer(a8_1)">1 가다</a></div>'+
+const synthetic='제83회 TOPIK I 읽기<div id="test_37"><p class="q1">37. 다음을 읽으십시오.</p>'+
+  '<a title="보기 1번" href="javascript:select_answer(a37_1)"><span class="answer">1</span> 집</a>'+
+  '<a title="보기 2번 오답" href="javascript:select_answer(a37_2)"><span class="answer_no">2</span> 친구</a>'+
+  '<a title="보기 3번 정답" href="javascript:select_answer(a37_3)"><span class="answer_ok">3</span> 학교</a>'+
+  '<a title="보기 4번" href="javascript:select_answer(a37_4)"><span>4</span> 공원</a></div>'+
+  '<div id="test_38"><a title="보기 1번 정답" href="javascript:select_answer(a38_1)">1 가다</a></div>'+
   '<img src="https://fixture.invalid/s-not-fetch" alt="" onerror="window.insecure=1">';
-const report={meaning:'請閱讀文字，選符合內容的地方。',why:'這題原文在說學校。',trap:'朋友不是一個地點。',vocab:[{ko:'학교',zh:'學校',example:'학교에 가요.',exampleZh:'我去學校。'}]};
+const report={meaning:'請閱讀文字，選符合內容的地方。',why:'這題原文在說學校。',trap:'朋友不是一個地點。',lines:[{ko:'저는 학교에서 공부합니다.',zh:'我在學校讀書。'},{ko:'누가 왔어요?',zh:'不應憑空加入。'}],vocab:[{ko:'학교',zh:'學校',example:'학교에 가요.',exampleZh:'我去學校。'}]};
 (async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
  try{
@@ -21,6 +21,7 @@ const report={meaning:'請閱讀文字，選符合內容的地方。',why:'這�
   await p.clock.setFixedTime(new Date('2026-12-13T08:00:00+08:00'));
   await p.addInitScript(()=>{
    if(!localStorage.getItem('bana_topik_weekly_past_v1'))localStorage.setItem('bana_topik_weekly_past_v1',JSON.stringify({1:{edition:83,read:70,listen:null,saved:1765620000000}}));
+   if(!localStorage.getItem('bana_topik_plan_2027_v1'))localStorage.setItem('bana_topik_plan_2027_v1',JSON.stringify({level:1,records:{'1:83':{edition:83,level:1,listen:64,read:0,write:0,total:64,saved:1797100000000}}}));
    localStorage.setItem('b1a4OpenAiKey','fixture-only');
    window.fixtureSpeech=[];
    Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{lang:'ko-KR'}],addEventListener(){},cancel(){},speak(u){window.fixtureSpeech.push(u.text);u.onend?.();}}});
@@ -52,26 +53,28 @@ const report={meaning:'請閱讀文字，選符合內容的地方。',why:'這�
   assert.equal(await raw(storeKey),null,'must not fabricate wrong questions from a total');
   await paste(synthetic);
   assert.match(await status.textContent(),/找到 1 題/);
-  assert.match(await panel.locator('[data-om-preview]').textContent(),/第 7 題 ② → ③/);
+  assert.match(await panel.locator('[data-om-preview]').textContent(),/第 37 題 ② → ③/);
   assert.equal(await panel.locator('[data-om-side]').inputValue(),'read');
   assert.equal(seen.length,0,'pasting must not make a paid request');
   await panel.getByRole('button',{name:'存進錯題手帳',exact:true}).click();
-  assert.deepEqual(Object.keys(JSON.parse(await raw(storeKey))),['83:read:7']);
+  assert.deepEqual(Object.keys(JSON.parse(await raw(storeKey))),['83:read:37']);
   assert.equal(await raw(gradeKey),grades);
   assert.deepEqual(external,[],'inert pasted HTML must not request external resources');
   assert.equal(await p.evaluate(()=>window.insecure),undefined);
-  const row=panel.locator('[data-om-key="83:read:7"]');
+  const row=panel.locator('[data-om-key="83:read:37"]');
   await row.getByRole('button',{name:'產生中文解析與單字',exact:true}).click();
   await row.locator('.tp-official-miss-guide').waitFor();
   assert.match(await row.innerText(),/原文／逐字稿不足/);
   assert.doesNotMatch(await row.locator('.tp-official-miss-guide').innerText(),/朋友不是一個地點/);
-  assert.equal(JSON.parse(await raw(storeKey))['83:read:7'].parsed.why,'');
+  assert.equal(JSON.parse(await raw(storeKey))['83:read:37'].parsed.why,'');
   assert.equal(seen.length,1);
   await row.locator('[data-om-context]').fill('저는 학교에서 공부합니다.');
   await row.getByRole('button',{name:'產生中文解析與單字',exact:true}).click();
   await row.getByText(report.why,{exact:true}).waitFor();
   assert.match(await row.innerText(),/你選的哪裡不合/);
   assert.match(await row.innerText(),/我去學校/);
+  assert.match(await row.innerText(),/我在學校讀書/);
+  assert.doesNotMatch(await row.innerText(),/不應憑空加入/);
   assert.equal(seen.length,2);
   await row.getByRole('button',{name:'播放單字：학교',exact:true}).click();
   assert.deepEqual(await p.evaluate(()=>window.fixtureSpeech),['학교']);
@@ -79,7 +82,7 @@ const report={meaning:'請閱讀文字，選符合內容的地方。',why:'這�
   await p.reload();await start();
   // Selector stays on the stored official week; reveal the exact section again.
   await panel.locator('[data-om-side]').selectOption('read');
-  const reopened=panel.locator('[data-om-key="83:read:7"]');
+  const reopened=panel.locator('[data-om-key="83:read:37"]');
   await reopened.locator(':scope > summary').click();
   assert.equal(await reopened.getByText(report.why,{exact:true}).isVisible(),true);
   await panel.locator('[data-om-edition]').selectOption('35');
@@ -88,10 +91,10 @@ const report={meaning:'請閱讀文字，選符合內容的地方。',why:'這�
   assert.equal(await panel.locator('[data-om-preview]').count(),0);
   await panel.locator('[data-om-edition]').selectOption('83');
   await panel.locator('.tp-official-miss-manual summary').click();
-  await panel.locator('#tpOfficialMissManual').fill('9,1,2');
+  await panel.locator('#tpOfficialMissManual').fill('39,1,2');
   await panel.getByRole('button',{name:'預覽手動錯題',exact:true}).click();
   await panel.getByRole('button',{name:'存進錯題手帳',exact:true}).click();
-  const second=panel.locator('[data-om-key="83:read:9"]');
+  const second=panel.locator('[data-om-key="83:read:39"]');
   await second.getByRole('button',{name:'產生中文解析與單字',exact:true}).click();
   assert.match(await second.locator('[data-om-item-status]').textContent(),/只有題號和答案/);
   assert.equal(seen.length,2,'a question with no evidence must not request AI');
@@ -103,6 +106,39 @@ const report={meaning:'請閱讀文字，選符合內容的地方。',why:'這�
   await p.setViewportSize({width:320,height:780});
   assert.equal(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+2),true);
   assert.deepEqual(errors,[]);
+  const scoreForm=p.locator('#tpPrepScoreForm');
+  await scoreForm.evaluate(e=>{for(let parent=e.parentElement;parent;parent=parent.parentElement){if(parent.tagName==='DETAILS')parent.open=true;}});
+  const scoreList=p.locator('#tpPrepScores'),planKey='bana_topik_plan_2027_v1';
+  await scoreList.getByRole('button',{name:'第 83 屆 閱讀其實未測',exact:true}).click();
+  const plan=()=>raw(planKey).then(JSON.parse);
+  let legacy=(await plan()).records['1:83'];
+  assert.equal(legacy.listen,64);assert.equal(legacy.read,null);assert.equal(legacy.total,null);
+  assert.match(await scoreList.innerText(),/聽力 64\/100.*閱讀 未測/);
+  assert.doesNotMatch(await scoreList.innerText(),/64\/200/);
+  const set=(n,v)=>scoreForm.locator(n).fill(v);
+  const submit=()=>scoreForm.getByRole('button',{name:'儲存分數',exact:true}).click();
+  await set('#tpPrepEdition','96');await set('#tpPrepSL','80');await submit();
+  let p96=(await plan()).records['1:96'];
+  assert.equal(p96.listen,80);assert.equal(p96.read,null);assert.equal(p96.total,null);
+  await set('#tpPrepEdition','96');await set('#tpPrepSR','70');await submit();
+  p96=(await plan()).records['1:96'];
+  assert.equal(p96.listen,80);assert.equal(p96.read,70);assert.equal(p96.total,150);
+  await set('#tpPrepEdition','91');await set('#tpPrepSL','0');await submit();
+  assert.equal((await plan()).records['1:91'].listen,0,'a zero explicitly entered is a real score, not a blank');
+  const merged=await p.evaluate(({legacy,p96})=>{
+    const older={edition:83,level:1,listen:64,read:0,write:0,total:64,saved:1797100000000};
+    const read={edition:96,level:1,read:70,listen:null,saved:p96.scoreTimes.read,scoreTimes:{read:p96.scoreTimes.read}};
+    const listen={edition:96,level:1,listen:80,read:null,saved:p96.scoreTimes.listen,scoreTimes:{listen:p96.scoreTimes.listen}};
+    return [window.BanaTopikPracticeMerge.join({records:{'1:83':older}},{records:{'1:83':legacy}}).records['1:83'],
+       window.BanaTopikPracticeMerge.join({records:{'1:96':read}},{records:{'1:96':listen}}).records['1:96']];
+  },{legacy,p96});
+  assert.equal(merged[0].read,null,'other devices must not restore an old mistaken zero');
+  assert.equal(merged[1].total,150,'independent per-device scores merge into the same edition');
+  const archive=p.locator('#tpPastCatalog');
+  for(const [edition,href] of Object.entries(require('./topik-official-transcript-links.json'))){
+    assert.equal(await archive.locator('[data-edition="'+edition+'"]').getByRole('link',{name:'第 '+edition+' 屆逐字稿 ↗',exact:true,includeHidden:true}).getAttribute('href'),href);
+  }
+  assert.equal(await raw(gradeKey),grades,'the older score editor must never change the separate weekly score store');
   console.log('Official mistakes: marked rich paste, total-only rejection, edition/subject protection, Android layout, explicit-only AI, vocabulary audio, saved history and score untouched.');
  }finally{await b.close();}    
 })().catch(e=>{console.error(e);process.exitCode=1});

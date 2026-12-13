@@ -8,7 +8,7 @@ permissions:
   contents: write
 concurrency:
   group: android-content-release
-  cancel-in-progress: false
+  cancel-in-progress: ${{ contains(github.event.head_commit.message || '', 'Correct official TOPIK review before publication') }}
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -162,7 +162,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'新增官方錯題手帳：匯入官網逐題結果或記錄題號，按需整理繁中解析與單字發音。原成績與進度不變。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'官方聽力和閱讀可單科記分；12 屆逐字稿入口、錯題韓中對照、解析與單字發音。')
           PY
       - name: Publish website and app update
         run: |

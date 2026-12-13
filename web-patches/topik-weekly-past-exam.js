@@ -107,6 +107,10 @@ function weeklyPastDraw(force=false,message=''){
       '<small>'+conf.questions+' 題 · '+conf.minutes+' 分鐘'+(score===null?'':'｜'+score+' / 100')+'</small>'+
       (section==='listen'?'<span id="tpWeeklyOfficialAudio">'+muse17Link(officialAudio(row.edition),'第 '+row.edition+' 屆原音 MP3 ↗')+'</span>':'')+'</div>';
     }).join('')+'</div>'+
+    (typeof tpOfficialTranscripts!=='undefined'&&tpOfficialTranscripts[row.edition]?
+      '<details class="tp-weekly-transcript"><summary>交卷後看第 '+row.edition+' 屆聽力逐字稿</summary>'+
+      muse17Link(tpOfficialTranscripts[row.edition],'開啟第 '+row.edition+' 屆逐字稿 PDF ↗')+
+      '<p>在「官方錯題手帳」貼入這題韓文，可做逐句中文對照和中文解析；連結會開啟原稿。</p></details>':'')+
     '<p>官網聽力卡住時，另開同屆原音 MP3，題目頁留著作答。官方網站點「결과 보기」會自動計分；把「총 점수」記在這裡。</p>'+
     '<details id="tpPastCatalog" '+(catalogOpen?'open':'')+'><summary>全部已驗證歷屆題（'+editions.length+' 屆）</summary>'+
     '<p>不用更換本週試卷，隨時可選任何一屆。閱讀、聽力各自在官網作答、自動計分；這裡的連結不會改動本週成績。</p>'+
@@ -114,7 +118,9 @@ function weeklyPastDraw(force=false,message=''){
       '<li data-edition="'+edition+'"><b>第 '+edition+' 屆</b>'+
       muse17Link(availableSite(edition,'read'),'第 '+edition+' 屆閱讀 ↗')+
       muse17Link(availableSite(edition,'listen'),'第 '+edition+' 屆聽力 ↗')+
-      muse17Link(officialAudio(edition),'第 '+edition+' 屆原音 MP3 ↗')+'</li>'
+      muse17Link(officialAudio(edition),'第 '+edition+' 屆原音 MP3 ↗')+
+      (typeof tpOfficialTranscripts!=='undefined'&&tpOfficialTranscripts[edition]?
+        muse17Link(tpOfficialTranscripts[edition],'第 '+edition+' 屆逐字稿 ↗'):'')+'</li>'
     ).join('')+'</ul>'+
     '<p class="tp-weekly-past-meta">想用紙本練習：'+muse17Link(officialArchive,'韓國官網的學習資料室 ↗')+
     '（選「기출문제」）提供試題與配分表，需自行對答案，不會自動評分。部分年度未公開；若資料室顯示公告，可先用上面的線上試卷。</p></details>'+

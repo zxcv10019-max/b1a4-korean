@@ -20,3 +20,6 @@
 #tpMask .tp-official-miss-guide .tp-fox-heart{display:inline-grid;place-items:center;min-width:32px;min-height:34px;background:#fff6ee;border:1px solid #e4cbc4}
 #tpMask .tp-official-miss-guide dd small{display:block}
 #tpMask .tp-official-miss [role=status]:empty{display:none}
+#tpMask .tp-official-miss-bilingual div{padding:5px 7px;margin:4px 0;background:#fffdfa;border-left:3px solid #e6c5b9;border-radius:5px}
+#tpMask .tp-official-miss-bilingual p[lang=ko]{color:#334e3b}
+#tpMask #tpPrepScores .tp-prep-mark-untaken{display:inline-flex;align-items:center;min-height:30px;margin:2px 0 2px 5px;padding:2px 6px;font-size:.86em;white-space:normal;border:1px solid #d4dccb;border-radius:7px;background:#fff9eb;color:#506649}

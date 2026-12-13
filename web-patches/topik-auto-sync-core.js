@@ -128,19 +128,38 @@ function priorGrammar(a,b){
     attempts:Math.max(count(x.attempts,1000000),count(y.attempts,1000000)),best:Math.max(count(x.best,5),count(y.best,5))};
 }
 function grade(x,y,weekly){
+  const fields=level=>level===2?['listen','read','write']:['listen','read'];
+  const withTotal=(state)=>{
+    const keys=fields(state.level);
+    return {...state,total:keys.every(k=>Number.isInteger(state[k]))?keys.reduce((s,k)=>s+state[k],0):null};
+  };
   const normal=a=>{
     if(!Number.isInteger(a?.edition)||a.edition<1||a.edition>300||!clock(a.saved))return null;
     const part=(k,max=100)=>Number.isInteger(a[k])&&a[k]>=0&&a[k]<=max?a[k]:null;
     if(weekly)return {edition:a.edition,read:part('read'),listen:part('listen'),saved:a.saved};
     if(![1,2].includes(a.level))return null;
-    const read=part('read')??0,listen=part('listen')??0,write=a.level===2?part('write')??0:0;
-    return {edition:a.edition,level:a.level,read,listen,write,total:read+listen+write,saved:a.saved};
+    const item={edition:a.edition,level:a.level,listen:part('listen'),read:part('read'),
+      write:a.level===2?part('write'):null,saved:a.saved,scoreTimes:{}};
+    for(const k of fields(a.level)){
+      const at=clock(a.scoreTimes?.[k])||(item[k]!==null?a.saved:0);
+      if(at)item.scoreTimes[k]=at;
+    }
+    return withTotal(item);
   };
   const a=normal(x),b=normal(y);
   if(!a||!b)return a||b;
   const [fresh,old]=a.saved>b.saved||a.saved===b.saved&&json(a)<=json(b)?[a,b]:[b,a];
-  return weekly&&fresh.edition===old.edition?
-    {...fresh,read:fresh.read??old.read,listen:fresh.listen??old.listen}:fresh;
+  if(a.edition!==b.edition)return fresh;
+  if(weekly)return {...fresh,read:fresh.read??old.read,listen:fresh.listen??old.listen};
+  if(a.level!==b.level)return fresh;
+  const item={...fresh,scoreTimes:{}};
+  for(const k of fields(fresh.level)){
+    const first=a.scoreTimes[k]||0,second=b.scoreTimes[k]||0;
+    const from=first>second?a:second>first?b:first>0&&a[k]===null?a:first>0&&b[k]===null?b:fresh;
+    item[k]=from[k];
+    if(from.scoreTimes[k])item.scoreTimes[k]=from.scoreTimes[k];
+  }
+  return withTotal(item);
 }
 function join(a,b){
   const h=history(a?.history,b?.history);
