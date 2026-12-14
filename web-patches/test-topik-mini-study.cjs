@@ -19,6 +19,7 @@ const skin=readFileSync('desktop-transparent/skin.js','utf8');
         speak:u=>{window.foxPlayed.push({text:u.text,lang:u.lang,rate:u.rate});},
       }});
       window.banaDesktop={
+        pin:()=>window.opEvents.push('pin'),autoHide:()=>window.opEvents.push('autoHide'),
         opacity:async()=>100,setOpacity:async n=>window.opEvents.push(n),
         onOpacity(){},onStudyMode(fn){window.testStudyMode=fn;},studyMode:async()=>false,onStudyUnavailable(){},
         selectStudy:async b=>{window.banaTopik.setMiniStudy(b);window.testStudyMode(b);},
@@ -68,9 +69,12 @@ const skin=readFileSync('desktop-transparent/skin.js','utf8');
     await range.evaluate(e=>{e.value='65';e.dispatchEvent(new Event('input',{bubbles:true}));});
     await bar.getByRole('button',{name:'恢復 100% 不透明度'}).click();
     assert.deepEqual(await p.evaluate(()=>window.opEvents),[65,100]);
-    assert.equal(await bar.locator('[data-action="autoHide"]').isVisible(),false);
-    assert.equal(await bar.locator('[data-action="pin"]').isVisible(),false);
-    assert.equal(await bar.locator('[data-action="collapse"]').isVisible(),false);
+    assert.equal(await bar.locator('[data-action="autoHide"]').isVisible(),true);
+    assert.equal(await bar.locator('[data-action="pin"]').isVisible(),true);
+    assert.equal(await bar.locator('[data-action="collapse"]').isVisible(),true);
+    await bar.locator('[data-action="autoHide"]').click();
+    await bar.locator('[data-action="pin"]').click();
+    assert.deepEqual(await p.evaluate(()=>window.opEvents),[65,100,'autoHide','pin']);
     await study.getByRole('button',{name:'默寫',exact:true}).click();
     const current=await p.evaluate(()=>{const d=Object.values(JSON.parse(localStorage.getItem('bana_topik_april_17week_v1')).wordDays).at(-1);return d.keys[d.pos]});
     await study.locator('#tp17DictationInput').fill(current);
