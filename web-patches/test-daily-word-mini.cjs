@@ -1,0 +1,44 @@
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {chromium}=require('playwright');
+const html=readFileSync(process.argv[2]||'index.html');
+const url='http://127.0.0.1:49318/index.html';
+const day='2026-12-14',daily='bana_daily_word_pocket_v1',topik='bana_topik_april_17week_v1';
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
+ try{
+  const p=await b.newPage({viewport:{width:400,height:710}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+  await p.clock.setFixedTime(new Date(day+'T02:00:00Z'));
+  await p.route('**/*',r=>r.request().url()===url?r.fulfill({body:html,contentType:'text/html; charset=utf-8'}):r.fulfill({status:404,body:''}));
+  await p.goto(url,{waitUntil:'domcontentloaded'});
+  await p.locator('#home [data-bwp-entry=home]').click();
+  const full=p.locator('#banaDailyWordsPage'),mini=p.locator('#tpBody[data-bwp-mini]');
+  const item=()=>p.evaluate(({day,daily})=>JSON.parse(localStorage.getItem(daily)).days[day],{day,daily});
+  const source=(await item()).ids;
+  assert.equal(await full.locator('.bwp-word').count(),10);
+  await full.locator('[data-bwp=start]').click();
+  const q=(await item()).queues[0][0];
+  await p.evaluate(()=>window.banaTopik.setMiniStudy(true));
+  await mini.waitFor();
+  assert.equal(await p.locator('.bana-mini-head').getByRole('button',{name:'每日必背'}).getAttribute('aria-pressed'),'true');
+  assert.deepEqual((await item()).ids,source);
+  assert.equal((await item()).queues[0][0],q);
+  const priorTopik=await p.evaluate(k=>localStorage.getItem(k),topik);
+  await mini.locator('#bwpResponse').fill(q);
+  await mini.getByRole('button',{name:'送出答案'}).click();
+  assert.match(await mini.locator('.bwp-head').textContent(),/已背會 1\/30/);
+  assert.equal(await p.evaluate(k=>localStorage.getItem(k),topik),priorTopik,'daily answer is not a TOPIK answer');
+  await p.evaluate(()=>window.banaTopik.setMiniStudy(false));
+  assert.match(await full.locator('.bwp-head').textContent(),/已背會 1\/30/);
+  assert.equal(await full.locator('#bwpResponse').count(),1);
+  const next=(await item()).queues[0][0];
+  await p.evaluate(()=>window.banaTopik.setMiniStudy(true));
+  await mini.getByRole('button',{name:'‹ 返回'}).click();
+  await p.locator('.bana-mini-head').getByRole('button',{name:'每日必背'}).click();
+  assert.equal((await item()).queues[0][0],next);
+  assert.equal(await mini.locator('.bwp-shell').count(),1);
+  assert.equal(await mini.locator('.bwp-shell').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+  assert.deepEqual(errs,[]);
+  console.log('PASS: mini starts from the current daily lesson, uses the same three groups and exact dictation cursor, updates full progress, fits the compact window, and leaves TOPIK separate.');
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

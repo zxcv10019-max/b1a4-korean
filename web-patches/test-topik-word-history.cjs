@@ -39,7 +39,7 @@ function payload(side){
  const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
  let raw={...doc,[words]:word.encode(legacy)},pending=Promise.resolve(),writes=0,readCalls=0,atomic=false,historyWrites=0,stopping=false;
  const pages=new Set(),errors=[];
- async function page(side,{owner=auth,uid=auth,seed=payload(side),watch=true}={}){
+ async function page(side,{owner=auth,uid=auth,seed=payload(side),watch=true,mini=false}={}){
    const p=await b.newPage({viewport:side==='phone'?{width:393,height:823}:{width:820,height:1180},isMobile:true,hasTouch:true});
    p.on('pageerror',e=>{console.error(side,e.message);errors.push(e.message)});p.on('dialog',d=>{errors.push('unexpected prompt '+d.message());d.dismiss()});
    await p.exposeFunction('fireTestRead', u=>{
@@ -100,8 +100,9 @@ function payload(side){
    await p.route('**/*',r=>r.request().url()===url?r.fulfill({body:html,contentType:'text/html; charset=utf-8'}):r.fulfill({status:200,body:''}));
    await p.goto(url,{waitUntil:'domcontentloaded'});
    if(watch)pages.add(p);
+   if(mini)await p.evaluate(()=>window.banaTopik.setMiniStudy(true));
    await p.evaluate(doc=>window.testEmit(doc),raw);
-   await p.locator('.bottom-nav button[data-tab=topik]').click({timeout:10000});
+   if(!mini)await p.locator('.bottom-nav button[data-tab=topik]').click({timeout:10000});
    return p;
  }
  const eventually=async check=>{
@@ -181,6 +182,20 @@ function payload(side){
    assert.equal(raw.marker,doc.marker);assert.equal(raw._banaSyncRevision,8);
    assert.equal(word.current(raw[words],day).day,day);
    assert.ok(atomic,'one transaction protected previous singleton during rotation');
+   // A mini reader which generated another, unanswered list must load the
+   // canonical answered list without opening full mode or touching the scores.
+   if(process.env.BANA_TEST_MINI_LIVE==='1'){
+     const seed=payload('desktop');
+     seed[planKey].wordDays[day]={...vocab(A,0,0),quiz:false};
+     const mini=await page('desktop',{seed,mini:true});
+     await mini.waitForFunction(()=>document.querySelector('#banaMiniFoxRows li [lang=ko]')?.textContent==='오늘');
+     assert.deepEqual((await local(mini)).wordDays[day].keys,B.map(r=>r[0]));
+     await mini.getByRole('button',{name:'練習紀錄',exact:true}).click();
+     assert.equal(await mini.locator('#tpWhDate').inputValue(),String(day));
+     assert.match(await mini.locator('#banaWordHistory').innerText(),/認讀 1\/3/);
+     await mini.locator('#tpWhClose').click();
+     await mini.close();pages.delete(mini);
+   }
    const oldWrites=historyWrites;
    await desktop.evaluate(({k,day})=>{
      const value=JSON.parse(localStorage.getItem(k));

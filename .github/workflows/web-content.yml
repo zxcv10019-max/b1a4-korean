@@ -105,6 +105,8 @@ jobs:
           python3 web-patches/apply-topik-word-history.py index.html
           python3 web-patches/apply-topik-word-recovery.py index.html
           python3 web-patches/apply-topik-word-history-today.py index.html
+          python3 web-patches/apply-topik-mini-word-sync.py index.html
+          python3 web-patches/apply-daily-word-pocket-mini.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -146,8 +148,9 @@ jobs:
           node web-patches/test-topik-review-guide.cjs
           node web-patches/test-topik-spacing.cjs
           node web-patches/test-daily-word-pocket.cjs
+          node web-patches/test-daily-word-mini.cjs
           node web-patches/test-topik-today-sync.cjs
-          node web-patches/test-topik-word-history.cjs
+          BANA_TEST_MINI_LIVE=1 node web-patches/test-topik-word-history.cjs
           node web-patches/test-topik-dictation-reread.cjs
           node web-patches/test-topik-listening-pace.cjs
           node web-patches/test-topik-auto-sync.cjs
@@ -166,7 +169,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'TOPIK 單字練習紀錄同時顯示今天與之前的作答；小窗與完整版都能查看，保留認讀及默寫的原本分數。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'Windows 小窗可練每日必背 30 字，沿用完整版清單與成績；TOPIK 背單字頁自動接收最新清單，保留作答。')
           PY
       - name: Publish website and app update
         run: |
