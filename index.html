@@ -22464,11 +22464,50 @@ function tpWhBtn(){
  return b;
 }
 function tpWhDate(day){return new Date(day*86400000).toISOString().slice(0,10).replaceAll('-','/');}
+// BANA_TOPIK_WORD_HISTORY_TODAY_V1
+// Today is visible in the read-only viewer, not added to the older-day archive.
+// Use the real saved answers; do not create a daily deck just by opening history.
+function tpWhTodayRecords(today){
+ const api=window.BanaTopikTodaySync,rows=[];
+ const add=row=>{
+   if(!row||!(row.recognition.length||row.dictation.length||row.seen.length||row.missed.length))return;
+   const i=rows.findIndex(other=>api.same(other,row));
+   if(i<0)rows.push(row);else rows[i]=api.merge(today,rows[i],row);
+ };
+ try{
+   const local=tpAutoRead(muse17Key).wordDays?.[today];
+   if(local?.keys?.length){
+     const pool=muse17WordPool(today);
+     for(const [ko,zh] of (local.topikSyncRowsV1||[]))pool.set(ko,{ko,zh});
+     add(api.fromLocal(today,local,pool));
+   }
+ }catch{}
+ const uid=window.banaTopikWordHistoryCloud?.uid();
+ if(uid&&tpAutoEligible(uid)&&!tpWhBlocked()(today)){
+   const snapshot=tpAutoSeen;
+   if(snapshot?.uid===uid&&snapshot.ready)try{add(api.current(snapshot.words,today));}catch{}
+ }
+ return rows;
+}
+let tpWhTodayTimer;
+function tpWhUpdateVisibleToday(){
+ if(!el('banaWordHistory')?.open)return;
+ clearTimeout(tpWhTodayTimer);
+ tpWhTodayTimer=setTimeout(tpWhBubble,90);
+}
+const tpWhTodaySet=Storage.prototype.setItem;
+Storage.prototype.setItem=function(key,value){
+ tpWhTodaySet.apply(this,arguments);
+ if(this===localStorage&&(key===muse17Key||key===tpAutoResetKey||key===tpAutoWordHoldKey))tpWhUpdateVisibleToday();
+};
+window.addEventListener('storage',ev=>{if(ev.key===muse17Key)tpWhUpdateVisibleToday();});
+window.addEventListener('bana-topik-cloud-snapshot',tpWhUpdateVisibleToday);
+window.addEventListener('bana-topik-cloud-auth',tpWhUpdateVisibleToday);
 function tpWhRender(){
  const panel=el('banaWordHistory');if(!panel)return;
  const today=muse17Day(),blocked=tpWhBlocked(),local=tpWhLocal(today,true);
  const cloud=tpAutoEligible(window.banaTopikWordHistoryCloud?.uid())?tpWhCloudRows.filter(r=>!blocked(r.day)):[];
- let records=tpWhModel.join(today,local,cloud);
+ let records=[...tpWhTodayRecords(today),...tpWhModel.join(today,local,cloud)];
  // Keep this device's own variant visible even if a busy date has multiple variants.
  for(const own of local)if(!records.some(r=>window.BanaTopikTodaySync.same(r,own)))records.push(own);
  const days=[...new Set(records.map(r=>r.day))].sort((a,b)=>b-a);
@@ -22497,7 +22536,7 @@ function tpWhOpen(trigger){
  if(!panel){
    panel=document.createElement('dialog');panel.id='banaWordHistory';panel.setAttribute('aria-labelledby','tpWhTitle');
    panel.innerHTML='<header class="tp-wh-head"><h2 id="tpWhTitle">🦊 單字練習紀錄</h2><button type="button" id="tpWhClose">關閉 ×</button></header>'+
-    '<div class="tp-wh-body"><p>查看近 14 天的 TOPIK 單字。這裡只回看，不改動今天的練習。</p><p id="tpWhStatus" class="tp-wh-status" role="status"></p><div class="tp-wh-content"></div></div>';
+    '<div class="tp-wh-body"><p>查看今天與前 14 天的 TOPIK 單字。這裡只回看，不改動原本的作答。</p><p id="tpWhStatus" class="tp-wh-status" role="status"></p><div class="tp-wh-content"></div></div>';
    document.body.append(panel);
    panel.querySelector('button').onclick=()=>panel.close();
    panel.addEventListener('close',()=>{if(tpWhAtOpen?.isConnected)tpWhAtOpen.focus({preventScroll:true});});
@@ -28092,6 +28131,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-today-sync button{min-height:44px;border:1px solid #d3dfc6;background:#fffdf2;border-radius:10px;padding:5px 10px;color:#37553c}
 #tpMask .tp-today-sync [hidden]{display:none!important}
 #tpMask .tp-today-sync button:disabled{opacity:.55}
+</style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
 <style id="bana-topik-dictation-reread-css">
 #tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}

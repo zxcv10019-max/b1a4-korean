@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1106,
-  "version": "2026.12.14.1106",
+  "versionCode": 1107,
+  "version": "2026.12.14.1107",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1106-2026.12.14.1106.zip",
-  "bytes": 15026429,
-  "sha256": "27c6d1d147dfb0fb80ad1499739da9c7538c0223c2ce04d4168efd5231146084",
-  "notes": "單字練習紀錄可補讀同步前的清單備份，保留原日期與成績；新選單字會避開已練會的字，不覆蓋今天。"
+  "bundleUrl": "bana-web-1107-2026.12.14.1107.zip",
+  "bytes": 15026874,
+  "sha256": "da89a36a4fd627c29dbdfec10d9aefe8e129b03ab05a2ef8b81d465091d71be9",
+  "notes": "TOPIK 單字練習紀錄同時顯示今天與之前的作答；小窗與完整版都能查看，保留認讀及默寫的原本分數。"
 }
