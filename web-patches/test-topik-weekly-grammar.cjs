@@ -54,6 +54,7 @@ const {resolve} = require('node:path');
     await study();
     assert.match(await page.locator('#tpwgProgress').innerText(),/最近 4\/5/);
     await tp('tpwg-back').click();
+    await page.locator('#tpStudySchedule > summary').click();
     await page.locator('#tp17Week').selectOption('2');await tp('tpdg-open').click();
     assert.equal(await tp('tpdg-archive').count(),0);
     assert.equal(await page.locator('.tpdg-cards li').count(),2);

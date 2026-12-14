@@ -43,6 +43,7 @@ const {resolve}=require('node:path');
     await p.clock.setFixedTime(due);
     await p.reload();
     await topik();
+    await p.locator('#tpStudySchedule > summary').click();
     await tp('tpbi-open').filter({hasText:/第 2 週/}).first().click();
     assert.match(await p.locator('#tpbiProgress').textContent(),/1\s*\/\s*2 題 · 單字/);
     await p.locator('#tpbiWordAnswer').fill(incorrectWord);

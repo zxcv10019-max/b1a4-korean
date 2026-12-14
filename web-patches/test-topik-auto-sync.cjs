@@ -115,6 +115,7 @@ assert.throws(()=>core.decode('{"v":0}'),/format/);
    if(watch)pages.add(p);
    await p.evaluate(doc=>window.testEmit(doc),raw);
    await p.locator('.bottom-nav button[data-tab=topik]').click();
+   await p.locator('#tpStudyMore > summary').click();
    return p;
  }
  const eventually=async check=>{

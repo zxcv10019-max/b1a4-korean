@@ -31,8 +31,8 @@ const {resolve} = require('node:path');
         const daily=d.querySelector('#tp17Daily'),practice=d.querySelector('.tp-split-practice'),plan=d.querySelector('#topik17Plan');
         const periodic=d.querySelector('#tpbiCard'), guide=daily.querySelector('.tp-daily-forest-guide');
         return d.scrollTop<2 && title.getBoundingClientRect().top>=header.getBoundingClientRect().bottom &&
-          plan.firstElementChild===daily && guide.nextElementSibling===practice && practice.dataset.topikEntry==='after-daily' &&
-          practice.nextElementSibling.id==='tpDailyForestPocket' &&
+          plan.firstElementChild===daily && guide && practice.closest('#tpStudyMock') &&
+          daily.nextElementSibling.id==='tpStudyStandaloneNotebook' && d.querySelector('#tpStudyMock + #tpStudyPocket') &&
           !!(practice.compareDocumentPosition(periodic)&Node.DOCUMENT_POSITION_FOLLOWING);
       }),true);
       assert.deepEqual(await page.locator('#tp17Daily [data-forest-subject] header b').allTextContents(),['單字','文法','聽力','閱讀']);
@@ -59,6 +59,7 @@ const {resolve} = require('node:path');
         await page.screenshot({path:process.env.SPLIT_NEXT_PREVIEW});
       }
     }
+    await page.locator('#tpStudyMore > summary').click();
     await page.locator('#tpMask [data-tp=prep-level][data-i="2"]').click();
     assert.equal(await page.locator('.tp-split-practice').getAttribute('data-topik-entry'),'first');
     assert.ok(await tp('split-read').isVisible());
@@ -66,9 +67,9 @@ const {resolve} = require('node:path');
     assert.equal(await page.locator('.tp-split-practice').getAttribute('data-topik-entry'),'after-daily');
     const done=page.locator('#tp17Daily input[data-muse17-check="read"]');
     await done.check();
-    assert.equal(await page.locator('#tp17Daily .tp-daily-forest-guide + .tp-split-practice').count(),1);
+    assert.equal(await page.locator('#tpStudyMock .tp-split-practice').count(),1);
     await done.uncheck();
-    assert.equal(await page.locator('#tp17Daily .tp-daily-forest-guide + .tp-split-practice').count(),1);
+    assert.equal(await page.locator('#tpStudyMock .tp-split-practice').count(),1);
     assert.equal(await tp('short').count(),0);
     assert.ok(await tp('full').isVisible());
     assert.ok(await tp('read').isVisible());

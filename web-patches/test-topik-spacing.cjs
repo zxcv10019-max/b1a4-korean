@@ -48,6 +48,7 @@ const rows=[['가족','家人'],['부모님','父母'],['아침','早上'],['저
   await tp('tp-space-open').click();
   assert.equal(await word.textContent(),Object.entries(saved).find(([,isRight])=>!isRight)[0]);
   await tp('home').click();
+  await p.locator('#tpStudyMore > summary').click();
   const reset=p.locator('.tp-reset-day');await reset.locator('summary').click();
   await reset.locator('input[type=date]').fill('2026-12-14');
   p.once('dialog',d=>d.accept());

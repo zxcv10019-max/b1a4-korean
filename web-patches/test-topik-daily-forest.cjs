@@ -59,6 +59,7 @@ const day='2026-12-12T02:00:00Z',review='2026-12-18T02:00:00Z';
       await p.locator('#tp17Sources>summary').click();
       assert.equal(await p.locator('#tp17Sources').evaluate(x=>x.open),true);
       await p.locator('#tp17Sources>summary').click();
+      await p.locator('#tpStudySchedule > summary').click();
       await p.locator('#tp17Whole>summary').click();
       assert.equal(await p.locator('#tp17Outline li').count(),17);
       await p.locator('#tp17Whole>summary').click();
@@ -85,7 +86,8 @@ const day='2026-12-12T02:00:00Z',review='2026-12-18T02:00:00Z';
       assert.deepEqual(await full.locator('p span').allTextContents(),['聽力 30 題 · 40 分','閱讀 40 題 · 60 分']);
       assert.match(await read.textContent(),/不用開聲音.*閱讀 40 題 · 60 分/);
       assert.equal(await exam.locator('#tpAudioStatus').count(),1);
-      assert.equal(await exam.locator('.tp-forest-tickets').evaluate(x=>getComputedStyle(x).gridTemplateColumns.split(' ').length),size.width>730?2:1);
+      assert.equal(await exam.locator('.tp-forest-tickets').evaluate(x=>getComputedStyle(x).gridTemplateColumns.split(' ').length),2);
+      assert.equal(await p.locator('#tpStudyMock').evaluate(x=>x.scrollWidth<=x.clientWidth+2),true);
       assert.equal(await exam.evaluate(x=>x.scrollWidth>x.clientWidth+2),false,'exam desk fits without horizontal scrolling');
       assert.equal(await exam.locator('article').evaluateAll(xs=>xs.every(x=>x.scrollWidth<=x.clientWidth+1&&x.querySelector('button').offsetHeight>=44)),true);
       if(size.width===390&&process.env.FOREST_EXAM_PREVIEW){

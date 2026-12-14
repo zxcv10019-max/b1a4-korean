@@ -63,6 +63,7 @@ async function personalFlow(browser){
   await p.getByText('加進我的現有題庫',{exact:true}).click();
   await p.locator('#tp17Banks').getByRole('checkbox',{name:/自備詞庫：旅行/}).check();
   assert.match(await p.locator('#tp17BanksStatus').textContent(),/已連接 1 本/);
+  await p.locator('#tpStudySchedule > summary').click();
   await p.locator('#tp17Week').selectOption('16');
   assert.match(await p.locator('#tp17Daily').textContent(),/150 分以上/);
   assert.equal(await p.locator('#tp17Daily a[href*="sNo=96"]').count(),2);
@@ -114,6 +115,7 @@ async function personalFlow(browser){
   assert.equal(await p.locator('.tpdg-cards li:first-child [data-tp="tpdg-start"]').isEnabled(),true);
   assert.equal(await p.locator('.tpdg-cards li:last-child [data-tp="tpdg-start"]').isDisabled(),true);
   await p.locator('[data-tp="tpdg-back"]').click();
+  await p.locator('#tpStudyMore > summary').click();
   await p.locator('[data-tp="prep-level"][data-i="2"]').click();
   assert.equal(await shown(p,'#topik17Plan'),false);
   assert.equal(await shown(p,'#tpPrepTrack2'),true);

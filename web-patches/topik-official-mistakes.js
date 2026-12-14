@@ -253,6 +253,11 @@ function renderPanel(panel){
 }
 // BANA_OFFICIAL_REVIEW_POCKET_FIRST_V1
 function placeReviewNotebook(panel,weekly){
+  const standalone=el('tpStudyStandaloneNotebook')?.querySelector(':scope > .tp-clean-content');
+  if(standalone){
+    if(panel.parentElement!==standalone)standalone.append(panel);
+    return;
+  }
   const pocket=el('tpDailyForestPocket');
   const inPocket=pocket&&pocket.closest('#topik17Plan')===el('topik17Plan');
   const anchor=inPocket?pocket:weekly;

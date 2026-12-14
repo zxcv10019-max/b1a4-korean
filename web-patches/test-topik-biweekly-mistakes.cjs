@@ -31,7 +31,7 @@ async function pageFor(browser,date,hasMisses){
   return p;
 }
 const tp=(p,act,id='')=>p.locator('#tpMask [data-tp="'+act+'"]'+(id===''?'':'[data-id="'+id+'"]'));
-const open=p=>p.locator('#banaTopikBottomNav').click();
+const open=async p=>{await p.locator('#banaTopikBottomNav').click();await p.locator('#tpStudySchedule > summary').click();};
 const state=p=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'{}'),keys.review);
 const mistakes=p=>p.evaluate(()=>window.banaTopikGrammarReviewV1.getMistakes());
 const snapshot=p=>p.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),[keys.words,keys.grammar,keys.legacy]);

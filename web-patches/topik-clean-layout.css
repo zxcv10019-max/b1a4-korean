@@ -1,0 +1,32 @@
+#tpMask #tpBody[data-topik-study-layout="1"] :is(.tp-clean-group,#tp17Sources){min-width:0;box-sizing:border-box}
+#tpMask .tp-clean-group{margin:7px 0;color:#425744}
+#tpMask #tpStudyStandaloneNotebook{margin:8px 0}
+#tpMask #tpStudyStandaloneNotebook .tp-official-miss{margin:0;background:#fff2e9;border-color:#e4c7c0}
+#tpMask #tpStudyStandaloneNotebook .tp-official-miss>summary{color:#694946}
+#tpMask .tp-clean-label{margin:0;padding:6px 8px;color:#435b47;font:inherit;font-weight:700}
+#tpMask .tp-clean-label small{font-weight:400;margin-left:6px;color:#566451;font-size:.82em}
+#tpMask details.tp-clean-group{border:1px solid #dce3d2;border-radius:10px;background:#fbfaf1}
+#tpMask details.tp-clean-group>.tp-clean-label{cursor:pointer;min-height:30px;scroll-margin:6px}
+#tpMask details.tp-clean-group[open]>.tp-clean-content{padding:1px 6px 5px}
+#tpMask #tpStudyPocket .tp-daily-forest-pocket{margin:0 0 4px}
+#tpMask #tpStudyOfficial .tp-weekly-past{margin:3px 0}
+#tpMask .tp-clean-jumps{display:flex;gap:5px;flex-wrap:wrap;padding:0 0 5px}
+#tpMask .tp-clean-jumps button{min-height:34px;margin:0;border:1px solid #dce3d2;border-radius:8px;background:#fffaf1}
+#tpMask #tpStudyMock{padding:4px 7px;background:#fffaf0;border:1px solid #e8d9bf;border-radius:12px}
+#tpMask #tpStudyMock .tp-clean-label{padding-inline:2px}
+#tpMask #tpStudyMock .tp-clean-content>:is(.tp-split-practice,.tp-forest-exam-desk){padding:4px 2px;margin:3px 0;border:0;border-radius:0;box-shadow:none;background:transparent}
+#tpMask #tpStudyMock :is(.tp-split-parts,.tp-forest-tickets){gap:5px}
+#tpMask #tpStudyMock :is(.tp-split-parts,.tp-forest-tickets) article{min-width:0;padding:7px;box-shadow:none}
+#tpMask #tpStudyMock .tp-forest-exam-top{margin:2px 0;padding:0}
+#tpMask #tpStudyMock .tp-forest-exam-mark{display:none}
+#tpMask #tpStudyMock>.tp-clean-content>.tp-forest-exam-desk{border-top:1px dashed #ded9c8;padding-top:6px}
+@media(max-width:550px){
+ #tpMask #tpStudyMock :is(.tp-split-parts,.tp-forest-tickets){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #tpMask #tpStudyMock .tp-forest-tickets article{grid-template-columns:29px minmax(0,1fr);gap:4px;align-items:start}
+ #tpMask #tpStudyMock .tp-forest-ticket-sticker{width:27px;height:31px}
+ #tpMask #tpStudyMock .tp-forest-ticket-sticker::before{width:24px;height:26px}
+ #tpMask #tpStudyMock .tp-forest-ticket-label h4{font-size:14px;white-space:normal}
+ #tpMask #tpStudyMock .tp-forest-tickets article>button{grid-column:1/-1;width:100%;min-height:44px;align-self:end}
+ #tpMask #tpStudyMock .tp-forest-ticket-body p{margin-top:2px;line-height:1.4;font-size:12px}
+ #tpMask .tp-clean-label small{display:inline;font-size:.77em}
+}

@@ -64,6 +64,7 @@ assert.throws(()=>core.merge(day,null,null),/missing/);
    await p.route('**/*',r=>r.request().url()===url?r.fulfill({body:content,contentType:'text/html; charset=utf-8'}):r.fulfill({status:200,body:''}));
    await p.goto(url,{waitUntil:'domcontentloaded'});
    await p.locator('.bottom-nav button[data-tab=topik]').click();
+   await p.locator('#tpStudyMore > summary').click();
    return {p,errors};
  }
  const sync=p=>p.locator('#tpTodaySyncNow').click();

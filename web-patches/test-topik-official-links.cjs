@@ -23,6 +23,7 @@ const scoreKey='bana_topik_weekly_past_v1';
    });
    await page.goto(entry,{waitUntil:'domcontentloaded'});
    await page.locator('#banaTopikBottomNav').click();
+   await page.locator('#tpStudyOfficial > summary').click();
    const panel=page.locator('#tpWeeklyPast');
    await panel.waitFor();
    const dailyCard=panel.locator('#tpOfficialToday');

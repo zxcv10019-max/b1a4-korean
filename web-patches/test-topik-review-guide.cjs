@@ -32,7 +32,7 @@ const sample={[key]:{attempt:null,history:[recent,first],shortPractice:{done:{re
   },sample);
   await p.route('**/*',r=>r.request().url()===url?r.fulfill({body:html,contentType:'text/html; charset=utf-8'}):r.fulfill({status:404,body:''}));
   await p.goto(url,{waitUntil:'domcontentloaded'});
-  const topik=()=>p.locator('.bottom-nav button[data-tab=topik]').click();
+  const topik=async()=>{await p.locator('.bottom-nav button[data-tab=topik]').click();await p.locator('#tpStudyRecords > summary').click();};
   const tp=action=>p.locator('#tpBody [data-tp="'+action+'"]');
   const read=key=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
   await topik();
@@ -104,6 +104,7 @@ const sample={[key]:{attempt:null,history:[recent,first],shortPractice:{done:{re
   await p.reload({waitUntil:'domcontentloaded'});await topik();await tp('history').nth(1).click();
   assert.match(await count.textContent(),/通過 1\/4 · 待加強 3 · 待確認 0/);
   await tp('home').click();
+  await p.locator('#tpStudyMore > summary').click();
   const panel=p.locator('.tp-reset-day');
   const settings=await read(plan),banks=await read('b1a4_green_study_empty_v3'),archive=await read(key);
   await panel.locator('summary').click();
