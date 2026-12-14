@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1115,
-  "version": "2026.12.14.1115",
+  "versionCode": 1116,
+  "version": "2026.12.14.1116",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1115-2026.12.14.1115.zip",
-  "bytes": 15044116,
-  "sha256": "17f2e1e56f58772fdde6153b0375e490a2db3c037f7af965c21e47ed9dddb8b7",
-  "notes": "整理 TOPIK 備考頁；官方錯題手帳獨立、模考與備考入口分區，站內閱讀可直接回看錯題。"
+  "bundleUrl": "bana-web-1116-2026.12.14.1116.zip",
+  "bytes": 15046062,
+  "sha256": "1c4c7fa71e1b4b02c4769fbc0441d25e57c632711947aaf994e2b926dd379b5f",
+  "notes": "官方錯題手帳先顯示有作答或記分的屆別與科目，最近紀錄在前。"
 }

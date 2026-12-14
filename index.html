@@ -18310,7 +18310,14 @@ html.bana-mini-study #tpMask .bana-mini-fox-actions button {
 #tpMask .tp-miss-annotation>summary small{color:#45654d;font-size:11px}
 #tpMask .tp-miss-annotation-body{min-width:0;margin-top:4px;padding:5px 6px;border:1px dashed #e3c7c5;border-radius:8px;background:#fffaf5}
 #tpMask .tp-miss-annotation-body button[data-om-action]{margin-top:4px;min-height:28px;padding:2px 7px;border:1px solid #e7d2cc;border-radius:8px;background:#f8ebe6;color:#6b4b49;font-size:12px}
-#tpMask .tp-miss-annotation-body [data-om-note-status]:not(:empty){display:block;margin-top:3px}</style>
+#tpMask .tp-miss-annotation-body [data-om-note-status]:not(:empty){display:block;margin-top:3px}
+#tpMask .tp-miss-taken{box-sizing:border-box;min-width:0;margin:1px 0 5px;padding:5px 7px;border:1px solid #e8d5cc;border-radius:10px;background:#fffaf3}
+#tpMask .tp-miss-taken ul{list-style:none;display:grid;gap:4px;margin:4px 0;padding:0}
+#tpMask .tp-miss-taken li>button{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:5px;row-gap:2px;width:100%;min-width:0;margin:0;text-align:left;border:1px solid #e3d6ce;background:#fffdf8;color:#5d4946}
+#tpMask .tp-miss-taken li>button[aria-pressed=true]{border-color:#a7ba98;background:#eef2e7;color:#405740}
+#tpMask .tp-miss-taken li>button small{grid-column:1/-1}
+#tpMask .tp-miss-taken h5,#tpMask .tp-miss-taken summary{scroll-margin:6px}
+#tpMask .tp-miss-taken-hint{color:#6b5a51;font-size:.85em}</style>
 <style id="bana-topik-clean-layout-style">#tpMask #tpBody[data-topik-study-layout="1"] :is(.tp-clean-group,#tp17Sources){min-width:0;box-sizing:border-box}
 #tpMask .tp-clean-group{margin:7px 0;color:#425744}
 #tpMask #tpStudyStandaloneNotebook{margin:8px 0}
@@ -23596,7 +23603,7 @@ function reviewSave(){
   if(!writeReview(uid,combinePacks(getReview(uid),{[p.id]:p}))){
     message('這台的儲存空間不足；舊紀錄沒有變更。',true);return;
   }
-  draft.edition=p.edition;draft.side=p.side;selectedPack=p.id;packet=null;reviewFilter='needs';
+  reviewTakenPinned=true;draft.edition=p.edition;draft.side=p.side;selectedPack=p.id;packet=null;reviewFilter='needs';
   if(uid)reviewSyncState='已儲存在這台，等候同步';
   message('已匯入，可以直接展開題目閱讀，不必開官網。',true);
   window.dispatchEvent(new Event('bana-transcript-evidence'));
@@ -23763,6 +23770,102 @@ function reviewPackedRow(key){
   if(!match)return null;
   return getReview()[match[1]]?.items?.find(row=>row.q===Number(match[2]))||null;
 }
+// BANA_OFFICIAL_TAKEN_FIRST_V1
+let reviewTakenPinned=false;
+function reviewTakenDay(at){
+  return reviewClock(at)?new Date(at+8*3600000).toISOString().slice(0,10):'';
+}
+function reviewTakenList(){
+  const results=new Map();
+  const add=(edition,side,date,at,score,evidence)=>{
+    if(!editions.includes(edition)||!Object.hasOwn(sides,side))return;
+    const key=edition+':'+side;
+    const row=results.get(key)||{edition,side,date:'',at:0,score:null,pack:false,marked:false};
+    row.pack||=evidence==='pack';
+    row.marked||=evidence==='marked';
+    const ts=reviewClock(at)?at:0, day=validDate(date)?date:reviewTakenDay(ts);
+    const scored=Number.isInteger(score)&&scoreOkay(score);
+    if(day>row.date||day===row.date&&ts>=row.at){
+      const comparable=day===row.date;
+      row.date=day;row.at=ts;
+      // A newly imported list of mistakes on the same date must not hide a score.
+      row.score=scored?score:comparable?row.score:null;
+    }else if(day===row.date&&row.score===null&&scored)row.score=score;
+    results.set(key,row);
+  };
+  for(const p of Object.values(getReview())){
+    const meta=effectiveMeta(p);
+    if(meta.score!==null||p.items.some(item=>item.mine!==null))
+      add(p.edition,p.side,meta.date,meta.at,meta.score,'pack');
+  }
+  for(const r of Object.values(current())){
+    if(Number.isInteger(r?.q)&&numberFits(r.side,r.q)&&validChoice(r.right))
+      add(r.edition,r.side,'',r.updated,null,'marked');
+  }
+  let weekly={};
+  try{const x=JSON.parse(localStorage.getItem('bana_topik_weekly_past_v1')||'{}');if(yes(x))weekly=x;}catch{}
+  for(const r of Object.values(weekly))for(const side of Object.keys(sides)){
+    if(Number.isInteger(r?.[side])&&scoreOkay(r[side]))
+      add(r.edition,side,'',r.saved,r[side],'score');
+  }
+  for(const r of Object.values(prepPlan.records||{}))for(const side of Object.keys(sides)){
+    const score=r?.[side], sectionTime=r?.scoreTimes?.[side];
+    // Older all-sections forms inserted zero for an untested section.
+    // Include a zero only when the section was explicitly recorded.
+    if(r?.level===1&&Number.isInteger(score)&&scoreOkay(score)&&(score>0||reviewClock(sectionTime)))
+      add(r.edition,side,'',sectionTime||r.saved,score,'score');
+  }
+  return [...results.values()].sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at||b.edition-a.edition||
+    Number(b.pack)-Number(a.pack)||a.side.localeCompare(b.side));
+}
+function pickReviewTaken(row){
+  if(!row)return;
+  draft={...draft,edition:row.edition,side:row.side,rows:[],notice:''};
+  selectedPack='';reviewFilter='needs';
+}
+const reviewTakenStamp=rows=>reviewJSON([rows,draft.edition,draft.side]);
+function reviewTakenUi(rows,showAll=false){
+  const entry=r=>{
+    const label='第 '+r.edition+' 屆 '+sides[r.side], selected=r.edition===draft.edition&&r.side===draft.side;
+    const labelTail=r.score===null?'':r.score+'／100';
+    const facts=[r.date,r.pack?'有解析':r.marked?'有錯題紀錄':'已記分'].filter(Boolean).join(' · ');
+    return '<li><button type="button" data-om-action="review-taken" data-taken-edition="'+r.edition+
+      '" data-taken-side="'+r.side+'" aria-pressed="'+selected+'"><b>'+label+'</b>'+
+      (labelTail?'<strong>'+labelTail+'</strong>':'')+'<small>'+esc(facts)+'</small></button></li>';
+  };
+  const active=rows.find(r=>r.edition===draft.edition&&r.side===draft.side);
+  return '<section id="tpOfficialTaken" class="tp-miss-taken" data-taken-stamp="'+esc(reviewTakenStamp(rows))+'" aria-labelledby="tpOfficialTakenHeading">'+
+    '<h5 id="tpOfficialTakenHeading" tabindex="-1">已考過的試題</h5>'+
+    (rows.length?'<ul>'+rows.slice(0,3).map(entry).join('')+'</ul>'+
+      (rows.length>3?'<details data-om-taken-all'+(showAll?' open':'')+'><summary>其餘 '+(rows.length-3)+' 筆已考紀錄</summary>'+
+      '<ul>'+rows.slice(3).map(entry).join('')+'</ul></details>':'')+
+      (active&&!active.pack&&!active.marked?'<p class="tp-miss-taken-hint">這科已記分；匯入逐題結果後才能看到錯題。</p>':''):
+      '<p>還沒有已考紀錄。記分或匯入本次結果後，就會先顯示在這裡。</p>')+'</section>';
+}
+function reviewTakenRefresh(){
+  const current=el('tpOfficialTaken');
+  if(!current)return;
+  const rows=reviewTakenList();
+  if(current.dataset.takenStamp!==reviewTakenStamp(rows))
+    current.outerHTML=reviewTakenUi(rows,current.querySelector('[data-om-taken-all]')?.open);
+}
+function handleReviewTaken(btn){
+  const edition=Number(btn.dataset.takenEdition),side=btn.dataset.takenSide;
+  const row=reviewTakenList().find(r=>r.edition===edition&&r.side===side);
+  if(!row)return;
+  if(row.edition===draft.edition&&row.side===draft.side){
+    el('tpOfficialReviewHeading')?.scrollIntoView({block:'start'});
+    return;
+  }
+  const panel=btn.closest('#tpOfficialMistakes');
+  if(panel.querySelector('[data-note-dirty="1"]')||packet||draft.rows.length){
+    message('先儲存目前的筆記或匯入結果，再切換已考紀錄。');return;
+  }
+  reviewTakenPinned=true;pickReviewTaken(row);mount(true);
+  const heading=el('tpOfficialReviewHeading');
+  heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'start'});
+}
+window.addEventListener('bana-transcript-evidence',reviewTakenRefresh);
 const pointCell=(x,n)=>esc(x?.[n]||'（未帶入）');
 function choiceOptions(values,selected){
   return values.map(([n,title])=>'<option value="'+esc(n)+'" '+(n===selected?' selected':'')+'>'+esc(title)+'</option>').join('');
@@ -23849,13 +23952,16 @@ function renderItem(r,key,annotations){
       '<small role="status" data-om-note-status></small></div>':'')+'</details>';
 }
 function renderPanel(panel){
-  const wasOpen=panel.open,annotations=getAnnotations();
+  const wasOpen=panel.open,annotations=getAnnotations(),taken=reviewTakenList();
+  const discussed=panel.querySelector('[data-om-taken-all]')?.open;
+  const editionOrder=[...new Set([...taken.map(r=>r.edition),...editions])];
   const data=Object.entries(current()).filter(([,r])=>r&&editions.includes(r.edition)&&Object.hasOwn(sides,r.side));
   const visible=data.filter(([,r])=>r.edition===draft.edition&&(!draft.side||r.side===draft.side)).sort((a,b)=>a[1].q-b[1].q);
   panel.innerHTML='<summary>官方錯題手帳'+(data.length?' · '+data.length+' 題':'')+'</summary>'+
-    '<div class="tp-official-miss-inner"><p>官網交卷後點「결과 보기」。複製有逐題標記的結果再貼下來；只有總分不會猜錯題。</p>'+
+    '<div class="tp-official-miss-inner">'+reviewTakenUi(taken,discussed)+
+    '<p>官網交卷後點「결과 보기」。複製有逐題標記的結果再貼下來；只有總分不會猜錯題。</p>'+
     '<div class="tp-official-miss-select"><label>屆別<select data-om-edition>'+
-      choiceOptions(editions.map(n=>[n,'第 '+n+' 屆']),draft.edition)+'</select></label>'+
+      choiceOptions(editionOrder.map(n=>[n,'第 '+n+' 屆']),draft.edition)+'</select></label>'+
     '<label>科目<select data-om-side>'+choiceOptions([['','請選科目'],['read','閱讀'],['listen','聽力']],draft.side)+'</select></label></div>'+
     (draft.side?'<div class="tp-official-miss-source">'+
       muse17Link(official(draft.edition,draft.side),'開啟第 '+draft.edition+' 屆'+sides[draft.side]+' ↗')+
@@ -23902,6 +24008,10 @@ function mount(force=false){
   let panel=el('tpOfficialMistakes');
   if(!editions.includes(draft.edition))draft.edition=Number(weekly.querySelector('#tpWeeklyPastEdition')?.value)||35;
   if(panel&&!force){placeReviewNotebook(panel,weekly);return;}
+  if(!reviewTakenPinned&&!packet&&!draft.rows.length&&!draft.manual){
+    const first=reviewTakenList()[0];
+    if(first&&(first.edition!==draft.edition||first.side!==draft.side))pickReviewTaken(first);
+  }
   if(!panel){
     panel=document.createElement('details');panel.id='tpOfficialMistakes';panel.className='tp-official-miss';
     placeReviewNotebook(panel,weekly);
@@ -23912,6 +24022,7 @@ function mount(force=false){
     panel.addEventListener('input',event=>{if(event.target.id==='tpOfficialMissManual')draft.manual=event.target.value;});
     panel.addEventListener('change',event=>{
       if(event.target.matches('[data-om-edition],[data-om-side]')){
+        reviewTakenPinned=true;
         if(event.target.matches('[data-om-edition]'))draft.edition=Number(event.target.value);
         else draft.side=event.target.value;
         draft.rows=[];draft.notice='';selectedPack='';reviewFilter='needs';
@@ -23920,7 +24031,7 @@ function mount(force=false){
         reviewFileSelected(event.target.files?.[0]);
       }else if(event.target.matches('[data-om-review-select],[data-om-review-jump]')){
         const p=getReview()[event.target.value];if(!p)return;
-        selectedPack=p.id;draft.edition=p.edition;draft.side=p.side;
+        reviewTakenPinned=true;selectedPack=p.id;draft.edition=p.edition;draft.side=p.side;
         reviewFilter='needs';draft.rows=[];mount(true);
       }
     });
@@ -23949,6 +24060,7 @@ function mount(force=false){
       const button=event.target.closest('[data-om-reading]');
       const edition=Number(button?.dataset.omReading);
       if(!editions.includes(edition))return;
+      reviewTakenPinned=true;
       if(draft.edition!==edition||draft.side!=='read'){
         draft={...draft,edition,side:'read',rows:[],manual:'',notice:''};
       }
@@ -23972,6 +24084,7 @@ async function handle(event){
   const btn=event.target.closest('[data-om-action]');
   if(!btn)return;
   const what=btn.dataset.omAction;
+  if(what==='review-taken'){handleReviewTaken(btn);return;}
   if(handleReview(what,btn))return;
   if(what==='manual'){
     const p=fromLines(draft.manual);
@@ -24047,7 +24160,7 @@ function addHomeReviewShortcut(){
     if(!el('tpMask'))el('banaTopikBottomNav')?.click();
     mount(true);
     const panel=el('tpOfficialMistakes');
-    if(panel){panel.open=true;const heading=el('tpOfficialReviewHeading');heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'start'});}
+    if(panel){panel.open=true;const heading=el('tpOfficialTakenHeading')||el('tpOfficialReviewHeading');heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'start'});}
   });
   host.insertBefore(button,host.querySelector(':scope > .home-learning-dashboard')||host.firstChild);
 }
@@ -24055,6 +24168,7 @@ addHomeReviewShortcut();
 tpTranscriptPackDone=edition=>Object.values(getReview()).some(p=>p.edition===edition&&p.side==='listen'&&Number.isInteger(effectiveMeta(p).score));
 tpTranscriptNavigate=edition=>{
   if(!tpTranscriptEvidence(edition)||!el('tpWeeklyPast'))return;
+  reviewTakenPinned=true;
   draft={...draft,edition,side:'listen',rows:[],manual:'',notice:''};
   mount(true);
   const panel=el('tpOfficialMistakes'),shelf=tpTranscriptShelfDom(edition);
@@ -29170,6 +29284,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-today-sync button{min-height:44px;border:1px solid #d3dfc6;background:#fffdf2;border-radius:10px;padding:5px 10px;color:#37553c}
 #tpMask .tp-today-sync [hidden]{display:none!important}
 #tpMask .tp-today-sync button:disabled{opacity:.55}
+</style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
 <style id="bana-topik-dictation-reread-css">
 #tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
