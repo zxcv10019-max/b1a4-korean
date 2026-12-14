@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1107,
-  "version": "2026.12.14.1107",
+  "versionCode": 1108,
+  "version": "2026.12.14.1108",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1107-2026.12.14.1107.zip",
-  "bytes": 15026874,
-  "sha256": "da89a36a4fd627c29dbdfec10d9aefe8e129b03ab05a2ef8b81d465091d71be9",
-  "notes": "TOPIK 單字練習紀錄同時顯示今天與之前的作答；小窗與完整版都能查看，保留認讀及默寫的原本分數。"
+  "bundleUrl": "bana-web-1108-2026.12.14.1108.zip",
+  "bytes": 15027375,
+  "sha256": "e6e450e881fea38c3124e862a633ed3c233db4cff84e73cd30278bf5bd24a172",
+  "notes": "Windows 小窗可練每日必背 30 字，沿用完整版清單與成績；TOPIK 背單字頁自動接收最新清單，保留作答。"
 }

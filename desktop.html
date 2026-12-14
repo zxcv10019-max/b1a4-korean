@@ -19255,14 +19255,18 @@ function miniPersonalGrammar(){
   return part;
 }
 function miniRender(view){
-  if(!miniRestore||!['words','dictation','grammar'].includes(view))return;
+  if(!miniRestore||!['words','dictation','grammar','daily'].includes(view))return;
+  if(view==='daily'&&!window.banaDailyWords?.enterMini)view='words';
+  if(view!=='daily')window.banaDailyWords?.leaveMini();
   miniView=view;
   const mask=el('tpMask');
   mask.dataset.miniView=view;
   for(const b of mask.querySelectorAll('[data-mini-view-button]'))
     b.setAttribute('aria-pressed',String(b.dataset.miniViewButton===view));
   window.banaTopikPlayer.stopWithin(mask);
-  if(view==='dictation'&&miniRegular()){
+  if(view==='daily'){
+    window.banaDailyWords.enterMini(el('tpBody'),()=>miniRender('words'));
+  }else if(view==='dictation'&&miniRegular()){
     muse17Vocab(true);
     const d=muse17Store.wordDays?.[muse17WordDay];
     if(d&&muse17WordState(d)!=='dictation')muse17SwitchWordMode('dictation');
@@ -19316,7 +19320,7 @@ function setMiniStudy(active){
     if(previous){window.banaTopikPlayer.stopWithin(previous);previous.remove();}
     document.documentElement.classList.add('bana-mini-study');
     const mask=document.createElement('div');mask.id='tpMask';
-    mask.innerHTML='<main class="tp-dialog bana-mini-dialog" aria-labelledby="banaMiniTitle"><header class="bana-mini-head"><small>TOPIK I</small><h1 id="banaMiniTitle">小狐狸讀書窗</h1><nav aria-label="小視窗練習">'+[['words','背單字'],['dictation','默寫'],['grammar','文法']].map(([k,txt])=>'<button type="button" data-mini-view-button="'+k+'" aria-pressed="false">'+txt+'</button>').join('')+'</nav><p id="tp17Notice" role="status"></p></header><div id="tpBody"></div></main>';
+    mask.innerHTML='<main class="tp-dialog bana-mini-dialog" aria-labelledby="banaMiniTitle"><header class="bana-mini-head"><small>TOPIK I</small><h1 id="banaMiniTitle">小狐狸讀書窗</h1><nav aria-label="小視窗練習">'+[['words','背單字'],['dictation','默寫'],['grammar','文法'],['daily','每日必背']].map(([k,txt])=>'<button type="button" data-mini-view-button="'+k+'" aria-pressed="false">'+txt+'</button>').join('')+'</nav><p id="tp17Notice" role="status"></p></header><div id="tpBody"></div></main>';
     const logo=document.querySelector('[data-fox-handdrawn][src]');
     if(logo){
       const image=document.createElement('img');image.alt='';image.className='bana-mini-fox';image.src=logo.src;
@@ -19336,10 +19340,12 @@ function setMiniStudy(active){
       }
       if(['muse17-vocab-answer','muse17-vocab-next','muse17-vocab-list','muse17-vocab-start','muse17-vocab-retest'].includes(btn.dataset.tp))action(event);
     });
-    try{miniRender('words');}catch(error){setMiniStudy(false);throw error;}
+    try{miniRender(el('banaDailyWordsPage')?.classList.contains('active')?'daily':'words');}
+    catch(error){setMiniStudy(false);throw error;}
     mask.querySelector('[data-mini-view-button]').focus({preventScroll:true});
     return true;
   }
+  window.banaDailyWords?.leaveMini();
   const {previous,screen:priorScreen,focus,overflow,scroll}=miniRestore;
   const mask=el('tpMask');
   window.banaTopikPlayer.stopWithin(mask);
@@ -19363,6 +19369,7 @@ function setMiniStudy(active){
     if(state.attempt)tick();
     if(Number.isFinite(scroll))previous.querySelector('.tp-dialog').scrollTop=scroll;
   }
+  window.banaDailyWords?.refreshFull();
   if(focus?.isConnected)focus.focus({preventScroll:true});
   return true;
 }
@@ -22101,9 +22108,12 @@ function tpAutoCompute(previous,local){
   }
   return {practice:previous.practice===null&&encoded===tpAuto.encode(tpAuto.join())?null:encoded,words,wordConflict,wordError};
 }
+// BANA_TOPIK_MINI_WORDS_APPLY_V1
+const tpAutoInMiniWords=()=>!!miniRestore&&el('tpMask')?.dataset.miniView==='words';
 function tpAutoSafeToApply(){
-  return !document.hidden&&(!el('tpMask')||screen==='home'&&!state.attempt&&
-    !document.activeElement?.closest('#tpBody input,#tpBody select,#tpBody textarea,#tpBody [contenteditable=true]'));
+  const idle=(screen==='home'||tpAutoInMiniWords())&&!state.attempt&&
+    !document.activeElement?.closest('#tpBody input,#tpBody select,#tpBody textarea,#tpBody [contenteditable=true]');
+  return !document.hidden&&(!el('tpMask')||idle);
 }
 function tpAutoApply(saved,submitted){
   if(!tpAutoSafeToApply())return false;
@@ -22167,7 +22177,14 @@ function tpAutoApply(saved,submitted){
     state=nextState;muse17Store=nextMuse;tpdgStore=nextGrammar;tpwgStore=nextWeekly;prepPlan=nextPrep;
     window.banaFlushLocalState?.();
     prepRefreshDashboard();
-    if(el('tpBody')&&screen==='home'){
+    if(tpAutoInMiniWords()){
+      if(tpTodaySyncCopy(nextMuse.wordDays[current.day])!==tpTodaySyncCopy(current.d)){
+        const dialog=el('tpMask').querySelector('.tp-dialog'),scroll=dialog?.scrollTop;
+        window.banaTopikPlayer.stopWithin(el('tpBody'));
+        miniFoxDraw();
+        if(dialog&&Number.isFinite(scroll))dialog.scrollTop=scroll;
+      }
+    }else if(el('tpBody')&&screen==='home'){
       const dialog=el('tpBody').closest('.tp-dialog'),scroller=dialog?.scrollTop,top=el('tpBody').scrollTop;
       home();
       if(dialog)dialog.scrollTop=scroller;
@@ -22274,6 +22291,12 @@ window.addEventListener('offline',()=>tpAutoPaint('目前離線，已存這台�
 document.addEventListener('visibilitychange',()=>tpAutoQueue(document.hidden?0:150,!document.hidden));
 window.addEventListener('pageshow',()=>tpAutoQueue(150,true));
 document.addEventListener('focusout',ev=>{if(ev.target.closest?.('#tpBody input,#tpBody select,#tpBody textarea'))tpAutoQueue(200);});
+const tpAutoPreviousMiniRender=miniRender;
+miniRender=function(view){
+  const result=tpAutoPreviousMiniRender.apply(this,arguments);
+  if(view==='words'&&tpAutoInMiniWords())tpAutoQueue(0,true);
+  return result;
+};
 const tpAutoPreviousHome=home;
 home=function(){
   const ret=tpAutoPreviousHome.apply(this,arguments),panel=el('tpTodaySync');
@@ -28204,6 +28227,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -28440,7 +28469,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
 </style>
 <!-- BANA_DAILY_WORD_POCKET_START -->
 <style id="bwpStyles">
-.bwp-entry, #banaDailyWordsPage .bwp-shell{
+.bwp-entry, :is(#banaDailyWordsPage,[data-bwp-mini]) .bwp-shell{
   --bwp-ink:#304936;--bwp-muted:#526356;--bwp-line:#e4d5bb;--bwp-cream:#fffbef;
   --bwp-pink:#f7e2e3;--bwp-sage:#edf1df;color:var(--bwp-ink)
 }
@@ -28458,7 +28487,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
   color:#78424a;font-size:11px;white-space:nowrap;font-weight:700}
 .bwp-tag[data-finished=true]{background:var(--bwp-sage);color:#3b5b42}
 .bwp-arrow{font-size:18px;color:#90605a}
-#banaDailyWordsPage .bwp-shell{max-width:650px;margin:0 auto 24px;padding:12px 15px 15px;border:1px solid var(--bwp-line);
+:is(#banaDailyWordsPage,[data-bwp-mini]) .bwp-shell{max-width:650px;margin:0 auto 24px;padding:12px 15px 15px;border:1px solid var(--bwp-line);
   background:var(--bwp-cream);border-radius:20px;box-shadow:0 3px #eee4cd;box-sizing:border-box}
 .bwp-shell :is(h1,h2,p){margin:0}
 .bwp-shell h1{font-size:20px;line-height:1.2;outline:0}
@@ -28496,7 +28525,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
 @media(max-width:350px){
   #home .bwp-entry,#practiceHub .bwp-entry{gap:5px;padding-inline:6px}
   .bwp-entry .bwp-art{width:33px;height:33px}
-  #banaDailyWordsPage .bwp-shell{padding-inline:8px}
+  :is(#banaDailyWordsPage,[data-bwp-mini]) .bwp-shell{padding-inline:8px}
   .bwp-shell h1{font-size:17px}
 }
 .bwp-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
@@ -28529,6 +28558,36 @@ window.addEventListener('bana-fox-sync-render',()=>{
     return el;
   };
   let origin = 'home', activeDate = '', feedback = null, view = '', memory = null, savedLocally = true;
+  // BANA_DAILY_WORD_POCKET_MINI_V1
+  let miniHost = null, miniBack = null;
+  function currentView() {
+    const [, item] = model(true);
+    view = item.started[item.group] ? 'quiz' : 'study';
+    feedback = null;
+    activeDate = date();
+  }
+  window.banaDailyWords = {
+    enterMini(host, back) {
+      if (!host || miniHost === host && host.querySelector('.bwp-shell')) return;
+      miniHost = host;
+      miniBack = back;
+      host.dataset.bwpMini = 'true';
+      $(pageId)?.replaceChildren();
+      currentView();
+      draw(true);
+    },
+    leaveMini() {
+      if (!miniHost) return;
+      delete miniHost.dataset.bwpMini;
+      miniHost.replaceChildren();
+      miniHost = miniBack = null;
+    },
+    refreshFull() {
+      if (!$(pageId)?.classList.contains('active')) return;
+      currentView();
+      draw();
+    }
+  };
   function load() {
     try {
       if (!savedLocally && memory) return memory;
@@ -28683,14 +28742,14 @@ window.addEventListener('bana-fox-sync-render',()=>{
     else if (typeof speakKorean === 'function') speakKorean(word);
   }
   function draw(moveFocus = false) {
-    const host = $(pageId);
-    if (!host || !host.classList.contains('active')) return;
+    const host = miniHost || $(pageId);
+    if (!host || !miniHost && !host.classList.contains('active')) return;
     const item = restore(), done = isComplete(item);
     const shell = els('article', 'bwp-shell');
     const head = els('header', 'bwp-head');
     const heading = els('h1', '', '小狐狸的每日必背');
     heading.id = 'bwpTitle';
-    const back = button('‹ 返回', () => goPage(origin), 'bwp-back');
+    const back = button('‹ 返回', () => miniHost ? miniBack?.() : goPage(origin), 'bwp-back');
     const copy = els('div', 'bwp-head-copy');
     copy.append(els('small', '', '日常韓文手帳 · 不算入 TOPIK'), heading);
     head.append(back, copy, progress(item.passed.length));
@@ -28847,13 +28906,13 @@ window.addEventListener('bana-fox-sync-render',()=>{
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         summary();
-        if ($(pageId).classList.contains('active') && date() !== activeDate) draw();
+        if ((miniHost || $(pageId).classList.contains('active')) && date() !== activeDate) draw();
       }
     });
     window.setInterval(() => {
       if (document.hidden) return;
       summary();
-      if ($(pageId).classList.contains('active') && date() !== activeDate) draw();
+      if ((miniHost || $(pageId).classList.contains('active')) && date() !== activeDate) draw();
     }, 60000);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
