@@ -55,3 +55,8 @@
 #tpMask .tp-transcript-ticket{display:inline-block;min-width:0}
 #tpMask .tp-transcript-ticket small{color:#6d675b}
 #tpMask .tp-transcript-ticket button{min-height:32px;font:inherit;border-radius:8px;padding:5px 7px}
+#tpMask .tp-miss-note-heading{display:block;margin:1px 0 6px;color:#644e4d}
+#tpMask .tp-miss-note-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#tpMask .tp-miss-note-fields label{margin:0;min-width:0}
+#tpMask .tp-miss-note-fields textarea{box-sizing:border-box;width:100%;min-width:0;resize:vertical}
+@media(min-width:660px){#tpMask .tp-miss-note-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}

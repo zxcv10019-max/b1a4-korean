@@ -168,7 +168,7 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
   }
   assert.equal(await raw(gradeKey),grades,'the older score editor must never change the separate weekly score store');
   const sample={format:'bana-topik-official-review-v1',id:'test-83-read-1',edition:83,side:'read',date:'2026-12-14',
-    updated:1797178500000,score:32,items:[37,38,39].map((q,i)=>({q,mine:[2,null,3][i],right:3,
+    updated:1797178500000,score:32,notes:{38:{at:1797178500000,text:'既有筆記：這題先看題意。'}},items:[37,38,39].map((q,i)=>({q,mine:[2,null,3][i],right:3,
       prompt:'最適合的選項是哪個？',context:'저는 학교에서 공부합니다.',option:{1:'집',2:'친구',3:'학교',4:'공원'},
       parsed:{...report,options:[{n:1,zh:'家'},{n:2,zh:'朋友'},{n:3,zh:'學校'},{n:4,zh:'公園'}]}}))};
   let server={},owner='testOwner1';const clients=[p];
@@ -207,7 +207,12 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     assert.match(await pkRow.innerText(),/저는 학교에서 공부합니다/);
     assert.match(await pkRow.innerText(),/③ 學校/);
     assert.equal(await pkRow.getByRole('button',{name:'播放單字：학교'}).count(),1);
-    await pkRow.getByRole('textbox',{name:/我當時卡在哪/}).fill('沒注意到是選不符合');
+    const vocabBox=pkRow.getByRole('textbox',{name:'單字',exact:true});
+    const extraBox=pkRow.getByRole('textbox',{name:'補充',exact:true});
+    assert.equal(await vocabBox.inputValue(),'','legacy note does not turn into vocabulary automatically');
+    assert.equal(await extraBox.inputValue(),'既有筆記：這題先看題意。','preserve legacy note in the extra field');
+    await vocabBox.fill('학교＝學校\n친구＝朋友');
+    await extraBox.fill('沒注意到是選不符合');
     await pkRow.getByRole('button',{name:'儲存這題筆記'}).click();
     await pkRow.getByText('小筆記已存。',{exact:true}).waitFor();
     await review.getByText('編輯測驗日期與分數',{exact:true}).click();
@@ -216,7 +221,9 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     await review.getByRole('button',{name:'儲存日期和分數'}).click();
     await review.getByText(/2026-12-15 · 閱讀 33／100/).waitFor();
     await panel.getByText('錯題包已同步',{exact:true}).waitFor();
-    assert.equal(server[sample.id].notes['38'].text,'沒注意到是選不符合');
+    assert.equal(server[sample.id].notes['38'].fields.vocabulary.text,'학교＝學校\n친구＝朋友');
+    assert.equal(server[sample.id].notes['38'].fields.extra.text,'沒注意到是選不符合');
+    assert.match(server[sample.id].notes['38'].text,/【單字】[\s\S]+【補充】/,'old apps can display a readable note');
     assert.equal(server[sample.id].metadata.score,33);
     assert.equal(await raw(gradeKey),grades);
     await panel.locator('[data-om-review-file]').setInputFiles({...payload,buffer:Buffer.from(JSON.stringify({...sample,side:'listen'}))});
@@ -237,12 +244,30 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     assert.match(await other.locator('.tp-miss-pack-result').innerText(),/2026-12-15 · 閱讀 33／100/);
     const otherRow=other.locator('[data-om-key="pack:test-83-read-1:38"]');
     await otherRow.locator(':scope > summary').click();
-    assert.equal(await otherRow.getByRole('textbox',{name:/我當時卡在哪/}).inputValue(),'沒注意到是選不符合');
+    assert.equal(await otherRow.getByRole('textbox',{name:'單字',exact:true}).inputValue(),'학교＝學校\n친구＝朋友');
+    const otherExtra=otherRow.getByRole('textbox',{name:'補充',exact:true});
+    assert.equal(await otherExtra.inputValue(),'沒注意到是選不符合');
+    const current=server[sample.id].notes['38'];
+    // A pre-split app may return only the first version's at/text pair.
+    server[sample.id].notes['38']={text:current.text,at:current.at};
+    await device.evaluate(()=>window.dispatchEvent(new Event('bana-topik-cloud-snapshot')));
+    await other.getByText('錯題包已同步',{exact:true}).waitFor();
+    await otherExtra.fill('下次先圈題幹');
+    // A different device changed vocabulary while the extra field was being edited.
+    server[sample.id].notes['38']={...current,at:current.at+5000,fields:{...current.fields,
+      vocabulary:{text:'내용＝內容',at:current.at+5000}}};
+    await device.evaluate(()=>window.dispatchEvent(new Event('bana-topik-cloud-snapshot')));
+    await device.waitForFunction(({id})=>JSON.parse(localStorage.getItem('bana_topik_official_packs_v1')||'{}')['account:testOwner1']?.[id]?.notes['38']?.fields?.vocabulary?.text==='내용＝內容',{id:sample.id});
+    assert.equal(await otherExtra.inputValue(),'下次先圈題幹','remote sync does not destroy a draft');
+    await otherRow.getByRole('button',{name:'儲存這題筆記'}).click();
+    await other.getByText('錯題包已同步',{exact:true}).waitFor();
+    assert.equal(server[sample.id].notes['38'].fields.vocabulary.text,'내용＝內容');
+    assert.equal(server[sample.id].notes['38'].fields.extra.text,'下次先圈題幹');
     owner='separateUser';server={};
     await device.evaluate(()=>{window.fixtureOwner='separateUser';window.dispatchEvent(new Event('bana-topik-cloud-auth'));});
     assert.equal(await other.locator('.tp-miss-pack-result').count(),0);
     assert.equal(await other.locator('[data-om-review-jump]').count(),0);
   }
-  console.log('Official mistakes and private packet import: two-device merge, account isolation, scored display, unanswered state, source and option review, vocabulary audio.');
+  console.log('Official mistakes and private packet import: two-device merge, account isolation, scored display, unanswered state, source and option review, vocabulary audio, split notes, legacy data and concurrent field edits.');
  }finally{await b.close();}    
 })().catch(e=>{console.error(e);process.exitCode=1});

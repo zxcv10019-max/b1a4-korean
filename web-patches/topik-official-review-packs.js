@@ -15,6 +15,41 @@ const newer=(a,b)=>!b||a&&(a.at>b.at||a.at===b.at&&reviewJSON(a)<=reviewJSON(b))
 const fmtScore=x=>x===null?'尚未記分':x+'／100';
 const packLabel=p=>'第 '+p.edition+' 屆 '+sides[p.side]+' · '+effectiveMeta(p).date+' · '+fmtScore(effectiveMeta(p).score);
 const packSort=(a,b)=>effectiveMeta(b).date.localeCompare(effectiveMeta(a).date)||b.updated-a.updated;
+// BANA_OFFICIAL_SPLIT_NOTES_V1
+const reviewNoteLimit=600;
+const reviewEmptyNote=()=>({at:0,text:''});
+function reviewNoteField(raw){
+  if(!yes(raw)||!(raw.at===0||reviewClock(raw.at)))return null;
+  const text=clean(raw.text,reviewNoteLimit);
+  if(raw.at===0&&text)return null;
+  return {at:raw.at,text};
+}
+function makeReviewNote(vocabulary,extra){
+  const text=vocabulary.text?'【單字】\n'+vocabulary.text+'\n\n【補充】\n'+extra.text:extra.text;
+  return {at:Math.max(vocabulary.at,extra.at),text:clean(text,reviewNoteLimit),fields:{vocabulary,extra}};
+}
+function normalizeReviewNote(raw){
+  if(!yes(raw)||!reviewClock(raw.at))return null;
+  const vocabulary=reviewNoteField(raw.fields?.vocabulary),extra=reviewNoteField(raw.fields?.extra);
+  if(vocabulary&&extra&&Math.max(vocabulary.at,extra.at)===raw.at)return makeReviewNote(vocabulary,extra);
+  return {at:raw.at,text:clean(raw.text,reviewNoteLimit)};
+}
+function reviewNoteFields(note){
+  if(note?.fields)return note.fields;
+  const text=note?.text||'',at=note?.at||0;
+  const split=/^【單字】\n([\s\S]+?)\n\n【補充】(?:\n([\s\S]*))?$/.exec(text);
+  return split?{vocabulary:{text:split[1],at},extra:{text:split[2]||'',at}}:
+    {vocabulary:reviewEmptyNote(),extra:{text,at}};
+}
+function combineReviewNote(a,b){
+  if(!a||!b||!a.fields&&!b.fields)return newer(a,b);
+  // Older clients can display the plain-text copy. If they simply return it,
+  // retain the complete structured note and both field clocks.
+  if(a.fields&&!b.fields&&a.text===b.text&&a.at>=b.at)return a;
+  if(b.fields&&!a.fields&&b.text===a.text&&b.at>=a.at)return b;
+  const x=reviewNoteFields(a),y=reviewNoteFields(b);
+  return makeReviewNote(newer(x.vocabulary,y.vocabulary),newer(x.extra,y.extra));
+}
 function normalizePack(raw){
   if(!yes(raw)||raw.format!==reviewFormat||!packId(raw.id)||!editions.includes(raw.edition)||
     !Object.hasOwn(sides,raw.side)||!validDate(raw.date)||!reviewClock(raw.updated)||
@@ -44,7 +79,10 @@ function normalizePack(raw){
   }
   const notes={};
   if(yes(raw.notes))for(const [n,v] of Object.entries(raw.notes)){
-    if(seen.has(Number(n))&&yes(v)&&reviewClock(v.at))notes[n]={at:v.at,text:clean(v.text,600)};
+    if(seen.has(Number(n))){
+      const note=normalizeReviewNote(v);
+      if(note)notes[n]=note;
+    }
   }
   const metadata=yes(raw.metadata)&&reviewClock(raw.metadata.at)&&validDate(raw.metadata.date)&&scoreOkay(raw.metadata.score)?
     {date:raw.metadata.date,score:raw.metadata.score,at:raw.metadata.at}:null;
@@ -71,7 +109,7 @@ function combinePacks(a,b){
     const body=p.updated>q.updated||p.updated===q.updated&&reviewJSON(separate(p))<=reviewJSON(separate(q))?p:q;
     const notes={};
     for(const n of [...new Set([...Object.keys(p.notes),...Object.keys(q.notes)])].sort()){
-      if(body.items.some(i=>String(i.q)===n))notes[n]=newer(p.notes[n],q.notes[n]);
+      if(body.items.some(i=>String(i.q)===n))notes[n]=combineReviewNote(p.notes[n],q.notes[n]);
     }
     return [key,{...body,notes,metadata:newer(p.metadata,q.metadata)}];
   }));
@@ -202,7 +240,7 @@ function reviewUi(){
       '<div class="tp-miss-pack-filters">'+Object.entries(f).map(([k,v])=>'<button type="button" data-om-action="review-filter" data-om-filter="'+k+
         '" aria-pressed="'+(reviewFilter===k)+'">'+v+'</button>').join('')+'</div>'+
       filtered.map(x=>renderItem({...x,edition:p.edition,side:p.side,attachedPrompt:x.prompt,packed:true,verifiedMark:true,
-        figure:p.figures[String(p.figureRefs[String(x.q)]||x.q)]||x.figure,packId:p.id,note:p.notes[String(x.q)]?.text||'',
+        figure:p.figures[String(p.figureRefs[String(x.q)]||x.q)]||x.figure,packId:p.id,note:reviewNoteFields(p.notes[String(x.q)]),
         prior:list.filter(old=>old.id!==p.id&&old.side===p.side&&packSort(p,old)<0).map(old=>{
           const row=old.items.find(q=>q.q===x.q);return row?{date:effectiveMeta(old).date,mine:row.mine,right:row.right}:null;
         }).filter(Boolean).slice(0,5)},'pack:'+p.id+':'+x.q)).join('')+
@@ -231,10 +269,21 @@ function handleReview(what,btn){
     }else{
       const q=Number(btn.dataset.q);
       if(!p.items.some(x=>x.q===q))return true;
-      const area=btn.closest('.tp-miss-pack-note'),note=clean(area.querySelector('textarea').value,600);
-      const status=area.querySelector('[data-om-note-status]');
-      p.notes[String(q)]={text:note,at:Date.now()};
+      const area=btn.closest('.tp-miss-pack-note'),status=area.querySelector('[data-om-note-status]');
+      const current=p.notes[String(q)],before=reviewNoteFields(current);
+      const at=Math.max(Date.now(),(current?.at||0)+1);
+      const vocabulary=area.querySelector('[data-om-note-vocabulary]'),extra=area.querySelector('[data-om-note-extra]');
+      const savedValue=(field,input)=>{
+        const text=clean(input.value,reviewNoteLimit);
+        return text===clean(input.defaultValue,reviewNoteLimit)?before[field]:{at,text};
+      };
+      const next=makeReviewNote(savedValue('vocabulary',vocabulary),savedValue('extra',extra));
+      if(current||next.fields.vocabulary.text||next.fields.extra.text)p.notes[String(q)]=next;
       if(!writeReview(uid,packs)){status.textContent='儲存空間不足，原筆記沒改。';return true;}
+      for(const [input,part] of [[vocabulary,next.fields.vocabulary],[extra,next.fields.extra]]){
+        input.value=part.text;
+        input.defaultValue=part.text;
+      }
       status.textContent='小筆記已存。';
       if(uid){reviewSyncState='已儲存在這台，等候同步';reviewPaint();}
     }

@@ -209,8 +209,10 @@ function renderItem(r,key){
       '<h5>本題單字</h5><dl>'+a.vocab.map((w,i)=>'<div><dt><b lang="ko">'+esc(w.ko)+'</b>'+
         '<button type="button" class="tp-fox-heart" data-om-action="speak" data-index="'+i+'" aria-label="播放單字：'+esc(w.ko)+'">'+tpFoxHeart+'</button></dt>'+
         '<dd>'+esc(w.zh)+(w.example?'<small><span lang="ko">'+esc(w.example)+'</span> '+esc(w.exampleZh)+'</small>':'')+'</dd></div>').join('')+'</dl></div>':'')+
-    (r.packed?'<div class="tp-miss-pack-note"><label>我的小筆記：我當時卡在哪？<textarea maxlength="600" rows="2" placeholder="例：我沒看到題目要選「不符合」，或是不認識這個字。">'+
-      esc(r.note)+'</textarea></label><button type="button" data-om-action="review-note" data-pack="'+esc(r.packId)+'" data-q="'+r.q+'">儲存這題筆記</button>'+
+    (r.packed?'<div class="tp-miss-pack-note"><b class="tp-miss-note-heading">我的小筆記</b><div class="tp-miss-note-fields">'+
+      '<label>單字<textarea data-om-note-vocabulary maxlength="600" rows="3" placeholder="例：내용＝內容">'+esc(r.note?.vocabulary?.text||'')+'</textarea></label>'+
+      '<label>補充<textarea data-om-note-extra maxlength="600" rows="3" placeholder="例：我沒注意題目要選「不符合」。">'+esc(r.note?.extra?.text||'')+'</textarea></label></div>'+
+      '<button type="button" data-om-action="review-note" data-pack="'+esc(r.packId)+'" data-q="'+r.q+'">儲存這題筆記</button>'+
       '<small role="status" data-om-note-status></small></div>':'')+'</details>';
 }
 function renderPanel(panel){

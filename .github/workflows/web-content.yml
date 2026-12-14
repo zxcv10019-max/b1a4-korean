@@ -169,7 +169,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'Windows 小窗可練每日必背 30 字，沿用完整版清單與成績；TOPIK 背單字頁自動接收最新清單，保留作答。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'TOPIK 歷屆錯題手帳新增「單字」和「補充」兩個筆記欄；原筆記保留在補充。')
           PY
       - name: Publish website and app update
         run: |
