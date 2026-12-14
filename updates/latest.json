@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1114,
-  "version": "2026.12.14.1114",
+  "versionCode": 1115,
+  "version": "2026.12.14.1115",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1114-2026.12.14.1114.zip",
-  "bytes": 15040287,
-  "sha256": "a722709351d9c1214c8ee93863ffe05dab51f4fcb286537a005cf63b8b348e4b",
-  "notes": "官方錯題手帳移至小狐狸的備考口袋第一個，首頁捷徑和原筆記保留。"
+  "bundleUrl": "bana-web-1115-2026.12.14.1115.zip",
+  "bytes": 15044116,
+  "sha256": "17f2e1e56f58772fdde6153b0375e490a2db3c037f7af965c21e47ed9dddb8b7",
+  "notes": "整理 TOPIK 備考頁；官方錯題手帳獨立、模考與備考入口分區，站內閱讀可直接回看錯題。"
 }
