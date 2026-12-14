@@ -206,12 +206,12 @@ function renderItem(r,key){
       (hasContext&&a.trap?'<h5>你選的哪裡不合？</h5><p>'+esc(a.trap)+'</p>':'')+
       (r.packed&&r.prior?.length?'<details class="tp-miss-pack-meta"><summary>比較之前這題</summary>'+
         r.prior.map(x=>'<p>'+esc(x.date)+'：'+(x.mine===null?'未作答':'你選 '+answerText(x.mine))+' · 正解 '+answerText(x.right)+'</p>').join('')+'</details>':'')+
-      '<h5>本題單字</h5><dl>'+a.vocab.map((w,i)=>'<div><dt><b lang="ko">'+esc(w.ko)+'</b>'+
+      (r.packed?'':'<h5>本題單字</h5><dl>'+a.vocab.map((w,i)=>'<div><dt><b lang="ko">'+esc(w.ko)+'</b>'+
         '<button type="button" class="tp-fox-heart" data-om-action="speak" data-index="'+i+'" aria-label="播放單字：'+esc(w.ko)+'">'+tpFoxHeart+'</button></dt>'+
-        '<dd>'+esc(w.zh)+(w.example?'<small><span lang="ko">'+esc(w.example)+'</span> '+esc(w.exampleZh)+'</small>':'')+'</dd></div>').join('')+'</dl></div>':'')+
+        '<dd>'+esc(w.zh)+(w.example?'<small><span lang="ko">'+esc(w.example)+'</span> '+esc(w.exampleZh)+'</small>':'')+'</dd></div>').join('')+'</dl>')+'</div>':'')+
     (r.packed?'<div class="tp-miss-pack-note"><b class="tp-miss-note-heading">我的小筆記</b><div class="tp-miss-note-fields">'+
-      reviewNoteEditor('vocabulary','單字','例：내용＝內容',r.note?.vocabulary,r.packId,r.q)+
-      reviewNoteEditor('extra','補充','例：我沒注意題目要選「不符合」。',r.note?.extra,r.packId,r.q)+'</div>'+
+      reviewVocabEditor(r.note?.vocabulary,r.packId,r.q,a?.vocab||[])+
+      reviewNoteEditor('extra','整題補充','例：我沒注意題目要選「不符合」。',r.note?.extra,r.packId,r.q)+'</div>'+
       '<button type="button" data-om-action="review-note" data-pack="'+esc(r.packId)+'" data-q="'+r.q+'">儲存這題筆記</button>'+
       '<small role="status" data-om-note-status></small></div>':'')+'</details>';
 }

@@ -70,3 +70,16 @@
 #tpMask .tp-miss-pack-note [data-note-color="sage"]{color:#386749}
 #tpMask .tp-miss-pack-note [data-note-color="amber"]{color:#8b4d12}
 #tpMask .tp-miss-pack-note [data-note-color="plum"]{color:#704690}
+#tpMask .tp-miss-note-fields:has([data-om-note-wordlist]){grid-template-columns:minmax(0,1fr)}
+#tpMask .tp-miss-vocab-head{display:flex;flex-wrap:wrap;align-items:center;gap:5px;justify-content:space-between;color:#644e4d}
+#tpMask .tp-miss-vocab-card{margin:4px 0;border:1px solid #e7d6d1;border-radius:8px;background:#fffcf7}
+#tpMask .tp-miss-vocab-card>summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) max-content 24px;align-items:center;gap:5px;min-height:37px;padding:3px 7px;cursor:pointer;overflow-wrap:anywhere}
+#tpMask .tp-miss-vocab-card[open]>summary{background:#f8ece8}
+#tpMask .tp-miss-vocab-ko{font-weight:700;color:#5f4a46}
+#tpMask .tp-miss-vocab-cardedit{display:grid;gap:5px;padding:5px 6px}
+#tpMask .tp-miss-vocab-cardedit .tp-miss-note-edit{min-height:34px}
+#tpMask .tp-miss-vocab-cardedit [data-om-note-content$="-memo"]{min-height:52px}
+#tpMask .tp-miss-vocab-source{margin:2px 0;color:#756764;font-size:11px}
+#tpMask .tp-miss-vocab-remove{margin:0 6px 5px}
+#tpMask [data-om-note-word-rows]:not(:empty)+.tp-miss-vocab-empty{display:none}
+#tpMask .tp-miss-vocab-empty{font-size:12px;color:#756764}

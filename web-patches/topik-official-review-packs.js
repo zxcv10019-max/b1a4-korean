@@ -18,10 +18,11 @@ const packSort=(a,b)=>effectiveMeta(b).date.localeCompare(effectiveMeta(a).date)
 // BANA_OFFICIAL_SPLIT_NOTES_V1
 const reviewNoteLimit=600;
 /* BANA_OFFICIAL_NOTE_FORMAT */
+/* BANA_OFFICIAL_VOCAB_CARDS */
 const reviewEmptyNote=()=>({at:0,text:'',marks:[]});
-function reviewNoteField(raw){
+function reviewNoteField(raw,limit=reviewNoteLimit){
   if(!yes(raw)||!(raw.at===0||reviewClock(raw.at)))return null;
-  const text=reviewPlainNote(raw.text);
+  const text=reviewPlainNote(raw.text,limit);
   if(raw.at===0&&text)return null;
   return {at:raw.at,text,marks:reviewNoteMarks(reviewNoteStyles(text.length,raw.marks))};
 }
@@ -31,7 +32,7 @@ function makeReviewNote(vocabulary,extra){
 }
 function normalizeReviewNote(raw){
   if(!yes(raw)||!reviewClock(raw.at))return null;
-  const vocabulary=reviewNoteField(raw.fields?.vocabulary),extra=reviewNoteField(raw.fields?.extra);
+  const vocabulary=reviewNoteField(raw.fields?.vocabulary,reviewVocabLimit),extra=reviewNoteField(raw.fields?.extra);
   if(vocabulary&&extra&&Math.max(vocabulary.at,extra.at)===raw.at)return makeReviewNote(vocabulary,extra);
   return {at:raw.at,text:clean(raw.text,reviewNoteLimit)};
 }
@@ -51,7 +52,9 @@ function combineReviewNote(a,b){
   const x=reviewNoteFields(a),y=reviewNoteFields(b);
   const newestField=(left,right)=>left.at===right.at&&left.text===right.text&&left.marks.length!==right.marks.length?
     (left.marks.length>right.marks.length?left:right):newer(left,right);
-  return makeReviewNote(newestField(x.vocabulary,y.vocabulary),newestField(x.extra,y.extra));
+  const v1=x.vocabulary,v2=y.vocabulary;
+  const legacyPrefix=v1.at===v2.at&&v1.text!==v2.text?(v1.text.startsWith(v2.text)?v1:v2.text.startsWith(v1.text)?v2:null):null;
+  return makeReviewNote(legacyPrefix||newestField(v1,v2),newestField(x.extra,y.extra));
 }
 function normalizePack(raw){
   if(!yes(raw)||raw.format!==reviewFormat||!packId(raw.id)||!editions.includes(raw.edition)||
@@ -277,22 +280,33 @@ function handleReview(what,btn){
       const area=btn.closest('.tp-miss-pack-note'),status=area.querySelector('[data-om-note-status]');
       const current=p.notes[String(q)],before=reviewNoteFields(current);
       const at=Math.max(Date.now(),(current?.at||0)+1);
-      const vocabulary=area.querySelector('[data-om-note-content="vocabulary"]'),extra=area.querySelector('[data-om-note-content="extra"]');
-      const vocabDraft=reviewNoteFromEditor(vocabulary),extraDraft=reviewNoteFromEditor(extra);
-      if(vocabDraft.text.length>reviewNoteLimit||extraDraft.text.length>reviewNoteLimit){
-        status.textContent='每欄最多 600 字，請縮短再儲存。';return true;
+      const vocabulary=area.querySelector('[data-om-note-wordlist]'),extra=area.querySelector('[data-om-note-content="extra"]');
+      let vocabDraft;
+      try{vocabDraft=collectReviewVocabEditor(vocabulary);}
+      catch(error){
+        status.textContent=error?.message==='word'?'每筆先填韓文單字，再儲存。':'每個欄位最多 600 字，請縮短再儲存。';return true;
+      }
+      const extraDraft=reviewNoteFromEditor(extra);
+      if(vocabDraft.text.length>reviewVocabLimit||extraDraft.text.length>reviewNoteLimit){
+        status.textContent='已超過這題的筆記長度，請縮短再儲存。';return true;
       }
       const savedValue=(field,input,snapshot)=>reviewNoteSignature(snapshot)===input.dataset.noteOriginal?
         before[field]:{at,...snapshot};
       const next=makeReviewNote(savedValue('vocabulary',vocabulary,vocabDraft),savedValue('extra',extra,extraDraft));
       if(current||next.fields.vocabulary.text||next.fields.extra.text)p.notes[String(q)]=next;
       if(!writeReview(uid,packs)){status.textContent='儲存空間不足，原筆記沒改。';return true;}
-      for(const [input,part] of [[vocabulary,next.fields.vocabulary],[extra,next.fields.extra]]){
-        input.innerHTML=reviewNoteHTML(part.text,part.marks);
-        input.dataset.noteOriginal=reviewNoteSignature(part);
-        delete input.dataset.noteDirty;
-        input.banaNoteSelection=null;
+      const original=p.items.find(item=>item.q===q)?.parsed?.vocab||[];
+      const openWords=new Set([...vocabulary.querySelectorAll('[data-om-note-vocab-row][open]')]
+        .map(row=>reviewNoteFromEditor(row.querySelector('[data-om-note-content="word-'+row.dataset.wordKey+'-ko"]')).text));
+      vocabulary.outerHTML=reviewVocabEditor(next.fields.vocabulary,p.id,q,original);
+      for(const row of area.querySelectorAll('[data-om-note-vocab-row]')){
+        const word=reviewNoteFromEditor(row.querySelector('[data-om-note-content="word-'+row.dataset.wordKey+'-ko"]')).text;
+        if(openWords.has(word))row.open=true;
       }
+      extra.innerHTML=reviewNoteHTML(next.fields.extra.text,next.fields.extra.marks);
+      extra.dataset.noteOriginal=reviewNoteSignature(next.fields.extra);
+      delete extra.dataset.noteDirty;
+      extra.banaNoteSelection=null;
       status.textContent='小筆記已存。';
       if(uid){reviewSyncState='已儲存在這台，等候同步';reviewPaint();}
     }

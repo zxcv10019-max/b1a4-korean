@@ -2,12 +2,12 @@
 // interval with just a bold flag and a fixed palette key.
 const reviewNoteColors={rose:'莓紅',sage:'森林綠',amber:'蜜糖棕',plum:'薰衣紫'};
 const reviewNoteColor=color=>typeof color==='string'&&Object.hasOwn(reviewNoteColors,color)?color:'';
-const reviewPlainNote=text=>typeof text==='string'?text.replace(/\u0000/g,'').trim().slice(0,reviewNoteLimit):'';
+const reviewPlainNote=(text,limit=reviewNoteLimit)=>typeof text==='string'?text.replace(/\u0000/g,'').trim().slice(0,limit):'';
 const plainStyle=Object.freeze({bold:false,color:''});
 function reviewNoteStyles(size,marks){
   const styles=Array(size).fill(plainStyle);
   if(!Array.isArray(marks))return styles;
-  for(const value of marks.slice(0,reviewNoteLimit)){
+  for(const value of marks.slice(0,Math.min(size,2400))){
     if(!Array.isArray(value))continue;
     const [start,end,bold,col]=value;
     if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<=start||start>=size)continue;
