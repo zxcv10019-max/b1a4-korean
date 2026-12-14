@@ -17,10 +17,10 @@ function record(ids,passed=[],more={}){
  const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
  const store=new Map(),locks=new Map(),pending=new Map(),reads=new Map(),pages=new Set(),errors=[];
  let txCounter=0;
- async function tab({name,legacy,known=uid,user=uid,mobile=false,offline=false}){
+ async function tab({name,legacy,known=uid,user=uid,mobile=false,offline=false,when=today}){
   const p=await b.newPage({viewport:{width:mobile?393:995,height:802},isMobile:mobile,hasTouch:mobile});
   pages.add(p);p.on('pageerror',e=>errors.push([name,e.message]));
-  await p.clock.setFixedTime(new Date('2026-12-14T18:08:00+08:00'));
+  await p.clock.setFixedTime(new Date(when+'T18:08:00+08:00'));
   await p.exposeFunction('bwpFixtureBegin',async who=>{
     reads.set(who,(reads.get(who)||0)+1);
     let release;
@@ -118,7 +118,145 @@ function record(ids,passed=[],more={}){
   await open(unbound);
   assert.match(await lesson(unbound).locator('.bwp-tab').first().textContent(),/0\/10/);
   assert.deepEqual(await unbound.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),raw);
-  const upstream=readFileSync(__dirname+'/daily-must-sync-transport.js','utf8');
+  // Complete a real last group answer, then use the new check on phone,
+  // reload on Windows, and finish the same questions in the mini window.
+  const checkOwner='check-owner';
+  const checkData={days:{[today]:record(fixtureWords,fixtureWords.slice(0,29),
+    {group:2,started:[true,true,true],queues:[[],[],[fixtureWords[29]]]})},seen:fixtureWords};
+  const source=await tab({name:'check source',legacy:checkData,user:checkOwner,known:checkOwner});
+  await open(source);
+  const launch=p=>lesson(p).locator('[data-bwp-check-start]');
+  assert.equal(await launch(source).count(),0,'cannot start at 29/30');
+  await lesson(source).locator('#bwpResponse').fill(fixtureWords[29]);
+  await lesson(source).locator('#bwpResponse').press('Enter');
+  assert.equal(await launch(source).count(),0,'show the last group feedback first');
+  await lesson(source).locator('[data-bwp=next]').click();
+  await launch(source).click();
+  await source.getByRole('button',{name:'開始抽考 15 字',exact:true}).click();
+  const prompt=p=>p.locator('label[for=bwpCheckAnswer]');
+  const answerBox=p=>p.locator('#bwpCheckAnswer');
+  const seenPrompts=[await prompt(source).textContent()];
+  const seen=new Set();
+  const bank=JSON.parse(html.toString().match(/const words = (\[\["설레다".*?\]\]);/u)[1]);
+  const korean=new Map(bank.map(([ko,zh])=>[zh,ko]));
+  const row=async p=>(await read(p,checkOwner)).days[today];
+  assert.equal(await source.locator('.bwp-check-score').count(),0,'no answer key during quiz');
+  await source.getByRole('button',{name:'想不起來',exact:true}).click();
+  seen.add(korean.get(seenPrompts[0]));
+  const resumed=await prompt(source).textContent();
+  assert.notEqual(resumed,seenPrompts[0]);
+  await source.reload({waitUntil:'domcontentloaded'});
+  if(!await lesson(source).count())await open(source);
+  await launch(source).filter({hasText:'繼續今日 15 字抽考'}).waitFor();
+  await launch(source).click();
+  assert.equal(await prompt(source).textContent(),resumed,'reload keeps exact question');
+  await source.waitForFunction(async()=>document.querySelector('[data-bwp-sync]')?.textContent==='每日必背已同步');
+  assert.equal(store.get(checkOwner)?.days?.[today]?.[0]?.check15?.answers.length,1);
+
+  const checkPhone=await tab({name:'check mobile',user:checkOwner,known:checkOwner,mobile:true});
+  await open(checkPhone);
+  try{
+  await launch(checkPhone).filter({hasText:'繼續今日 15 字抽考'}).waitFor({timeout:18000});
+  }catch(err){
+    console.error({phone:(await read(checkPhone,checkOwner))?.days?.[today],cloud:store.get(checkOwner)?.days?.[today],
+      status:await lesson(checkPhone).locator('[data-bwp-sync]').textContent(),errors});
+    throw err;
+  }
+  await launch(checkPhone).click();
+  assert.equal(await prompt(checkPhone).textContent(),resumed,'same draw on second device');
+  await answerBox(checkPhone).fill(korean.get(resumed));
+  await checkPhone.locator('.bwp-check-quiz button[type=submit]').click();
+  seen.add(korean.get(resumed));
+  await checkPhone.waitForFunction(()=>document.querySelector('[data-bwp-sync]')?.textContent==='每日必背已同步');
+
+  await source.evaluate(()=>window.banaTopik.setMiniStudy(true));
+  const mini=source.locator('#tpBody[data-bwp-mini]');
+  await mini.locator('[data-bwp-check-start]').click();
+  await mini.getByText('第 3 / 15 題・看中文寫韓文',{exact:true}).waitFor({timeout:10000});
+  for(let i=3;i<=15;i++){
+    const word=korean.get(await prompt(source).textContent());
+    assert.ok(fixtureWords.includes(word),'draw only from today');
+    assert.equal(seen.has(word),false,'no word repeats');
+    seen.add(word);
+    await answerBox(source).fill(word);
+    await answerBox(source).press('Enter');
+  }
+  assert.equal(seen.size,15);
+  assert.match(await mini.locator('.bwp-check-score').textContent(),/14 \/ 15/);
+  assert.equal(await mini.locator('.bwp-check-card [lang=ko]').count(),1);
+  assert.match(await mini.locator('.bwp-check-card [lang=ko]').textContent(),new RegExp(korean.get(seenPrompts[0])));
+  const saved=await row(source);
+  assert.equal(saved.passed.length,30,'quiz never reduces completed group work');
+  assert.equal(saved.check15.answers.length,15);
+  assert.ok(saved.missed.includes(korean.get(seenPrompts[0])));
+  await checkPhone.locator('.bwp-check-score').filter({hasText:'答對 14 / 15 字'}).waitFor({timeout:10000});
+  await source.evaluate(()=>window.banaTopik.setMiniStudy(false));
+  await launch(source).filter({hasText:'看今日 15 字抽考結果'}).waitFor();
+  await lesson(source).getByRole('button',{name:'每日必背週日默寫 · 100 字'}).waitFor();
+  // Both quiz modes need exactly 6 errors to trigger a fresh complete draw.
+  const dates=['2026-12-14','2026-12-15','2026-12-16'];
+  const eligible=bank.slice(0,90);
+  const threeDays={days:Object.fromEntries(dates.map((d,i)=>{
+    const words=eligible.slice(i*30,(i+1)*30).map(x=>x[0]);
+    return [d,record(words,words,{missed:[words[0]],started:[true,true,true]})];
+  })),seen:eligible.map(x=>x[0])};
+  const cycleOwner='cycle-owner';
+  const cycle=await tab({name:'three days',legacy:threeDays,user:cycleOwner,known:cycleOwner,when:dates[2],mobile:true});
+  await open(cycle);
+  const slot=async()=> (await read(cycle,cycleOwner)).days[dates[2]];
+  async function take(size,wrong){
+    const used=[];
+    for(let i=0;i<size;i++){
+      const win=await prompt(cycle).textContent();
+      const word=korean.get(win);
+      assert.ok(eligible.some(x=>x[0]===word),win);
+      assert.equal(used.includes(word),false,'duplicate quiz word');
+      used.push(word);
+      if(i<wrong)await cycle.getByRole('button',{name:'想不起來',exact:true}).click();
+      else{
+        await answerBox(cycle).fill(word);
+        await cycle.locator('.bwp-check-quiz button[type=submit]').click();
+      }
+    }
+    return used;
+  }
+  const redo=n=>cycle.getByRole('button',{name:'隨機重抽 '+n+' 字',exact:true});
+  await lesson(cycle).locator('[data-bwp-check-cycle]').click();
+  const full45=cycle.getByRole('button',{name:'開始抽考 45 字',exact:true});
+  await full45.click();
+  const first45=await take(45,6);
+  assert.equal(first45.length,45);
+  for(const d of dates)assert.ok(first45.includes(threeDays.days[d].missed[0]),'initial cycle prioritizes past misses');
+  await redo(45).click();
+  const start45=(await slot()).check45.run;
+  assert.equal(start45.round,2);assert.equal(start45.answers.length,0);
+  assert.ok(start45.ids.some(x=>!first45.includes(x)),'45 draw changes, not simply reorders');
+  await take(45,5);
+  assert.equal(await redo(45).count(),0,'exactly 5 mistakes passes 45');
+  assert.equal(await cycle.locator('.bwp-check-score').textContent(),'答對 40 / 45 字');
+  await cycle.getByRole('button',{name:'返回今日單字',exact:true}).click();
+  await launch(cycle).click();
+  await cycle.getByRole('button',{name:'開始抽考 15 字',exact:true}).click();
+  const first15=await take(15,6);
+  assert.ok(first15.every(ko=>threeDays.days[dates[2]].ids.includes(ko)),'15 only today');
+  await redo(15).click();
+  const start15=(await slot()).check15;
+  assert.equal(start15.round,2);assert.equal(start15.answers.length,0);
+  assert.ok(start15.ids.some(x=>!first15.includes(x)),'15 draw changes, not simply reorders');
+  await take(15,5);
+  assert.equal(await redo(15).count(),0,'exactly 5 mistakes passes 15');
+  assert.equal((await slot()).passed.length,30);
+  assert.equal((await slot()).check45.run.round,2,'separate cycles');
+  await cycle.getByRole('button',{name:'返回今日單字',exact:true}).click();
+  await lesson(cycle).getByRole('button',{name:'每日必背週日默寫 · 100 字'}).waitFor();
+
+  const early=await tab({name:'only two study days',legacy:{days:Object.fromEntries(dates.slice(0,2).map(d=>[d,threeDays.days[d]]))},user:'early-owner',known:'early-owner',when:dates[2],mobile:true});
+  await open(early);
+  await lesson(early).locator('[data-bwp-check-cycle]').click();
+  await early.getByText('已累積 2/3 個完成日，滿 3 天開考。',{exact:true}).waitFor();
+  assert.equal(await early.getByRole('button',{name:'開始抽考 45 字',exact:true}).count(),0);
+
+  const upstream=html.toString().split('// BANA_DAILY_MUST_CLOUD_START\n')[1].split('// BANA_DAILY_MUST_CLOUD_END')[0];
   const transportProof=await pc.evaluate(async code=>{
     const auth={currentUser:{uid:'transport-owner'}};
     const unrelated={existingDecision:'keep'};
@@ -142,16 +280,28 @@ function record(ids,passed=[],more={}){
     const transport=window.banaDailyMustCloud,payload={days:{'2026-12-14':[{score:10}]}};
     await transport.run('transport-owner',()=>true,()=>payload);
     await transport.run('transport-owner',()=>true,r=>r);
+    const ids=['설레다','소식'];
+    const record={ids,passed:ids,check15:{round:1,ids,answers:[['설레다',false,Date.now()]]}};
+    const checkPayload={days:{'2026-12-14':[record]}};
+    await transport.run('transport-owner',()=>true,()=>checkPayload);
+    const rawProgress=await unpack(doc._banaDailyMustProgressV1);
+    const split=(await unpack(doc._banaDailyMustCheck15V1))['2026-12-14'][0].check15.round===1&&!rawProgress.days['2026-12-14'][0].check15;
+    // An older app writes only its original field. Its signature-matched
+    // progress must still rejoin the independently stored check.
+    doc._banaDailyMustProgressV1=await pack({days:{'2026-12-14':[{ids,passed:ids,marker:2}]}});
+    const restored=await transport.run('transport-owner',()=>true,r=>r);
+    const preserve=restored.days['2026-12-14'][0].check15.answers[0][0]==='설레다'&&restored.days['2026-12-14'][0].marker===2;
     let denied=false;
     try{await transport.run('other-owner',()=>true,()=>({}));}catch{denied=true;}
-    return {doc,writes,denied,preserved:JSON.stringify(await unpack(doc._banaDailyMustProgressV1))===JSON.stringify(payload)};
+    return {doc,writes,denied,split,preserve};
   },upstream);
-  assert.equal(transportProof.writes,1);
+  assert.equal(transportProof.writes,2);
   assert.equal(transportProof.denied,true);
-  assert.equal(transportProof.preserved,true);
+  assert.equal(transportProof.split,true);
+  assert.equal(transportProof.preserve,true);
   assert.equal(transportProof.doc.existingDecision,'keep');
   assert.equal(transportProof.doc._banaWeeklyDictationV1,'untouched');
   assert.deepEqual(errors,[]);
-  console.log('Daily Must: legacy Windows 10/10 migrated safely; live Android pull over untouched mismatched deck; a new answer returns to Windows; account switching and unverified seed protection.');
+  console.log('Daily Must: legacy Windows 10/10 migrated safely; live Android pull over untouched mismatched deck; a new answer returns to Windows; owner isolation, 15 unique current-day questions, exact resume across devices, 45 distinct words from three completed days, 5 passes and 6 redraws both sizes, and old-client-proof sync.');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
