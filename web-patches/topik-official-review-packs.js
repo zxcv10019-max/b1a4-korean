@@ -163,7 +163,11 @@ async function syncReview(){
     if(reviewUid()!==uid)return;
     const next=combinePacks(getReview(uid),merged);
     if(!writeReview(uid,next))throw Error('local');
-    reviewSyncState='錯題包已同步';
+    // A save can land while this network transaction is on its way back.
+    // The merged local copy has it, but do not mark the cloud up to date yet.
+    const pendingEdits=reviewJSON(next)!==reviewJSON(normalizePacks(merged));
+    if(pendingEdits)reviewSyncAgain=true;
+    reviewSyncState=pendingEdits?'已儲存在這台，等候同步':'錯題包已同步';
     window.dispatchEvent(new Event('bana-transcript-evidence'));
     // Do not interrupt someone writing in a notebook field.
     if(reviewJSON(before)!==reviewJSON(next)&&

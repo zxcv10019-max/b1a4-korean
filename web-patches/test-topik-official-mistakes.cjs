@@ -172,6 +172,13 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
       prompt:'最適合的選項是哪個？',context:'저는 학교에서 공부합니다.',option:{1:'집',2:'친구',3:'학교',4:'공원'},
       parsed:{...report,options:[{n:1,zh:'家'},{n:2,zh:'朋友'},{n:3,zh:'學校'},{n:4,zh:'公園'}]}}))};
   let server={},owner='testOwner1';const clients=[p];
+  async function waitFixture(test,label){
+    for(let i=0;i<100;i++){
+      if(test())return;
+      await new Promise(resolve=>setTimeout(resolve,60));
+    }
+    assert.ok(test(),label);
+  }
   const setup=async page=>{
     await page.exposeFunction('fixtureReadReview',uid=>{assert.equal(uid,owner);return server;});
     await page.exposeFunction('fixtureRunReview',(uid,map)=>{
@@ -239,6 +246,7 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     await review.getByRole('button',{name:'儲存日期和分數'}).click();
     await review.getByText(/2026-12-15 · 閱讀 33／100/).waitFor();
     await panel.getByText('錯題包已同步',{exact:true}).waitFor();
+    await waitFixture(()=>server[sample.id]?.metadata?.score===33,'wait for the score save, not an earlier note sync');
     const saved=server[sample.id].notes['38'];
     assert.match(saved.fields.vocabulary.text,/【逐筆單字】/);
     assert.match(saved.fields.vocabulary.text,/韓｜학교\n中｜學校\n補｜這裡是學校這個地點/);
@@ -285,6 +293,8 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     assert.equal(await otherExtra.textContent(),'下次先圈題幹','remote sync does not destroy an unsaved note');
     await otherRow.getByRole('button',{name:'儲存這題筆記'}).click();
     await other.getByText('錯題包已同步',{exact:true}).waitFor();
+    await waitFixture(()=>server[sample.id]?.notes?.['38']?.fields?.extra?.text==='下次先圈題幹',
+      'wait for the latest supplemental note transaction');
     assert.equal(server[sample.id].notes['38'].fields.vocabulary.text,remote);
     assert.equal(server[sample.id].notes['38'].fields.extra.text,'下次先圈題幹');
     owner='separateUser';server={};
