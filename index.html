@@ -21934,7 +21934,8 @@ drawResult=function(r){
       '<button type="button" class="tp-fox-heart tp-guide-word-audio" data-tp-guide-word="'+index+
       '" aria-label="播放單字：'+e(ko)+'">'+tpFoxHeart+'</button></dt><dd>'+e(zh)+'</dd></div>').join('');
     const options=d.options.map((meaning,j)=>'<li'+(j===q.answer?' data-right="true"':'')+'><span lang="ko">'+e(q.options[j])+
-      '</span><span>'+e(meaning)+(j===q.answer?' · 正解':j===choice?' · 你選的':'')+'</span></li>').join('');
+      '</span><span>'+e(meaning)+(j===q.answer?' · 正解':j===choice?' · 你選的':'')+
+      (d.optionReasons?.[j]?'<small class="tp-station-option-why">'+e(d.optionReasons[j])+'</small>':'')+'</span></li>').join('');
     explain.innerHTML='<summary>看詳細解析與本題單字</summary>'+
       '<div class="tp-guide-card"><h5>題目在問什麼？</h5><p>'+e(d.prompt)+'</p><p class="tp-guide-note">'+e(d.task)+'</p></div>'+
       '<div class="tp-guide-card tp-guide-passage"><h5>'+(q.section==='listen'?'逐字稿和中文':'原文和中文')+'</h5><p class="tp-guide-translation">'+e(d.passage)+'</p></div>'+
@@ -24498,6 +24499,38 @@ drawResult=function(r){
   return result;
 };
 // BANA_TOPIK_READING_REVIEW_ENTRY_END
+// BANA_TOPIK_STATION_TEN_START
+// BANA_TOPIK_STATION_TEN_V1
+const tpStationReadingBankV2=[{"q":{"id":"readStation01","section":"read","kind":"topic","stimulus":"저는 주말마다 작은 화분을 돌봅니다. 새잎이 나오면 사진을 찍고 친구에게 보냅니다.","prompt":"무엇에 대한 글입니까?","options":["주말 교통","좋아하는 일","친구의 직업","사진기 가격"],"answer":1,"explanation":"照顧盆栽是整段中心；拍照和傳給朋友都在描述這項活動。"},"guide":{"prompt":"這段文字在說什麼？","task":"找兩句共同在講的事，不要只看「照片」或「朋友」。","passage":"我每個週末都會照顧小盆栽。長出新葉子時，我會拍照傳給朋友。","evidence":"작은 화분을 돌봅니다.","reason":"照顧盆栽是整段中心；拍照和傳給朋友都在描述這項活動。","options":["週末交通","喜歡做的事","朋友的職業","相機價格"],"optionReasons":["只說了週末，沒有交通資訊。","兩句都在介紹自己平時喜歡做的事。","朋友只是收到照片，沒有提到工作。","提到拍照，但沒有談相機或價格。"],"vocab":[["화분","盆栽、花盆"],["돌보다","照顧"],["새잎","新葉子"],["주말마다","每個週末"]]}},{"q":{"id":"readStation02","section":"read","kind":"blank","stimulus":"하늘이 흐립니다. 오후에 비가 올 것 같아서 우산을 (　　) 나갑니다.","prompt":"빈칸에 들어갈 말을 고르십시오.","options":["잃어버리고","씻고","빌려주고","챙겨서"],"answer":3,"explanation":"因為可能下雨，先帶上傘再出門才符合句意。챙겨서 是 챙기다 加上 -아서/어서 的變化。"},"guide":{"prompt":"請選出適合填進空格的詞。","task":"先看前面的原因「好像會下雨」，再找出門前最合理的動作。","passage":"天空陰陰的。下午好像會下雨，所以我（　　）雨傘再出門。","evidence":"비가 올 것 같아서","reason":"因為可能下雨，先帶上傘再出門才符合句意。챙겨서 是 챙기다 加上 -아서/어서 的變化。","options":["弄丟後","清洗後","借給別人後","帶上後"],"optionReasons":["弄丟雨傘不是防雨的準備。","這裡需要帶著傘，不是清洗傘。","把傘借出去就不是自己帶著傘。","「帶上」正好接續下雨的原因。"],"vocab":[["흐리다","陰天"],["우산","雨傘"],["챙기다","帶上、備妥"],["-을 것 같다","似乎會～"]]}},{"q":{"id":"readStation03","section":"read","kind":"notice_match","stimulus":"늘봄 문화센터｜어린이 그림 수업\n날짜: 5월 16일 토요일\n시간: 오전 10시~11시\n장소: 2층 미술실\n준비물: 색연필 (종이는 수업에서 드립니다.)","prompt":"안내문을 보고 내용과 같은 것을 고르십시오.","options":["수업은 오전에 합니다.","그림 수업은 일요일에 합니다.","수업은 1층에서 합니다.","종이를 집에서 가져와야 합니다."],"answer":0,"explanation":"오전 是上午，公告明寫早上 10 點到 11 點。"},"guide":{"prompt":"看公告，選出與內容相符的選項。","task":"時間、星期、樓層和自備物品要分開核對。","passage":"常春文化中心｜兒童繪畫課\n日期：5 月 16 日星期六\n時間：上午 10 點至 11 點\n地點：2 樓美術教室\n準備物品：色鉛筆（上課會提供紙張）。","evidence":"오전 10시~11시","reason":"오전 是上午，公告明寫早上 10 點到 11 點。","options":["課在上午上。","繪畫課在星期日。","課在一樓上。","必須從家裡帶紙。"],"optionReasons":["時間與公告一致。","公告寫星期六，不是星期日。","公告寫二樓，不是一樓。","紙由課堂提供，自備的是色鉛筆。"],"vocab":[["미술실","美術教室"],["준비물","需要準備的物品"],["색연필","色鉛筆"],["드리다","給、提供（謙語）"]]}},{"q":{"id":"readStation04","section":"read","kind":"notice_mismatch","stimulus":"푸른 사진관 이용 안내\n화요일~일요일: 오전 11시부터 오후 7시까지\n월요일: 휴무\n사진을 받으러 올 때는 접수증을 가져오세요.","prompt":"안내문과 내용이 다른 것을 고르십시오.","options":["월요일에는 문을 닫습니다.","일요일에도 문을 엽니다.","사진을 찾을 때 접수증이 필요합니다.","사진관은 오전 열 시에 문을 엽니다."],"answer":3,"explanation":"公告從上午 11 點營業，選項換成上午 10 點，這是唯一不相符的內容。"},"guide":{"prompt":"選出與公告內容不相符的選項。","task":"這題要找錯的一項，特別注意開門時間。","passage":"藍色照相館使用公告\n星期二至星期日：上午 11 點至晚上 7 點\n星期一：公休\n來拿照片時請帶受理憑證。","evidence":"오전 11시부터","reason":"公告從上午 11 點營業，選項換成上午 10 點，這是唯一不相符的內容。","options":["星期一不營業。","星期日也營業。","取照片時需要憑證。","照相館上午十點開門。"],"optionReasons":["公休就是不營業。","營業範圍包含星期日。","公告最後一句請顧客帶憑證取件。","實際開門時間是 11 點，不是 10 點。"],"vocab":[["휴무","公休"],["접수증","受理憑證、收據"],["문을 열다","開門、營業"],["찾다","領取（此處）"]]}},{"q":{"id":"readStation05","section":"read","kind":"detail_mismatch","stimulus":"지수 씨는 아침마다 집에서 점심을 준비합니다. 회사에 가기 전에 도시락을 가방에 넣습니다. 금요일에는 도시락을 싸지 않고 동료와 식당에서 밥을 먹습니다.","prompt":"글의 내용과 다른 것을 고르십시오.","options":["지수 씨는 집에서 점심을 준비합니다.","지수 씨는 도시락을 회사에서 준비합니다.","지수 씨는 금요일에 식당에서 밥을 먹습니다.","금요일에는 동료와 함께 점심을 먹습니다."],"answer":1,"explanation":"原文說在家準備午餐、去公司前就放進包包；不是到了公司才準備。"},"guide":{"prompt":"選出與文章內容不符的選項。","task":"原文有「家裡」和「公司」兩個地點，要看準備便當的動作在哪裡發生。","passage":"智秀每天早上在家準備午餐。去公司前把便當放進包包。星期五不準備便當，會跟同事在餐廳吃飯。","evidence":"집에서 점심을 준비합니다.","reason":"原文說在家準備午餐、去公司前就放進包包；不是到了公司才準備。","options":["智秀在家準備午餐。","智秀在公司準備便當。","智秀星期五在餐廳吃飯。","星期五跟同事一起吃午餐。"],"optionReasons":["和原文第一句相符。","把準備的地點從家裡換成公司。","和最後一句相符。","「동료와」表示和同事一起。"],"vocab":[["도시락","便當"],["싸다","準備、包好便當（此處）"],["동료","同事"],["-기 전에","在～之前"]]}},{"q":{"id":"readStation06","section":"read","kind":"order","stimulus":"(가) 영화가 끝난 뒤에 친구와 영화 이야기를 했습니다.\n(나) 먼저 인터넷으로 영화표를 샀습니다.\n(다) 약속 시간에 극장 앞에서 친구를 만났습니다.\n(라) 우리는 함께 영화관 안으로 들어갔습니다.","prompt":"문장을 알맞은 순서로 배열한 것을 고르십시오.","options":["(다)–(라)–(나)–(가)","(가)–(나)–(다)–(라)","(나)–(다)–(라)–(가)","(나)–(라)–(가)–(다)"],"answer":2,"explanation":"先買票，再在電影院門口碰面，接著一起進場，最後看完才聊天。"},"guide":{"prompt":"請選出句子的正確排列順序。","task":"找出 먼저 和 뒤에 這類時間線索，再排中間發生的事。","passage":"(가) 電影結束後跟朋友聊電影。\n(나) 先在網路上買了電影票。\n(다) 在約好的時間於電影院前見到朋友。\n(라) 我們一起進了電影院裡面。","evidence":"먼저 인터넷으로 영화표를 샀습니다.","reason":"先買票，再在電影院門口碰面，接著一起進場，最後看完才聊天。","options":["碰面→進場→買票→聊電影","聊電影→買票→碰面→進場","買票→碰面→進場→聊電影","買票→進場→聊電影→碰面"],"optionReasons":["把「先買票」放在進場後。","把看完後聊天放到最前面。","順序符合時間線索及「一起進場」的前提。","還沒碰面就一起進場，不合文意。"],"vocab":[["먼저","先"],["영화표","電影票"],["약속 시간","約定的時間"],["끝난 뒤에","結束之後"]]}},{"q":{"id":"readStation07","section":"read","kind":"insert","stimulus":"넣을 문장: 그래서 다른 버스를 기다렸습니다.\n\n오늘 아침에 버스 정류장에 갔습니다. (㉠) 타려고 한 버스가 사람이 너무 많아서 그냥 지나갔습니다. (㉡) 십 분 뒤에 온 그 버스를 타고 학교에 갔습니다. (㉢) 교실에 들어가니 아직 수업이 시작되지 않았습니다. (㉣)","prompt":"다음 문장이 들어갈 곳을 고르십시오.","options":["㉠","㉡","㉢","㉣"],"answer":1,"explanation":"原本那班沒搭到，接著才會等下一班。後文的 그 버스 就是等來的那班車。"},"guide":{"prompt":"選出指定句子應放入的位置。","task":"所以（그래서）要接在原因後；後面的那班公車（그 버스）要有前文可指。","passage":"要插入：所以我等了另一班公車。\n今天早上我去了公車站。（㉠）原本想搭的車人太多，直接開過去了。（㉡）我搭上十分鐘後到的那班車去學校。（㉢）進教室時還沒開始上課。（㉣）","evidence":"사람이 너무 많아서 그냥 지나갔습니다.","reason":"原本那班沒搭到，接著才會等下一班。後文的 그 버스 就是等來的那班車。","options":["位置㉠","位置㉡","位置㉢","位置㉣"],"optionReasons":["太早，還沒有交代為什麼要等另一台車。","原車開過後等待，吻合前因後果。","已經搭車去學校，等待不能放在這裡。","已經進了教室，不能再回頭才說等車。"],"vocab":[["지나가다","經過"],["정류장","停靠站"],["기다리다","等待"],["그 버스","那班公車"]]}},{"q":{"id":"readStation08","section":"read","kind":"main","stimulus":"저는 예전에는 옷이 조금만 찢어져도 버렸습니다. 지난달에 친구에게 옷을 고치는 방법을 배웠습니다. 요즘은 단추가 떨어지면 집에서 다시 답니다. 작은 고장이라면 새 옷을 사지 않아도 됩니다.","prompt":"글에서 말하고 싶은 것을 고르십시오.","options":["친구에게 새 옷을 자주 선물해야 합니다.","옷은 조금이라도 찢어지면 버려야 합니다.","옷을 고칠 줄 알면 오래 입을 수 있습니다.","단추가 달린 옷은 사지 않는 것이 좋습니다."],"answer":2,"explanation":"作者學會修衣服後，不用因為小破損就買新的；扣子只是例子。"},"guide":{"prompt":"選出作者最想表達的意思。","task":"看作者以前和現在的做法有什麼差別，再讀最後一句。","passage":"以前衣服只要破一點，我就丟掉。上個月跟朋友學了修衣服的方法。最近如果扣子掉了，我會在家縫回去。若只是小問題，不用買新衣。","evidence":"새 옷을 사지 않아도 됩니다.","reason":"作者學會修衣服後，不用因為小破損就買新的；扣子只是例子。","options":["應該常送新衣服給朋友。","衣服破一點就應該丟掉。","懂得修衣服，就能穿得久一點。","最好不要買有扣子的衣服。"],"optionReasons":["朋友是教修衣的人，不涉及送衣。","是作者以前的習慣，不是現在的觀點。","同時涵蓋修衣的做法及不用換新的結果。","縫扣子是例子，作者沒有反對買有扣子的衣服。"],"vocab":[["찢어지다","破裂、撕破"],["고치다","修理"],["단추","扣子"],["단추를 달다","縫上扣子"]]}},{"q":{"id":"readStation09","section":"read","kind":"passage_blank","stimulus":"우리 동네에서는 매달 마지막 토요일에 책을 바꾸는 모임을 합니다. 집에서 다 읽은 책 한 권을 가져오면 됩니다. 모임에서 먼저 가져온 책을 서로 소개합니다. 그리고 마음에 드는 책을 골라 ( ㉠ ). 처음 온 사람도 참여할 수 있습니다.","prompt":"㉠에 들어갈 말을 고르십시오.","options":["서로 바꿉니다","책을 더 사야 합니다","도서관에 돌려줍니다","각자 읽고 바로 버립니다"],"answer":0,"explanation":"活動名稱是「換書聚會」，介紹並挑出喜歡的書後，接著是互相交換。"},"guide":{"prompt":"請選出適合填入㉠的內容。","task":"用第一句的活動名稱推回空格，不是只辨認「書」這個名詞。","passage":"我們社區每月最後一個星期六有換書聚會。從家裡帶一本已讀完的書就可以了。聚會先互相介紹帶來的書，再挑一本喜歡的書（㉠）。第一次來的人也可以參加。","evidence":"책을 바꾸는 모임","reason":"活動名稱是「換書聚會」，介紹並挑出喜歡的書後，接著是互相交換。","options":["互相交換","必須再買書","歸還圖書館","各自讀完立刻丟掉"],"optionReasons":["符合換書活動。","說只要從家裡帶一本讀完的書。","原文沒有向圖書館借書。","活動重點是交換，不是丟掉。"],"vocab":[["모임","聚會"],["서로","互相"],["마음에 들다","喜歡、合意"],["바꾸다","交換、更換"]]}},{"q":{"id":"readStation10","section":"read","kind":"passage_detail","stimulus":"우리 동네에서는 매달 마지막 토요일에 책을 바꾸는 모임을 합니다. 집에서 다 읽은 책 한 권을 가져오면 됩니다. 모임에서 먼저 가져온 책을 서로 소개합니다. 그리고 마음에 드는 책을 골라 ( ㉠ ). 처음 온 사람도 참여할 수 있습니다.","prompt":"윗글을 읽고 알 수 있는 것을 고르십시오.","options":["새 책만 가져올 수 있습니다.","모임은 매주 토요일에 열립니다.","먼저 책을 고른 뒤에 소개합니다.","모임에 처음 오는 사람도 함께할 수 있습니다."],"answer":3,"explanation":"最後一句明說第一次來也能參加。前面幾個選項則各自改了書的條件、頻率或順序。"},"guide":{"prompt":"根據上文，選出可以知道的事。","task":"回原文核對每週或每月、舊書或新書、先後順序和參加資格。","passage":"我們社區每月最後一個星期六有換書聚會。從家裡帶一本已讀完的書就可以了。聚會先互相介紹帶來的書，再挑一本喜歡的書交換。第一次來的人也可以參加。","evidence":"처음 온 사람도 참여할 수 있습니다.","reason":"最後一句明說第一次來也能參加。前面幾個選項則各自改了書的條件、頻率或順序。","options":["只能帶新書。","活動每個星期六都舉行。","先挑書再介紹。","第一次來聚會的人也可以一起參加。"],"optionReasons":["原文說帶自己讀完的書。","是每月最後一個星期六，不是每週。","原文說先介紹，再挑。","和最後一句一致。"],"vocab":[["매달","每月"],["한 권","一本"],["소개하다","介紹"],["참여하다","參加"]]}}];
+const tpStationReadingRowsV2=new Map(tpStationReadingBankV2.map(({q})=>[q.id,q]));
+for(const {q,guide} of tpStationReadingBankV2)tpReviewGuide[q.id]=guide;
+const tpReadTenExistingQuestion=question;
+question=function(id){return tpStationReadingRowsV2.get(id)||tpReadTenExistingQuestion(id);};
+const tpReadTenExistingPractice=muse17Practice;
+muse17Practice=function(section){
+  if(section!=='read'||state.attempt)return tpReadTenExistingPractice.apply(this,arguments);
+  start('muse17-read',tpStationReadingBankV2.map(({q})=>q.id));
+};
+const tpReadTenExam=drawExam;
+drawExam=function(){
+  const result=tpReadTenExam.apply(this,arguments);
+  const q=question(state.attempt?.ids[state.attempt?.pos]);
+  if(state.attempt?.mode==='muse17-read'&&tpStationReadingRowsV2.has(q?.id)){
+    const section=el('tpBody')?.querySelector('.tp-question');
+    if(section)section.dataset.stationReadingTen='1';
+  }
+  return result;
+};
+const tpReadTenDaily=muse17DrawDaily;
+muse17DrawDaily=function(){
+  const result=tpReadTenDaily.apply(this,arguments);
+  if(!state.attempt&&!tpStationReadLatest()){
+    const entry=el('tp17Daily')?.querySelector('[data-forest-subject="read"] [data-tp="muse17-read"]');
+    if(entry)entry.textContent='站內閱讀 · 10 題';
+  }
+  return result;
+};
+// BANA_TOPIK_STATION_TEN_END
 // BANA_TOPIK_CLEAN_LAYOUT_START
 // BANA_TOPIK_STUDY_LAYOUT_V1. Reuse the live controls rather than cloning
 // their forms or creating a second copy of the learner's data.
@@ -29773,6 +29806,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30917,5 +30956,9 @@ window.banaWeeklyDictation={
 };
 })();
 </script>
+<style id="bana-topik-station-ten-style">
+#tpMask [data-station-reading-ten] .tp-stimulus,#tpMask [data-review-guide^="readStation"] .tp-guide-translation{white-space:pre-line;overflow-wrap:anywhere}
+#tpMask .tp-station-option-why{display:block;margin-top:3px;color:inherit;opacity:.85}
+</style>
 </body>
 </html>

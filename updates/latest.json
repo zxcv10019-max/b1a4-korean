@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1119,
-  "version": "2026.12.14.1119",
+  "versionCode": 1120,
+  "version": "2026.12.14.1120",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1119-2026.12.14.1119.zip",
-  "bytes": 15058625,
-  "sha256": "c6fc9d1c81729e93ef865316f0d0e6c968e157b8d61be81902eb4d646e905fa3",
-  "notes": "每日必背的分組清單與默寫進度可在同一帳號的裝置間自動同步，原本的練習資料保留。"
+  "bundleUrl": "bana-web-1120-2026.12.14.1120.zip",
+  "bytes": 15065165,
+  "sha256": "87c11fa9d4a36b510a6a9e43f073c414b83b279571bc1ea80653b478bf5f76ee",
+  "notes": "站內閱讀改為 10 題 TOPIK I 題型的原創練習，交卷後可看中文、原文線索與選項解析。"
 }
