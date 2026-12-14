@@ -111,6 +111,7 @@ jobs:
           python3 web-patches/apply-daily-word-pocket-mini.py index.html
           python3 web-patches/apply-topik-dictation-groups.py index.html
           python3 web-patches/apply-dictation-enter.py index.html
+          python3 web-patches/apply-daily-must-sync.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -143,6 +144,7 @@ jobs:
           node web-patches/test-topik-reading-review-entry.cjs
           node web-patches/test-topik-dictation-groups.cjs
           node web-patches/test-dictation-enter.cjs
+          node web-patches/test-daily-must-sync.cjs
           node web-patches/test-topik-daily-grammar.cjs
           node web-patches/test-topik-biweekly-mistakes.cjs
           node web-patches/test-topik-new-reviews-integration.cjs
@@ -176,7 +178,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'電腦默寫可按 Enter 確認，看過結果後再按 Enter 進下一題；支援每日必背、TOPIK 和 Windows 小窗。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'每日必背的分組清單與默寫進度可在同一帳號的裝置間自動同步，原本的練習資料保留。')
           PY
       - name: Publish website and app update
         run: |
