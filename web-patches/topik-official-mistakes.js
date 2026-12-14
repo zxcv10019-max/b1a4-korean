@@ -251,15 +251,26 @@ function renderPanel(panel){
   if(draft.side==='listen')tpTranscriptRefresh(draft.edition);
   tpReleaseTranscriptPictures();
 }
+// BANA_OFFICIAL_REVIEW_POCKET_FIRST_V1
+function placeReviewNotebook(panel,weekly){
+  const pocket=el('tpDailyForestPocket');
+  const inPocket=pocket&&pocket.closest('#topik17Plan')===el('topik17Plan');
+  const anchor=inPocket?pocket:weekly;
+  if(anchor&&anchor.nextElementSibling!==panel)anchor.after(panel);
+  if(inPocket){
+    const caption=pocket.querySelector(':scope > p');
+    if(caption)caption.textContent='錯題手帳、暖身卷、自己的題庫，還有完整課表。';
+  }
+}
 function mount(force=false){
   const weekly=el('tpWeeklyPast');
   if(!weekly)return;
   let panel=el('tpOfficialMistakes');
   if(!editions.includes(draft.edition))draft.edition=Number(weekly.querySelector('#tpWeeklyPastEdition')?.value)||35;
-  if(panel&&!force)return;
+  if(panel&&!force){placeReviewNotebook(panel,weekly);return;}
   if(!panel){
     panel=document.createElement('details');panel.id='tpOfficialMistakes';panel.className='tp-official-miss';
-    weekly.after(panel);
+    placeReviewNotebook(panel,weekly);
     panel.addEventListener('toggle',event=>{
       const key=event.target?.dataset?.omKey;
       if(key){if(event.target.open)expanded.add(key);else{expanded.delete(key);window.banaTopikPlayer?.stopWithin(event.target);}}
@@ -316,6 +327,7 @@ function mount(force=false){
       }
     });
   }
+  placeReviewNotebook(panel,weekly);
   renderPanel(panel);
 }
 function itemMessage(key,text){
@@ -413,6 +425,18 @@ tpTranscriptNavigate=edition=>{
   mount(true);
   const panel=el('tpOfficialMistakes'),shelf=tpTranscriptShelfDom(edition);
   if(panel&&shelf){panel.open=true;shelf.scrollIntoView({block:'start'});shelf.querySelector('input')?.focus({preventScroll:true});}
+};
+const beforeReviewPocketDraw=muse17DrawDaily;
+muse17DrawDaily=function(...args){
+  const notebook=el('tpOfficialMistakes'),daily=el('tp17Daily');
+  // The daily plan replaces its children. Move out the live notebook and
+  // reinsert it after the new pocket heading so edits and disclosure survive.
+  if(notebook&&notebook.parentElement===daily)daily.before(notebook);
+  try{return beforeReviewPocketDraw.apply(this,args);}
+  finally{
+    if(notebook)placeReviewNotebook(notebook,el('tpWeeklyPast'));
+    else mount();
+  }
 };
 const previous=home;
 home=function(...args){

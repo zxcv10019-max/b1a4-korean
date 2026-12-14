@@ -169,7 +169,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'TOPIK 歷屆錯題的題目、各個選項可以分開編輯及儲存筆記，原有單字卡和整題補充保留。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'官方錯題手帳移至小狐狸的備考口袋第一個，首頁捷徑和原筆記保留。')
           PY
       - name: Publish website and app update
         run: |
