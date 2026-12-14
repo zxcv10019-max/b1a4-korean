@@ -1,5 +1,8 @@
 'use strict';
-const fs=require('node:fs'), f=fs.promises, path=require('node:path');
+// Updater paths are ordinary files, including .asar archives. Electron's
+// default fs emulates .asar directories and cannot always create/remove them.
+const fs=process.versions.electron?require('original-fs'):require('node:fs');
+const f=fs.promises, path=require('node:path');
 const {createHash,randomBytes}=require('node:crypto');
 const {Readable,Transform}=require('node:stream'), {pipeline}=require('node:stream/promises');
 const REPO='zxcv10019-max/b1a4-korean', BASE='BANA-Forest-Desktop', VERSIONS='.bana-versions';

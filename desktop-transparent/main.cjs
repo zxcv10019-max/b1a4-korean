@@ -183,7 +183,9 @@ async function runSmoke(){
       studyWindow.apply(false);
     }
     fs.writeFileSync(path.join(__dirname,'smoke-transparent.png'),(await win.webContents.capturePage()).toPNG());
-    fs.writeFileSync(path.join(__dirname,'smoke-result.json'),JSON.stringify({passed:true,defaultOpacity:100,compactStudy:true,layoutCheck,nativeSlider:true,originalColors:original,toolbarCollapse:true,alwaysOnTop:true,mouseLeaveHide:true,mouseEnterExpand:true,noAutomaticSchedule:true},null,2));app.exit(0);
+    const verifiedLegacyUpgrade=process.env.BANA_LEGACY_UPDATER_PACKAGE
+      ?await require('./test-electron-upgrade.cjs').run(process.env.BANA_LEGACY_UPDATER_PACKAGE):false;
+    fs.writeFileSync(path.join(__dirname,'smoke-result.json'),JSON.stringify({passed:true,verifiedLegacyUpgrade,defaultOpacity:100,compactStudy:true,layoutCheck,nativeSlider:true,originalColors:original,toolbarCollapse:true,alwaysOnTop:true,mouseLeaveHide:true,mouseEnterExpand:true,noAutomaticSchedule:true},null,2));app.exit(0);
   }catch(error){console.error(error);fs.writeFileSync(path.join(__dirname,'smoke-result.json'),JSON.stringify({passed:false,error:error.stack}));app.exit(1);}
 }
 
