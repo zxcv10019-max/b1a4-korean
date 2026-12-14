@@ -113,6 +113,11 @@ function payload(side){
  const decodeArchive=v=>v&&(v.startsWith('{')?JSON.parse(v):JSON.parse(gunzipSync(Buffer.from(v,'base64')).toString()));
  const archive=()=>decodeArchive(raw[wordArchive]);
  const local=(p,k=planKey)=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),k);
+ const openPlanHistory=async p=>{
+   await p.locator('#tpStudyRecords > summary').click();
+   await p.getByRole('button',{name:'單字練習紀錄',exact:true}).click();
+ };
+
  try{
    const phone=await page('phone'),desktop=await page('desktop');console.log('Loaded both dated fixtures.');
    await eventually(()=>archive()?.rows?.some(r=>r.day===day-1&&r.recognition.length===3&&r.dictation.length===2));
@@ -122,7 +127,7 @@ function payload(side){
    assert.deepEqual((await local(desktop)).wordDays[day-1].keys,A.map(r=>r[0]));
    assert.deepEqual((await local(desktop)).wordDays[day].keys,B.map(r=>r[0]));
    assert.equal((await local(desktop)).wordDays[day].passesByMode.recognition.length,1);
-   await desktop.getByRole('button',{name:'練習紀錄',exact:true}).click();
+   await openPlanHistory(desktop);
    await desktop.getByRole('dialog',{name:/單字練習紀錄/}).waitFor();
    assert.equal(await desktop.locator('#tpWhDate').inputValue(),String(day));
    assert.match(await desktop.locator('#banaWordHistory').innerText(),/認讀 1\/3/);
@@ -159,7 +164,7 @@ function payload(side){
    conflictSeed[planKey].wordDays[day-1]=vocab(C,2,1);
    const conflict=await page('desktop',{seed:conflictSeed});
    await eventually(()=>archive().rows.filter(r=>r.day===day-1).length===2);
-   await conflict.getByRole('button',{name:'練習紀錄',exact:true}).click();
+   await openPlanHistory(conflict);
    await conflict.locator('#tpWhDate').selectOption(String(day-1));
    await conflict.locator('#tpWhVariant').waitFor();
    assert.deepEqual((await local(conflict)).wordDays[day-1].keys,C.map(r=>r[0]));
@@ -167,7 +172,7 @@ function payload(side){
    const resetSeed=payload('desktop');
    resetSeed['banaTopikPracticeLocalResetV1']={[day-1]:at};
    const reset=await page('desktop',{seed:resetSeed});
-   await reset.getByRole('button',{name:'練習紀錄',exact:true}).click();
+   await openPlanHistory(reset);
    await reset.locator('#tpWhDate').waitFor();
    assert.notEqual(await reset.locator('#tpWhDate').inputValue(),String(day-1));
    assert.equal((await local(reset)).wordDays[day-1],undefined);

@@ -38,7 +38,8 @@ function tpCleanJump(root,label,find,invoke=false){
   const button=document.createElement('button');button.type='button';button.textContent=label;
   button.addEventListener('click',()=>{
     const target=find();
-    if(invoke)target?.click();else tpCleanReveal(target);
+    if(invoke&&typeof tpWhOpen==='function')tpWhOpen(button);
+    else if(invoke)target?.click();else tpCleanReveal(target);
   });
   root.append(button);
 }
