@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1118,
-  "version": "2026.12.14.1118",
+  "versionCode": 1119,
+  "version": "2026.12.14.1119",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1118-2026.12.14.1118.zip",
-  "bytes": 15055311,
-  "sha256": "abf85813fa3973f806cffc62e03c7073e9f48d4107f0454ac3e4ae092401bf52",
-  "notes": "電腦默寫可按 Enter 確認，看過結果後再按 Enter 進下一題；支援每日必背、TOPIK 和 Windows 小窗。"
+  "bundleUrl": "bana-web-1119-2026.12.14.1119.zip",
+  "bytes": 15058625,
+  "sha256": "c6fc9d1c81729e93ef865316f0d0e6c968e157b8d61be81902eb4d646e905fa3",
+  "notes": "每日必背的分組清單與默寫進度可在同一帳號的裝置間自動同步，原本的練習資料保留。"
 }

@@ -4636,6 +4636,43 @@ window.banaWeeklyDictationCloud={
   }
 };
 // BANA_WEEKLY_DICTATION_TRANSPORT_END
+// BANA_DAILY_MUST_CLOUD_START
+// BANA_DAILY_MUST_CLOUD_V1: separate from TOPIK and Sunday dictation.
+const dailyMustCloudField='_banaDailyMustProgressV1';
+window.banaDailyMustCloud={
+  uid:()=>firebaseAuth.currentUser?.uid||null,
+  watch(uid,changed){
+    if(firebaseAuth.currentUser?.uid!==uid)return ()=>{};
+    let previous;
+    return refs(uid).onSnapshot(snap=>{
+      if(firebaseAuth.currentUser?.uid!==uid||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+      const value=snap.exists?snap.data()?.[dailyMustCloudField]:null;
+      if(value!==previous){previous=value;changed();}
+    },()=>{});
+  },
+  async run(uid,active,merge){
+    const allowed=()=>firebaseAuth.currentUser?.uid===uid&&active();
+    if(!allowed())throw Error('auth');
+    return firebaseDb.runTransaction(async tx=>{
+      const ref=refs(uid),snap=await tx.get(ref);
+      if(!allowed())throw Error('auth');
+      if(!snap.exists)throw Error('unready');
+      const raw=snap.data()?.[dailyMustCloudField];
+      const before=await topikReviewUnpack(raw);
+      const next=merge(before);
+      if(!raw&&!Object.keys(next.days||{}).length)return next;
+      if(JSON.stringify(before)!==JSON.stringify(next)){
+        const value=await topikReviewPack(next);
+        if(value.length>96000)throw Error('limit');
+        if(!allowed())throw Error('auth');
+        tx.set(ref,{[dailyMustCloudField]:value},{merge:true});
+      }
+      if(!allowed())throw Error('auth');
+      return next;
+    });
+  }
+};
+// BANA_DAILY_MUST_CLOUD_END
 // BANA_TOPIK_OFFICIAL_REVIEW_TRANSPORT_END
 // BANA_TOPIK_WORD_HISTORY_TRANSPORT_START
 const topikWordArchiveField='_banaTopikWordHistoryV1';
@@ -29730,6 +29767,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30071,7 +30114,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
       host.dataset.bwpMini = 'true';
       $(pageId)?.replaceChildren();
       currentView();
-      draw(true);
+      draw(true);bwpQueue(160);
     },
     leaveMini() {
       if (!miniHost) return;
@@ -30085,21 +30128,221 @@ window.addEventListener('bana-fox-sync-render',()=>{
       draw();
     }
   };
-  function load() {
-    try {
-      if (!savedLocally && memory) return memory;
-      const data = JSON.parse(localStorage.getItem(key) || 'null');
-      if (data && typeof data.days === 'object' && data.days !== null) return data;
-    } catch {}
-    return memory || { days: {}, cursor: 0 };
+  function load() {return bwpLoad();}
+  function save(data) {bwpSave(data);}
+  // BANA_DAILY_MUST_SYNC_START
+  // BANA_DAILY_MUST_SYNC_V1
+  const bwpOwner='banaDailyMustLegacyOwnerV1';
+  const bwpCache=new Map(),bwpDailyKeep=35;
+  let bwpSyncOwner,bwpTimer,bwpWatch,bwpGeneration=0,bwpBusy=false,bwpAgain=false,bwpSynced=false,bwpClaimed='';
+  const bwpUid=()=>window.banaDailyMustCloud?.uid()||null;
+  const bwpObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+  const bwpRead=(k)=>{try{return localStorage.getItem(k);}catch{return null;}};
+  const bwpAllowed=uid=>!!uid&&['banaSyncOwner','banaTopikTodayOwnerV1'].every(k=>{
+    const owner=bwpRead(k);return !owner||owner===uid;
+  });
+  const bwpDeck=r=>r.ids.join('\u0001');
+  const bwpList=(v)=>Array.isArray(v)?v:[];
+  const bwpWord=x=>typeof x==='string'&&x.length<=30&&/^[가-힣]+(?: [가-힣]+){0,3}$/u.test(x);
+  const bwpUnique=(a)=>[...new Set(a)];
+  const bwpValidDay=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<=date()&&d>=date(1-bwpDailyKeep);
+  function bwpReadData(store){
+    try{const x=JSON.parse(bwpRead(store)||'null');if(bwpObj(x?.days))return x;}catch{}
+    return null;
   }
-  function save(data) {
-    memory = data;
-    try {
-      localStorage.setItem(key, JSON.stringify(data));
-      savedLocally = true;
-    } catch { savedLocally = false; }
+  function bwpSlot(uid=bwpUid()){
+    return uid?key+':'+encodeURIComponent(uid):bwpRead(bwpOwner)?key+':guest':key;
   }
+  function bwpCleanRow(r){
+    if(!bwpObj(r))return null;
+    const ids=bwpUnique(bwpList(r.ids).filter(bwpWord));
+    if(ids.length!==limit)return null;
+    const only=(a,wordList=ids)=>bwpUnique(bwpList(a).filter(w=>wordList.includes(w)));
+    const passed=only(r.passed).sort(),missed=only(r.missed).sort();
+    const started=[0,1,2].map(i=>r.started?.[i]===true||ids.slice(i*10,(i+1)*10).some(w=>passed.includes(w)));
+    const queues=[0,1,2].map(i=>{
+      const group=ids.slice(i*10,(i+1)*10);
+      return started[i]?bwpUnique([...only(r.queues?.[i],group),...group]).filter(w=>!passed.includes(w)):[];
+    });
+    const custom={};
+    for(const ko of ids){
+      if(byWord.has(ko))continue;
+      const card=r.custom?.[ko];
+      if(!Array.isArray(card)||card[0]!==ko||typeof card[1]!=='string'||!card[1].trim())continue;
+      custom[ko]=[ko,card[1].slice(0,100),String(card[2]||'').slice(0,220),String(card[3]||'').slice(0,220)];
+    }
+    return {ids,passed,missed,started,queues,redo:only(r.redo).slice(0,maxRedo),custom,
+      at:Number.isSafeInteger(r.at)&&r.at>=0&&r.at<=Date.now()+300000?r.at:0};
+  }
+  const bwpRank=(a,b)=>b.passed.length-a.passed.length||b.missed.length-a.missed.length||
+    b.started.filter(Boolean).length-a.started.filter(Boolean).length||b.at-a.at||
+    (bwpDeck(a)<bwpDeck(b)?-1:bwpDeck(a)>bwpDeck(b)?1:0);
+  function bwpCombine(a,b){
+    const newer=b.at>a.at?b:a,other=newer===a?b:a;
+    return bwpCleanRow({...newer,passed:[...a.passed,...b.passed],missed:[...a.missed,...b.missed],
+      started:a.started.map((x,i)=>x||b.started[i]),redo:[...newer.redo,...other.redo],
+      queues:newer.queues.map((q,i)=>[...q,...other.queues[i]]),custom:{...other.custom,...newer.custom}});
+  }
+  function bwpMergeRows(rows){
+    const groups=new Map();
+    for(const row of rows){
+      const r=bwpCleanRow(row);
+      if(!r)continue;
+      const deck=bwpDeck(r);
+      groups.set(deck,groups.has(deck)?bwpCombine(groups.get(deck),r):r);
+    }
+    // Different versions of the daily list keep separate evidence. A fully
+    // studied PC group can outrank a fresh phone deck without guessing which
+    // positions, custom meanings, or groups are equivalent.
+    return [...groups.values()].sort(bwpRank).slice(0,3);
+  }
+  function bwpSeen(data){
+    return bwpUnique(bwpList(data?.seen).filter(bwpWord)).slice(0,2400);
+  }
+  function bwpSnapshot(local){
+    const days={};
+    for(const d of Object.keys(local.days).filter(bwpValidDay).sort()){
+      const variants=bwpMergeRows([local.days[d],...bwpList(local.dailyMustAlternates?.[d])]);
+      if(variants.length)days[d]=variants;
+    }
+    return {days,seen:bwpSeen(local),seenDay:Object.keys(days).at(-1)||''};
+  }
+  function bwpMergeRemote(remote,local){
+    const snapshot=bwpSnapshot(local),old=bwpObj(remote?.days)?remote.days:{};
+    const dates=bwpUnique([...Object.keys(old),...Object.keys(snapshot.days)]).filter(bwpValidDay).sort();
+    const days={};
+    for(const d of dates){
+      const variants=bwpMergeRows([...bwpList(old[d]).slice(0,3),...bwpList(snapshot.days[d])]);
+      if(variants.length)days[d]=variants;
+    }
+    const oldDay=bwpValidDay(String(remote?.seenDay||''))?remote.seenDay:'',newDay=snapshot.seenDay;
+    const seen=newDay===oldDay?bwpUnique([...bwpSeen(remote),...snapshot.seen]).slice(0,2400):
+      newDay>oldDay?snapshot.seen:bwpSeen(remote);
+    return {days,seen,seenDay:newDay>oldDay?newDay:oldDay};
+  }
+  function bwpMergeLocal(local,remote){
+    const m=bwpMergeRemote(remote,local),days={...local.days},dailyMustAlternates={...local.dailyMustAlternates};
+    for(const [d,variants] of Object.entries(m.days)){
+      const [best,...others]=variants,item=days[d];
+      if(!best)continue;
+      days[d]={...best,group:Number.isInteger(item?.group)&&item.group>=0&&item.group<3?item.group:0};
+      if(others.length)dailyMustAlternates[d]=others;
+      else delete dailyMustAlternates[d];
+    }
+    return {...local,days,seen:m.seen,dailyMustAlternates};
+  }
+  function bwpRemember(store,data){
+    bwpCache.set(store,data);
+    try{
+      localStorage.setItem(store,JSON.stringify(data));
+      window.banaFlushLocalState?.();
+      savedLocally=true;return true;
+    }catch{savedLocally=false;return false;}
+  }
+  function bwpMigrate(uid){
+    if(!uid||bwpClaimed===uid)return;
+    const linked=[bwpRead(bwpOwner),bwpRead('banaSyncOwner'),bwpRead('banaTopikTodayOwnerV1')].filter(Boolean);
+    const old=bwpReadData(key);
+    if(!old||!Object.keys(old.days).length||!linked.length||linked.some(x=>x!==uid))return;
+    const slot=bwpSlot(uid),done=slot+':migrated';
+    if(bwpRead(done)==='1'){bwpClaimed=uid;return;}
+    try{
+      localStorage.setItem(bwpOwner,uid);
+      const current=bwpReadData(slot);
+      // Leave the old key intact, including dates older than the upload window.
+      const seed=current?bwpMergeLocal({...old,...current,days:{...old.days,...current.days}},bwpSnapshot(old)):old;
+      if(!bwpRemember(slot,seed))return;
+      localStorage.setItem(done,'1');bwpClaimed=uid;
+    }catch{}
+  }
+  function bwpLoad(){
+    const uid=bwpUid();bwpMigrate(uid);
+    const store=bwpSlot(uid);
+    return (!savedLocally&&bwpCache.get(store))||bwpReadData(store)||bwpCache.get(store)||{days:{},cursor:0};
+  }
+  function bwpSave(data){
+    bwpSynced=false;
+    bwpRemember(bwpSlot(),data);
+    bwpQueue();
+  }
+  function bwpHost(){
+    return miniHost?.isConnected&&miniHost.dataset.bwpMini==='true'?miniHost:
+      $(pageId)?.classList.contains('active')?$(pageId):null;
+  }
+  function bwpRefresh(){
+    summary();
+    const host=bwpHost();
+    if(!host?.querySelector('.bwp-shell'))return;
+    currentView();draw();
+  }
+  function bwpQueue(wait=650){
+    const uid=bwpUid();
+    if(!bwpAllowed(uid)||bwpSyncOwner!==uid)return;
+    clearTimeout(bwpTimer);
+    bwpTimer=setTimeout(bwpSync,wait);
+  }
+  function bwpAuth(){
+    const now=bwpUid(),uid=bwpAllowed(now)?now:null;
+    if(bwpSyncOwner===uid){bwpQueue(90);return;}
+    bwpGeneration++;bwpSynced=false;feedback=null;
+    bwpWatch?.();bwpWatch=null;
+    bwpSyncOwner=uid;
+    bwpMigrate(uid);
+    if(uid)bwpWatch=window.banaDailyMustCloud?.watch?.(uid,()=>bwpQueue(150));
+    if(document.readyState!=='loading')bwpRefresh();
+    bwpQueue(130);
+  }
+  async function bwpSync(){
+    const uid=bwpUid(),cloud=window.banaDailyMustCloud,g=bwpGeneration;
+    if(!bwpAllowed(uid)||uid!==bwpSyncOwner||!cloud?.run||navigator.onLine===false)return;
+    if(bwpBusy){bwpAgain=true;return;}
+    bwpBusy=true;
+    try{
+      const active=()=>bwpGeneration===g&&bwpUid()===uid&&bwpAllowed(uid);
+      const packet=await cloud.run(uid,active,remote=>bwpMergeRemote(remote,bwpLoad()));
+      if(!active())return;
+      const local=bwpLoad(),next=bwpMergeLocal(local,packet),host=bwpHost();
+      const current=local.days[date()],incoming=next.days[date()];
+      const changed=JSON.stringify(current)!==JSON.stringify(incoming);
+      // Do not invalidate a question or replace text while the learner answers.
+      // A completed feedback card is also kept until they move on.
+      if(changed&&host?.querySelector('.bwp-shell')&&(feedback||host.querySelector('.bwp-quiz'))){
+        const data={...next,days:{...next.days}};
+        if(current)data.days[date()]=current;
+        if(JSON.stringify(local)!==JSON.stringify(data))bwpRemember(bwpSlot(uid),data);
+        bwpSynced=false;return;
+      }
+      if(JSON.stringify(local)!==JSON.stringify(next))bwpRemember(bwpSlot(uid),next);
+      bwpSynced=!!incoming;
+      if(changed)bwpRefresh();
+      else {
+        const status=host?.querySelector('[data-bwp-sync]');
+        if(status)status.textContent=bwpSyncText();
+      }
+    }catch{
+      if(g===bwpGeneration){
+        bwpSynced=false;
+        const status=bwpHost()?.querySelector('[data-bwp-sync]');
+        if(status)status.textContent=bwpSyncText();
+      }
+    }finally{
+      bwpBusy=false;
+      if(bwpAgain){bwpAgain=false;bwpQueue(100);}
+    }
+  }
+  function bwpSyncText(){
+    if(!bwpUid())return '登入同一個 Google 帳號可同步';
+    if(!bwpAllowed(bwpUid()))return '這台的舊帳號尚未確認，同步暫停';
+    return bwpSynced?'每日必背已同步':'進度先存在這台，會自動同步';
+  }
+  function bwpConnect(){
+    window.addEventListener('bana-topik-cloud-auth',bwpAuth);
+    window.addEventListener('online',bwpAuth);
+    window.addEventListener('focus',bwpAuth);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)bwpAuth();});
+    bwpAuth();
+  }
+  // BANA_DAILY_MUST_SYNC_END
   function poolFor(previous) {
     const pool = new Map(byWord);
     // Already-owned learning banks supplement the authored cards locally.
@@ -30185,7 +30428,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
   const groupWords = (item, group = item.group) => item.ids.slice(group * batchSize, (group + 1) * batchSize);
   const groupPassed = (item, group = item.group) => groupWords(item, group).filter(word => item.passed.includes(word)).length;
   const groupDone = item => groupPassed(item) === batchSize;
-  const details = (item, word) => byWord.get(word) || item.custom[word];
+  const details = (item, word) => byWord.get(word) || item.custom?.[word] || poolFor(null).get(word) || [word, '中文資料尚未同步', '', ''];
   function shuffled(list) {
     const order = [...list];
     for (let pos = order.length - 1; pos > 0; pos--) {
@@ -30245,7 +30488,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     feedback = null;
     activeDate = date();
     goPage(pageId);
-    draw(true);
+    draw(true);bwpQueue(160);
   }
   function restore() {
     const [, item] = model(true);
@@ -30384,9 +30627,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
           input.focus({ preventScroll: true });
         }
       });
-      shell.append(form, button('先回去看單字', () => { view = 'study'; draw(true); }, 'bwp-review'));
+      shell.append(form, button('先回去看單字', () => { view = 'study'; draw(true); bwpQueue(100); }, 'bwp-review'));
     }
     if (!savedLocally) shell.append(els('p', 'bwp-hint', '這個裝置目前無法儲存，重開後可能不會保留進度。'));
+    const sync=els('small','bwp-sync-status',bwpSyncText());
+    sync.dataset.bwpSync='1';
+    shell.querySelector('.bwp-head')?.append(sync);
     host.replaceChildren(shell);
     summary();
     if (moveFocus && !window.banaDictationKeyboard.focus(host.querySelector('#bwpResponse,[data-bwp="next"]'))) focus(heading);
@@ -30408,6 +30654,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     const queue = item?.queues[item.group];
     if (!queue || queue[0] !== word) { draw(true); return; }
     const correct = normalize(response) === word;
+    item.at=Date.now();
     queue.shift();
     if (correct) {
       if (!item.passed.includes(word)) item.passed.push(word);
@@ -30421,6 +30668,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
   }
   const init = () => {
     BOTTOM_TAB_MAP[pageId] = 'home';
+    bwpConnect();
     summary();
     if ($(pageId).classList.contains('active')) {
       updateBottomNav(pageId);
@@ -30429,7 +30677,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     // The existing router owns browser and Android Back. Refresh only our own
     // content if a history entry restores this page.
     window.addEventListener('popstate', () => { summary(); draw(); });
-    window.addEventListener('storage', event => { if (event.key === key) summary(); });
+    window.addEventListener('storage', event => { if ([key,bwpSlot()].includes(event.key)) {summary();bwpQueue();} });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         summary();
@@ -30438,6 +30686,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     });
     window.setInterval(() => {
       if (document.hidden) return;
+      if (!bwpSynced) bwpAuth();
       summary();
       if ((miniHost || $(pageId).classList.contains('active')) && date() !== activeDate) draw();
     }, 60000);
