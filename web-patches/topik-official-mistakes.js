@@ -134,6 +134,7 @@ let draft={edition:0,side:'',rows:[],manual:'',notice:''};
 const pending=new Map();
 const expanded=new Set();
 /* BANA_OFFICIAL_REVIEW_PACKS */
+/* BANA_OFFICIAL_TAKEN_FIRST */
 const pointCell=(x,n)=>esc(x?.[n]||'（未帶入）');
 function choiceOptions(values,selected){
   return values.map(([n,title])=>'<option value="'+esc(n)+'" '+(n===selected?' selected':'')+'>'+esc(title)+'</option>').join('');
@@ -220,13 +221,16 @@ function renderItem(r,key,annotations){
       '<small role="status" data-om-note-status></small></div>':'')+'</details>';
 }
 function renderPanel(panel){
-  const wasOpen=panel.open,annotations=getAnnotations();
+  const wasOpen=panel.open,annotations=getAnnotations(),taken=reviewTakenList();
+  const discussed=panel.querySelector('[data-om-taken-all]')?.open;
+  const editionOrder=[...new Set([...taken.map(r=>r.edition),...editions])];
   const data=Object.entries(current()).filter(([,r])=>r&&editions.includes(r.edition)&&Object.hasOwn(sides,r.side));
   const visible=data.filter(([,r])=>r.edition===draft.edition&&(!draft.side||r.side===draft.side)).sort((a,b)=>a[1].q-b[1].q);
   panel.innerHTML='<summary>官方錯題手帳'+(data.length?' · '+data.length+' 題':'')+'</summary>'+
-    '<div class="tp-official-miss-inner"><p>官網交卷後點「결과 보기」。複製有逐題標記的結果再貼下來；只有總分不會猜錯題。</p>'+
+    '<div class="tp-official-miss-inner">'+reviewTakenUi(taken,discussed)+
+    '<p>官網交卷後點「결과 보기」。複製有逐題標記的結果再貼下來；只有總分不會猜錯題。</p>'+
     '<div class="tp-official-miss-select"><label>屆別<select data-om-edition>'+
-      choiceOptions(editions.map(n=>[n,'第 '+n+' 屆']),draft.edition)+'</select></label>'+
+      choiceOptions(editionOrder.map(n=>[n,'第 '+n+' 屆']),draft.edition)+'</select></label>'+
     '<label>科目<select data-om-side>'+choiceOptions([['','請選科目'],['read','閱讀'],['listen','聽力']],draft.side)+'</select></label></div>'+
     (draft.side?'<div class="tp-official-miss-source">'+
       muse17Link(official(draft.edition,draft.side),'開啟第 '+draft.edition+' 屆'+sides[draft.side]+' ↗')+
@@ -273,6 +277,10 @@ function mount(force=false){
   let panel=el('tpOfficialMistakes');
   if(!editions.includes(draft.edition))draft.edition=Number(weekly.querySelector('#tpWeeklyPastEdition')?.value)||35;
   if(panel&&!force){placeReviewNotebook(panel,weekly);return;}
+  if(!reviewTakenPinned&&!packet&&!draft.rows.length&&!draft.manual){
+    const first=reviewTakenList()[0];
+    if(first&&(first.edition!==draft.edition||first.side!==draft.side))pickReviewTaken(first);
+  }
   if(!panel){
     panel=document.createElement('details');panel.id='tpOfficialMistakes';panel.className='tp-official-miss';
     placeReviewNotebook(panel,weekly);
@@ -283,6 +291,7 @@ function mount(force=false){
     panel.addEventListener('input',event=>{if(event.target.id==='tpOfficialMissManual')draft.manual=event.target.value;});
     panel.addEventListener('change',event=>{
       if(event.target.matches('[data-om-edition],[data-om-side]')){
+        reviewTakenPinned=true;
         if(event.target.matches('[data-om-edition]'))draft.edition=Number(event.target.value);
         else draft.side=event.target.value;
         draft.rows=[];draft.notice='';selectedPack='';reviewFilter='needs';
@@ -291,7 +300,7 @@ function mount(force=false){
         reviewFileSelected(event.target.files?.[0]);
       }else if(event.target.matches('[data-om-review-select],[data-om-review-jump]')){
         const p=getReview()[event.target.value];if(!p)return;
-        selectedPack=p.id;draft.edition=p.edition;draft.side=p.side;
+        reviewTakenPinned=true;selectedPack=p.id;draft.edition=p.edition;draft.side=p.side;
         reviewFilter='needs';draft.rows=[];mount(true);
       }
     });
@@ -320,6 +329,7 @@ function mount(force=false){
       const button=event.target.closest('[data-om-reading]');
       const edition=Number(button?.dataset.omReading);
       if(!editions.includes(edition))return;
+      reviewTakenPinned=true;
       if(draft.edition!==edition||draft.side!=='read'){
         draft={...draft,edition,side:'read',rows:[],manual:'',notice:''};
       }
@@ -343,6 +353,7 @@ async function handle(event){
   const btn=event.target.closest('[data-om-action]');
   if(!btn)return;
   const what=btn.dataset.omAction;
+  if(what==='review-taken'){handleReviewTaken(btn);return;}
   if(handleReview(what,btn))return;
   if(what==='manual'){
     const p=fromLines(draft.manual);
@@ -418,7 +429,7 @@ function addHomeReviewShortcut(){
     if(!el('tpMask'))el('banaTopikBottomNav')?.click();
     mount(true);
     const panel=el('tpOfficialMistakes');
-    if(panel){panel.open=true;const heading=el('tpOfficialReviewHeading');heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'start'});}
+    if(panel){panel.open=true;const heading=el('tpOfficialTakenHeading')||el('tpOfficialReviewHeading');heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'start'});}
   });
   host.insertBefore(button,host.querySelector(':scope > .home-learning-dashboard')||host.firstChild);
 }
@@ -426,6 +437,7 @@ addHomeReviewShortcut();
 tpTranscriptPackDone=edition=>Object.values(getReview()).some(p=>p.edition===edition&&p.side==='listen'&&Number.isInteger(effectiveMeta(p).score));
 tpTranscriptNavigate=edition=>{
   if(!tpTranscriptEvidence(edition)||!el('tpWeeklyPast'))return;
+  reviewTakenPinned=true;
   draft={...draft,edition,side:'listen',rows:[],manual:'',notice:''};
   mount(true);
   const panel=el('tpOfficialMistakes'),shelf=tpTranscriptShelfDom(edition);

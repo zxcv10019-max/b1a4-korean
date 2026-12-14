@@ -101,3 +101,10 @@
 #tpMask .tp-miss-annotation-body{min-width:0;margin-top:4px;padding:5px 6px;border:1px dashed #e3c7c5;border-radius:8px;background:#fffaf5}
 #tpMask .tp-miss-annotation-body button[data-om-action]{margin-top:4px;min-height:28px;padding:2px 7px;border:1px solid #e7d2cc;border-radius:8px;background:#f8ebe6;color:#6b4b49;font-size:12px}
 #tpMask .tp-miss-annotation-body [data-om-note-status]:not(:empty){display:block;margin-top:3px}
+#tpMask .tp-miss-taken{box-sizing:border-box;min-width:0;margin:1px 0 5px;padding:5px 7px;border:1px solid #e8d5cc;border-radius:10px;background:#fffaf3}
+#tpMask .tp-miss-taken ul{list-style:none;display:grid;gap:4px;margin:4px 0;padding:0}
+#tpMask .tp-miss-taken li>button{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:5px;row-gap:2px;width:100%;min-width:0;margin:0;text-align:left;border:1px solid #e3d6ce;background:#fffdf8;color:#5d4946}
+#tpMask .tp-miss-taken li>button[aria-pressed=true]{border-color:#a7ba98;background:#eef2e7;color:#405740}
+#tpMask .tp-miss-taken li>button small{grid-column:1/-1}
+#tpMask .tp-miss-taken h5,#tpMask .tp-miss-taken summary{scroll-margin:6px}
+#tpMask .tp-miss-taken-hint{color:#6b5a51;font-size:.85em}

@@ -213,7 +213,7 @@ function reviewSave(){
   if(!writeReview(uid,combinePacks(getReview(uid),{[p.id]:p}))){
     message('這台的儲存空間不足；舊紀錄沒有變更。',true);return;
   }
-  draft.edition=p.edition;draft.side=p.side;selectedPack=p.id;packet=null;reviewFilter='needs';
+  reviewTakenPinned=true;draft.edition=p.edition;draft.side=p.side;selectedPack=p.id;packet=null;reviewFilter='needs';
   if(uid)reviewSyncState='已儲存在這台，等候同步';
   message('已匯入，可以直接展開題目閱讀，不必開官網。',true);
   window.dispatchEvent(new Event('bana-transcript-evidence'));

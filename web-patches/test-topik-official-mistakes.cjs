@@ -102,7 +102,29 @@ async function annotationTransport(){
   await week.selectOption(initialWeek);
   assert.equal(await standalone(),1);
   assert.equal(await panel.locator('[data-om-edition]').inputValue(),'83');
+  const firstTaken=panel.locator('#tpOfficialTaken');
+  assert.deepEqual(await firstTaken.locator('[data-om-action="review-taken"] b').allTextContents(),
+    ['第 83 屆 聽力','第 83 屆 閱讀'],'older zero placeholder does not create a newer reading attempt');
+  assert.equal(await panel.locator('[data-om-side]').inputValue(),'listen','default opens the most recent taken section');
   const grades=await raw(gradeKey);
+  // Verify a scored zero is different from an untested planned paper.
+  await p.evaluate(key=>{
+    const previous=JSON.parse(localStorage.getItem(key)),second={edition:102,read:0,listen:null,saved:1797000000000};
+    localStorage.setItem(key,JSON.stringify({...previous,2:second,3:{edition:52,read:null,listen:null,saved:1797175000000}}));
+    window.dispatchEvent(new Event('bana-transcript-evidence'));
+  },gradeKey);
+  assert.deepEqual(await firstTaken.locator('[data-om-action="review-taken"] b').allTextContents(),
+    ['第 83 屆 聽力','第 102 屆 閱讀','第 83 屆 閱讀']);
+  assert.match(await firstTaken.getByRole('button',{name:/102 屆 閱讀/}).innerText(),/0／100/);
+  await firstTaken.getByRole('button',{name:/102 屆 閱讀/}).click();
+  assert.equal(await panel.locator('[data-om-edition]').inputValue(),'102');
+  assert.equal(await panel.locator('[data-om-side]').inputValue(),'read');
+  assert.match(await firstTaken.innerText(),/匯入逐題結果後才能看到錯題/);
+  await p.evaluate(([key,original])=>{
+    localStorage.setItem(key,original);
+    window.dispatchEvent(new Event('bana-transcript-evidence'));
+  },[gradeKey,grades]);
+  await firstTaken.getByRole('button',{name:/83 屆 聽力/}).click();
   await panel.locator('[data-om-side]').selectOption('listen');
   assert.match(await panel.locator('.tp-official-miss-source').innerText(),/不用貼音檔/);
   assert.equal(await panel.locator('[data-tptr-shelf="83"] [data-tptr-file]').count(),1);

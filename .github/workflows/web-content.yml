@@ -172,7 +172,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'整理 TOPIK 備考頁；官方錯題手帳獨立、模考與備考入口分區，站內閱讀可直接回看錯題。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'官方錯題手帳先顯示有作答或記分的屆別與科目，最近紀錄在前。')
           PY
       - name: Publish website and app update
         run: |

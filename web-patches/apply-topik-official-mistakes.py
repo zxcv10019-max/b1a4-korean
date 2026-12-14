@@ -55,6 +55,9 @@ assert pack.count('/* BANA_OFFICIAL_ANNOTATIONS */')==1
 pack=pack.replace('/* BANA_OFFICIAL_ANNOTATIONS */',annotation,1)
 assert pack.count('/* BANA_OFFICIAL_VOCAB_CARDS */')==1
 pack=pack.replace('/* BANA_OFFICIAL_VOCAB_CARDS */',vocab_cards,1)
+taken=(here/'topik-official-taken-first.js').read_text(encoding='utf-8').rstrip()
+assert js.count('/* BANA_OFFICIAL_TAKEN_FIRST */')==1
+js=js.replace('/* BANA_OFFICIAL_TAKEN_FIRST */',taken,1)
 assert js.count('/* BANA_OFFICIAL_REVIEW_PACKS */')==1
 js=js.replace('/* BANA_OFFICIAL_REVIEW_PACKS */',pack,1)
 html = html.replace(anchor, anchor+'// BANA_TOPIK_OFFICIAL_MISTAKES_START\n'+js+'\n// BANA_TOPIK_OFFICIAL_MISTAKES_END\n', 1)
