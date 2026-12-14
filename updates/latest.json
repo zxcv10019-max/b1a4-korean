@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1110,
-  "version": "2026.12.14.1110",
+  "versionCode": 1111,
+  "version": "2026.12.14.1111",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1110-2026.12.14.1110.zip",
-  "bytes": 15031544,
-  "sha256": "cf79fa819d499c919e5f2a9f75c36ffe894f044219e84762be8959922dbde1ae",
-  "notes": "TOPIK 歷屆錯題的「單字」與「補充」可選取部分文字加粗或換色，保留原筆記和跨裝置同步。"
+  "bundleUrl": "bana-web-1111-2026.12.14.1111.zip",
+  "bytes": 15035560,
+  "sha256": "770ac151cdcbc3b7cd476b75ce4a47334ca1006714ca84cc0fc1d78fb37529a6",
+  "notes": "TOPIK 歷屆錯題把本題單字和自己新增的單字合併成逐筆字卡，每筆可保留中文、補充、粗體與顏色。"
 }
