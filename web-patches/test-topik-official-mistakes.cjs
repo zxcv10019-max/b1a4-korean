@@ -13,7 +13,34 @@ const synthetic='제83회 TOPIK I 읽기<div id="test_37"><p class="q1">37. 다�
   '<img src="https://fixture.invalid/s-not-fetch" alt="" onerror="window.insecure=1">';
 const reading=require('./topik-official-reading-links.json');
 const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀文字，選符合內容的地方。',why:'這題原文在說學校。',trap:'朋友不是一個地點。',lines:[{ko:'저는 학교에서 공부합니다.',zh:'我在學校讀書。'},{ko:'누가 왔어요?',zh:'不應憑空加入。'}],vocab:[{ko:'학교',zh:'學校',example:'학교에 가요.',exampleZh:'我去學校。'}]};
+async function annotationTransport(){
+  const uid='fixture-owner',saved={existingBackup:true};
+  const env={
+    Blob,CompressionStream,DecompressionStream,TextDecoder,Uint8Array,atob,btoa,
+    firebaseAuth:{currentUser:{uid}},refs:()=>({}),
+    firebaseDb:{runTransaction:fn=>fn({get:async()=>({exists:true,data:()=>({...saved})}),
+      set:(_ref,patch,options)=>{assert.equal(options.merge,true);Object.assign(saved,patch);}})},
+    topikPracticeField:'legacyPractice',topikTodayField:'legacyToday',
+    topikCanPack:()=>true,topikCodec:async stream=>new Uint8Array(await new Response(stream).arrayBuffer()),
+    topikEncodedSize:text=>Buffer.byteLength(text),topikStorageCapacityError:()=>false,window:{}
+  };
+  require('node:vm').runInNewContext(readFileSync(require('node:path').join(__dirname,'topik-official-review-transport.js'),'utf8'),env);
+  const cloud=env.window.banaTopikOfficialReviewCloud;
+  const annotation={'83:read:38':{prompt:{at:1797178500000,text:'留在帳號內',marks:[]}}};
+  await cloud.run(uid,()=>true,old=>old,()=>annotation);
+  assert.equal(saved._banaTopikOfficialReviewV1,undefined,'saving annotations alone does not rewrite old notebook');
+  const payload=saved._banaTopikOfficialAnnotationsV1;
+  assert.ok(typeof payload==='string'&&payload.length>20);
+  await cloud.run(uid,()=>true,()=>({sample:true}));
+  assert.equal(saved._banaTopikOfficialAnnotationsV1,payload,'older clients write only their field');
+  const received=await cloud.run(uid,()=>true,old=>old,old=>old);
+  assert.equal(JSON.stringify(received.annotations),JSON.stringify(annotation));
+  assert.equal(saved.existingBackup,true);
+  await assert.rejects(()=>cloud.run('someone-else',()=>true,old=>old,()=>({})),/auth/);
+  assert.equal(saved._banaTopikOfficialAnnotationsV1,payload);
+}
 (async()=>{
+ await annotationTransport();
  const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
  try{
   const p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
@@ -171,7 +198,7 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     updated:1797178500000,score:32,notes:{38:{at:1797178500000,text:'【單字】\n• 학교: 學校\n• 내용：內容\n\n【補充】\n既有筆記：這題先看題意。'}},items:[37,38,39].map((q,i)=>({q,mine:[2,null,3][i],right:3,
       prompt:'最適合的選項是哪個？',context:'저는 학교에서 공부합니다.',option:{1:'집',2:'친구',3:'학교',4:'공원'},
       parsed:{...report,options:[{n:1,zh:'家'},{n:2,zh:'朋友'},{n:3,zh:'學校'},{n:4,zh:'公園'}]}}))};
-  let server={},owner='testOwner1';const clients=[p];
+  let server={},annotations={},owner='testOwner1';const clients=[p];
   async function waitFixture(test,label){
     for(let i=0;i<100;i++){
       if(test())return;
@@ -180,15 +207,19 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     assert.ok(test(),label);
   }
   const setup=async page=>{
-    await page.exposeFunction('fixtureReadReview',uid=>{assert.equal(uid,owner);return server;});
-    await page.exposeFunction('fixtureRunReview',(uid,map)=>{
+    await page.exposeFunction('fixtureReadReview',uid=>{assert.equal(uid,owner);return {packs:server,annotations};});
+    await page.exposeFunction('fixtureRunReview',(uid,map,annotationMap)=>{
       assert.equal(uid,owner,'must not cross accounts');
-      server={...server,...map};return server;
+      server={...server,...map};annotations={...annotations,...annotationMap};
+      return {packs:server,annotations};
     });
     await page.evaluate(uid=>{
       window.fixtureOwner=uid;
       window.banaTopikOfficialReviewCloud={uid:()=>window.fixtureOwner,
-        run:async(uid,active,merge)=>{if(!active())throw Error('auth');return await window.fixtureRunReview(uid,merge(await window.fixtureReadReview(uid)));}};
+        run:async(uid,active,merge,mergeAnnotations)=>{
+          if(!active())throw Error('auth');
+          const before=await window.fixtureReadReview(uid);
+          return await window.fixtureRunReview(uid,merge(before.packs),mergeAnnotations(before.annotations));}};
     },owner);
   };
   await setup(p);
@@ -214,6 +245,33 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     assert.match(await pkRow.innerText(),/저는 학교에서 공부합니다/);
     assert.match(await pkRow.innerText(),/③ 學校/);
     assert.equal(await pkRow.getByRole('button',{name:'播放單字：학교'}).count(),1);
+    const noteKey='pack:test-83-read-1:38';
+    const promptNote=pkRow.locator('[data-om-annotation="prompt"]');
+    const choiceNote=pkRow.locator('[data-om-annotation="choice2"]');
+    assert.equal(await pkRow.locator('[data-om-annotation]').count(),5);
+    assert.match(await choiceNote.locator('..').innerText(),/친구 · ② 朋友/);
+    await promptNote.locator('summary').click();
+    const promptEditor=promptNote.getByRole('textbox');
+    await promptEditor.fill('題目要我挑最符合的選項');
+    await choiceNote.locator('summary').click();
+    const choiceEditor=choiceNote.getByRole('textbox');
+    await choiceEditor.fill('친구＝朋友，不是地點');
+    await choiceEditor.evaluate(editor=>{
+      const r=document.createRange(),sel=window.getSelection();
+      r.setStart(editor.firstChild,0);r.setEnd(editor.firstChild,2);sel.removeAllRanges();sel.addRange(r);
+    });
+    await choiceNote.getByRole('button',{name:'粗體',exact:true}).click();
+    await choiceNote.getByRole('button',{name:'文字顏色：森林綠',exact:true}).click();
+    const saveLabel='儲存這個筆記';
+    await choiceNote.getByRole('button',{name:saveLabel}).click();
+    await choiceNote.getByText('這個筆記已儲存。',{exact:true}).waitFor();
+    await waitFixture(()=>annotations[noteKey]?.choice2?.text==='친구＝朋友，不是地點','choice note synced');
+    assert.equal(annotations[noteKey].prompt,undefined,'saving an option does not save another draft');
+    assert.equal(await promptEditor.textContent(),'題目要我挑最符合的選項');
+    assert.equal(await choiceEditor.locator('[data-note-color="sage"] strong').textContent(),'친구');
+    await promptNote.getByRole('button',{name:saveLabel}).click();
+    await waitFixture(()=>annotations[noteKey]?.prompt?.text==='題目要我挑最符合的選項','prompt note synced');
+    assert.equal(annotations[noteKey].choice2.text,'친구＝朋友，不是地點');
     const vocabCards=pkRow.locator('[data-om-note-wordlist]');
     const extraBox=pkRow.locator('[data-om-note-content="extra"]');
     assert.equal(await extraBox.textContent(),'既有筆記：這題先看題意。','preserve legacy question note');
@@ -301,6 +359,18 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     const otherRow=other.locator('[data-om-key="pack:test-83-read-1:38"]');
     await otherRow.locator(':scope > summary').click();
     const otherVocab=otherRow.locator('[data-om-note-wordlist]');
+    const otherPrompt=otherRow.locator('[data-om-annotation="prompt"]');
+    const otherChoice=otherRow.locator('[data-om-annotation="choice2"]');
+    assert.equal(await otherPrompt.locator('[data-om-annotation-saved]').isVisible(),true);
+    await otherChoice.locator('summary').click();
+    assert.equal(await otherChoice.locator('[data-note-color="sage"] strong').textContent(),'친구');
+    assert.equal(await otherChoice.getByRole('textbox').textContent(),'친구＝朋友，不是地點');
+    const noteKey='pack:test-83-read-1:38';
+    annotations[noteKey].choice4={at:annotations[noteKey].prompt.at+5000,text:'另一台的 ④ 筆記',marks:[]};
+    await otherChoice.getByRole('textbox').fill('朋友不是地點');
+    await otherChoice.getByRole('button',{name:'儲存這個筆記'}).click();
+    await waitFixture(()=>annotations[noteKey].choice2.text==='朋友不是地點','separate annotated choice can be edited');
+    assert.equal(annotations[noteKey].choice4.text,'另一台的 ④ 筆記');
     const otherSchool=otherVocab.locator('[data-om-note-vocab-row]').filter({hasText:'학교'});
     assert.equal(await otherSchool.count(),1);
     assert.equal(await otherVocab.locator('[data-om-note-vocab-row]').filter({hasText:'친구'}).count(),1);
@@ -325,7 +395,7 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
       'wait for the latest supplemental note transaction');
     assert.equal(server[sample.id].notes['38'].fields.vocabulary.text,remote);
     assert.equal(server[sample.id].notes['38'].fields.extra.text,'下次先圈題幹');
-    owner='separateUser';server={};
+    owner='separateUser';server={};annotations={};
     await device.evaluate(()=>{window.fixtureOwner='separateUser';window.dispatchEvent(new Event('bana-topik-cloud-auth'));});
     assert.equal(await other.locator('.tp-miss-pack-result').count(),0);
     assert.equal(await other.locator('[data-om-review-jump]').count(),0);

@@ -19,6 +19,7 @@ const packSort=(a,b)=>effectiveMeta(b).date.localeCompare(effectiveMeta(a).date)
 const reviewNoteLimit=600;
 /* BANA_OFFICIAL_NOTE_FORMAT */
 /* BANA_OFFICIAL_VOCAB_CARDS */
+/* BANA_OFFICIAL_ANNOTATIONS */
 const reviewEmptyNote=()=>({at:0,text:'',marks:[]});
 function reviewNoteField(raw,limit=reviewNoteLimit){
   if(!yes(raw)||!(raw.at===0||reviewClock(raw.at)))return null;
@@ -155,22 +156,27 @@ async function syncReview(){
   if(reviewSyncBusy){reviewSyncAgain=true;return;}
   reviewSyncBusy=true;reviewSyncState='正在同步錯題包…';reviewPaint();
   try{
-    const before=getReview(uid);
+    const before=getReview(uid),beforeAnnotations=getAnnotations(uid);
     const merged=await cloud.run(uid,()=>reviewUid()===uid,remote=>{
       if(Object.keys(normalizePacks(remote)).length!==Object.keys(remote).length)throw Error('format');
       return combinePacks(getReview(uid),remote);
+    },remote=>{
+      if(Object.keys(normalizeAnnotations(remote)).length!==Object.keys(remote).length)throw Error('format');
+      return combineAnnotations(getAnnotations(uid),remote);
     });
     if(reviewUid()!==uid)return;
-    const next=combinePacks(getReview(uid),merged);
-    if(!writeReview(uid,next))throw Error('local');
+    const next=combinePacks(getReview(uid),merged.packs);
+    const nextAnnotations=combineAnnotations(getAnnotations(uid),merged.annotations);
+    if(!writeReview(uid,next)||!writeAnnotations(uid,nextAnnotations))throw Error('local');
     // A save can land while this network transaction is on its way back.
     // The merged local copy has it, but do not mark the cloud up to date yet.
-    const pendingEdits=reviewJSON(next)!==reviewJSON(normalizePacks(merged));
+    const pendingEdits=reviewJSON(next)!==reviewJSON(normalizePacks(merged.packs))||
+      reviewJSON(nextAnnotations)!==reviewJSON(normalizeAnnotations(merged.annotations));
     if(pendingEdits)reviewSyncAgain=true;
     reviewSyncState=pendingEdits?'已儲存在這台，等候同步':'錯題包已同步';
     window.dispatchEvent(new Event('bana-transcript-evidence'));
     // Do not interrupt someone writing in a notebook field.
-    if(reviewJSON(before)!==reviewJSON(next)&&
+    if((reviewJSON(before)!==reviewJSON(next)||reviewJSON(beforeAnnotations)!==reviewJSON(nextAnnotations))&&
       !document.activeElement?.closest('#tpOfficialMistakes :is(textarea,input,select,[data-om-note-content])')&&
       !document.querySelector('#tpOfficialMistakes [data-note-dirty="1"]'))mount(true);
   }catch(error){
@@ -220,7 +226,7 @@ function reviewList(){
 function reviewGetPack(){
   const list=reviewList();return list.find(p=>p.id===selectedPack)||list[0];
 }
-function reviewUi(){
+function reviewUi(annotations){
   const list=reviewList(),p=reviewGetPack(),uid=reviewUid();
   const all=Object.values(getReview()).sort(packSort);
   const switcher=all.length?'<label>已匯入的試卷<select data-om-review-jump>'+
@@ -255,7 +261,7 @@ function reviewUi(){
         figure:p.figures[String(p.figureRefs[String(x.q)]||x.q)]||x.figure,packId:p.id,note:reviewNoteFields(p.notes[String(x.q)]),
         prior:list.filter(old=>old.id!==p.id&&old.side===p.side&&packSort(p,old)<0).map(old=>{
           const row=old.items.find(q=>q.q===x.q);return row?{date:effectiveMeta(old).date,mine:row.mine,right:row.right}:null;
-        }).filter(Boolean).slice(0,5)},'pack:'+p.id+':'+x.q)).join('')+
+        }).filter(Boolean).slice(0,5)},'pack:'+p.id+':'+x.q,annotations['pack:'+p.id+':'+x.q])).join('')+
       (filtered.length?'':'<p class="tp-note">這個篩選沒有題目。</p>')+'</div>';
   }
   const fox=document.querySelector('#home [onclick="banaStartHomeWords()"] .bana-learning-icon img')?.getAttribute('src');
@@ -266,6 +272,7 @@ function reviewUi(){
     '<p id="tpOfficialReviewSync" role="status">'+esc(reviewStateLabel())+'</p>'+preview+guest+switcher+results+'</section>';
 }
 function handleReview(what,btn){
+  if(what==='review-annotation'){saveReviewAnnotation(btn);return true;}
   if(what==='review-meta'||what==='review-note'||what==='review-word-save'){
     const uid=reviewUid(),packs=getReview(uid),p=packs[btn.dataset.pack];
     if(!p)return true;
@@ -359,7 +366,8 @@ function handleReview(what,btn){
   if(what==='review-filter'){reviewFilter=btn.dataset.omFilter;mount(true);return true;}
   if(what==='review-claim'){
     const uid=reviewUid();
-    if(uid&&writeReview(uid,combinePacks(getReview(uid),getReview(null)))){
+    if(uid&&writeReview(uid,combinePacks(getReview(uid),getReview(null)))&&
+      writeAnnotations(uid,combineAnnotations(getAnnotations(uid),getAnnotations(null)))){
       // Guests remain a device-local backup; never move them to a different account without this explicit click.
       message('已加入目前帳號，正在同步。',true);queueReviewSync(0);
     }else message('無法加入；這台未登入的錯題包還在。',true);

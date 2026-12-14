@@ -66,10 +66,10 @@
 #tpMask .tp-miss-note-edit{box-sizing:border-box;min-height:62px;padding:6px 8px;border-radius:9px;border:1px solid #e7d6d1;background:#fffcf7;color:#45413b;white-space:pre-wrap;overflow-wrap:anywhere;resize:vertical;overflow:auto}
 #tpMask .tp-miss-note-edit:focus{outline:2px solid #bd817e;outline-offset:1px}
 #tpMask .tp-miss-note-edit:empty:before{content:attr(data-note-hint);color:#796d66;pointer-events:none}
-#tpMask .tp-miss-pack-note [data-note-color="rose"]{color:#ae3d52}
-#tpMask .tp-miss-pack-note [data-note-color="sage"]{color:#386749}
-#tpMask .tp-miss-pack-note [data-note-color="amber"]{color:#8b4d12}
-#tpMask .tp-miss-pack-note [data-note-color="plum"]{color:#704690}
+#tpMask :is(.tp-miss-pack-note,.tp-miss-annotation) [data-note-color="rose"]{color:#ae3d52}
+#tpMask :is(.tp-miss-pack-note,.tp-miss-annotation) [data-note-color="sage"]{color:#386749}
+#tpMask :is(.tp-miss-pack-note,.tp-miss-annotation) [data-note-color="amber"]{color:#8b4d12}
+#tpMask :is(.tp-miss-pack-note,.tp-miss-annotation) [data-note-color="plum"]{color:#704690}
 #tpMask .tp-miss-note-fields:has([data-om-note-wordlist]){grid-template-columns:minmax(0,1fr)}
 #tpMask .tp-miss-vocab-head{display:flex;flex-wrap:wrap;align-items:center;gap:5px;justify-content:space-between;color:#644e4d}
 #tpMask .tp-miss-vocab-card{margin:4px 0;border:1px solid #e7d6d1;border-radius:8px;background:#fffcf7}
@@ -91,3 +91,13 @@
 #tpMask .tp-miss-vocab-batch textarea{display:block;box-sizing:border-box;width:100%;margin:4px 0;resize:vertical;min-height:72px;background:#fffcf7}
 #tpMask [data-om-note-word-rows]:not(:empty)+.tp-miss-vocab-empty{display:none}
 #tpMask .tp-miss-vocab-empty{font-size:12px;color:#756764}
+
+#tpMask .tp-miss-annotated-choice{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin:4px 0;padding:3px 5px;border:1px solid #eadcd3;border-radius:8px;background:#fffbf6}
+#tpMask .tp-miss-annotated-choice>p{margin:2px 0}
+#tpMask .tp-miss-annotation{min-width:0;margin:3px 0;color:#6b4b49}
+#tpMask .tp-miss-annotation>summary{display:inline-flex;align-items:center;gap:4px;cursor:pointer;padding:3px 7px;min-height:26px;border-radius:8px;background:#f8ebe6;color:#6b4b49;font-size:12px}
+#tpMask .tp-miss-annotation>summary [hidden]{display:none}
+#tpMask .tp-miss-annotation>summary small{color:#45654d;font-size:11px}
+#tpMask .tp-miss-annotation-body{min-width:0;margin-top:4px;padding:5px 6px;border:1px dashed #e3c7c5;border-radius:8px;background:#fffaf5}
+#tpMask .tp-miss-annotation-body button[data-om-action]{margin-top:4px;min-height:28px;padding:2px 7px;border:1px solid #e7d2cc;border-radius:8px;background:#f8ebe6;color:#6b4b49;font-size:12px}
+#tpMask .tp-miss-annotation-body [data-om-note-status]:not(:empty){display:block;margin-top:3px}

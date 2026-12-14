@@ -171,15 +171,17 @@ function storageSave(){
   })){message('這台的儲存空間不足；已留住預覽，沒有覆蓋原紀錄。');return;}
   draft.rows=[];draft.manual='';message('錯題已存。補上這題的'+(side==='read'?'閱讀原文和題幹':'聽力逐字稿')+'，就能做中文對照、解析和單字。',true);
 }
-function renderItem(r,key){
+function renderItem(r,key,annotations){
+  const noteFor=part=>renderReviewAnnotation({...r,annotations},key,part);
   const a=r.parsed,which='第 '+r.edition+' 屆｜'+sides[r.side]+' '+r.q+' 題';
-  const choices=[1,2,3,4].filter(i=>r.option?.[i]).map(i=>'<li lang="ko">'+answerText(i)+' '+pointCell(r.option,i)+'</li>').join('');
+  const choices=[1,2,3,4].filter(i=>r.option?.[i]).map(i=>'<li><span lang="ko">'+answerText(i)+' '+pointCell(r.option,i)+'</span>'+
+    (a?.options?.some(option=>option.n===i)?'':noteFor('choice'+i))+'</li>').join('');
   const busy=pending.has(key);
   const hasContext=r.packed||!!r.context||a?.pasted===true;
   const grade=r.mine===null?'未作答':r.mine===r.right?'答對':'答錯';
   return '<details class="tp-official-miss-card" data-om-key="'+esc(key)+'"'+(expanded.has(key)?' open':'')+'>'+
     '<summary><b>'+esc(which)+'</b> <span>'+(r.packed?grade+' · ':'')+(r.mine===null?'':'你選 '+answerText(r.mine)+' · ')+(r.verifiedMark?'正解 ':'手填正解 ')+answerText(r.right)+'</span></summary>'+
-    (r.attachedPrompt?'<p lang="ko">'+esc(r.attachedPrompt)+'</p>':'')+
+    (r.attachedPrompt?'<p lang="ko">'+esc(r.attachedPrompt)+'</p>':'')+noteFor('prompt')+
     (r.packed&&r.figure?'<img class="tp-miss-pack-figure" src="'+esc(r.figure)+'" alt="'+esc(r.figureAlt||'本題附圖')+'" loading="lazy">':'')+
     (r.packed&&r.context?'<details><summary>看韓文原題</summary><p class="tp-miss-pack-korean" lang="ko">'+esc(r.context)+'</p>'+
       (choices?'<ul class="tp-official-miss-choices">'+choices+'</ul>':'')+'</details>':
@@ -199,7 +201,9 @@ function renderItem(r,key){
     '<p role="status" data-om-item-status></p>'+
     (a?'<div class="tp-official-miss-guide"><h5>題目與選項意思</h5><p>'+esc(a.meaning)+'</p>'+
       (Array.isArray(a.options)&&a.options.length?'<div class="tp-official-option-zh"><h5>各選項的中文</h5>'+
-        a.options.map(o=>'<p><b>'+answerText(o.n)+'</b> '+esc(o.zh)+'</p>').join('')+'</div>':'')+
+        a.options.map(o=>'<div class="tp-miss-annotated-choice"><p>'+
+          (r.option?.[o.n]?'<span lang="ko">'+esc(r.option[o.n])+'</span> · ':'')+
+          '<b>'+answerText(o.n)+'</b> '+esc(o.zh)+'</p>'+noteFor('choice'+o.n)+'</div>').join('')+'</div>':'')+
       (Array.isArray(a.lines)&&a.lines.length?'<section class="tp-official-miss-bilingual"><h5>韓中文逐句對照</h5>'+
         a.lines.map(line=>'<div><p lang="ko">'+esc(line.ko)+'</p><p lang="zh-Hant">'+esc(line.zh)+'</p></div>').join('')+'</section>':'')+
       (hasContext&&a.why?'<h5>為什麼選這個？</h5><p>'+esc(a.why)+'</p>':'<p class="tp-note">原文／逐字稿不足，先整理看得到的單字和選項，不猜正解理由。</p>')+
@@ -216,7 +220,7 @@ function renderItem(r,key){
       '<small role="status" data-om-note-status></small></div>':'')+'</details>';
 }
 function renderPanel(panel){
-  const wasOpen=panel.open;
+  const wasOpen=panel.open,annotations=getAnnotations();
   const data=Object.entries(current()).filter(([,r])=>r&&editions.includes(r.edition)&&Object.hasOwn(sides,r.side));
   const visible=data.filter(([,r])=>r.edition===draft.edition&&(!draft.side||r.side===draft.side)).sort((a,b)=>a[1].q-b[1].q);
   panel.innerHTML='<summary>官方錯題手帳'+(data.length?' · '+data.length+' 題':'')+'</summary>'+
@@ -230,7 +234,7 @@ function renderPanel(panel){
 
       '<small>'+(draft.side==='read'?'可先單做閱讀。交卷後貼這科的結果。':'不用貼音檔。請貼交卷後有逐題對錯標記的題目區。')+'</small></div>':'')+
     (draft.side==='listen'?tpTranscriptShelf(draft.edition):'')+
-    reviewUi()+
+    reviewUi(annotations)+
     '<label>貼上官網逐題結果<textarea id="tpOfficialMissPaste" rows="2" placeholder="交卷後複製整頁或選取錯題區再貼上"></textarea></label>'+
     '<details class="tp-official-miss-manual"><summary>只有題號和答案？手動記錄</summary>'+
     '<label>每行：題號、你的選項、正解<textarea id="tpOfficialMissManual" rows="2" maxlength="4000" placeholder="聽力例：3,2,4；閱讀例：37,2,4">'+esc(draft.manual)+'</textarea></label>'+
@@ -238,7 +242,7 @@ function renderPanel(panel){
     (draft.rows.length?'<div data-om-preview><b>待加入 '+draft.rows.length+' 題</b><p>'+draft.rows.map(r=>'第 '+r.q+' 題 '+answerText(r.mine)+' → '+answerText(r.right)).join('、')+
       '</p><button type="button" data-om-action="save">存進錯題手帳</button></div>':'')+
     '<p id="tpOfficialMissStatus" role="status">'+esc(draft.notice)+'</p>'+
-    (visible.length?'<div>'+visible.map(([key,r])=>renderItem(r,key)).join('')+'</div>':
+    (visible.length?'<div>'+visible.map(([key,r])=>renderItem(r,key,annotations[key])).join('')+'</div>':
       '<p class="tp-note">這個屆別'+(draft.side?sides[draft.side]:'')+'還沒有存下的錯題。</p>')+
     '<p class="tp-note">錯題和解析先保留在這台；不改官網分數，也不改站內認讀／默寫進度。</p></div>';
   panel.open=wasOpen;

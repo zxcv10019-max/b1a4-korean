@@ -131,7 +131,7 @@ document.addEventListener('click',event=>{
   const button=event.target.closest?.('[data-om-note-mark]');
   if(!button)return;
   const field=button.closest('.tp-miss-note-key'),editor=field.querySelector('[data-om-note-content]');
-  const status=field.closest('.tp-miss-pack-note')?.querySelector('[data-om-note-status]');
+  const status=field.closest('.tp-miss-pack-note,.tp-miss-annotation')?.querySelector('[data-om-note-status]');
   const snap=readReviewNoteEditor(editor),cur=reviewNoteSelection(editor);
   const prior=editor.banaNoteSelection;
   const active=cur?(cur.a!==cur.b?cur:null):prior?.text===editor.textContent?prior:null;

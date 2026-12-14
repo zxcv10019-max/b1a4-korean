@@ -1,6 +1,7 @@
 // The same authenticated backup document, but an independent field so older
 // clients do not drop these private review packets when updating ordinary TOPIK.
 const topikReviewField='_banaTopikOfficialReviewV1';
+const topikAnnotationField='_banaTopikOfficialAnnotationsV1';
 const topikReviewBound=2400000;
 async function topikReviewUnpack(raw){
   if(raw==null)return {};
@@ -21,7 +22,7 @@ async function topikReviewPack(map){
 }
 window.banaTopikOfficialReviewCloud={
   uid:()=>firebaseAuth.currentUser?.uid||null,
-  async run(uid,active,merge){
+  async run(uid,active,merge,mergeAnnotations){
     const authorized=()=>firebaseAuth.currentUser?.uid===uid&&active();
     let legacyPresent=false;
     const perform=compactLegacy=>firebaseDb.runTransaction(async tx=>{
@@ -32,12 +33,15 @@ window.banaTopikOfficialReviewCloud={
         const doc=snap.data();
         const before=await topikReviewUnpack(doc?.[topikReviewField]);
         legacyPresent=doc[topikPracticeField]!=null||doc[topikTodayField]!=null;
-        const next=merge(before);
-        if(JSON.stringify(before)!==JSON.stringify(next)){
-          const encoded=await topikReviewPack(next);
+        const next=merge(before),patch={};
+        const oldAnnotations=mergeAnnotations?await topikReviewUnpack(doc?.[topikAnnotationField]):null;
+        const annotations=mergeAnnotations?mergeAnnotations(oldAnnotations):null;
+        if(JSON.stringify(before)!==JSON.stringify(next))patch[topikReviewField]=await topikReviewPack(next);
+        if(mergeAnnotations&&JSON.stringify(oldAnnotations)!==JSON.stringify(annotations))
+          patch[topikAnnotationField]=await topikReviewPack(annotations);
+        if(Object.values(patch).some(encoded=>encoded.length>920000))throw Error('limit');
+        if(Object.keys(patch).length){
           if(!authorized())throw Error('auth');
-          if(encoded.length>920000)throw Error('limit');
-          const patch={[topikReviewField]:encoded};
           if(compactLegacy){
             // Only already-supported TOPIK encodings may be replaced.
             // The account's other backup data is never touched.
@@ -50,7 +54,7 @@ window.banaTopikOfficialReviewCloud={
           tx.set(ref,patch,{merge:true});
         }
         if(!authorized())throw Error('auth');
-        return next;
+        return mergeAnnotations?{packs:next,annotations}:next;
     });
     try{return await perform(false);}catch(error){
       if(!topikStorageCapacityError(error))throw error;

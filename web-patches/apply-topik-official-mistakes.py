@@ -50,6 +50,9 @@ format_note=(here/'topik-official-note-format.js').read_text(encoding='utf-8').r
 assert pack.count('/* BANA_OFFICIAL_NOTE_FORMAT */')==1
 pack=pack.replace('/* BANA_OFFICIAL_NOTE_FORMAT */',format_note,1)
 vocab_cards=(here/'topik-official-vocab-cards.js').read_text(encoding='utf-8').rstrip()
+annotation=(here/'topik-official-annotations.js').read_text(encoding='utf-8').rstrip()
+assert pack.count('/* BANA_OFFICIAL_ANNOTATIONS */')==1
+pack=pack.replace('/* BANA_OFFICIAL_ANNOTATIONS */',annotation,1)
 assert pack.count('/* BANA_OFFICIAL_VOCAB_CARDS */')==1
 pack=pack.replace('/* BANA_OFFICIAL_VOCAB_CARDS */',vocab_cards,1)
 assert js.count('/* BANA_OFFICIAL_REVIEW_PACKS */')==1
