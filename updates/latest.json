@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1112,
-  "version": "2026.12.14.1112",
+  "versionCode": 1113,
+  "version": "2026.12.14.1113",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1112-2026.12.14.1112.zip",
-  "bytes": 15038320,
-  "sha256": "a894a2e1545ee2928a4d78e0f68ca74f94af79cf2d127dba098334440562b6d6",
-  "notes": "TOPIK 歷屆錯題單字欄對齊，可按小加號、批次貼上，或只儲存一筆單字。"
+  "bundleUrl": "bana-web-1113-2026.12.14.1113.zip",
+  "bytes": 15039903,
+  "sha256": "56565696e2ee0c846e19aae3a502d67ea65078bac61d4c614155530c6252769c",
+  "notes": "TOPIK 歷屆錯題的題目、各個選項可以分開編輯及儲存筆記，原有單字卡和整題補充保留。"
 }
