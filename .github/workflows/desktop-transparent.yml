@@ -64,14 +64,14 @@ jobs:
           if ($desktopCheck.ExitCode -ne 0) { throw 'Packaged desktop verification failed' }
           Get-Content -LiteralPath (Join-Path $desktopApp 'smoke-result.json')
           Remove-Item -LiteralPath (Join-Path $desktopApp 'fixture.html'),(Join-Path $desktopApp 'smoke-result.json'),(Join-Path $desktopApp 'smoke-transparent.png')
-          & 7z a -tzip -mx=3 BANA-Forest-Desktop-0.3.4.zip $desktopOutput
+          & 7z a -tzip -mx=3 BANA-Forest-Desktop-0.3.5.zip $desktopOutput
           if ($LASTEXITCODE -ne 0) { throw 'Desktop archive failed' }
-          node verify-updater-archive.cjs BANA-Forest-Desktop-0.3.4.zip
+          node verify-updater-archive.cjs BANA-Forest-Desktop-0.3.5.zip
           if ($LASTEXITCODE -ne 0) { throw 'Updater cannot safely extract packaged release' }
       - uses: actions/upload-artifact@v4
         with:
-          name: BANA-Forest-Desktop-0.3.4
-          path: desktop-transparent/BANA-Forest-Desktop-0.3.4.zip
+          name: BANA-Forest-Desktop-0.3.5
+          path: desktop-transparent/BANA-Forest-Desktop-0.3.5.zip
           retention-days: 30
       - uses: actions/upload-artifact@v4
         if: always()
@@ -86,20 +86,20 @@ jobs:
         if: github.repository == 'zxcv10019-max/b1a4-korean' && github.ref == 'refs/heads/main'
         uses: actions/attest-build-provenance@v3
         with:
-          subject-path: desktop-transparent/BANA-Forest-Desktop-0.3.4.zip
+          subject-path: desktop-transparent/BANA-Forest-Desktop-0.3.5.zip
       - name: Verify the published signer with the same verifier as the app
         if: github.repository == 'zxcv10019-max/b1a4-korean' && github.ref == 'refs/heads/main'
         env:
           ATTEST_BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
-          node verify-updater-archive.cjs BANA-Forest-Desktop-0.3.4.zip "$env:ATTEST_BUNDLE"
+          node verify-updater-archive.cjs BANA-Forest-Desktop-0.3.5.zip "$env:ATTEST_BUNDLE"
           if ($LASTEXITCODE -ne 0) { throw 'Windows package did not pass the installed app provenance policy; not publishing' }
       - name: Publish stable download
         if: github.repository == 'zxcv10019-max/b1a4-korean' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view desktop-0.3.4
+          gh release view desktop-0.3.5
           if ($LASTEXITCODE -eq 0) { throw 'Version already exists; do not modify any existing release' }
-          gh release create desktop-0.3.4 BANA-Forest-Desktop-0.3.4.zip --latest --title 'BANA Forest Windows 0.3.4' --notes '新增程式內的一鍵更新。不用自行解壓後續版本；保留原本題庫、筆記、練習紀錄與小窗功能。' --target $env:GITHUB_SHA
+          gh release create desktop-0.3.5 BANA-Forest-Desktop-0.3.5.zip --latest --title 'BANA Forest Windows 0.3.5' --notes '修正完整版切成小窗時的位置跳動；只有靠近螢幕邊緣時才會稍微內移。保留小窗大小、釘選、自動藏與學習進度。' --target $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw 'Desktop release failed' }

@@ -11,7 +11,7 @@ if(smoke){const p=path.join(app.getPath('temp'),'bana-smoke-'+process.pid);fs.mk
 let win,tray,windowControls,opacityControls,studyWindow,pendingLogin,prefsFile,saveTimer,trayTimer,loadTimer,loadAttempt=0,prefsDirty=false;
 let desiredMini=readStudyMode(process.argv),miniRequest=Promise.resolve(),siteReady=false;
 const updater=createNativeUpdater({app,dialog,window:()=>win,mode:()=>studyWindow?.isMini()??desiredMini,onChange:()=>queueTray()});
-async function selectStudyWindow(next){
+async function selectStudyWindow(next,{restoreSavedPosition=false}={}){
   desiredMini=next;
   if(!siteReady||!win||win.isDestroyed())return;
   miniRequest=miniRequest.catch(()=>{}).then(async()=>{
@@ -21,7 +21,7 @@ async function selectStudyWindow(next){
     if(!applied&&requested){
       win.webContents.send('bana-study-unavailable');return;
     }
-    if(requested!==studyWindow.isMini()){studyWindow.apply(requested);saveOpacity();}
+    if(requested!==studyWindow.isMini()){studyWindow.apply(requested,{restoreSavedPosition});saveOpacity();}
     win.webContents.send('bana-study-mode',studyWindow.isMini());
     windowControls.publish();
   });
@@ -103,7 +103,7 @@ else{
     win.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith(SITE)){event.preventDefault();if(url.startsWith('https://'))shell.openExternal(url);}});
     win.webContents.on('did-fail-load',(_event,code,description,_url,mainFrame)=>{if(mainFrame&&code!==-3)startupLog('Page load failed: '+code+' '+description);});
     if(smoke){win.webContents.on('preload-error',(_event,file,error)=>console.error('Preload error:',file,error.message));win.webContents.on('console-message',(event,_level,message)=>console.error('Renderer:',message||event.message||''));}
-    win.webContents.on('dom-ready',async()=>{const remote=win.webContents.getURL().startsWith(SITE);if(remote){clearTimeout(loadTimer);win.setBackgroundColor('#00000000');}try{await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'skin.js'),'utf8'));if(!smoke&&remote){await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'login.js'),'utf8'));siteReady=true;await selectStudyWindow(desiredMini);
+    win.webContents.on('dom-ready',async()=>{const remote=win.webContents.getURL().startsWith(SITE);if(remote){clearTimeout(loadTimer);win.setBackgroundColor('#00000000');}try{await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'skin.js'),'utf8'));if(!smoke&&remote){await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'login.js'),'utf8'));siteReady=true;await selectStudyWindow(desiredMini,{restoreSavedPosition:true});
       if(updater.needsActivation()&&await win.webContents.executeJavaScript('typeof window.banaTopik?.setMiniStudy==="function"')&&updater.booted())renderTray();}windowControls.publish();win.webContents.send('bana-opacity',opacityControls.current());}catch(error){startupLog('Injection: '+error.stack);if(smoke)app.exit(1);}finally{if(!smoke&&!win.isDestroyed())win.show();}});
     win.webContents.on('render-process-gone',(_event,details)=>startupLog('Renderer gone: '+JSON.stringify(details)));
     win.on('show',()=>startupLog('Window shown'));
@@ -169,6 +169,19 @@ async function runSmoke(){
     if(Math.abs(win.getOpacity()-1)>.01)throw Error('Full opacity restored after study');
     if(windowControls.state().autoHide||win.isAlwaysOnTop())throw Error('Mini options must not leak into full mode');
     if(!studyWindow.miniSettings().pinned||!studyWindow.miniSettings().autoHide)throw Error('Compact options are remembered');
+    const initialMini=studyWindow.miniBounds(),active=win.getBounds();
+    const rect=screen.getDisplayMatching(active).workArea;
+    const offset=Math.min(60,rect.width-Math.max(active.width,initialMini.width),rect.height-Math.max(active.height,initialMini.height));
+    if(offset>0){
+      const x=initialMini.x===rect.x?rect.x+offset:rect.x;
+      const y=initialMini.y===rect.y?rect.y+offset:rect.y;
+      win.setPosition(x,y);
+      const origin=win.getBounds();
+      studyWindow.apply(true);
+      const small=win.getBounds();
+      if(small.x!==origin.x||small.y!==origin.y)throw Error('Switching to mini must stay at the current full position');
+      studyWindow.apply(false);
+    }
     fs.writeFileSync(path.join(__dirname,'smoke-transparent.png'),(await win.webContents.capturePage()).toPNG());
     fs.writeFileSync(path.join(__dirname,'smoke-result.json'),JSON.stringify({passed:true,defaultOpacity:100,compactStudy:true,layoutCheck,nativeSlider:true,originalColors:original,toolbarCollapse:true,alwaysOnTop:true,mouseLeaveHide:true,mouseEnterExpand:true,noAutomaticSchedule:true},null,2));app.exit(0);
   }catch(error){console.error(error);fs.writeFileSync(path.join(__dirname,'smoke-result.json'),JSON.stringify({passed:false,error:error.stack}));app.exit(1);}

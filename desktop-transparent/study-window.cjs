@@ -25,16 +25,21 @@ function createStudyWindow({win,screen,windowControls,opacityControls,miniInitia
     const next=validBounds(win.getBounds());
     if(next&&(!compactBounds||Object.keys(next).some(key=>next[key]!==compactBounds[key]))){compactBounds=next;save();}
   }
-  function apply(next){
+  function apply(next,{restoreSavedPosition=false}={}){
     if(mini===next)return;
     if(next){
       originalOpacity=opacityControls.current();
       const previousState=windowControls.state();
       windowControls.expand();
-      const wasMaximized=win.isMaximized();
+      const entryBounds=win.getBounds(),wasMaximized=win.isMaximized();
       if(wasMaximized)win.unmaximize();
-      const bounds=win.getBounds(),target=compactBounds||{...bounds,width:460,height:700};
-      const area=screen.getDisplayMatching(target).workArea;
+      const bounds=win.getBounds();
+      const size=compactBounds||{width:460,height:700};
+      // An explicit toggle shrinks at the current window on the current display.
+      // Only direct startup into mini mode restores a previous mini position.
+      const anchor=restoreSavedPosition&&compactBounds?compactBounds:entryBounds;
+      const area=screen.getDisplayMatching(anchor).workArea;
+      const target={x:anchor.x,y:anchor.y,width:size.width,height:size.height};
       full={bounds,wasMaximized,previousState};
       mini=true;
       restoreControls(remembered);
