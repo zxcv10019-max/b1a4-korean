@@ -209,10 +209,29 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     assert.equal(await pkRow.getByRole('button',{name:'播放單字：학교'}).count(),1);
     const vocabBox=pkRow.getByRole('textbox',{name:'單字',exact:true});
     const extraBox=pkRow.getByRole('textbox',{name:'補充',exact:true});
-    assert.equal(await vocabBox.inputValue(),'','legacy note does not turn into vocabulary automatically');
-    assert.equal(await extraBox.inputValue(),'既有筆記：這題先看題意。','preserve legacy note in the extra field');
+    assert.equal(await vocabBox.textContent(),'','legacy note does not turn into vocabulary automatically');
+    assert.equal(await extraBox.textContent(),'既有筆記：這題先看題意。','preserve legacy note in the extra field');
     await vocabBox.fill('학교＝學校\n친구＝朋友');
-    await extraBox.fill('沒注意到是選不符合');
+    await vocabBox.evaluate(el=>{
+      const r=document.createRange(),n=el.firstChild;
+      r.setStart(n,0);r.setEnd(n,2);
+      const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
+    });
+    const vocabTools=pkRow.getByRole('group',{name:'單字格式',exact:true});
+    await vocabTools.getByRole('button',{name:'粗體'}).click();
+    await vocabTools.getByRole('button',{name:'文字顏色：莓紅'}).click();
+    assert.equal(await vocabBox.locator('[data-note-color="rose"] strong').innerText(),'학교');
+    await extraBox.evaluate(editor=>{
+      editor.focus();
+      const sel=window.getSelection(),r=document.createRange();
+      r.selectNodeContents(editor);sel.removeAllRanges();sel.addRange(r);
+      const data=new DataTransfer();
+      data.setData('text/html','<img src="bad" onerror="window.unsafeNotePaste=true"><strong>HTML</strong>');
+      data.setData('text/plain','沒注意到是選不符合');
+      editor.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+    });
+    assert.equal(await extraBox.locator('img,strong').count(),0);
+    assert.equal(await extraBox.textContent(),'沒注意到是選不符合');
     await pkRow.getByRole('button',{name:'儲存這題筆記'}).click();
     await pkRow.getByText('小筆記已存。',{exact:true}).waitFor();
     await review.getByText('編輯測驗日期與分數',{exact:true}).click();
@@ -222,6 +241,8 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     await review.getByText(/2026-12-15 · 閱讀 33／100/).waitFor();
     await panel.getByText('錯題包已同步',{exact:true}).waitFor();
     assert.equal(server[sample.id].notes['38'].fields.vocabulary.text,'학교＝學校\n친구＝朋友');
+    assert.deepEqual(server[sample.id].notes['38'].fields.vocabulary.marks,[[0,2,1,'rose']]);
+    assert.deepEqual(server[sample.id].notes['38'].fields.extra.marks,[]);
     assert.equal(server[sample.id].notes['38'].fields.extra.text,'沒注意到是選不符合');
     assert.match(server[sample.id].notes['38'].text,/【單字】[\s\S]+【補充】/,'old apps can display a readable note');
     assert.equal(server[sample.id].metadata.score,33);
@@ -244,9 +265,10 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     assert.match(await other.locator('.tp-miss-pack-result').innerText(),/2026-12-15 · 閱讀 33／100/);
     const otherRow=other.locator('[data-om-key="pack:test-83-read-1:38"]');
     await otherRow.locator(':scope > summary').click();
-    assert.equal(await otherRow.getByRole('textbox',{name:'單字',exact:true}).inputValue(),'학교＝學校\n친구＝朋友');
+    assert.equal(await otherRow.getByRole('textbox',{name:'單字',exact:true}).textContent(),'학교＝學校\n친구＝朋友');
+    assert.equal(await otherRow.locator('[data-om-note-content="vocabulary"] [data-note-color="rose"] strong').innerText(),'학교');
     const otherExtra=otherRow.getByRole('textbox',{name:'補充',exact:true});
-    assert.equal(await otherExtra.inputValue(),'沒注意到是選不符合');
+    assert.equal(await otherExtra.textContent(),'沒注意到是選不符合');
     const current=server[sample.id].notes['38'];
     // A pre-split app may return only the first version's at/text pair.
     server[sample.id].notes['38']={text:current.text,at:current.at};
@@ -258,7 +280,7 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
       vocabulary:{text:'내용＝內容',at:current.at+5000}}};
     await device.evaluate(()=>window.dispatchEvent(new Event('bana-topik-cloud-snapshot')));
     await device.waitForFunction(({id})=>JSON.parse(localStorage.getItem('bana_topik_official_packs_v1')||'{}')['account:testOwner1']?.[id]?.notes['38']?.fields?.vocabulary?.text==='내용＝內容',{id:sample.id});
-    assert.equal(await otherExtra.inputValue(),'下次先圈題幹','remote sync does not destroy a draft');
+    assert.equal(await otherExtra.textContent(),'下次先圈題幹','remote sync does not destroy a draft');
     await otherRow.getByRole('button',{name:'儲存這題筆記'}).click();
     await other.getByText('錯題包已同步',{exact:true}).waitFor();
     assert.equal(server[sample.id].notes['38'].fields.vocabulary.text,'내용＝內容');
@@ -268,6 +290,6 @@ const report={options:[{n:2,zh:'朋友'},{n:3,zh:'學校'}],meaning:'請閱讀�
     assert.equal(await other.locator('.tp-miss-pack-result').count(),0);
     assert.equal(await other.locator('[data-om-review-jump]').count(),0);
   }
-  console.log('Official mistakes and private packet import: two-device merge, account isolation, scored display, unanswered state, source and option review, vocabulary audio, split notes, legacy data and concurrent field edits.');
+  console.log('Official mistakes and private packet import: two-device merge, account isolation, scored display, unanswered state, source and option review, vocabulary audio, two note fields, selected bold/color, legacy data and concurrent edits.');
  }finally{await b.close();}    
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -169,7 +169,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'TOPIK 歷屆錯題手帳新增「單字」和「補充」兩個筆記欄；原筆記保留在補充。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'TOPIK 歷屆錯題的「單字」與「補充」可選取部分文字加粗或換色，保留原筆記和跨裝置同步。')
           PY
       - name: Publish website and app update
         run: |
