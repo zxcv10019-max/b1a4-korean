@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1117,
-  "version": "2026.12.14.1117",
+  "versionCode": 1118,
+  "version": "2026.12.14.1118",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1117-2026.12.14.1117.zip",
-  "bytes": 15054426,
-  "sha256": "1ac2ca9ce61c743c73a8fb352aed77754e40c7b1da1bc2d30ff4cb2e5043fddd",
-  "notes": "每日必背與 TOPIK 可各自每 10 字一組默寫，週日各開一回 100 字測驗。"
+  "bundleUrl": "bana-web-1118-2026.12.14.1118.zip",
+  "bytes": 15055311,
+  "sha256": "abf85813fa3973f806cffc62e03c7073e9f48d4107f0454ac3e4ae092401bf52",
+  "notes": "電腦默寫可按 Enter 確認，看過結果後再按 Enter 進下一題；支援每日必背、TOPIK 和 Windows 小窗。"
 }
