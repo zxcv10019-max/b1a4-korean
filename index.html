@@ -18647,6 +18647,7 @@ function muse17Vocab(startQuiz=false){
   if(!old||!Array.isArray(old.keys)||!Array.isArray(old.passed)){
     const seen=new Set(Object.entries(days).filter(([when])=>Number(when)!==day).flatMap(([,value])=>value?.passed||[]));
     for(const term of window.banaTopik17AlreadyLearned?.()||[])seen.add(muse17WordKey(term));
+    for(const term of window.banaTopikVerifiedOldWords?.(day)||[])seen.add(term);
     const proposed=[...pool.keys()].filter(term=>!seen.has(term)).slice(0,muse17Goal);
     days[day]={keys:proposed,passed:[],missed:[],pos:0,quiz:false};
     if(!muse17Write())delete days[day];
@@ -18657,6 +18658,7 @@ function muse17Vocab(startQuiz=false){
   if(!d.topikSyncRowsV1&&(active.length<d.keys.length||active.length<muse17Goal)){
     const seen=new Set(Object.values(days).flatMap(value=>value?.passed||[]));
     for(const term of window.banaTopik17AlreadyLearned?.()||[])seen.add(muse17WordKey(term));
+    for(const term of window.banaTopikVerifiedOldWords?.(day)||[])seen.add(term);
     for(const k of active)seen.add(k);
     d.keys=active.concat([...pool.keys()].filter(term=>!seen.has(term)).slice(0,muse17Goal-active.length));
     muse17Write();
@@ -22329,6 +22331,10 @@ function tpWhLocal(today=muse17Day(),includeHeld=false){
       if(record&&(tpWhModel.have(record)||record.quiz))out.push(record);
     }catch{}
   }
+  for(const saved of tpWhSavedVariants(today)){
+    const i=out.findIndex(row=>api.same(row,saved));
+    if(i<0)out.push(saved);else out[i]=api.merge(saved.day,out[i],saved);
+  }
   return out;
 }
 function tpWhBubble(){
@@ -22423,7 +22429,8 @@ Storage.prototype.setItem=function(key,value){
   if(key===muse17Key){
     const next=tpWhLocalFingerprint(value);
     if(next!==tpWhFingerprint){tpWhFingerprint=next;tpWhQueue();}
-  }else if(key==='banaSyncOwner'||key===tpAutoOwnerKey||key===tpTodaySyncOwnerKey||key===tpAutoWordHoldKey||key===tpAutoResetKey)tpWhQueue();
+  }else if(key==='banaSyncOwner'||key===tpAutoOwnerKey||key===tpTodaySyncOwnerKey||key===tpAutoWordHoldKey||key===tpAutoResetKey
+    ||key.startsWith('banaTopikTodayBackupV1:')||key.startsWith('banaTopikPriorCloudV1:'))tpWhQueue();
 };
 window.addEventListener('bana-topik-cloud-auth',()=>{
  tpWhToken++;tpWhSeen=null;tpWhCloudRows=[];tpWhCandidates=[];tpWhRetry=0;tpWhStatus='';
@@ -22475,7 +22482,7 @@ function tpWhRender(){
    (dated.length>1?'<label>當天有不同清單<select id="tpWhVariant">'+dated.map((row,i)=>'<option value="'+i+'"'+(i===tpWhVariant?' selected':'')+
    '>清單 '+(i+1)+'：'+e(row.rows[0][0])+'</option>').join('')+'</select></label>':'')+
    '</div><p class="tp-wh-progress"><span>認讀 '+selected.recognition.length+'/'+selected.rows.length+'</span><span>默寫 '+selected.dictation.length+'/'+selected.rows.length+'</span></p>'+
-   (dated.length>1?'<p>不同裝置的作答各自保留，沒有蓋掉原清單。</p>':'')+
+   (dated.length>1?'<p>不同清單的作答分開保留，包含可找回的同步前備份。</p>':'')+
    '<ol aria-label="當天的韓文單字與翻譯">'+selected.rows.map(([ko,zh])=>'<li><b lang="ko">'+e(ko)+'</b><span>'+e(zh)+'</span><small>'+
    (selected.recognition.includes(ko)?'認讀通過':'')+(selected.recognition.includes(ko)&&selected.dictation.includes(ko)?' · ':'')+
    (selected.dictation.includes(ko)?'默寫通過':selected.missed.includes(ko)?'待複習':'')+'</small></li>').join('')+'</ol>':
@@ -22501,6 +22508,46 @@ function tpWhOpen(trigger){
  tpWhQueue(0,true);
 }
 // BANA_TOPIK_WORD_HISTORY_END
+// BANA_TOPIK_WORD_RECOVERY_START
+// Old swap backups belong to the signed-in account and to one Taiwan date.
+// Use only records carrying real answer evidence. Today's page and its scores
+// aren't rewritten; recovered variants coexist in the date picker.
+function tpWhSavedVariants(today){
+  const uid=window.banaTopikWordHistoryCloud?.uid();
+  if(!uid||!tpAutoEligible(uid))return [];
+  const api=window.BanaTopikTodaySync,blocked=tpWhBlocked(),out=[];
+  const add=(row,day)=>{
+    if(row?.day===day&&tpWhModel.have(row))out.push(row);
+  };
+  for(let day=today-1;day>=today-tpWhModel.days;day--){
+    if(blocked(day))continue;
+    try{
+      const prior=tpTodaySyncReadBackup(uid,day)?.prior;
+      if(prior?.keys?.length){
+        const pool=muse17WordPool(day);
+        for(const [ko,zh] of (prior.topikSyncRowsV1||[]))pool.set(ko,{ko,zh});
+        add(api.fromLocal(day,prior,pool),day);
+      }
+    }catch{}
+    try{
+      const rows=JSON.parse(localStorage.getItem(tpTodaySyncCloudBackupsKey(uid,day))||'[]');
+      if(Array.isArray(rows))for(const raw of rows.slice(-10)){
+        try{add(api.decodeStored(raw),day);}catch{}
+      }
+    }catch{}
+  }
+  return tpWhModel.join(today,[],out,api);
+}
+function tpWhVerifiedOldWords(today){
+  const blocked=tpWhBlocked(),words=new Set();
+  for(const row of [...tpWhLocal(today),...tpWhCloudRows]){
+    if(row.day>=today||row.day<today-tpWhModel.days||blocked(row.day))continue;
+    for(const ko of [...row.recognition,...row.dictation])words.add(ko);
+  }
+  return words;
+}
+window.banaTopikVerifiedOldWords=tpWhVerifiedOldWords;
+// BANA_TOPIK_WORD_RECOVERY_END
 // BANA_TOPIK_OFFICIAL_MISTAKES_START
 /* Separate from original TOPIK practice, its sync data, and every official score. */
 (() => {
@@ -28045,6 +28092,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-today-sync button{min-height:44px;border:1px solid #d3dfc6;background:#fffdf2;border-radius:10px;padding:5px 10px;color:#37553c}
 #tpMask .tp-today-sync [hidden]{display:none!important}
 #tpMask .tp-today-sync button:disabled{opacity:.55}
+</style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
 <style id="bana-topik-dictation-reread-css">
 #tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}

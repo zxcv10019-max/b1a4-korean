@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1105,
-  "version": "2026.12.14.1105",
+  "versionCode": 1106,
+  "version": "2026.12.14.1106",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1105-2026.12.14.1105.zip",
-  "bytes": 15025803,
-  "sha256": "dd1ddee26b61d29f8971c74ce9d9259a98c74096ced766e3e5b7f5f2b623eb6a",
-  "notes": "TOPIK 單字支援近 14 天跨裝置補同步，練習紀錄可依日期查看認讀與默寫；不覆蓋今天的進度。"
+  "bundleUrl": "bana-web-1106-2026.12.14.1106.zip",
+  "bytes": 15026429,
+  "sha256": "27c6d1d147dfb0fb80ad1499739da9c7538c0223c2ce04d4168efd5231146084",
+  "notes": "單字練習紀錄可補讀同步前的清單備份，保留原日期與成績；新選單字會避開已練會的字，不覆蓋今天。"
 }
