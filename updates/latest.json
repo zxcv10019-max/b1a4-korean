@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1120,
-  "version": "2026.12.14.1120",
+  "versionCode": 1121,
+  "version": "2026.12.14.1121",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1120-2026.12.14.1120.zip",
-  "bytes": 15065165,
-  "sha256": "87c11fa9d4a36b510a6a9e43f073c414b83b279571bc1ea80653b478bf5f76ee",
-  "notes": "站內閱讀改為 10 題 TOPIK I 題型的原創練習，交卷後可看中文、原文線索與選項解析。"
+  "bundleUrl": "bana-web-1121-2026.12.14.1121.zip",
+  "bytes": 15069564,
+  "sha256": "07e05ea5c1f4b9457bac4dca31e24ebe267497d38823099993005bed84863da4",
+  "notes": "每日必背新增當天 15 字、三天 45 字抽考；錯超過 5 題重抽，原有分組與週日 100 字不變。"
 }
