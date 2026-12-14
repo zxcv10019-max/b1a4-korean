@@ -15,13 +15,14 @@ function record(ids,passed=[],more={}){
 }
 (async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
- const store=new Map(),locks=new Map(),pending=new Map(),pages=new Set(),errors=[];
+ const store=new Map(),locks=new Map(),pending=new Map(),reads=new Map(),pages=new Set(),errors=[];
  let txCounter=0;
  async function tab({name,legacy,known=uid,user=uid,mobile=false,offline=false}){
   const p=await b.newPage({viewport:{width:mobile?393:995,height:802},isMobile:mobile,hasTouch:mobile});
   pages.add(p);p.on('pageerror',e=>errors.push([name,e.message]));
   await p.clock.setFixedTime(new Date('2026-12-14T18:08:00+08:00'));
   await p.exposeFunction('bwpFixtureBegin',async who=>{
+    reads.set(who,(reads.get(who)||0)+1);
     let release;
     const before=locks.get(who)||Promise.resolve();
     const gate=new Promise(r=>{release=r;});
@@ -108,6 +109,8 @@ function record(ids,passed=[],more={}){
   await mobile.evaluate(()=>{window.testDailyUid='different-owner';window.dispatchEvent(new Event('bana-topik-cloud-auth'));});
   await lesson(mobile).locator('.bwp-tab').first().getByText('0/10',{exact:true}).waitFor({timeout:6000});
   assert.ok(!(await read(mobile,'different-owner'))?.days[today]?.passed?.length);
+  await mobile.waitForTimeout(550);
+  assert.equal(reads.get('different-owner')||0,0,'unconfirmed account cannot read Daily Must data');
   await mobile.evaluate(who=>{window.testDailyUid=who;window.dispatchEvent(new Event('bana-topik-cloud-auth'));},uid);
   await lesson(mobile).locator('.bwp-tab').first().getByText('10/10',{exact:true}).waitFor({timeout:6000});
 

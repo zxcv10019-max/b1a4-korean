@@ -83,7 +83,7 @@ swap("""    BOTTOM_TAB_MAP[pageId] = 'home';
 swap("""    window.addEventListener('storage', event => { if (event.key === key) summary(); });""","""    window.addEventListener('storage', event => { if ([key,bwpSlot()].includes(event.key)) {summary();bwpQueue();} });""")
 swap("""      if (document.hidden) return;
       summary();""","""      if (document.hidden) return;
-      if (!bwpSynced) bwpQueue(120);
+      if (!bwpSynced) bwpAuth();
       summary();""")
 html=prefix+html+tail
 p.write_text(html,encoding='utf-8')

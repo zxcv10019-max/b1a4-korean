@@ -5,6 +5,9 @@
   const bwpUid=()=>window.banaDailyMustCloud?.uid()||null;
   const bwpObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
   const bwpRead=(k)=>{try{return localStorage.getItem(k);}catch{return null;}};
+  const bwpAllowed=uid=>!!uid&&['banaSyncOwner','banaTopikTodayOwnerV1'].every(k=>{
+    const owner=bwpRead(k);return !owner||owner===uid;
+  });
   const bwpDeck=r=>r.ids.join('\u0001');
   const bwpList=(v)=>Array.isArray(v)?v:[];
   const bwpWord=x=>typeof x==='string'&&x.length<=30&&/^[가-힣]+(?: [가-힣]+){0,3}$/u.test(x);
@@ -140,12 +143,13 @@
     currentView();draw();
   }
   function bwpQueue(wait=650){
-    if(!bwpUid())return;
+    const uid=bwpUid();
+    if(!bwpAllowed(uid)||bwpSyncOwner!==uid)return;
     clearTimeout(bwpTimer);
     bwpTimer=setTimeout(bwpSync,wait);
   }
   function bwpAuth(){
-    const uid=bwpUid();
+    const now=bwpUid(),uid=bwpAllowed(now)?now:null;
     if(bwpSyncOwner===uid){bwpQueue(90);return;}
     bwpGeneration++;bwpSynced=false;feedback=null;
     bwpWatch?.();bwpWatch=null;
@@ -157,11 +161,11 @@
   }
   async function bwpSync(){
     const uid=bwpUid(),cloud=window.banaDailyMustCloud,g=bwpGeneration;
-    if(!uid||uid!==bwpSyncOwner||!cloud?.run||navigator.onLine===false)return;
+    if(!bwpAllowed(uid)||uid!==bwpSyncOwner||!cloud?.run||navigator.onLine===false)return;
     if(bwpBusy){bwpAgain=true;return;}
     bwpBusy=true;
     try{
-      const active=()=>bwpGeneration===g&&bwpUid()===uid;
+      const active=()=>bwpGeneration===g&&bwpUid()===uid&&bwpAllowed(uid);
       const packet=await cloud.run(uid,active,remote=>bwpMergeRemote(remote,bwpLoad()));
       if(!active())return;
       const local=bwpLoad(),next=bwpMergeLocal(local,packet),host=bwpHost();
@@ -195,12 +199,13 @@
   }
   function bwpSyncText(){
     if(!bwpUid())return '登入同一個 Google 帳號可同步';
+    if(!bwpAllowed(bwpUid()))return '這台的舊帳號尚未確認，同步暫停';
     return bwpSynced?'每日必背已同步':'進度先存在這台，會自動同步';
   }
   function bwpConnect(){
     window.addEventListener('bana-topik-cloud-auth',bwpAuth);
-    window.addEventListener('online',()=>bwpQueue(100));
-    window.addEventListener('focus',()=>bwpQueue(160));
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)bwpQueue(160);});
+    window.addEventListener('online',bwpAuth);
+    window.addEventListener('focus',bwpAuth);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)bwpAuth();});
     bwpAuth();
   }

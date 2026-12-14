@@ -21,6 +21,7 @@ window.banaDailyMustCloud={
       const raw=snap.data()?.[dailyMustCloudField];
       const before=await topikReviewUnpack(raw);
       const next=merge(before);
+      if(!raw&&!Object.keys(next.days||{}).length)return next;
       if(JSON.stringify(before)!==JSON.stringify(next)){
         const value=await topikReviewPack(next);
         if(value.length>96000)throw Error('limit');
