@@ -109,6 +109,7 @@ jobs:
           python3 web-patches/apply-topik-word-history-today.py index.html
           python3 web-patches/apply-topik-mini-word-sync.py index.html
           python3 web-patches/apply-daily-word-pocket-mini.py index.html
+          python3 web-patches/apply-topik-dictation-groups.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -139,6 +140,7 @@ jobs:
           node web-patches/test-topik-official-links.cjs
           node web-patches/test-topik-official-mistakes.cjs
           node web-patches/test-topik-reading-review-entry.cjs
+          node web-patches/test-topik-dictation-groups.cjs
           node web-patches/test-topik-daily-grammar.cjs
           node web-patches/test-topik-biweekly-mistakes.cjs
           node web-patches/test-topik-new-reviews-integration.cjs
@@ -172,7 +174,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'官方錯題手帳先顯示有作答或記分的屆別與科目，最近紀錄在前。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'每日必背與 TOPIK 可各自每 10 字一組默寫，週日各開一回 100 字測驗。')
           PY
       - name: Publish website and app update
         run: |

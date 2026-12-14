@@ -75,8 +75,15 @@ const skin=readFileSync('desktop-transparent/skin.js','utf8');
     await bar.locator('[data-action="autoHide"]').click();
     await bar.locator('[data-action="pin"]').click();
     assert.deepEqual(await p.evaluate(()=>window.opEvents),[65,100,'autoHide','pin']);
+    const groupScope=await rows.evaluateAll(elements=>Object.fromEntries(elements.map(row=>[
+      row.querySelector('.bana-mini-fox-zh')?.textContent,row.querySelector('[lang="ko"]')?.textContent
+    ])));
+    assert.equal(Object.keys(groupScope).length,10);
     await study.getByRole('button',{name:'默寫',exact:true}).click();
-    const current=await p.evaluate(()=>{const d=Object.values(JSON.parse(localStorage.getItem('bana_topik_april_17week_v1')).wordDays).at(-1);return d.keys[d.pos]});
+    assert.match(await study.locator('.tp-grouped-dictation h3').textContent(),/第 1 組/);
+    const question=await study.locator('.tp-grouped-dictation h4').textContent();
+    const current=groupScope[question];
+    assert.ok(current,'mini dictation must use a word from the selected group');
     await study.locator('#tp17DictationInput').fill(current);
     await study.getByRole('button',{name:'確認',exact:true}).click();
     assert.match(await study.locator('#tpBody [role="status"]').textContent(),/^正確/);

@@ -1,0 +1,14 @@
+#tpMask .tp-grouped-dictation,#tpMask .bana-weekly-dictation,#banaDailyWordsPage .bana-weekly-dictation{min-width:0;box-sizing:border-box;overflow-wrap:anywhere}
+.tp-grouped-nav{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0}
+.tp-grouped-nav button[aria-pressed=true]{border-color:#afbd9e;background:#e9efe0;color:#3f5a42}
+.bana-weekly-dictation h3{margin:7px 0;color:#4e6550}
+.bana-weekly-dictation .bana-weekly-paper{margin:5px 0;padding:9px;border:1px solid #e9d3c5;border-radius:12px;background:#fff8ee;color:#56463f}
+.bana-weekly-dictation form{display:grid;gap:4px;max-width:420px}
+.bana-weekly-dictation button{margin:3px 2px 0 0;min-height:33px;color:#4b644d}
+.bana-weekly-dictation .primary{background:#526f50;color:#fffaf1}
+.bana-weekly-dictation input{box-sizing:border-box;width:100%;min-width:0;margin:2px 0;padding:5px 7px;border:1px solid #c9d5bf;border-radius:8px;background:#fffdfa}
+.bana-weekly-dictation [role=status]:empty{display:none}
+.bwp-cover-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:4px 0 6px}
+.bwp-cover-actions button[aria-pressed=true]{background:#e3ead9;border-color:#a5b597;color:#486348}
+.bwp-word-line[data-bwp-masked="ko"]{grid-template-columns:minmax(0,1fr)}
+.bwp-word-line[data-bwp-masked="zh"]{grid-template-columns:minmax(0,1fr) auto}
