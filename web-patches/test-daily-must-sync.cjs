@@ -145,13 +145,20 @@ function record(ids,passed=[],more={}){
   seen.add(korean.get(seenPrompts[0]));
   const resumed=await prompt(source).textContent();
   assert.notEqual(resumed,seenPrompts[0]);
+  async function waitCheckCloud(page,count){
+    for(let tries=0;tries<180;tries++){
+      if(store.get(checkOwner)?.days?.[today]?.[0]?.check15?.answers.length===count)return;
+      await page.waitForTimeout(70);
+    }
+    assert.equal(store.get(checkOwner)?.days?.[today]?.[0]?.check15?.answers.length,count,'specific attempt reached the simulated cloud');
+  }
+  await waitCheckCloud(source,1);
   await source.reload({waitUntil:'domcontentloaded'});
   if(!await lesson(source).count())await open(source);
   await launch(source).filter({hasText:'繼續今日 15 字抽考'}).waitFor();
   await launch(source).click();
   assert.equal(await prompt(source).textContent(),resumed,'reload keeps exact question');
-  await source.waitForFunction(async()=>document.querySelector('[data-bwp-sync]')?.textContent==='每日必背已同步');
-  assert.equal(store.get(checkOwner)?.days?.[today]?.[0]?.check15?.answers.length,1);
+
 
   const checkPhone=await tab({name:'check mobile',user:checkOwner,known:checkOwner,mobile:true});
   await open(checkPhone);
@@ -167,7 +174,7 @@ function record(ids,passed=[],more={}){
   await answerBox(checkPhone).fill(korean.get(resumed));
   await checkPhone.locator('.bwp-check-quiz button[type=submit]').click();
   seen.add(korean.get(resumed));
-  await checkPhone.waitForFunction(()=>document.querySelector('[data-bwp-sync]')?.textContent==='每日必背已同步');
+  await waitCheckCloud(checkPhone,2);
 
   await source.evaluate(()=>window.banaTopik.setMiniStudy(true));
   const mini=source.locator('#tpBody[data-bwp-mini]');

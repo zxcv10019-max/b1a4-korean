@@ -59,6 +59,9 @@ swap("if (oldDay < date(-1)) delete data.days[oldDay].custom;",
      "if (oldDay < date(-6)) delete data.days[oldDay].custom;")
 swap("      const changed=JSON.stringify(current)!==JSON.stringify(incoming);",
      "      const changed=JSON.stringify(current)!==JSON.stringify(incoming)||view==='check45'&&JSON.stringify(bwpCheckContext(local))!==JSON.stringify(bwpCheckContext(next));")
+swap("      bwpSynced=!!incoming;", """      const fullySaved=JSON.stringify(bwpMergeRemote(packet,local))===JSON.stringify(packet);
+      bwpSynced=!!incoming&&fullySaved;
+      if(!fullySaved)bwpAgain=true;""")
 out=original[:a]+html+original[b:]
 a=out.index('// BANA_DAILY_MUST_CLOUD_START\n')+len('// BANA_DAILY_MUST_CLOUD_START\n')
 b=out.index('// BANA_DAILY_MUST_CLOUD_END',a)
