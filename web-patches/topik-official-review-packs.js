@@ -266,7 +266,7 @@ function reviewUi(){
     '<p id="tpOfficialReviewSync" role="status">'+esc(reviewStateLabel())+'</p>'+preview+guest+switcher+results+'</section>';
 }
 function handleReview(what,btn){
-  if(what==='review-meta'||what==='review-note'){
+  if(what==='review-meta'||what==='review-note'||what==='review-word-save'){
     const uid=reviewUid(),packs=getReview(uid),p=packs[btn.dataset.pack];
     if(!p)return true;
     if(what==='review-meta'){
@@ -285,6 +285,45 @@ function handleReview(what,btn){
       const current=p.notes[String(q)],before=reviewNoteFields(current);
       const at=Math.max(Date.now(),(current?.at||0)+1);
       const vocabulary=area.querySelector('[data-om-note-wordlist]'),extra=area.querySelector('[data-om-note-content="extra"]');
+      const original=p.items.find(item=>item.q===q)?.parsed?.vocab||[];
+      if(what==='review-word-save'){
+        const row=btn.closest('[data-om-note-vocab-row]'),feedback=row.querySelector('[data-om-note-word-status]');
+        const entry=reviewReadWord(row);
+        const source=row.dataset.wordSource||'';
+        const official=source?original.map((word,index)=>({...word,index})).find(word=>word.ko===source):null;
+        let changed,baseline;
+        try{
+          if(!entry.ko.text)throw Error('word');
+          if([entry.ko,entry.zh,entry.memo].some(part=>part.text.length>reviewNoteLimit))throw Error('length');
+          if([...vocabulary.querySelectorAll('[data-om-note-vocab-row]')].some(other=>other!==row&&(
+             reviewSameVocab(reviewReadWord(other).ko.text,entry.ko.text)||
+             (other.dataset.wordSource&&reviewVocabMatches(entry.ko.text,other.dataset.wordSource)))))throw Error('duplicate');
+          changed=reviewStoreOneWord(before.vocabulary,row,entry,source);
+          reviewVocabFit(changed);
+          // Advance only this card's baseline. Still-unsaved edits on other
+          // cards, the batch box, and the question memo stay on the screen.
+          baseline=reviewStoreOneWord(JSON.parse(vocabulary.dataset.noteOriginal),row,entry,source);
+        }catch(error){feedback.textContent=reviewBatchError(error);return true;}
+        p.notes[String(q)]=makeReviewNote({at,...changed},before.extra);
+        if(!writeReview(uid,packs)){feedback.textContent='儲存空間不足，原筆記沒改。';return true;}
+        const t=document.createElement('template');
+        t.innerHTML=reviewVocabCard({...entry,source,official,originalKo:entry.ko.text},row.dataset.wordKey,p.id,q,true);
+        const saved=t.content.firstElementChild;
+        row.replaceWith(saved);
+        vocabulary.dataset.noteOriginal=reviewNoteSignature(baseline);
+        try{
+          if(reviewNoteSignature(collectReviewVocabEditor(vocabulary))===vocabulary.dataset.noteOriginal)delete vocabulary.dataset.noteDirty;
+        }catch(_){}
+        saved.querySelector('[data-om-note-word-status]').textContent='這個單字已儲存。';
+        saved.querySelector('[data-om-action="review-word-save"]').focus({preventScroll:true});
+        if(uid){reviewSyncState='已儲存在這台，等候同步';reviewPaint();}
+        queueReviewSync(100);return true;
+      }
+      if(reviewPendingBatch(vocabulary)){
+        const batch=reviewBatchPanel(vocabulary,true);
+        batch.querySelector('[data-om-note-word-batch-status]').textContent='還有貼上的單字未加入，請先加入或取消。';
+        return true;
+      }
       let vocabDraft;
       try{vocabDraft=collectReviewVocabEditor(vocabulary);}
       catch(error){
@@ -299,7 +338,6 @@ function handleReview(what,btn){
       const next=makeReviewNote(savedValue('vocabulary',vocabulary,vocabDraft),savedValue('extra',extra,extraDraft));
       if(current||next.fields.vocabulary.text||next.fields.extra.text)p.notes[String(q)]=next;
       if(!writeReview(uid,packs)){status.textContent='儲存空間不足，原筆記沒改。';return true;}
-      const original=p.items.find(item=>item.q===q)?.parsed?.vocab||[];
       const openWords=new Set([...vocabulary.querySelectorAll('[data-om-note-vocab-row][open]')]
         .map(row=>reviewNoteFromEditor(row.querySelector('[data-om-note-content="word-'+row.dataset.wordKey+'-ko"]')).text));
       vocabulary.outerHTML=reviewVocabEditor(next.fields.vocabulary,p.id,q,original);

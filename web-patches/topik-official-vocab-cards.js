@@ -1,5 +1,6 @@
 // BANA_OFFICIAL_VOCAB_CARDS_V1. Keep the existing versioned note and style
 // model. In old clients the serialized list is still readable as text.
+// BANA_OFFICIAL_VOCAB_BATCH_V1
 const reviewVocabHeader='【逐筆單字】';
 const reviewVocabLimit=2400;
 const reviewVocabEmpty=()=>({text:'',marks:[]});
@@ -82,20 +83,23 @@ function reviewVocabCard(row,key,pack,q,open=false){
     (official.example?'<p class="tp-miss-vocab-source"><span lang="ko">'+esc(official.example)+'</span> '+esc(official.exampleZh||'')+'</p>':'') ):'';
   return '<details class="tp-miss-vocab-card" data-om-note-vocab-row data-word-key="'+key+'" data-word-source="'+esc(row.source||'')+'"'+
     (row.seeded&&official?' data-word-seeded="1" data-seed-ko="'+esc(official.ko)+'" data-seed-zh="'+esc(official.zh)+'"':'')+
-    (open?' open':'')+'>'+
+    ' data-word-original-ko="'+esc(row.originalKo||'')+'"'+(open?' open':'')+'>'+
     '<summary><span class="tp-miss-vocab-ko" lang="ko" data-om-word-preview-ko>'+ko+'</span>'+
     '<span class="tp-miss-vocab-zh" data-om-word-preview-zh>'+zh+'</span>'+
     '<small data-om-word-badge>'+ (row.memo.text?'有補充':official?'本題':'')+'</small>'+audio+'</summary>'+
     '<div class="tp-miss-vocab-cardedit">'+editor('ko','韓文','可填原形 → 正式說法',row.ko)+
     editor('zh','中文','填這個字的意思',row.zh)+editor('memo','這個單字的補充','這個字的變化或容易搞混的用法',row.memo)+source+
-    '</div>'+(official?'':'<button type="button" class="tp-miss-vocab-remove" data-om-note-word-remove>移除這筆</button>')+'</details>';
+    '</div><div class="tp-miss-vocab-card-actions">'+
+    '<button type="button" data-om-action="review-word-save" data-pack="'+esc(pack)+'" data-q="'+q+'">儲存這個單字</button>'+
+    (official?'':'<button type="button" data-om-note-word-remove>移除這筆</button>')+
+    '<small role="status" data-om-note-word-status></small></div></details>';
 }
 function reviewVocabMatches(typed,word){
   const base=v=>v.normalize('NFC').replace(/\s+/gu,'').trim();
   return typed.split(/→|↔/).some(v=>base(v)===base(word));
 }
 function reviewMergedVocabRows(rows,original){
-  const list=rows.map(row=>({...row}));
+  const list=rows.map(row=>({...row,originalKo:row.ko.text}));
   original.forEach((word,index)=>{
     const match=list.find(row=>row.source===word.ko)||list.find(row=>!row.official&&reviewVocabMatches(row.ko.text,word.ko));
     const official={...word,index};
@@ -113,19 +117,123 @@ function reviewVocabEditor(part,pack,q,original=[]){
   const projected=renderReviewVocabProjection(rows,legacy);
   return '<div class="tp-miss-vocab-editor" data-om-note-wordlist data-word-pack="'+esc(pack)+'" data-word-q="'+q+
     '" data-word-next="'+merged.length+'" data-note-original="'+esc(reviewNoteSignature(projected))+'">'+
-    '<div class="tp-miss-vocab-head"><b>本題單字與我的補充</b><button type="button" data-om-note-word-add>＋ 新增單字</button></div>'+
+    '<div class="tp-miss-vocab-head"><b>本題單字與我的補充</b><div class="tp-miss-vocab-actions">'+
+    '<button type="button" class="tp-miss-vocab-plus" data-om-note-word-add aria-label="＋ 新增單字" title="新增一筆單字">＋</button>'+
+    '<button type="button" data-om-note-word-batch aria-expanded="false">批次新增</button></div></div>'+
+    '<div class="tp-miss-vocab-batch" data-om-note-word-batch-box hidden>'+
+    '<label>每行一個：韓文＝中文｜補充（可省略）<textarea rows="4" maxlength="6000" data-om-note-word-paste '+
+    'placeholder="무엇＝什麼&#10;보통＝通常｜也可指普通"></textarea></label>'+
+    '<div class="tp-miss-vocab-actions"><button type="button" data-om-note-word-apply>加入這題</button>'+
+    '<button type="button" data-om-note-word-cancel>取消</button></div>'+
+    '<small role="status" data-om-note-word-batch-status></small></div>'+
     '<div data-om-note-word-rows>'+merged.map((row,i)=>reviewVocabCard(row,i,pack,q)).join('')+'</div>'+
     '<p class="tp-miss-vocab-empty">一個單字一筆，可各自寫補充。</p>'+
     (legacy.text?'<details class="tp-miss-vocab-legacy"><summary>原有單字筆記（未分項）</summary>'+
       reviewNoteEditor('word-legacy','原有單字筆記','保留先前未分項的文字',legacy,pack,q)+'</details>':'')+'</div>';
 }
+function reviewReadWord(row){
+  const read=field=>reviewNoteFromEditor(row.querySelector('[data-om-note-content="word-'+row.dataset.wordKey+'-'+field+'"]'));
+  return {ko:read('ko'),zh:read('zh'),memo:read('memo')};
+}
+function reviewWordField(a,b,sep){
+  if(!a.text)return b;
+  if(!b.text||a.text===b.text||a.text.split(sep).includes(b.text))return a;
+  return joinReviewVocabFields([a,b],sep);
+}
+function reviewSameVocab(a,b){
+  return a.normalize('NFC').replace(/\s+/gu,'')===b.normalize('NFC').replace(/\s+/gu,'');
+}
+function reviewVocabFit(note){
+  if(note.text.length>reviewVocabLimit)throw Error('capacity');
+  if(readReviewVocabCardList(note).rows.some(row=>[row.ko,row.zh,row.memo].some(part=>part.text.length>reviewNoteLimit)))throw Error('length');
+}
+function reviewStoreOneWord(projection,row,entry,source){
+  const {rows,legacy}=readReviewVocabCardList(projection);
+  const previous=row.dataset.wordOriginalKo||'';
+  const index=rows.findIndex(x=>previous&&reviewSameVocab(x.ko.text,previous)||source&&x.source===source);
+  // Don't replace a different saved entry if this card was renamed.
+  if(rows.some((x,i)=>i!==index&&reviewSameVocab(x.ko.text,entry.ko.text)))throw Error('duplicate');
+  if(index<0)rows.push({...entry,source});
+  else rows[index]={...entry,source};
+  return renderReviewVocabProjection(rows,legacy);
+}
+function reviewBatchError(error){
+  return error?.message==='capacity'?'這題的單字筆記已達長度上限。請分批加入或縮短補充。':
+    error?.message==='duplicate'?'這個單字已經有一筆，請展開原本的字卡編輯。':
+    error?.message==='word'?'請先填好韓文單字。':
+    error?.message==='length'?'每個欄位最多 600 字，請縮短後再試。':
+    '沒有加入單字，原本的筆記未變更。';
+}
+function reviewBatchRows(text){
+  const rows=[],invalid=[];
+  text.replace(/\r\n?/g,'\n').split('\n').forEach((raw,index)=>{
+    const line=raw.trim().replace(/^(?:[-*•·・‧▪◦]\s+|[①-⑳]\s*|\d+[.)、]\s+)/u,'').trim();
+    if(!line)return;
+    let cells;
+    if(line.includes('\t'))cells=line.split('\t');
+    else{
+      const sep=line.search(/[＝=：:｜|]/u);
+      cells=sep<0?[line]:[line.slice(0,sep),...line.slice(sep+1).split(/[｜|]/u)];
+    }
+    const ko=(cells.shift()||'').trim().replace(/^\*\*(.+)\*\*$/u,'$1').trim();
+    const fields={ko,zh:(cells.shift()||'').trim(),memo:cells.join('｜').trim()};
+    if(!/[가-힣ㄱ-ㅎㅏ-ㅣ]/u.test(ko)||
+       !/^[\p{Script=Hangul}\p{Script=Common}\p{Script=Inherited}]+$/u.test(ko)||
+       Object.values(fields).some(x=>x.length>reviewNoteLimit)){
+      invalid.push(index+1);return;
+    }
+    rows.push(Object.fromEntries(Object.entries(fields).map(([key,value])=>[key,{text:value,marks:[]}])));
+  });
+  return {rows,invalid};
+}
+function reviewStageBatch(list,entries){
+  const draft=list.cloneNode(true),box=draft.querySelector('[data-om-note-word-rows]');
+  let n=Number(list.dataset.wordNext),added=0,merged=0;
+  const q=Number(list.dataset.wordQ),pack=list.dataset.wordPack;
+  for(const entry of entries){
+    const matching=[...box.children].find(row=>{
+      const {ko}=reviewReadWord(row),source=row.dataset.wordSource;
+      return reviewVocabMatches(ko.text,entry.ko.text)||reviewVocabMatches(entry.ko.text,ko.text)||
+        (source&&reviewVocabMatches(entry.ko.text,source));
+    });
+    if(!matching){
+      box.insertAdjacentHTML('beforeend',reviewVocabCard(entry,n++,pack,q));
+      added++;continue;
+    }
+    const fields=reviewReadWord(matching);
+    // Fill details on the existing card, without clearing its formatting or original pronunciation.
+    for(const [key,separator] of [['zh','；'],['memo','\n']]){
+      const combined=reviewWordField(fields[key],entry[key],separator);
+      if(combined===fields[key])continue;
+      const editor=matching.querySelector('[data-om-note-content="word-'+matching.dataset.wordKey+'-'+key+'"]');
+      editor.innerHTML=reviewNoteHTML(combined.text,combined.marks);
+      editor.dataset.noteDirty='1';
+      if(key==='zh')matching.querySelector('[data-om-word-preview-zh]').innerHTML=editor.innerHTML;
+      else matching.querySelector('[data-om-word-badge]').textContent='有補充';
+    }
+    merged++;
+  }
+  reviewVocabFit(collectReviewVocabEditor(draft));
+  list.querySelector('[data-om-note-word-rows]').replaceChildren(...box.children);
+  list.dataset.wordNext=String(n);
+  list.dataset.noteDirty='1';
+  return {added,merged};
+}
+function reviewBatchPanel(list,open,{clear=false}={}){
+  const box=list.querySelector('[data-om-note-word-batch-box]'),button=list.querySelector('[data-om-note-word-batch]');
+  const field=box.querySelector('[data-om-note-word-paste]');
+  if(clear){field.value='';delete field.dataset.noteDirty;box.querySelector('[data-om-note-word-batch-status]').textContent='';}
+  box.hidden=!open;
+  button.setAttribute('aria-expanded',String(open));
+  (open?field:button).focus();
+  return box;
+}
+const reviewPendingBatch=list=>list.querySelector('[data-om-note-word-paste]').value.trim();
 function collectReviewVocabEditor(list){
   const read=(area,selector)=>{const node=area.querySelector(selector);return node?reviewNoteFromEditor(node):reviewVocabEmpty();};
   const rows=[];
   for(const row of list.querySelectorAll('[data-om-note-vocab-row]')){
-    const key=row.dataset.wordKey;
-    const part=name=>read(row,'[data-om-note-content="word-'+key+'-'+name+'"]');
-    const entry={ko:part('ko'),zh:part('zh'),memo:part('memo')};
+    const entry=reviewReadWord(row);
     if(!entry.ko.text&&!entry.zh.text&&!entry.memo.text)continue;
     if(!entry.ko.text)throw Error('word');
     if(Object.values(entry).some(p=>p.text.length>reviewNoteLimit))throw Error('length');
@@ -133,17 +241,16 @@ function collectReviewVocabEditor(list){
       !entry.memo.text&&!entry.ko.marks.length&&!entry.zh.marks.length)continue;
     const source=row.dataset.wordSource||'';
     const same=rows.find(x=>source&&x.source===source||x.ko.text.normalize('NFC')===entry.ko.text.normalize('NFC'));
-    const union=(a,b,sep)=>!a.text?b:!b.text||a.text===b.text?a:joinReviewVocabFields([a,b],sep);
     if(same){
       same.source||=source;
-      same.zh=union(same.zh,entry.zh,'；');
-      same.memo=union(same.memo,entry.memo,'\n');
+      same.zh=reviewWordField(same.zh,entry.zh,'；');
+      same.memo=reviewWordField(same.memo,entry.memo,'\n');
     }else rows.push({...entry,source});
   }
   return renderReviewVocabProjection(rows,read(list,'[data-om-note-content="word-legacy"]'));
 }
 document.addEventListener('click',event=>{
-  const button=event.target.closest?.('[data-om-note-word-add],[data-om-note-word-remove],[data-om-note-word-audio]');
+  const button=event.target.closest?.('[data-om-note-word-add],[data-om-note-word-remove],[data-om-note-word-audio],[data-om-note-word-batch],[data-om-note-word-apply],[data-om-note-word-cancel]');
   if(!button)return;
   if(button.hasAttribute('data-om-note-word-audio')){
     event.preventDefault();
@@ -156,6 +263,26 @@ document.addEventListener('click',event=>{
   const list=button.closest('[data-om-note-wordlist]'),box=list.querySelector('[data-om-note-word-rows]');
   const note=list.closest('.tp-miss-pack-note');
   const status=note?.querySelector('[data-om-note-status]');
+  if(button.hasAttribute('data-om-note-word-batch')){
+    const panel=list.querySelector('[data-om-note-word-batch-box]');
+    reviewBatchPanel(list,panel.hidden);return;
+  }
+  if(button.hasAttribute('data-om-note-word-cancel')){
+    reviewBatchPanel(list,false,{clear:true});return;
+  }
+  if(button.hasAttribute('data-om-note-word-apply')){
+    const feedback=list.querySelector('[data-om-note-word-batch-status]');
+    const {rows,invalid}=reviewBatchRows(reviewPendingBatch(list));
+    if(invalid.length){feedback.textContent='第 '+invalid.slice(0,6).join('、')+' 行讀不出來，請檢查「韓文＝中文｜補充」。';return;}
+    if(!rows.length){feedback.textContent='先貼上要新增的單字。';return;}
+    if(rows.length>60){feedback.textContent='一次最多加入 60 筆。';return;}
+    try{
+      const {added,merged}=reviewStageBatch(list,rows);
+      reviewBatchPanel(list,false,{clear:true});
+      if(status)status.textContent='已新增 '+added+' 筆'+(merged?'、合併 '+merged+' 筆':'')+'，記得儲存這題筆記。';
+    }catch(error){feedback.textContent=reviewBatchError(error);}
+    return;
+  }
   if(button.hasAttribute('data-om-note-word-add')){
     const n=Number(list.dataset.wordNext),q=Number(list.dataset.wordQ),pack=list.dataset.wordPack;
     if(!Number.isSafeInteger(n)||!packId(pack)||!Number.isInteger(q))return;
@@ -170,6 +297,11 @@ document.addEventListener('click',event=>{
   if(status)status.textContent='改好再按「儲存這題筆記」。';
 });
 document.addEventListener('input',event=>{
+  if(event.target.matches?.('[data-om-note-word-paste]')){
+    if(event.target.value.trim())event.target.dataset.noteDirty='1';
+    else delete event.target.dataset.noteDirty;
+    return;
+  }
   const editor=event.target.closest?.('[data-om-note-content]');
   const row=editor?.closest('[data-om-note-vocab-row]');
   if(!row)return;
