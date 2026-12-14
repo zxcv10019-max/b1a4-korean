@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1116,
-  "version": "2026.12.14.1116",
+  "versionCode": 1117,
+  "version": "2026.12.14.1117",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1116-2026.12.14.1116.zip",
-  "bytes": 15046062,
-  "sha256": "1c4c7fa71e1b4b02c4769fbc0441d25e57c632711947aaf994e2b926dd379b5f",
-  "notes": "官方錯題手帳先顯示有作答或記分的屆別與科目，最近紀錄在前。"
+  "bundleUrl": "bana-web-1117-2026.12.14.1117.zip",
+  "bytes": 15054426,
+  "sha256": "1ac2ca9ce61c743c73a8fb352aed77754e40c7b1da1bc2d30ff4cb2e5043fddd",
+  "notes": "每日必背與 TOPIK 可各自每 10 字一組默寫，週日各開一回 100 字測驗。"
 }
