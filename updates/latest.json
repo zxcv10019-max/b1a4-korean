@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1108,
-  "version": "2026.12.14.1108",
+  "versionCode": 1109,
+  "version": "2026.12.14.1109",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1108-2026.12.14.1108.zip",
-  "bytes": 15027375,
-  "sha256": "e6e450e881fea38c3124e862a633ed3c233db4cff84e73cd30278bf5bd24a172",
-  "notes": "Windows 小窗可練每日必背 30 字，沿用完整版清單與成績；TOPIK 背單字頁自動接收最新清單，保留作答。"
+  "bundleUrl": "bana-web-1109-2026.12.14.1109.zip",
+  "bytes": 15028173,
+  "sha256": "dd81fc6b54fe89a1a62eb2077e7421e5dfcf1b9982a825df1799b0fd8c4f8a6d",
+  "notes": "TOPIK 歷屆錯題手帳新增「單字」和「補充」兩個筆記欄；原筆記保留在補充。"
 }
