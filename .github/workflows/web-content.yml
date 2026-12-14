@@ -103,6 +103,7 @@ jobs:
           python3 web-patches/apply-topik-auto-sync.py index.html
           python3 web-patches/apply-topik-official-mistakes.py index.html
           python3 web-patches/apply-topik-word-history.py index.html
+          python3 web-patches/apply-topik-word-recovery.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -164,7 +165,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'TOPIK 單字支援近 14 天跨裝置補同步，練習紀錄可依日期查看認讀與默寫；不覆蓋今天的進度。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'單字練習紀錄可補讀同步前的清單備份，保留原日期與成績；新選單字會避開已練會的字，不覆蓋今天。')
           PY
       - name: Publish website and app update
         run: |

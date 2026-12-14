@@ -14,6 +14,8 @@ const doc={marker:'saved deck and notes unchanged',_banaSyncRevision:8};
 const A=[['가족','家人'],['부모님','父母'],['아버지','父親']];
 const B=[['오늘','今天'],['내일','明天'],['어제','昨天']];
 const C=[['가방','書包'],['학교','學校'],['노래','歌曲']];
+const D=[['할머니','奶奶'],['할아버지','爺爺'],['가족사진','全家福']];
+const archivedWrong=[['지우다','擦掉'],['분필','粉筆'],['검정','黑色']];
 const vocab=(rows,n,dict)=>{const keys=rows.map(r=>r[0]);return {keys,passed:keys.slice(0,n),missed:[],passesByMode:{recognition:keys.slice(0,n),dictation:keys.slice(0,dict)},mode:'recognition',quiz:!!n,pos:0,topikSyncRowsV1:rows};};
 const legacy=word.fromLocal(day-2,vocab(C,1,0),new Map(C.map(([ko,zh])=>[ko,{zh}])));
 const hint=(d,rows,n,dict)=>word.fromLocal(d,vocab(rows,n,dict),new Map(rows.map(([ko,zh])=>[ko,{zh}])));
@@ -25,7 +27,12 @@ const bankKey='b1a4_green_study_empty_v3';
 function payload(side){
  return {
   [planKey]:{days:{},wordDays:{[day]:{...vocab(B,1,0),quiz:false},...(side==='phone'?{[day-1]:vocab(A,3,2)}:{})},banks:[]},
-  [bankKey]:[]
+  [bankKey]:[],
+  ...(side==='phone'?{
+    ['banaTopikTodayBackupV1:'+auth+':'+(day-3)]:{prior:vocab(D,2,1),after:'replacement'},
+    ['banaTopikPriorCloudV1:'+auth+':'+(day-4)]:[word.encode(hint(day-4,D,3,2))],
+    ['banaTopikTodayBackupV1:other-account:'+(day-5)]:{prior:vocab(archivedWrong,3,3),after:'replacement'}
+  }:{})
  };
 }
 (async()=>{
@@ -153,6 +160,13 @@ function payload(side){
    await reset.locator('#tpWhDate').waitFor();
    assert.notEqual(await reset.locator('#tpWhDate').inputValue(),String(day-1));
    assert.equal((await local(reset)).wordDays[day-1],undefined);
+   await eventually(()=>archive()?.rows?.some(r=>r.day===day-3&&r.rows[0][0]===D[0][0]&&r.dictation.length===1));
+   await eventually(()=>archive()?.rows?.some(r=>r.day===day-4&&r.rows[0][0]===D[0][0]&&r.dictation.length===2));
+   assert.ok(!archive().rows.some(r=>r.day===day-5),'other account backup is never sent');
+   await desktop.waitForFunction(({k,d})=>JSON.parse(localStorage.getItem(k)).wordDays[d]?.passesByMode.dictation.length===1,{k:planKey,d:day-3});
+   assert.equal((await local(desktop)).wordDays[day].passesByMode.recognition.length,1);
+   assert.ok(await desktop.evaluate(day=>window.banaTopikVerifiedOldWords(day).has('할머니'),day), 'verified prior word is skipped when choosing a brand new list');
+   assert.ok(!await desktop.evaluate(day=>window.banaTopikVerifiedOldWords(day).has('지우다'),day), 'other account is not learned');
    const before=writes;await new Promise(r=>setTimeout(r,1400));assert.equal(writes,before,'observer settles');
    assert.equal(raw.marker,doc.marker);assert.equal(raw._banaSyncRevision,8);
    assert.equal(word.current(raw[words],day).day,day);
@@ -166,6 +180,6 @@ function payload(side){
    await eventually(()=>word.current(raw[words],day).recognition.length===2);
    assert.equal(historyWrites,oldWrites,'today-only answer does not upload history');
    assert.deepEqual(errors,[]);
-   console.log('PASS: Phone 12/13 imported into Windows on 12/14; legacy 12/12 recovered, today unaffected, historical conflict + reset preserved, date history rendered, base backups untouched.');
+   console.log('PASS: Phone 12/13 imported into Windows on 12/14; legacy 12/12 and both swap backup types recovered, today unaffected, historical conflict + reset preserved, date history rendered, base backups untouched.');
  }finally{stopping=true;try{await pending;}finally{await b.close();}}
 })().catch(e=>{console.error(e);process.exitCode=1;});
