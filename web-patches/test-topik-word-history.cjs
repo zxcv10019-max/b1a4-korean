@@ -123,7 +123,10 @@ function payload(side){
    assert.equal((await local(desktop)).wordDays[day].passesByMode.recognition.length,1);
    await desktop.getByRole('button',{name:'練習紀錄',exact:true}).click();
    await desktop.getByRole('dialog',{name:/單字練習紀錄/}).waitFor();
-   assert.equal(await desktop.locator('#tpWhDate').inputValue(),String(day-1));
+   assert.equal(await desktop.locator('#tpWhDate').inputValue(),String(day));
+   assert.match(await desktop.locator('#banaWordHistory').innerText(),/認讀 1\/3/);
+   assert.match(await desktop.locator('#banaWordHistory').innerText(),/默寫 0\/3/);
+   await desktop.locator('#tpWhDate').selectOption(String(day-1));
    assert.match(await desktop.locator('#banaWordHistory').innerText(),/認讀 3\/3/);
    assert.match(await desktop.locator('#banaWordHistory').innerText(),/默寫 2\/3/);
    assert.match(await desktop.locator('#banaWordHistory').innerText(),/家人/);
@@ -141,7 +144,13 @@ function payload(side){
    await desktop.evaluate(()=>window.banaTopik.setMiniStudy(true));
    await desktop.locator('.bana-mini-head').getByRole('button',{name:'練習紀錄',exact:true}).click();
    await desktop.getByRole('dialog',{name:/單字練習紀錄/}).waitFor();
+   assert.equal(await desktop.locator('#tpWhDate').inputValue(),String(day));
+   assert.match(await desktop.locator('#banaWordHistory').innerText(),/認讀 1\/3/);
+   assert.match(await desktop.locator('#banaWordHistory').innerText(),/時間|今天/);
+   const unchanged=(await local(desktop)).wordDays[day];
+   await desktop.locator('#tpWhDate').selectOption(String(day-1));
    assert.match(await desktop.locator('#banaWordHistory').innerText(),/家人/);
+   assert.deepEqual((await local(desktop)).wordDays[day],unchanged,'history viewer never edits today');
    await desktop.locator('#tpWhClose').click();
    await desktop.evaluate(()=>window.banaTopik.setMiniStudy(false));
    console.log('Viewed yesterday and an older date both from TOPIK home and workbook.');
@@ -150,6 +159,7 @@ function payload(side){
    const conflict=await page('desktop',{seed:conflictSeed});
    await eventually(()=>archive().rows.filter(r=>r.day===day-1).length===2);
    await conflict.getByRole('button',{name:'練習紀錄',exact:true}).click();
+   await conflict.locator('#tpWhDate').selectOption(String(day-1));
    await conflict.locator('#tpWhVariant').waitFor();
    assert.deepEqual((await local(conflict)).wordDays[day-1].keys,C.map(r=>r[0]));
    assert.deepEqual((await local(phone)).wordDays[day-1].keys,A.map(r=>r[0]));

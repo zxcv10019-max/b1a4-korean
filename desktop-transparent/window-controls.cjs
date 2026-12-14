@@ -21,7 +21,7 @@ function createWindowControls({win,screen,onChange=()=>{},hideDelay=300}){
     collapsed=true;return publish();
   }
   function togglePin(){win.setAlwaysOnTop(!win.isAlwaysOnTop());return publish();}
-  function toggleAutoHide(){cancelHide();autoHide=!autoHide;return publish();}
+  function toggleAutoHide(){cancelHide();autoHide=!autoHide;if(!autoHide&&collapsed)return expand();return publish();}
   function leave(){cancelHide();if(autoHide&&!collapsed)hideTimer=setTimeout(()=>{hideTimer=null;if(autoHide&&!collapsed)toggleCollapse();},hideDelay);}
   function enter(){cancelHide();if(autoHide&&collapsed)expand();}
   return{state,publish,expand,toggleCollapse,togglePin,toggleAutoHide,leave,enter,dispose:cancelHide};

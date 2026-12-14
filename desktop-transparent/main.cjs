@@ -19,7 +19,7 @@ async function selectStudyWindow(next){
     if(!applied&&requested){
       win.webContents.send('bana-study-unavailable');return;
     }
-    if(requested!==studyWindow.isMini())studyWindow.apply(requested);
+    if(requested!==studyWindow.isMini()){studyWindow.apply(requested);saveOpacity();}
     win.webContents.send('bana-study-mode',studyWindow.isMini());
     windowControls.publish();
   });
@@ -34,7 +34,7 @@ function loadSite(){
 }
 ipcMain.on('bana-retry',event=>{if(fromWindow(event)&&event.senderFrame.url.startsWith(require('url').pathToFileURL(path.join(__dirname,'startup.html')).href))loadSite();});
 function queueTray(){if(trayTimer)return;trayTimer=setTimeout(()=>{trayTimer=null;renderTray();},100);}
-function writePrefs(){if(smoke||!prefsDirty||!prefsFile)return;try{fs.writeFileSync(prefsFile,JSON.stringify({opacityPercent:studyWindow.fullOpacity(),miniOpacityPercent:studyWindow.miniOpacity(),miniWindowBounds:studyWindow.miniBounds()}));prefsDirty=false;}catch(error){console.warn('Cannot save desktop preferences:',error.message);}}
+function writePrefs(){if(smoke||!prefsDirty||!prefsFile)return;try{fs.writeFileSync(prefsFile,JSON.stringify({opacityPercent:studyWindow.fullOpacity(),miniOpacityPercent:studyWindow.miniOpacity(),miniWindowBounds:studyWindow.miniBounds(),miniWindowSettings:studyWindow.miniSettings()}));prefsDirty=false;}catch(error){console.warn('Cannot save desktop preferences:',error.message);}}
 function saveOpacity(){if(smoke)return;prefsDirty=true;clearTimeout(saveTimer);saveTimer=setTimeout(writePrefs,250);}
 function renderTray(){
   if(!tray)return;
@@ -43,9 +43,9 @@ function renderTray(){
     {label:'恢復100%不透明度',click:()=>opacityControls.setPercent(100)},
     {label:'整體不透明度',submenu:[100,80,60,40,20,10].map(value=>({label:value+'%',type:'radio',checked:percent===value,click:()=>opacityControls.setPercent(value)}))},
     {label:mini?'回到完整版':'開啟小狐狸讀書窗',click:()=>selectStudyWindow(!mini).catch(error=>startupLog(error.message))},
-    ...(!mini?[{type:'separator'},{label:'滑鼠移出時隱藏主體',type:'checkbox',checked:state.autoHide,click:()=>windowControls.toggleAutoHide()},
+    {type:'separator'},{label:'滑鼠移出時隱藏主體',type:'checkbox',checked:state.autoHide,click:()=>{windowControls.toggleAutoHide();if(mini)saveOpacity();}},
     {label:state.collapsed?'展開主體':'收合成工具列',click:()=>windowControls.toggleCollapse()},
-    {label:'置頂',type:'checkbox',checked:state.pinned,click:()=>windowControls.togglePin()}]:[]),
+    {label:'置頂',type:'checkbox',checked:state.pinned,click:()=>{windowControls.togglePin();if(mini)saveOpacity();}},
     {type:'separator'},{label:'顯示視窗',click(){win.show();win.focus();}},
     {label:'放大視窗',click(){windowControls.expand();const [w,h]=win.getSize();win.setSize(Math.min(w+100,1200),Math.min(h+100,1100));}},
     {label:'縮小視窗',click(){windowControls.expand();const [w,h]=win.getSize();win.setSize(Math.max(w-100,400),Math.max(h-100,400));}},
@@ -60,11 +60,11 @@ ipcMain.handle('bana-opacity',(event,value)=>fromWindow(event)&&opacityControls.
 ipcMain.handle('bana-study-mode',event=>fromWindow(event)&&studyWindow.isMini());
 ipcMain.handle('bana-study-select',(event,next)=>{if(fromWindow(event)&&event.senderFrame===event.sender.mainFrame&&event.senderFrame.url.startsWith(SITE)&&typeof next==='boolean')return selectStudyWindow(next);});
 ipcMain.handle('bana-window-state',event=>fromWindow(event)&&windowControls.state());
-ipcMain.handle('bana-collapse',event=>fromWindow(event)&&!studyWindow.isMini()&&windowControls.toggleCollapse());
-ipcMain.handle('bana-pin',event=>fromWindow(event)&&!studyWindow.isMini()&&windowControls.togglePin());
-ipcMain.handle('bana-auto-hide',event=>fromWindow(event)&&!studyWindow.isMini()&&windowControls.toggleAutoHide());
+ipcMain.handle('bana-collapse',event=>fromWindow(event)&&windowControls.toggleCollapse());
+ipcMain.handle('bana-pin',event=>{if(fromWindow(event)){const state=windowControls.togglePin();if(studyWindow.isMini())saveOpacity();return state;}});
+ipcMain.handle('bana-auto-hide',event=>{if(fromWindow(event)){const state=windowControls.toggleAutoHide();if(studyWindow.isMini())saveOpacity();return state;}});
 ipcMain.on('bana-mouse-enter',event=>{if(fromWindow(event))windowControls.enter();});
-ipcMain.on('bana-mouse-leave',event=>{if(fromWindow(event)&&!studyWindow.isMini())windowControls.leave();});
+ipcMain.on('bana-mouse-leave',event=>{if(fromWindow(event))windowControls.leave();});
 ipcMain.handle('bana-login',async event=>{
   if(!fromWindow(event)||!event.senderFrame.url.startsWith(SITE))throw Error('Untrusted login request');
   if(pendingLogin)throw Error('Google 登入已在進行中，請先完成瀏覽器的登入。');
@@ -84,11 +84,11 @@ else{
     win.webContents.on('did-navigate',(_event,url)=>{if(url.startsWith(SITE))clearTimeout(loadTimer);});
     win.webContents.on('did-start-navigation',(_event,_url,inPlace,mainFrame)=>{if(mainFrame&&!inPlace)siteReady=false;});
     win.once('close',()=>{++loadAttempt;clearTimeout(loadTimer);});
-    prefsFile=path.join(app.getPath('userData'),'manual-opacity.json');let initial=100,miniInitial=100,miniBounds;
-    if(!smoke)try{const saved=JSON.parse(fs.readFileSync(prefsFile,'utf8'));initial=saved.opacityPercent;miniInitial=saved.miniOpacityPercent;miniBounds=saved.miniWindowBounds;}catch{}
+    prefsFile=path.join(app.getPath('userData'),'manual-opacity.json');let initial=100,miniInitial=100,miniBounds,miniSettings;
+    if(!smoke)try{const saved=JSON.parse(fs.readFileSync(prefsFile,'utf8'));initial=saved.opacityPercent;miniInitial=saved.miniOpacityPercent;miniBounds=saved.miniWindowBounds;miniSettings=saved.miniWindowSettings;}catch{}
     opacityControls=require('./opacity-controls.cjs').createOpacityControls({win,initial,save:saveOpacity,onChange:value=>{win.webContents.send('bana-opacity',value);queueTray();}});
     windowControls=require('./window-controls.cjs').createWindowControls({win,screen,onChange:state=>{win.webContents.send('bana-window-state',state);renderTray();}});
-    studyWindow=createStudyWindow({win,screen,windowControls,opacityControls,miniInitial,miniBounds,save:saveOpacity});
+    studyWindow=createStudyWindow({win,screen,windowControls,opacityControls,miniInitial,miniBounds,miniSettings,save:saveOpacity});
     win.on('move',()=>studyWindow.rememberBounds());win.on('resize',()=>studyWindow.rememberBounds());
     opacityControls.setPercent(opacityControls.current(),{persist:false});win.setMenu(null);
     win.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith('https://'))shell.openExternal(url);return {action:'deny'};});
@@ -135,7 +135,21 @@ async function runSmoke(){
     win.webContents.send('bana-study-mode',true);await wait(80);
     const workArea=screen.getDisplayMatching(win.getBounds()).workArea;
     if(win.getBounds().width!==Math.min(460,workArea.width)||win.getBounds().height!==Math.min(700,workArea.height)||studyWindow.fullOpacity()!==100)throw Error('Compact study window');
-    if(windowControls.state().autoHide||win.isAlwaysOnTop())throw Error('Study window does not auto-hide or pin');
+    if(windowControls.state().autoHide||win.isAlwaysOnTop())throw Error('Study window defaults: no automatic hide or pin');
+    const toolbar=await evaluate(`(()=>{const t=document.getElementById('bana-desktop-tools');
+      return ['pin','autoHide','collapse'].every(k=>getComputedStyle(t.querySelector('[data-action='+k+']')).display!=='none')
+        && t.getBoundingClientRect().left>=0;})()`);
+    if(!toolbar)throw Error('Compact toolbar must show pin and auto-hide');
+    await evaluate("document.querySelector('[data-action=pin]').click();document.querySelector('[data-action=autoHide]').click();");
+    for(let i=0;i<20&&(!windowControls.state().autoHide||!win.isAlwaysOnTop());i++)await wait(50);
+    if(!windowControls.state().autoHide||!win.isAlwaysOnTop())throw Error('Compact toolbar uses native pin and auto-hide');
+    // Drive the real renderer events and IPC, as the user's mouse would.
+    await evaluate("document.documentElement.dispatchEvent(new MouseEvent('mouseleave'));");
+    await wait(450);
+    if(!windowControls.state().collapsed||win.getBounds().height!==40)throw Error('Compact hides to its toolbar');
+    await evaluate("document.documentElement.dispatchEvent(new MouseEvent('mouseenter'));");
+    await wait(130);
+    if(windowControls.state().collapsed||!win.isAlwaysOnTop())throw Error('Compact restores on hover and stays pinned');
     opacityControls.setPercent(10);await wait(80);
     if(Math.abs(win.getOpacity()-.10)>.01)throw Error('Compact study native opacity');
     await evaluate("document.querySelector('[data-action=restoreOpacity]').click()");
@@ -144,6 +158,8 @@ async function runSmoke(){
     await evaluate("document.documentElement.classList.remove('bana-mini-study')");
     studyWindow.apply(false);win.webContents.send('bana-study-mode',false);await wait(80);
     if(Math.abs(win.getOpacity()-1)>.01)throw Error('Full opacity restored after study');
+    if(windowControls.state().autoHide||win.isAlwaysOnTop())throw Error('Mini options must not leak into full mode');
+    if(!studyWindow.miniSettings().pinned||!studyWindow.miniSettings().autoHide)throw Error('Compact options are remembered');
     fs.writeFileSync(path.join(__dirname,'smoke-transparent.png'),(await win.webContents.capturePage()).toPNG());
     fs.writeFileSync(path.join(__dirname,'smoke-result.json'),JSON.stringify({passed:true,defaultOpacity:100,compactStudy:true,layoutCheck,nativeSlider:true,originalColors:original,toolbarCollapse:true,alwaysOnTop:true,mouseLeaveHide:true,mouseEnterExpand:true,noAutomaticSchedule:true},null,2));app.exit(0);
   }catch(error){console.error(error);fs.writeFileSync(path.join(__dirname,'smoke-result.json'),JSON.stringify({passed:false,error:error.stack}));app.exit(1);}
