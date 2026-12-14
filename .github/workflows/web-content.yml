@@ -102,6 +102,7 @@ jobs:
           python3 web-patches/apply-topik-listening-pace.py index.html
           python3 web-patches/apply-topik-auto-sync.py index.html
           python3 web-patches/apply-topik-official-mistakes.py index.html
+          python3 web-patches/apply-topik-word-history.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -144,6 +145,7 @@ jobs:
           node web-patches/test-topik-spacing.cjs
           node web-patches/test-daily-word-pocket.cjs
           node web-patches/test-topik-today-sync.cjs
+          node web-patches/test-topik-word-history.cjs
           node web-patches/test-topik-dictation-reread.cjs
           node web-patches/test-topik-listening-pace.cjs
           node web-patches/test-topik-auto-sync.cjs
@@ -162,7 +164,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'官方聽力和閱讀可單科記分；12 屆逐字稿入口、錯題韓中對照、解析與單字發音。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'TOPIK 單字支援近 14 天跨裝置補同步，練習紀錄可依日期查看認讀與默寫；不覆蓋今天的進度。')
           PY
       - name: Publish website and app update
         run: |
