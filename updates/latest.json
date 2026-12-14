@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1104,
-  "version": "2026.12.14.1104",
+  "versionCode": 1105,
+  "version": "2026.12.14.1105",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1104-2026.12.14.1104.zip",
-  "bytes": 15022289,
-  "sha256": "6dc74e2619c87af091b8b3383d99f15d206aced53cd8a1a37e944918ef23343d",
-  "notes": "官方聽力和閱讀可單科記分；12 屆逐字稿入口、錯題韓中對照、解析與單字發音。"
+  "bundleUrl": "bana-web-1105-2026.12.14.1105.zip",
+  "bytes": 15025803,
+  "sha256": "dd1ddee26b61d29f8971c74ce9d9259a98c74096ced766e3e5b7f5f2b623eb6a",
+  "notes": "TOPIK 單字支援近 14 天跨裝置補同步，練習紀錄可依日期查看認讀與默寫；不覆蓋今天的進度。"
 }

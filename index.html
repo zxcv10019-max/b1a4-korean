@@ -4113,6 +4113,50 @@ const api={join,encode,decode,bytes,historyLimit,idKey};
 root.BanaTopikPracticeMerge=api;
 if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
+</script><style id="bana-topik-word-history-style">#banaWordHistory{width:min(500px,calc(100% - 20px));max-height:min(730px,calc(100dvh - 18px));box-sizing:border-box;margin:auto;padding:0;background:#fff8eb;border:1px solid #ded8bc;border-radius:20px;color:#40563d;box-shadow:0 14px 55px #39402942;overflow:auto;overscroll-behavior:contain;user-select:text;-webkit-user-select:text}
+#banaWordHistory::backdrop{background:#39413966}
+#banaWordHistory .tp-wh-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 16px;border-bottom:1px dashed #e8beca;background:#fbe7eb}
+#banaWordHistory .tp-wh-head h2{font-size:20px;margin:0;color:#433e34}
+#banaWordHistory .tp-wh-head button{border:1px solid #e5c8cd;background:#fffbf3;color:#5b4a41;border-radius:12px;padding:6px 9px;white-space:nowrap}
+#banaWordHistory .tp-wh-body{padding:12px 16px 16px;display:grid;gap:9px}
+#banaWordHistory .tp-wh-body p{margin:0;font-size:13px;line-height:1.5}
+#banaWordHistory .tp-wh-status{font-size:12px;color:#586c51}
+#banaWordHistory .tp-wh-controls{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+#banaWordHistory .tp-wh-body label{display:grid;gap:4px;font-size:13px;color:#56463c}
+#banaWordHistory .tp-wh-body select{max-width:100%;border:1px solid #dacdb0;border-radius:10px;padding:7px;background:#fffdf6;color:#403f36;font-size:14px}
+#banaWordHistory .tp-wh-progress{display:flex;gap:6px;flex-wrap:wrap}
+#banaWordHistory .tp-wh-progress span{background:#e5eacd;border-radius:12px;padding:4px 8px;color:#344d32;font-size:13px}
+#banaWordHistory .tp-wh-progress span+span{background:#f2dae0;color:#51403b}
+#banaWordHistory ol{padding:0;margin:0;display:grid;gap:4px;list-style:none}
+#banaWordHistory li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:6px;padding:7px 9px;background:#fffdf5;border:1px solid #e8dfc6;border-radius:8px;font-size:14px;overflow-wrap:anywhere}
+#banaWordHistory li small{grid-column:1/-1;color:#5b684f;font-size:12px}
+#tpMask .tp-word-history-button{white-space:nowrap;font-size:13px}
+#tpMask .tp-fox-nav .tp-word-history-button{margin-left:auto}
+</style><script id="bana-topik-word-history-core">(function(root){
+'use strict';
+const days=14, variants=2;
+const count=(r)=>r.recognition.length+r.dictation.length+r.seen.length+r.missed.length;
+const have=(r)=>count(r)>0;
+const cmp=(a,b)=>a<b?-1:a>b?1:0;
+const signature=r=>JSON.stringify(r.rows);
+function join(today,input=[],extra=[],word=root.BanaTopikTodaySync){
+ if(!Number.isInteger(today)||today<19000||today>50000||!Array.isArray(input)||!Array.isArray(extra)||input.length+extra.length>200)throw Error('format');
+ const grouped=new Map();
+ for(const raw of [...input,...extra]){
+  const r=word.normalize(raw);
+  if(r.day>=today||r.day<today-days)continue;
+  const s=signature(r),perDay=grouped.get(r.day)||new Map(),previous=perDay.get(s);
+  // Keep a deterministic quiz cursor and stable display order when snapshots arrive in different orders.
+  perDay.set(s,!previous?r:word.merge(r.day,...[r,previous].sort((a,b)=>cmp(word.encode(a),word.encode(b)))));
+  grouped.set(r.day,perDay);
+ }
+ return [...grouped].sort((a,b)=>b[0]-a[0]).flatMap(([,items])=>[...items]
+  .sort((a,b)=>count(b[1])-count(a[1])||cmp(a[0],b[0])).slice(0,variants).map(([,value])=>value));
+}
+const api={join,days,variants,have,signature};
+root.BanaTopikWordHistory=api;
+if(typeof module!=='undefined')module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);
 </script><script id="bana-topik-today-sync-core">
 ((root)=>{
 'use strict';
@@ -4421,7 +4465,11 @@ function topikStorageCapacityError(error){
 async function topikWriteState(tx,ref,doc,before,next,preferPacking,active,replaceLegacy=false){
   const patch={};
   if(next.practice!==null&&next.practice!==before.practice)patch[topikPracticeField]=next.practice;
-  if(next.words!==null&&next.words!==before.words)patch[topikTodayField]=next.words;
+  if(next.words!==null&&next.words!==before.words){
+    patch[topikTodayField]=next.words;
+    const keeper=await topikWordArchiveCarry(doc,before.words,next.words);
+    if(keeper!==null)patch[topikWordArchiveField]=keeper;
+  }
   if(!Object.keys(patch).length)return;
   const pack=topikCanPack()&&(doc[topikPackedField]||preferPacking||topikFirestoreSize({...doc,...patch})>=topikSoftSize);
   if(!active())throw Error('auth');
@@ -4434,6 +4482,7 @@ async function topikWriteState(tx,ref,doc,before,next,preferPacking,active,repla
   // It is still the user's same authenticated document. Do not change or
   // prune existing notes, books, or earlier client-readable fields.
   const update={[topikPackedField]:encoded};
+  if(patch[topikWordArchiveField]!==undefined)update[topikWordArchiveField]=patch[topikWordArchiveField];
   if(replaceLegacy)for(const field of [topikPracticeField,topikTodayField]){
     if(doc[field]!=null)update[field]=firebase.firestore.FieldValue.delete();
   }
@@ -4445,7 +4494,7 @@ async function topikObservePractice(uid,snap){
   try{
     const record=await topikReadState(doc);
     if(ticket!==topikObserveTicket||firebaseAuth.currentUser?.uid!==uid)return;
-    window.dispatchEvent(new CustomEvent('bana-topik-cloud-snapshot',{detail:{uid,ready:doc!==null,...record}}));
+    window.dispatchEvent(new CustomEvent('bana-topik-cloud-snapshot',{detail:{uid,ready:doc!==null,wordHistoryWire:doc?.[topikWordArchiveField]??null,...record}}));
   }catch{
     if(ticket===topikObserveTicket&&firebaseAuth.currentUser?.uid===uid)
       window.dispatchEvent(new Event('bana-topik-cloud-invalid'));
@@ -4558,6 +4607,67 @@ window.banaTopikOfficialReviewCloud={
   }
 };
 // BANA_TOPIK_OFFICIAL_REVIEW_TRANSPORT_END
+// BANA_TOPIK_WORD_HISTORY_TRANSPORT_START
+const topikWordArchiveField='_banaTopikWordHistoryV1';
+const topikWordArchiveCap=325000;
+async function topikWordArchiveRead(doc){
+  const packed=doc?.[topikWordArchiveField];
+  if(packed==null)return [];
+  if(typeof packed!=='string'||!packed.length||packed.length>topikWordArchiveCap)throw Error('format');
+  const packet=packed.startsWith('{')?JSON.parse(packed):await topikReviewUnpack(packed);
+  if(packet?.v!==1||!Array.isArray(packet.rows)||packet.rows.length>28)throw Error('format');
+  return packet.rows.map(r=>window.BanaTopikTodaySync.normalize(r));
+}
+async function topikWordArchiveEncode(rows){
+  const packet={v:1,rows};
+  const encoded=topikCanPack()?await topikReviewPack(packet):JSON.stringify(packet);
+  if(encoded.length>topikWordArchiveCap)throw Error('limit');
+  return encoded;
+}
+async function topikWordArchiveCarry(doc,priorWord,nextWord){
+  const api=window.BanaTopikTodaySync,previous=api.decodeStored(priorWord),next=api.decodeStored(nextWord);
+  if(!previous||!next||previous.day>=next.day||previous.day<next.day-window.BanaTopikWordHistory.days||
+     !window.BanaTopikWordHistory.have(previous)&&!previous.quiz)return null;
+  const old=await topikWordArchiveRead(doc);
+  const merged=window.BanaTopikWordHistory.join(next.day,old,[previous]);
+  return JSON.stringify(merged)===JSON.stringify(old)?null:topikWordArchiveEncode(merged);
+}
+window.banaTopikWordHistoryCloud={
+  uid:()=>firebaseAuth.currentUser?.uid||null,
+  async run(uid,today,active,local){
+    const allowed=()=>this.uid()===uid&&active();
+    let legacyPresent=false;
+    const run=compact=>firebaseDb.runTransaction(async tx=>{
+      if(!allowed())throw Error('auth');
+      const ref=refs(uid),snap=await tx.get(ref);
+      if(!allowed())throw Error('auth');
+      if(!snap.exists)throw Error('unready');
+      const doc=snap.data(),old=await topikWordArchiveRead(doc);
+      const candidate=await topikReadState(doc).then(s=>window.BanaTopikTodaySync.decodeStored(s.words)).catch(()=>null);
+      const api=window.BanaTopikWordHistory;
+      // Older clients used one field. Import its last prior day if it hasn't rolled over.
+      const next=api.join(today,old,[...local,...(candidate&&candidate.day<today&&(api.have(candidate)||candidate.quiz)?[candidate]:[])]);
+      if(!allowed())throw Error('auth');
+      if(JSON.stringify(next)===JSON.stringify(old))return next;
+      const encoded=await topikWordArchiveEncode(next);
+      const patch={[topikWordArchiveField]:encoded};
+      legacyPresent=doc[topikPracticeField]!=null||doc[topikTodayField]!=null;
+      if(compact){
+        patch[topikPackedField]=await topikPack(await topikReadState(doc));
+        for(const key of [topikPracticeField,topikTodayField])if(doc[key]!=null)patch[key]=firebase.firestore.FieldValue.delete();
+      }
+      if(!allowed())throw Error('auth');
+      tx.set(ref,patch,{merge:true});
+      return next;
+    });
+    try{return await run(false);}catch(error){
+      if(!topikStorageCapacityError(error))throw error;
+      if(!legacyPresent||!topikCanPack()||!allowed()||typeof firebase.firestore.FieldValue?.delete!=='function')throw Error('limit');
+      try{return await run(true);}catch(retry){if(topikStorageCapacityError(retry))throw Error('limit');throw retry;}
+    }
+  }
+};
+// BANA_TOPIK_WORD_HISTORY_TRANSPORT_END
 /* Executed inside the existing Firebase connector only after Firebase initialized. */
 const foxProgressField='_banaFoxPassedWordsV1';
 const foxOwnerKey='banaFoxProgressOwnerV1';
@@ -17803,7 +17913,7 @@ window.banaBankLocationModel={fromBank,fromNode};
 #tpMask .tp-quiet-page button[aria-pressed="true"]{background:#e1ebd8}
 #tpMask #tpQuietNotice:empty{display:none}
 </style>
-<style id="bana-topik-mini-style">html.bana-mini-study body > :not(#tpMask):not(#bana-desktop-tools) { display:none !important; }
+<style id="bana-topik-mini-style">html.bana-mini-study body > :not(#tpMask):not(#bana-desktop-tools):not(#banaWordHistory) { display:none !important; }
 html.bana-mini-study #tpMask {
   inset:40px 0 0 !important; display:block; padding:0 !important;
   background:#fffdf6; backdrop-filter:none;
@@ -19213,6 +19323,7 @@ function setMiniStudy(active){
     miniRestore={previous,screen,focus,overflow,scroll};
     document.body.style.overflow='hidden';
     document.body.append(mask);
+    mask.querySelector('.bana-mini-head nav')?.append(tpWhBtn());
     mask.addEventListener('click',event=>{
       const selected=event.target.closest('[data-mini-view-button]');
       if(selected){miniRender(selected.dataset.miniViewButton);return;}
@@ -21072,6 +21183,7 @@ function tpFoxDrawPreview(d,words,focus){
     '<ol id="tpFoxRows" class="tp-fox-rows" aria-label="這組的 TOPIK 單字" start="'+(start+1)+'">'+rows+'</ol>'+
     '<p id="tpFoxAudio" role="status"></p></div><footer class="tp-fox-footer"><p>'+desc+'</p>'+
     muse17Button('muse17-vocab-start',d.quiz?(dictation?'繼續默寫':'繼續認讀'):(dictation?'開始默寫':'開始認讀'),'primary')+'</footer></section>';
+  body.querySelector('.tp-fox-nav')?.append(tpWhBtn());
   const redraw=next=>{
     const pane=el('tpMask').querySelector('.tp-dialog'), scroll=pane.scrollTop;
     window.banaTopikPlayer.stopWithin(body);
@@ -22176,6 +22288,7 @@ home=function(){
     const tip=document.createElement('p');tip.id='tpAutoWordConflict';
     tip.textContent='若兩台已有不同的今日單字進度，可手動選一份為主。原清單可復原，不會清空進度。';tip.hidden=!tpAutoConflict;
     panel.insertBefore(status,panel.children[2]);panel.insertBefore(options,panel.children[3]);
+    panel.insertBefore(tpWhBtn(),options);
     options.append(label,button,tip,panel.querySelector('.tp-today-sync-actions'),el('tpTodaySyncStatus'));
     options.open=!window.banaTopikPracticeCloud||tpAutoConflict;
   }
@@ -22198,6 +22311,196 @@ const tpAutoPreviousClose=close;
 close=function(){const result=tpAutoPreviousClose.apply(this,arguments);if(!el('tpMask'))tpAutoQueue(0);return result;};
 window.banaTopik.close=close;
 // BANA_TOPIK_AUTO_SYNC_END
+// BANA_TOPIK_WORD_HISTORY_START
+const tpWhModel=window.BanaTopikWordHistory;
+let tpWhSeen=null,tpWhCloudRows=[],tpWhCandidates=[],tpWhToken=0,tpWhLoading=false,tpWhRerun=false,
+  tpWhJob=null,tpWhLast=null,tpWhRetry=0,tpWhStatus='',tpWhSelected=null,tpWhVariant=0,tpWhAtOpen=null;
+function tpWhBlocked(){
+  const holds=tpAutoRead(tpAutoWordHoldKey),resets=tpAutoCutoffs();
+  return day=>holds[day]===true||Boolean(resets[day]);
+}
+function tpWhLocal(today=muse17Day(),includeHeld=false){
+  const blocked=tpWhBlocked(),api=window.BanaTopikTodaySync,out=[];
+  for(let day=today-1;day>=today-tpWhModel.days;day--){
+    const row=muse17Store.wordDays?.[day];
+    if(!row?.keys?.length||!includeHeld&&blocked(day))continue;
+    try{
+      const record=api.fromLocal(day,row,muse17WordPool(day));
+      if(record&&(tpWhModel.have(record)||record.quiz))out.push(record);
+    }catch{}
+  }
+  return out;
+}
+function tpWhBubble(){
+  if(el('banaWordHistory')?.open)tpWhRender();
+}
+function tpWhPaint(next){
+  tpWhStatus=next;
+  const node=el('tpWhStatus');if(node&&node.textContent!==next)node.textContent=next;
+}
+function tpWhApply(dated,today){
+  const blocked=tpWhBlocked(),api=window.BanaTopikTodaySync;
+  const days={...muse17Store.wordDays};let changed=false;
+  for(const day of new Set(dated.map(row=>row.day))){
+    if(day>=today||day<today-tpWhModel.days||blocked(day))continue;
+    const prior=days[day],candidates=dated.filter(row=>row.day===day);
+    let own=null,remote=candidates[0];
+    if(prior?.keys?.length){
+      try{own=api.fromLocal(day,prior,muse17WordPool(day));}catch{continue;}
+      const same=candidates.find(row=>api.same(row,own));
+      // Never overwrite an existing answered list with a different day's variant.
+      if(same)remote=same;
+      else if(tpWhModel.have(own))continue;
+    }
+    const merged=own&&api.same(remote,own)?api.merge(day,remote,own):remote;
+    if(own&&api.encode(merged)===api.encode(own))continue;
+    const next=api.apply(merged,prior,own);
+    days[day]=next;changed=true;
+  }
+  if(!changed)return true;
+  const next={...muse17Store,wordDays:days};
+  // Crucially, clone today's entire record from the live model without writing or reselecting it.
+  if(!tpResetTransaction([[muse17Key,JSON.stringify(next)]]))return false;
+  muse17Store=next;
+  window.banaFlushLocalState?.();
+  return true;
+}
+function tpWhQueue(delay=550,force=false){
+  if(force)tpWhLast=null;
+  if(!window.banaTopikWordHistoryCloud)return;
+  if(tpWhLoading){tpWhRerun=true;return;}
+  clearTimeout(tpWhJob);
+  tpWhJob=setTimeout(tpWhSync,delay);
+}
+async function tpWhSync(){
+  const cloud=window.banaTopikWordHistoryCloud,uid=cloud?.uid(),token=tpWhToken,today=muse17Day();
+  if(!uid)return tpWhPaint('登入同一個 Google 帳號，近 14 天的單字練習可跨裝置查看。');
+  if(!tpAutoEligible(uid))return tpWhPaint('等候這台確認帳號，舊紀錄仍保留在本機。');
+  if(!navigator.onLine)return tpWhPaint('目前離線，顯示這台已保存的紀錄。');
+  if(tpWhLoading){tpWhRerun=true;return;}
+  const api=window.BanaTopikTodaySync,active=()=>token===tpWhToken&&tpAutoEligible(uid)&&today===muse17Day();
+  try{
+    const blocked=tpWhBlocked();
+    const local=tpWhModel.join(today,tpWhLocal(today),tpWhCandidates.filter(r=>!blocked(r.day)),api);
+    const localSig=JSON.stringify([uid,today,tpWhSeen?.wire??null,local]);
+    if(localSig===tpWhLast)return;
+    tpWhLoading=true;tpWhPaint('正在同步近 14 天的單字紀錄…');
+    const dated=await cloud.run(uid,today,active,local);
+    if(!active())return;
+    tpWhCloudRows=dated;
+    const saved=tpWhApply(dated,today);
+    if(!saved)throw Error('storage');
+    tpWhRetry=0;
+    tpWhCandidates=tpWhCandidates.filter(candidate=>!dated.some(row=>window.BanaTopikTodaySync.same(row,candidate)));
+    tpWhLast=tpWhRerun?null:JSON.stringify([uid,today,tpWhSeen?.wire??null,tpWhLocal(today)]);
+    tpWhPaint('近 14 天的單字紀錄已同步。');
+    tpWhBubble();
+  }catch(error){
+    if(active()){
+      tpWhLast=null;
+      tpWhPaint(error?.message==='limit'?'雲端暫無空間，近 14 天的原紀錄仍保留在本機。':
+        error?.message==='storage'?'這台的儲存空間不足，沒有覆蓋原紀錄。':'舊單字紀錄暫未同步，本機紀錄仍可查看。');
+      if(tpWhRetry<2&&(error?.message==='unready'||/unavailable|aborted|deadline-exceeded/.test(String(error?.code||'')))){
+        const delay=[1800,6000][tpWhRetry++];tpWhLoading=false;tpWhQueue(delay);
+      }
+    }
+  }finally{
+    tpWhLoading=false;
+    if(tpWhRerun){tpWhRerun=false;tpWhQueue(350);}
+  }
+}
+function tpWhLocalFingerprint(value,today=muse17Day()){
+  try{
+    const days=JSON.parse(value||'null')?.wordDays??{};
+    return JSON.stringify(Array.from({length:tpWhModel.days},(_,i)=>days[today-i-1]??null));
+  }catch{return null;}
+}
+let tpWhFingerprint=tpWhLocalFingerprint(localStorage.getItem(muse17Key));
+const tpWhStorageSet=Storage.prototype.setItem;
+Storage.prototype.setItem=function(key,value){
+  tpWhStorageSet.apply(this,arguments);
+  if(this!==localStorage)return;
+  if(key===muse17Key){
+    const next=tpWhLocalFingerprint(value);
+    if(next!==tpWhFingerprint){tpWhFingerprint=next;tpWhQueue();}
+  }else if(key==='banaSyncOwner'||key===tpAutoOwnerKey||key===tpTodaySyncOwnerKey||key===tpAutoWordHoldKey||key===tpAutoResetKey)tpWhQueue();
+};
+window.addEventListener('bana-topik-cloud-auth',()=>{
+ tpWhToken++;tpWhSeen=null;tpWhCloudRows=[];tpWhCandidates=[];tpWhRetry=0;tpWhStatus='';
+ tpWhQueue(140,true);tpWhBubble();
+});
+window.addEventListener('bana-topik-cloud-snapshot',ev=>{
+ const x=ev.detail,uid=window.banaTopikWordHistoryCloud?.uid();
+ if(!uid||x.uid!==uid||!x.ready||!tpAutoEligible(uid))return;
+ const wire=x.wordHistoryWire??null,today=muse17Day();
+ const changed=tpWhSeen?.uid!==uid||tpWhSeen?.wire!==wire||tpWhSeen?.today!==today;
+ const previous=tpWhSeen?.uid===uid?tpWhSeen.legacy:null;
+ tpWhSeen={uid,wire,legacy:x.words,today};
+ try{
+   const old=[previous,x.words].map(raw=>window.BanaTopikTodaySync.decodeStored(raw)).filter(r=>r&&r.day<today&&r.day>=today-tpWhModel.days&&(tpWhModel.have(r)||r.quiz));
+   const before=JSON.stringify(tpWhCandidates);
+   tpWhCandidates=tpWhModel.join(today,tpWhCandidates,old);
+   if(changed||before!==JSON.stringify(tpWhCandidates))tpWhQueue(240,true);
+ }catch{if(changed)tpWhQueue(240,true);}
+});
+window.addEventListener('online',()=>tpWhQueue(180,true));
+window.addEventListener('offline',()=>tpWhPaint('目前離線，顯示這台已保存的紀錄。'));
+window.addEventListener('pageshow',()=>tpWhQueue(320,true));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tpWhQueue(300,true);});
+let tpWhMidnight=muse17Day();
+setInterval(()=>{
+ const today=muse17Day();if(today!==tpWhMidnight){tpWhMidnight=today;tpWhQueue(300,true);tpWhBubble();}
+},75000);
+function tpWhBtn(){
+ const b=document.createElement('button');b.type='button';b.className='tp-word-history-button';b.textContent='練習紀錄';
+ b.addEventListener('click',()=>tpWhOpen(b));
+ return b;
+}
+function tpWhDate(day){return new Date(day*86400000).toISOString().slice(0,10).replaceAll('-','/');}
+function tpWhRender(){
+ const panel=el('banaWordHistory');if(!panel)return;
+ const today=muse17Day(),blocked=tpWhBlocked(),local=tpWhLocal(today,true);
+ const cloud=tpAutoEligible(window.banaTopikWordHistoryCloud?.uid())?tpWhCloudRows.filter(r=>!blocked(r.day)):[];
+ let records=tpWhModel.join(today,local,cloud);
+ // Keep this device's own variant visible even if a busy date has multiple variants.
+ for(const own of local)if(!records.some(r=>window.BanaTopikTodaySync.same(r,own)))records.push(own);
+ const days=[...new Set(records.map(r=>r.day))].sort((a,b)=>b-a);
+ if(!days.includes(tpWhSelected)){tpWhSelected=days[0]??null;tpWhVariant=0;}
+ const dated=records.filter(r=>r.day===tpWhSelected);
+ tpWhVariant=Math.min(tpWhVariant,Math.max(0,dated.length-1));
+ const selected=dated[tpWhVariant],active=document.activeElement?.id;
+ const holder=panel.querySelector('.tp-wh-content');
+ holder.innerHTML=selected?'<div class="tp-wh-controls"><label>練習日期<select id="tpWhDate">'+days.map(d=>
+   '<option value="'+d+'"'+(d===tpWhSelected?' selected':'')+'>'+tpWhDate(d)+'</option>').join('')+'</select></label>'+
+   (dated.length>1?'<label>當天有不同清單<select id="tpWhVariant">'+dated.map((row,i)=>'<option value="'+i+'"'+(i===tpWhVariant?' selected':'')+
+   '>清單 '+(i+1)+'：'+e(row.rows[0][0])+'</option>').join('')+'</select></label>':'')+
+   '</div><p class="tp-wh-progress"><span>認讀 '+selected.recognition.length+'/'+selected.rows.length+'</span><span>默寫 '+selected.dictation.length+'/'+selected.rows.length+'</span></p>'+
+   (dated.length>1?'<p>不同裝置的作答各自保留，沒有蓋掉原清單。</p>':'')+
+   '<ol aria-label="當天的韓文單字與翻譯">'+selected.rows.map(([ko,zh])=>'<li><b lang="ko">'+e(ko)+'</b><span>'+e(zh)+'</span><small>'+
+   (selected.recognition.includes(ko)?'認讀通過':'')+(selected.recognition.includes(ko)&&selected.dictation.includes(ko)?' · ':'')+
+   (selected.dictation.includes(ko)?'默寫通過':selected.missed.includes(ko)?'待複習':'')+'</small></li>').join('')+'</ol>':
+   '<p>目前還沒有可回看的單字紀錄。若是在另一台練習，請先讓那台用同一個 Google 帳號開啟新版並連線。</p>';
+ const select=el('tpWhDate'),alt=el('tpWhVariant');
+ if(select)select.onchange=()=>{tpWhSelected=Number(select.value);tpWhVariant=0;tpWhRender();};
+ if(alt)alt.onchange=()=>{tpWhVariant=Number(alt.value);tpWhRender();};
+ if(active==='tpWhDate'||active==='tpWhVariant')el(active)?.focus({preventScroll:true});
+}
+function tpWhOpen(trigger){
+ let panel=el('banaWordHistory');
+ if(!panel){
+   panel=document.createElement('dialog');panel.id='banaWordHistory';panel.setAttribute('aria-labelledby','tpWhTitle');
+   panel.innerHTML='<header class="tp-wh-head"><h2 id="tpWhTitle">🦊 單字練習紀錄</h2><button type="button" id="tpWhClose">關閉 ×</button></header>'+
+    '<div class="tp-wh-body"><p>查看近 14 天的 TOPIK 單字。這裡只回看，不改動今天的練習。</p><p id="tpWhStatus" class="tp-wh-status" role="status"></p><div class="tp-wh-content"></div></div>';
+   document.body.append(panel);
+   panel.querySelector('button').onclick=()=>panel.close();
+   panel.addEventListener('close',()=>{if(tpWhAtOpen?.isConnected)tpWhAtOpen.focus({preventScroll:true});});
+ }
+ tpWhAtOpen=trigger;tpWhSelected=null;tpWhVariant=0;
+ tpWhRender();tpWhPaint(tpWhStatus||'顯示這台已保存的紀錄。');
+ if(!panel.open)panel.showModal();
+ tpWhQueue(0,true);
+}
+// BANA_TOPIK_WORD_HISTORY_END
 // BANA_TOPIK_OFFICIAL_MISTAKES_START
 /* Separate from original TOPIK practice, its sync data, and every official score. */
 (() => {
@@ -27742,6 +28045,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-today-sync button{min-height:44px;border:1px solid #d3dfc6;background:#fffdf2;border-radius:10px;padding:5px 10px;color:#37553c}
 #tpMask .tp-today-sync [hidden]{display:none!important}
 #tpMask .tp-today-sync button:disabled{opacity:.55}
+</style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
 <style id="bana-topik-dictation-reread-css">
 #tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
