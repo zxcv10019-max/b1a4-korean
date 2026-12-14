@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1109,
-  "version": "2026.12.14.1109",
+  "versionCode": 1110,
+  "version": "2026.12.14.1110",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1109-2026.12.14.1109.zip",
-  "bytes": 15028173,
-  "sha256": "dd81fc6b54fe89a1a62eb2077e7421e5dfcf1b9982a825df1799b0fd8c4f8a6d",
-  "notes": "TOPIK 歷屆錯題手帳新增「單字」和「補充」兩個筆記欄；原筆記保留在補充。"
+  "bundleUrl": "bana-web-1110-2026.12.14.1110.zip",
+  "bytes": 15031544,
+  "sha256": "cf79fa819d499c919e5f2a9f75c36ffe894f044219e84762be8959922dbde1ae",
+  "notes": "TOPIK 歷屆錯題的「單字」與「補充」可選取部分文字加粗或換色，保留原筆記和跨裝置同步。"
 }
