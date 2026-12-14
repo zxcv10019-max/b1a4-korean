@@ -1,5 +1,6 @@
-const {app,BrowserWindow,Tray,Menu,ipcMain,shell,nativeImage,screen}=require('electron');
+const {app,BrowserWindow,Tray,Menu,dialog,ipcMain,shell,nativeImage,screen}=require('electron');
 const fs=require('fs'),path=require('path');
+const {createNativeUpdater}=require('./native-updater.cjs');
 const {createStudyWindow,readStudyMode}=require('./study-window.cjs');
 function startupLog(message){try{const file=path.join(__dirname,'startup.log');if(fs.existsSync(file)&&fs.statSync(file).size>65536)fs.writeFileSync(file,'');fs.appendFileSync(file,new Date().toISOString()+' '+message+'\n');}catch{}}
 startupLog('Starting '+process.pid);
@@ -9,6 +10,7 @@ const SITE='https://zxcv10019-max.github.io/b1a4-korean/',smoke=process.argv.inc
 if(smoke){const p=path.join(app.getPath('temp'),'bana-smoke-'+process.pid);fs.mkdirSync(p,{recursive:true});app.setPath('userData',p);}
 let win,tray,windowControls,opacityControls,studyWindow,pendingLogin,prefsFile,saveTimer,trayTimer,loadTimer,loadAttempt=0,prefsDirty=false;
 let desiredMini=readStudyMode(process.argv),miniRequest=Promise.resolve(),siteReady=false;
+const updater=createNativeUpdater({app,dialog,window:()=>win,mode:()=>studyWindow?.isMini()??desiredMini,onChange:()=>queueTray()});
 async function selectStudyWindow(next){
   desiredMini=next;
   if(!siteReady||!win||win.isDestroyed())return;
@@ -49,7 +51,10 @@ function renderTray(){
     {type:'separator'},{label:'顯示視窗',click(){win.show();win.focus();}},
     {label:'放大視窗',click(){windowControls.expand();const [w,h]=win.getSize();win.setSize(Math.min(w+100,1200),Math.min(h+100,1100));}},
     {label:'縮小視窗',click(){windowControls.expand();const [w,h]=win.getSize();win.setSize(Math.max(w-100,400),Math.max(h-100,400));}},
-    {label:'重新載入最新版',click:()=>win.reload()},{label:'結束',click:()=>app.quit()}
+    {label:'重新載入最新內容',click:()=>win.reload()},
+    ...(updater.enabled()?[{label:updater.busy()?'正在檢查或下載…':'檢查程式更新',enabled:!updater.busy(),click:()=>updater.check()}]:[]),
+    ...(updater.canRollback()?[{label:'切回上一版程式',click:()=>updater.previous()}]:[]),
+    {label:'結束',click:()=>app.quit()}
   ]));
 }
 function fromWindow(event){return win&&!win.isDestroyed()&&event.sender===win.webContents;}
@@ -65,6 +70,9 @@ ipcMain.handle('bana-pin',event=>{if(fromWindow(event)){const state=windowContro
 ipcMain.handle('bana-auto-hide',event=>{if(fromWindow(event)){const state=windowControls.toggleAutoHide();if(studyWindow.isMini())saveOpacity();return state;}});
 ipcMain.on('bana-mouse-enter',event=>{if(fromWindow(event))windowControls.enter();});
 ipcMain.on('bana-mouse-leave',event=>{if(fromWindow(event))windowControls.leave();});
+ipcMain.handle('bana-update-check',event=>{
+  if(fromWindow(event)&&event.senderFrame===event.sender.mainFrame&&event.senderFrame.url.startsWith(SITE))return updater.check();
+});
 ipcMain.handle('bana-login',async event=>{
   if(!fromWindow(event)||!event.senderFrame.url.startsWith(SITE))throw Error('Untrusted login request');
   if(pendingLogin)throw Error('Google 登入已在進行中，請先完成瀏覽器的登入。');
@@ -95,7 +103,8 @@ else{
     win.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith(SITE)){event.preventDefault();if(url.startsWith('https://'))shell.openExternal(url);}});
     win.webContents.on('did-fail-load',(_event,code,description,_url,mainFrame)=>{if(mainFrame&&code!==-3)startupLog('Page load failed: '+code+' '+description);});
     if(smoke){win.webContents.on('preload-error',(_event,file,error)=>console.error('Preload error:',file,error.message));win.webContents.on('console-message',(event,_level,message)=>console.error('Renderer:',message||event.message||''));}
-    win.webContents.on('dom-ready',async()=>{const remote=win.webContents.getURL().startsWith(SITE);if(remote){clearTimeout(loadTimer);win.setBackgroundColor('#00000000');}try{await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'skin.js'),'utf8'));if(!smoke&&remote){await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'login.js'),'utf8'));siteReady=true;await selectStudyWindow(desiredMini);}windowControls.publish();win.webContents.send('bana-opacity',opacityControls.current());}catch(error){startupLog('Injection: '+error.stack);if(smoke)app.exit(1);}finally{if(!smoke&&!win.isDestroyed())win.show();}});
+    win.webContents.on('dom-ready',async()=>{const remote=win.webContents.getURL().startsWith(SITE);if(remote){clearTimeout(loadTimer);win.setBackgroundColor('#00000000');}try{await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'skin.js'),'utf8'));if(!smoke&&remote){await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'login.js'),'utf8'));siteReady=true;await selectStudyWindow(desiredMini);
+      if(updater.needsActivation()&&await win.webContents.executeJavaScript('typeof window.banaTopik?.setMiniStudy==="function"')&&updater.booted())renderTray();}windowControls.publish();win.webContents.send('bana-opacity',opacityControls.current());}catch(error){startupLog('Injection: '+error.stack);if(smoke)app.exit(1);}finally{if(!smoke&&!win.isDestroyed())win.show();}});
     win.webContents.on('render-process-gone',(_event,details)=>startupLog('Renderer gone: '+JSON.stringify(details)));
     win.on('show',()=>startupLog('Window shown'));
     if(smoke){await runSmoke();return;}

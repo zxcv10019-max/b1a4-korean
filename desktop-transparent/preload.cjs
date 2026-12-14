@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron');
 const desktopBridge=Object.freeze({
+  checkUpdate:()=>ipcRenderer.invoke('bana-update-check'),
   retryStartup:()=>ipcRenderer.send('bana-retry'),
   close:()=>ipcRenderer.send('bana-close'),minimize:()=>ipcRenderer.send('bana-minimize'),login:()=>ipcRenderer.invoke('bana-login'),
   setOpacity:value=>ipcRenderer.invoke('bana-opacity',value),opacity:()=>ipcRenderer.invoke('bana-opacity-current'),

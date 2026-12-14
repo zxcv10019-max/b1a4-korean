@@ -21,14 +21,19 @@ html.bana-mini-study #bana-desktop-tools button{padding-inline:4px}
 html:not(.bana-mini-study) #bana-desktop-tools [data-mini-only]{display:none!important}
 html.bana-mini-study #bana-desktop-tools [data-full-only]{display:none!important}
 #bana-desktop-tools button:focus-visible,#bana-desktop-tools input:focus-visible{outline:2px solid #315236!important}
-@media(max-width:440px){html:not(.bana-mini-study) #bana-desktop-tools>span{display:none!important}}
+@media(max-width:440px){
+  html:not(.bana-mini-study) #bana-desktop-tools>span{display:none!important}
+  html:not(.bana-mini-study) #bana-desktop-tools{gap:3px}
+  html:not(.bana-mini-study) #bana-desktop-tools input[type="range"]{width:48px!important;max-width:48px!important;flex-basis:48px}
+  html:not(.bana-mini-study) #bana-desktop-tools button{padding-inline:4px}
+}
 body{padding-top:40px!important}
 [data-bana-desktop-docked]{top:var(--bana-desktop-top)!important}
 [data-bana-desktop-full-height]{max-height:calc(100vh - var(--bana-desktop-top))!important;min-height:0!important}
 `;
 document.head.append(style);
 const tools=document.createElement('div');tools.id='bana-desktop-tools';
-tools.innerHTML='<span style="font:11px sans-serif">v0.3.3</span><button id="bana-desktop-drag" title="拖曳移動視窗">⠿ 移動</button><input type="range" min="10" max="100" step="5" value="100" aria-label="整體不透明度" title="整體不透明度"><output>100%</output><button type="button" data-mini-only data-action="restoreOpacity" aria-label="恢復 100% 不透明度">100%</button><button type="button" data-mini-only data-action="fullStudy" aria-label="回到完整版">完整版</button><button type="button" data-full-only data-action="miniStudy" aria-label="開啟讀書小窗">讀書小窗</button><button data-action="autoHide" title="開啟：滑鼠移出隱藏主體" aria-label="開啟：滑鼠移出隱藏主體" aria-pressed="false">自動藏</button><button data-action="pin" title="置頂" aria-label="置頂" aria-pressed="false">釘</button><button data-action="collapse" title="收合主體，只保留工具列" aria-label="收合主體" aria-expanded="true">▴</button><button data-action="minimize" title="最小化">−</button><button data-action="close" title="關閉">×</button>';
+tools.innerHTML='<span style="font:11px sans-serif">v0.3.4</span><button id="bana-desktop-drag" title="拖曳移動視窗">⠿ 移動</button><input type="range" min="10" max="100" step="5" value="100" aria-label="整體不透明度" title="整體不透明度"><output>100%</output><button type="button" data-mini-only data-action="restoreOpacity" aria-label="恢復 100% 不透明度">100%</button><button type="button" data-mini-only data-action="fullStudy" aria-label="回到完整版">完整版</button><button type="button" data-full-only data-action="miniStudy" aria-label="開啟讀書小窗">讀書小窗</button><button type="button" data-full-only data-action="checkUpdate" title="檢查 Windows 程式更新" aria-label="檢查程式更新">更新</button><button data-action="autoHide" title="開啟：滑鼠移出隱藏主體" aria-label="開啟：滑鼠移出隱藏主體" aria-pressed="false">自動藏</button><button data-action="pin" title="置頂" aria-label="置頂" aria-pressed="false">釘</button><button data-action="collapse" title="收合主體，只保留工具列" aria-label="收合主體" aria-expanded="true">▴</button><button data-action="minimize" title="最小化">−</button><button data-action="close" title="關閉">×</button>';
 document.body.append(tools);
 function dockLayout(roots){
   const candidates=new Set(),updates=[];
@@ -71,6 +76,6 @@ document.documentElement.addEventListener('mouseleave',()=>{inside=false;if(!dra
 window.addEventListener('pointerdown',()=>{dragging=true;bridge?.mouseEnter?.();},true);
 window.addEventListener('pointerup',()=>{dragging=false;if(!inside)bridge?.mouseLeave?.();},true);
 window.addEventListener('blur',()=>{dragging=false;});
-window.banaDesktopToolbar=Object.freeze({version:'0.3.3'});
+window.banaDesktopToolbar=Object.freeze({version:'0.3.4'});
 })();
 

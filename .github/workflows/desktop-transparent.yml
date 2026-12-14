@@ -6,6 +6,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 jobs:
   desktop:
     runs-on: windows-latest
@@ -20,7 +22,7 @@ jobs:
         with:
           node-version: '24'
       - name: Install desktop dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Prepare early desktop toolbar
         run: node build-preload.cjs
       - name: Verify native transparent window
@@ -33,6 +35,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Desktop window controls failed' }
           node test-auth.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Desktop login test failed' }
+          node test-portable-update.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Programmable Windows update test failed' }
           & ./node_modules/.bin/electron.cmd . --smoke-test
           if ($LASTEXITCODE -ne 0) { throw 'Transparent desktop verification failed' }
           Get-Content smoke-result.json
@@ -43,7 +47,12 @@ jobs:
           Copy-Item -LiteralPath node_modules/electron/dist -Destination (Join-Path $desktopOutput 'runtime') -Recurse
           $desktopApp = Join-Path $desktopOutput 'runtime/resources/app'
           New-Item -ItemType Directory -Path $desktopApp -Force | Out-Null
-          foreach ($desktopFile in @('main.cjs','startup.html','preload.cjs','preload-bundle.cjs','skin.js','login.js','auth-handoff.cjs','package.json','logo.png','window-controls.cjs','opacity-controls.cjs','study-window.cjs','layout-check.js')) { Copy-Item -LiteralPath $desktopFile -Destination $desktopApp }
+          foreach ($desktopFile in @('main.cjs','startup.html','preload.cjs','preload-bundle.cjs','skin.js','login.js','auth-handoff.cjs','package.json','logo.png','window-controls.cjs','opacity-controls.cjs','study-window.cjs','layout-check.js','portable-update.cjs','native-updater.cjs','release-provenance.cjs')) { Copy-Item -LiteralPath $desktopFile -Destination $desktopApp }
+          npm prune --omit=dev --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Release dependency packaging failed' }
+          $production = Join-Path $desktopApp 'node_modules'
+          New-Item -ItemType Directory -Path $production -Force | Out-Null
+          Get-ChildItem -LiteralPath node_modules -Directory | Where-Object { !$_.Name.StartsWith('.') } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $production -Recurse }
           $desktopCompiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
           & $desktopCompiler /nologo /target:winexe /optimize+ '/reference:System.Windows.Forms.dll' '/win32icon:app.ico' ("/out:" + (Join-Path $desktopOutput 'BANA-Forest-Desktop.exe')) Launcher.cs
           if ($LASTEXITCODE -ne 0) { throw 'Desktop launcher compile failed' }
@@ -55,12 +64,14 @@ jobs:
           if ($desktopCheck.ExitCode -ne 0) { throw 'Packaged desktop verification failed' }
           Get-Content -LiteralPath (Join-Path $desktopApp 'smoke-result.json')
           Remove-Item -LiteralPath (Join-Path $desktopApp 'fixture.html'),(Join-Path $desktopApp 'smoke-result.json'),(Join-Path $desktopApp 'smoke-transparent.png')
-          & 7z a -tzip -mx=3 BANA-Forest-Desktop-0.3.3.zip $desktopOutput
+          & 7z a -tzip -mx=3 BANA-Forest-Desktop-0.3.4.zip $desktopOutput
           if ($LASTEXITCODE -ne 0) { throw 'Desktop archive failed' }
+          node verify-updater-archive.cjs BANA-Forest-Desktop-0.3.4.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Updater cannot safely extract packaged release' }
       - uses: actions/upload-artifact@v4
         with:
-          name: BANA-Forest-Desktop-0.3.3
-          path: desktop-transparent/BANA-Forest-Desktop-0.3.3.zip
+          name: BANA-Forest-Desktop-0.3.4
+          path: desktop-transparent/BANA-Forest-Desktop-0.3.4.zip
           retention-days: 30
       - uses: actions/upload-artifact@v4
         if: always()
@@ -70,15 +81,25 @@ jobs:
             desktop-transparent/smoke-result.json
             desktop-transparent/smoke-transparent.png
             desktop-transparent/smoke-toolbar.png
+      - name: Attest the packaged and tested Windows ZIP
+        id: attest
+        if: github.repository == 'zxcv10019-max/b1a4-korean' && github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: desktop-transparent/BANA-Forest-Desktop-0.3.4.zip
+      - name: Verify the published signer with the same verifier as the app
+        if: github.repository == 'zxcv10019-max/b1a4-korean' && github.ref == 'refs/heads/main'
+        env:
+          ATTEST_BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          node verify-updater-archive.cjs BANA-Forest-Desktop-0.3.4.zip "$env:ATTEST_BUNDLE"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows package did not pass the installed app provenance policy; not publishing' }
       - name: Publish stable download
+        if: github.repository == 'zxcv10019-max/b1a4-korean' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view desktop-0.3.3
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload desktop-0.3.3 BANA-Forest-Desktop-0.3.3.zip
-          } else {
-            gh release create desktop-0.3.3 BANA-Forest-Desktop-0.3.3.zip --title 'BANA Forest 透明電腦版 0.3.3' --notes '小窗新增釘選與滑鼠移出自動收起；保留原本的學習資料、透明度與窗口切換。' --target $env:GITHUB_SHA
-          }
+          gh release view desktop-0.3.4
+          if ($LASTEXITCODE -eq 0) { throw 'Version already exists; do not modify any existing release' }
+          gh release create desktop-0.3.4 BANA-Forest-Desktop-0.3.4.zip --latest --title 'BANA Forest Windows 0.3.4' --notes '新增程式內的一鍵更新。不用自行解壓後續版本；保留原本題庫、筆記、練習紀錄與小窗功能。' --target $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw 'Desktop release failed' }
-
