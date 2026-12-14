@@ -102,6 +102,7 @@ jobs:
           python3 web-patches/apply-topik-listening-pace.py index.html
           python3 web-patches/apply-topik-auto-sync.py index.html
           python3 web-patches/apply-topik-official-mistakes.py index.html
+          python3 web-patches/apply-topik-reading-review-entry.py index.html
           python3 web-patches/apply-topik-word-history.py index.html
           python3 web-patches/apply-topik-word-recovery.py index.html
           python3 web-patches/apply-topik-word-history-today.py index.html
@@ -136,6 +137,7 @@ jobs:
           node web-patches/test-topik-weekly-past-exam.cjs
           node web-patches/test-topik-official-links.cjs
           node web-patches/test-topik-official-mistakes.cjs
+          node web-patches/test-topik-reading-review-entry.cjs
           node web-patches/test-topik-daily-grammar.cjs
           node web-patches/test-topik-biweekly-mistakes.cjs
           node web-patches/test-topik-new-reviews-integration.cjs
@@ -169,7 +171,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'官方錯題手帳移至小狐狸的備考口袋第一個，首頁捷徑和原筆記保留。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'站內閱讀交卷後可從原入口直接看錯題解析，仍可繼續未交卷作答或再練一回。')
           PY
       - name: Publish website and app update
         run: |
