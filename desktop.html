@@ -24910,11 +24910,25 @@ function tpTopikWeeklyOpen(){
     else home();
   });
 }
+function tpTopikWeeklyTaskButton(){
+  const b=tpGroupButton('TOPIK 週日默寫 · 100 字',tpTopikWeeklyOpen);
+  b.dataset.topikWeekly100='1';
+  return b;
+}
+function tpTopikWeeklyTaskLabels(){
+  const ui=window.banaWeeklyDictation;
+  const controls=document.querySelectorAll('[data-topik-weekly-100]');
+  if(!ui||!controls.length)return;
+  const task=ui.required('topik',tpTopikWeeklyRows);
+  for(const b of controls)b.textContent='TOPIK 週日默寫 · 100 字｜'+ui.requiredLabel(task);
+}
+window.addEventListener('bana-weekly-dictation-updated',tpTopikWeeklyTaskLabels);
 function tpTopikWeeklyMount(){
   const shelf=el('tpStudySchedule')?.querySelector(':scope>.tp-clean-content');
   if(shelf&&!shelf.querySelector('[data-topik-weekly-100]')){
-    const b=tpGroupButton('TOPIK 週日默寫 · 100 字',tpTopikWeeklyOpen);b.dataset.topikWeekly100='1';shelf.prepend(b);
+    shelf.prepend(tpTopikWeeklyTaskButton());
   }
+  tpTopikWeeklyTaskLabels();
 }
 const tpGroupOldHome=home;
 home=function(){const r=tpGroupOldHome.apply(this,arguments);tpTopikWeeklyMount();return r;};
@@ -24923,7 +24937,8 @@ muse17DrawDaily=function(){const r=tpGroupOldDaily.apply(this,arguments);tpTopik
 const tpGroupOldWeeklyReview=muse17Review;
 muse17Review=function(){
   const r=tpGroupOldWeeklyReview.apply(this,arguments);
-  el('tpBody')?.querySelector(':scope>div>h3')?.after(tpGroupButton('TOPIK 週日默寫 · 100 字',tpTopikWeeklyOpen));
+  el('tpBody')?.querySelector(':scope>div>h3')?.after(tpTopikWeeklyTaskButton());
+  tpTopikWeeklyTaskLabels();
   return r;
 };
 // BANA_TOPIK_GROUPED_WORDS_END
@@ -29882,6 +29897,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30182,6 +30203,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
   padding:4px 2px;min-width:0;border-radius:10px 10px 6px 6px;background:#f9eee7}
 .bwp-tabs .bwp-tab[aria-pressed=true]{background:var(--bwp-pink);border-color:#ba8a91;color:#713a46}
 .bwp-tabs .bwp-tab small{font-size:11px}
+
+.bwp-required{margin:8px 0;padding:8px;border:1px solid var(--bwp-line,#ebd7ce);border-radius:12px;background:#fffaf6}
+.bwp-required h2{margin:0 0 4px;font-size:13px}
+.bwp-required-row{display:flex;align-items:center;justify-content:space-between;gap:7px;min-width:0}
+.bwp-required-row small{font-size:11px;flex-shrink:0;color:#765760}
+.bwp-required-row[data-state=due] small{font-weight:750;color:#874154}
 /* Daily check: compact bookmark card, reuses pocket colors and controls. */
 .bwp-check-start { margin: 2px 0 4px; }
 .bwp-check-card { gap: 8px; text-align: center; }
@@ -30560,6 +30587,42 @@ window.addEventListener('bana-fox-sync-render',()=>{
     }
     return {rows:[...snap.values()],weak:[...weak]};
   }
+  function bwpRequiredTasks(data=load()){
+    const next=bwpCyclePlan(data),run=next.cycle?.run;
+    const size=next.days?bwpCycleRows(data,next.days).rows.length:0;
+    const cycle=(next.days&&size>=bwpCycleSize||run&&!bwpCheckPassed(run))
+      ?{state:'due',label:bwpCheckFinished(run)?'必做・待重抽':run?'必做・'+run.answers.length+'/45':'必做・待測驗'}
+      :run&&bwpCheckPassed(run)?{state:'complete',label:'已通過 ✓'}
+        :{state:'waiting',label:next.days?'可考單字未滿 45 個':(next.waiting??0)+'/3 天'};
+    const weekly=window.banaWeeklyDictation?.required('daily',dailyWeeklyRows)??{state:'waiting'};
+    return {cycle,weekly,pending:cycle.state==='due'||weekly.state==='due'};
+  }
+  function bwpRequiredPanel(host){
+    const {cycle,weekly}=bwpRequiredTasks();
+    const panel=els('section','bwp-required');
+    panel.setAttribute('aria-label','定期必做測驗');
+    panel.append(els('h2','','定期必做測驗'));
+    const first=button('三天 45 字抽考',()=>{bubbleView=false;bubbleFeedback=null;bwpCheckOpen('check45');},'bwp-review');
+    first.dataset.bwpCheckCycle='true';
+    const second=dailyWeeklyButton(host);
+    for(const [key,control,state,label] of [
+      ['cycle',first,cycle.state,cycle.label],
+      ['weekly',second,weekly.state,window.banaWeeklyDictation?.requiredLabel(weekly)||'尚未開考']
+    ]){
+      const row=els('div','bwp-required-row');row.dataset.bwpRequired=key;row.dataset.state=state;
+      const status=els('small','',label);status.id='bwp-required-'+key;
+      control.setAttribute('aria-describedby',status.id);row.append(control,status);panel.append(row);
+    }
+    return panel;
+  }
+  function bwpRefreshRequired(){
+    summary();
+    const host=bwpHost(),panel=host?.querySelector('.bwp-required'),label=host?.querySelector('.bwp-head .bwp-tag');
+    if(panel)panel.replaceWith(bwpRequiredPanel(host));
+    if(label)label.replaceWith(progress(model()[1]?.passed.length||0));
+  }
+  window.addEventListener('bana-weekly-dictation-updated',bwpRefreshRequired);
+  window.addEventListener('bana-topik-cloud-auth',bwpRefreshRequired);
   function bwpCheckContext(data){
     if(view==='check45'){
       const stored=bwpCycleActiveDay&&bwpCheckCycle(data.days[bwpCycleActiveDay]?.check45,bwpCycleActiveDay);
@@ -30885,8 +30948,10 @@ window.addEventListener('bana-fox-sync-render',()=>{
   function progress(passed) {
     const bubblePassed = dailyBubblePassed();
     const total = limit + bubbleSize;
-    const complete = passed === limit && bubblePassed === bubbleSize;
-    const s = els('span', 'bwp-tag', `已背會 ${passed + bubblePassed}/${total}${complete ? '・今日完成 ✓' : ''}`);
+    const allWords = passed === limit && bubblePassed === bubbleSize;
+    const pending = bwpRequiredTasks().pending;
+    const complete = allWords && !pending;
+    const s = els('span', 'bwp-tag', `已背會 ${passed + bubblePassed}/${total}${pending ? '・有必做測驗' : complete ? '・今日完成 ✓' : ''}`);
     s.dataset.finished = String(complete);
     return s;
   }
@@ -30987,7 +31052,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     bubbleTab.append(els('b','','泡泡'),els('small','',bubbleCount+'/10'));
     tabs.append(bubbleTab);
     if(bubbleView){
-      shell.append(tabs);
+      shell.append(tabs,bwpRequiredPanel(host));
       bubbleRender(shell);
       const sync=els('small','bwp-sync-status',bwpSyncText());sync.dataset.bwpSync='1';head.append(sync);
       host.replaceChildren(shell);
@@ -31006,11 +31071,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
         check.dataset.bwpCheckStart='true';
         shell.append(check);
       }
-      if(view==='study'||groupDone(item)){
-        const cycle=button('三天 45 字抽考',()=>bwpCheckOpen('check45'),'bwp-review');
-        cycle.dataset.bwpCheckCycle='true';
-        shell.append(cycle,dailyWeeklyButton(host));
-      }
+      shell.append(bwpRequiredPanel(host));
     }
     if(checks){
       bwpCheckDraw(load(),shell);
@@ -31189,6 +31250,7 @@ const uid=()=>window.banaWeeklyDictationCloud?.uid()||null;
 const bucket=owner=>owner?'account:'+owner:'guest';
 const today=()=>Math.floor((Date.now()+8*3600000)/dayMs);
 const sunday=()=>today()-((today()+4)%7);
+const firstRequiredSunday=Date.UTC(2026,11,20)/dayMs;
 const date=d=>new Date(d*dayMs).toISOString().slice(0,10);
 const norm=v=>String(v??'').normalize('NFC').replace(/\s+/gu,'');
 const timestamp=v=>Number.isSafeInteger(v)&&v>=1700000000000&&v<4102444800000;
@@ -31242,7 +31304,8 @@ function saveMap(owner,value){
     const all=JSON.parse(localStorage.getItem(key)||'{}'),next=cleanMap(value);
     if(stable(all?.[bucket(owner)]||{})===stable(next))return true;
     localStorage.setItem(key,JSON.stringify({...(obj(all)?all:{}),[bucket(owner)]:next}));
-    window.banaFlushLocalState?.();return true;
+    window.banaFlushLocalState?.();
+    window.dispatchEvent(new Event('bana-weekly-dictation-updated'));return true;
   }catch{return false;}
 }
 function queue(delay=550){
@@ -31274,13 +31337,16 @@ window.addEventListener('bana-topik-cloud-auth',()=>{
     const view=active;
     // Do not display a signed-out account's weekly answers after changing user.
     if(view.host.querySelector('.bana-weekly-dictation')){
-      view.owner=uid();view.sunday=sunday();view.id=slot(view.kind,view.sunday,view.owner)?.id;
+      view.owner=uid();
+      const task=required(view.kind,view.readRows,view.owner);
+      view.sunday=task.state==='due'?task.anchor:sunday();
+      view.id=slot(view.kind,view.sunday,view.owner)?.id;
       render(view,false);
     }else active=null;
   }
   queue(400);
 });
-function candidates(source,anchor,readRows,owner){
+function candidates(source,anchor,readRows,owner,random=true){
   const tested=new Set(Object.values(mapOf(owner)).filter(r=>r.kind===source&&r.submitted).flatMap(r=>r.rows.map(x=>norm(x[0]))));
   const rows=new Map();
   for(const r of readRows()){
@@ -31295,7 +31361,7 @@ function candidates(source,anchor,readRows,owner){
     }
   }
   const meanings=new Set();
-  return shuffle([...rows.values()]).sort((a,b)=>Number(b.current)-Number(a.current)||Number(b.weak)-Number(a.weak)||Number(tested.has(norm(a.pair[0])))-Number(tested.has(norm(b.pair[0]))))
+  return (random?shuffle([...rows.values()]):[...rows.values()]).sort((a,b)=>Number(b.current)-Number(a.current)||Number(b.weak)-Number(a.weak)||Number(tested.has(norm(a.pair[0])))-Number(tested.has(norm(b.pair[0]))))
     .filter(x=>{const m=norm(x.pair[1]);if(meanings.has(m))return false;meanings.add(m);return true;}).map(x=>x.pair);
 }
 function shuffle(rows){
@@ -31304,7 +31370,29 @@ function shuffle(rows){
   return arr;
 }
 function slot(kind,anchor,owner){
-  return Object.values(mapOf(owner)).find(x=>x.kind===kind&&x.sunday===anchor);
+  const rounds=Object.values(mapOf(owner)).filter(x=>x.kind===kind&&x.sunday===anchor);
+  return rounds.find(x=>x.submitted)||rounds[0];
+}
+function required(kind,readRows,owner=uid()){
+  const latest=sunday(),sessions=Object.values(mapOf(owner)).filter(r=>r.kind===kind);
+  const completed=new Set(sessions.filter(r=>r.submitted).map(r=>r.sunday));
+  const pending=sessions.filter(r=>!r.submitted&&!completed.has(r.sunday)&&r.sunday<=latest).sort((a,b)=>a.sunday-b.sunday);
+  const rows=readRows(),getCount=anchor=>candidates(kind,anchor,()=>rows,owner,false).length;
+  // Start with the first Sunday after this policy was requested. Old scores
+  // stay readable; old started rounds can also be finished.
+  const earliest=Math.max(firstRequiredSunday,latest-7*59);
+  for(let anchor=Math.min(earliest,pending[0]?.sunday??earliest);anchor<=latest;anchor+=7){
+    if(completed.has(anchor))continue;
+    const started=pending.find(r=>r.sunday===anchor);
+    if(started)return {state:'due',anchor,answered:Object.keys(started.answers).length};
+    if(anchor>=earliest&&getCount(anchor)>=amount)return {state:'due',anchor,answered:0};
+  }
+  return completed.has(latest)?{state:'complete',anchor:latest}:{state:'waiting',anchor:latest+7};
+}
+function requiredLabel(task){
+  if(task.state==='due')return (task.anchor<sunday()?'待補考':'必做')+(task.answered?' '+task.answered+'/100':'');
+  if(task.state==='complete')return '已交卷 ✓';
+  return '尚未開考';
 }
 function node(tag,text,cls){
   const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;
@@ -31331,6 +31419,8 @@ function render(view,focus=false){
   const page=node('section',null,'bana-weekly-dictation');
   const heading=node('h3',kinds[view.kind]+'｜週日 100 字默寫');heading.tabIndex=-1;
   const note=node('p',date(view.sunday)+' 週日回合 · 100 字一次考，不分組');
+  const requiredTask=required(view.kind,view.readRows,view.owner);
+  if(requiredTask.state==='due'&&requiredTask.anchor===view.sunday)note.textContent+=' · '+requiredLabel(requiredTask);
   const back=btn('‹ 返回',()=>{if(active!==view)return;active=null;view.back();});
   const res=node('article',null,'bana-weekly-paper');
   const status=node('p');status.setAttribute('role','status');
@@ -31383,10 +31473,11 @@ function render(view,focus=false){
   res.append(status);view.host.replaceChildren(page);
   if(focus)(page.querySelector('input')||heading).focus({preventScroll:true});
 }
-window.banaWeeklyDictation={
+window.banaWeeklyDictation={required,requiredLabel,
   open(kind,host,readRows,back){
     if(!kindOkay(kind)||!host?.isConnected||typeof readRows!=='function'||typeof back!=='function')return;
-    const owner=uid(),anchor=sunday();
+    const owner=uid(),task=required(kind,readRows,owner);
+    const anchor=task.state==='due'?task.anchor:sunday();
     active={kind,owner,sunday:anchor,host,readRows,back,id:slot(kind,anchor,owner)?.id};
     render(active,true);queue(150);
   }

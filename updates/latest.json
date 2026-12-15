@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1124,
-  "version": "2026.12.15.1124",
+  "versionCode": 1125,
+  "version": "2026.12.15.1125",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1124-2026.12.15.1124.zip",
-  "bytes": 15071974,
-  "sha256": "9f31f6ed22f20e631a9f92725a1ff25f9fd762b285b73e4d8cb32097bd98bafd",
-  "notes": "每日必背四組並排：第 1 組、第 2 組、第 3 組、泡泡；保留 40 字進度與原有紀錄。"
+  "bundleUrl": "bana-web-1125-2026.12.15.1125.zip",
+  "bytes": 15073415,
+  "sha256": "18c5b366b33117ae79a2f1e0557175e93ef3f589c1e29e5a6e28f00bf7db2ce7",
+  "notes": "三天 45 字與週日 100 字到期列為必做，顯示待測驗、補考與完成；原有紀錄及晚間鎖不變。"
 }
