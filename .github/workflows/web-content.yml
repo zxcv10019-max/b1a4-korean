@@ -115,6 +115,7 @@ jobs:
           python3 web-patches/apply-daily-must-check15.py index.html
           python3 web-patches/apply-daily-bubble.py index.html
           python3 web-patches/apply-topik-station-reading-ten.py index.html
+          python3 web-patches/apply-daily-carryover.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -148,6 +149,7 @@ jobs:
           node web-patches/test-topik-dictation-groups.cjs
           node web-patches/test-dictation-enter.cjs
           node web-patches/test-daily-must-sync.cjs
+          node web-patches/test-daily-carryover.cjs
           node web-patches/test-required-word-tests.cjs
           node web-patches/test-topik-daily-grammar.cjs
           node web-patches/test-topik-biweekly-mistakes.cjs
@@ -182,7 +184,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'首頁的小狐狸韓檢計畫加入每日必背入口，保留獨立題庫與進度。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'韓檢計畫會顯示前一天尚未完成的每日必背，補做不改寫今天的進度。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'
