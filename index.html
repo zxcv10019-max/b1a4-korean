@@ -4642,6 +4642,7 @@ const dailyMustCloudField='_banaDailyMustProgressV1';
 // BANA_DAILY_CHECK15_TRANSPORT_V1: older clients may write ordinary progress
 // without altering the independently stored daily check results.
 const dailyMustCheck15Field='_banaDailyMustCheck15V1';
+const dailyMustBubbleField='_banaDailyMustBubbleV1';
 function bwpCloudCheckSplit(packet){
   const progress={...packet},check={};
   if(!packet.days||typeof packet.days!=='object')return [progress,check];
@@ -4679,7 +4680,7 @@ window.banaDailyMustCloud={
     return refs(uid).onSnapshot(snap=>{
       if(firebaseAuth.currentUser?.uid!==uid||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
       const doc=snap.exists?snap.data():null;
-      const value=JSON.stringify([doc?.[dailyMustCloudField],doc?.[dailyMustCheck15Field]]);
+      const value=JSON.stringify([doc?.[dailyMustCloudField],doc?.[dailyMustCheck15Field],doc?.[dailyMustBubbleField]]);
       if(value!==previous){previous=value;changed();}
     },()=>{});
   },
@@ -4692,11 +4693,16 @@ window.banaDailyMustCloud={
       if(!snap.exists)throw Error('unready');
       const doc=snap.data();
       const raw=doc?.[dailyMustCloudField],checkRaw=doc?.[dailyMustCheck15Field];
-      const [prev,prevCheck]=await Promise.all([topikReviewUnpack(raw),topikReviewUnpack(checkRaw)]);
+      const [prev,prevCheck,prevBubble]=await Promise.all([topikReviewUnpack(raw),topikReviewUnpack(checkRaw),topikReviewUnpack(doc?.[dailyMustBubbleField])]);
       const beforeText=JSON.stringify(prev);
-      const next=merge(bwpCloudCheckAttach(prev,prevCheck));
+      const next=merge({...bwpCloudCheckAttach(prev,prevCheck),bubbleDays:prevBubble});
       if(!raw&&!Object.keys(next.days||{}).length)return next;
-      const [progress,check]=bwpCloudCheckSplit(next),write={};
+      const {bubbleDays={},...ordinary}=next;
+      const [progress,check]=bwpCloudCheckSplit(ordinary),write={};
+      if(JSON.stringify(prevBubble)!==JSON.stringify(bubbleDays)){
+        write[dailyMustBubbleField]=await topikReviewPack(bubbleDays);
+        if(write[dailyMustBubbleField].length>96000)throw Error('limit');
+      }
       if(beforeText!==JSON.stringify(progress)){
         write[dailyMustCloudField]=await topikReviewPack(progress);
         if(write[dailyMustCloudField].length>96000)throw Error('limit');
@@ -29858,6 +29864,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30258,7 +30270,6 @@ window.addEventListener('bana-fox-sync-render',()=>{
     });
     const custom={};
     for(const ko of ids){
-      if(byWord.has(ko))continue;
       const card=r.custom?.[ko];
       if(!Array.isArray(card)||card[0]!==ko||typeof card[1]!=='string'||!card[1].trim())continue;
       custom[ko]=[ko,card[1].slice(0,100),String(card[2]||'').slice(0,220),String(card[3]||'').slice(0,220)];
@@ -30312,7 +30323,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     const oldDay=bwpValidDay(String(remote?.seenDay||''))?remote.seenDay:'',newDay=snapshot.seenDay;
     const seen=newDay===oldDay?bwpUnique([...bwpSeen(remote),...snapshot.seen]).slice(0,2400):
       newDay>oldDay?snapshot.seen:bwpSeen(remote);
-    return {days,seen,seenDay:newDay>oldDay?newDay:oldDay};
+    return {days,seen,seenDay:newDay>oldDay?newDay:oldDay,bubbleDays:bubbleMerge(remote?.bubbleDays,local.bubbleDays)};
   }
   function bwpMergeLocal(local,remote){
     const m=bwpMergeRemote(remote,local),days={...local.days},dailyMustAlternates={...local.dailyMustAlternates};
@@ -30323,7 +30334,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
       if(others.length)dailyMustAlternates[d]=others;
       else delete dailyMustAlternates[d];
     }
-    return {...local,days,seen:m.seen,dailyMustAlternates};
+    return {...local,days,seen:m.seen,dailyMustAlternates,bubbleDays:{...local.bubbleDays,...m.bubbleDays}};
   }
   function bwpRemember(store,data){
     bwpCache.set(store,data);
@@ -30378,7 +30389,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
   function bwpAuth(){
     const now=bwpUid(),uid=bwpAllowed(now)?now:null;
     if(bwpSyncOwner===uid){bwpQueue(90);return;}
-    bwpGeneration++;bwpSynced=false;feedback=null;view='study';bwpCycleActiveDay='';
+    bwpGeneration++;bwpSynced=false;feedback=null;view='study';bwpCycleActiveDay='';bubbleView=false;bubbleFeedback=null;
     bwpWatch?.();bwpWatch=null;
     bwpSyncOwner=uid;
     bwpMigrate(uid);
@@ -30397,12 +30408,14 @@ window.addEventListener('bana-fox-sync-render',()=>{
       if(!active())return;
       const local=bwpLoad(),next=bwpMergeLocal(local,packet),host=bwpHost();
       const current=local.days[date()],incoming=next.days[date()];
-      const changed=JSON.stringify(current)!==JSON.stringify(incoming)||view==='check45'&&JSON.stringify(bwpCheckContext(local))!==JSON.stringify(bwpCheckContext(next));
+      const bubbleChanged=bubbleView&&JSON.stringify(local.bubbleDays?.[date()])!==JSON.stringify(next.bubbleDays?.[date()]);
+      const changed=bubbleChanged||JSON.stringify(current)!==JSON.stringify(incoming)||view==='check45'&&JSON.stringify(bwpCheckContext(local))!==JSON.stringify(bwpCheckContext(next));
       // Do not invalidate a question or replace text while the learner answers.
       // A completed feedback card is also kept until they move on.
-      if(changed&&host?.querySelector('.bwp-shell')&&(feedback||host.querySelector('.bwp-quiz:not(.bwp-check-quiz)')||host.querySelector('#bwpCheckAnswer')?.value)){
+      if(changed&&host?.querySelector('.bwp-shell')&&(feedback||host.querySelector('.bwp-quiz:not(.bwp-check-quiz)')||host.querySelector('#bwpCheckAnswer')?.value||bubbleView&&(bubbleFeedback||host.querySelector('#bwpBubbleAnswer')?.value))){
         const data={...next,days:{...next.days}};
         if(current)data.days[date()]=current;
+        if(bubbleChanged&&local.bubbleDays?.[date()])data.bubbleDays={...data.bubbleDays,[date()]:local.bubbleDays[date()]};
         if(JSON.stringify(local)!==JSON.stringify(data))bwpRemember(bwpSlot(uid),data);
         bwpSynced=false;return;
       }
@@ -30641,10 +30654,98 @@ window.addEventListener('bana-fox-sync-render',()=>{
     save(data);draw(true);
   }
 
+
+  const bubbleWords='바쁘다 기다리다 답장 소식 보고 싶다 응원하다 고마워요 반갑다 피곤하다 쉬다 오랜만 괜찮다 다행이다 귀엽다 장난 웃기다 농담 진심 궁금하다 근황 퇴근하다 출근하다 늦다 방금 아까 벌써 가끔 갑자기 나중에 다시 연락하다 걱정하다 설레다 기대하다 아쉽다 든든하다 행복하다 기분 서로 덕분 칭찬 기념 가사 목소리 무대 공연 영상 올리다 공개하다 알림 혹시 그냥 드디어 푹 주말'.split(' ').reduce((a,w,i,all)=>{if(w==='보고')a.push('보고 싶다');else if(i===0||all[i-1]!=='보고')a.push(w);return a;},[]).filter(w=>byWord.has(w));
+  const bubbleSize=10;
+  let bubbleView=false,bubbleFeedback=null,bubbleDate='';
+  function bubbleClean(row){
+    if(!row||!Array.isArray(row.ids))return null;
+    const ids=[...new Set(row.ids.filter(w=>bubbleWords.includes(w)))];
+    if(ids.length!==bubbleSize)return null;
+    const only=a=>[...new Set((Array.isArray(a)?a:[]).filter(w=>ids.includes(w)))];
+    const passed=only(row.passed),started=row.started===true||passed.length>0;
+    return {ids,passed,started,queue:started?only([...only(row.queue),...ids]).filter(w=>!passed.includes(w)):[]};
+  }
+  function bubblePick(day,exclude=[]){
+    const offset=((Math.floor(Date.parse(day+'T00:00:00Z')/86400000)*bubbleSize)%bubbleWords.length+bubbleWords.length)%bubbleWords.length;
+    return [...bubbleWords.slice(offset),...bubbleWords.slice(0,offset)].filter(w=>!exclude.includes(w)).slice(0,bubbleSize);
+  }
+  function bubbleMerge(left,right){
+    const out={};
+    for(const day of [...new Set([...Object.keys(left||{}),...Object.keys(right||{})])].sort().filter(bwpValidDay)){
+      const a=bubbleClean(left?.[day]),b=bubbleClean(right?.[day]);
+      if(!a&&!b)continue;
+      if(a&&b&&a.ids.join('|')===b.ids.join('|')){
+        const best=a.passed.length>b.passed.length?a:b;
+        out[day]=bubbleClean({...best,passed:[...a.passed,...b.passed],started:a.started||b.started});
+      }else out[day]=[a,b].filter(Boolean).sort((x,y)=>y.passed.length-x.passed.length||Number(y.started)-Number(x.started)||x.ids.join('|').localeCompare(y.ids.join('|')))[0];
+    }
+    return out;
+  }
+  function bubbleRender(shell){
+    const today=date(),[data,core]=model();
+    if(bubbleDate!==today){bubbleDate=today;bubbleFeedback=null;}
+    const saved=bubbleClean(data.bubbleDays?.[today]);
+    const ids=saved?.ids||bubblePick(today,core.ids);
+    if(ids.length<bubbleSize){shell.append(els('p','','泡泡字表未載入，請重新開啟。'));return;}
+    const row=saved||{ids,passed:[],started:false,queue:[]};
+    const stage=els('section','bwp-result bwp-check-card');
+    stage.dataset.bwpBubble='true';
+    const put=next=>{
+      const current=load();
+      if(date()!==today)return;
+      current.bubbleDays={...current.bubbleDays,[today]:next};
+      save(current);
+    };
+    const back=button('返回每日必背 30 字',()=>{bubbleView=false;bubbleFeedback=null;currentView();draw(true);bwpQueue(100);},'bwp-review');
+    stage.append(els('h2','','泡泡用語・10 字'),els('p','','已背會 '+row.passed.length+'/10'),back);
+    if(bubbleFeedback){
+      const [word,ok]=bubbleFeedback;
+      stage.append(els('p','',ok?'答對了！':'這個字等一下再考'),els('strong','',word),els('p','',byWord.get(word)[1]),
+        button('繼續 ›',()=>{bubbleFeedback=null;draw(true);},'bwp-primary'));
+    }else if(!row.started||row.passed.length===bubbleSize){
+      const list=els('ol','bwp-list'),status=els('span','bwp-audio-status');
+      status.setAttribute('role','status');
+      for(const [word,zh,kr,translation] of ids.map(w=>byWord.get(w))){
+        const item=els('li','bwp-word'),line=els('div','bwp-word-line');
+        const heart=button('♡',e=>sound(word,e.currentTarget,status),'bwp-heart');
+        heart.setAttribute('aria-label','播放 '+word);
+        line.append(els('strong','',word),heart,els('span','bwp-meaning',zh));
+        item.append(line,els('p','bwp-example',kr),els('p','bwp-example bwp-translation',translation));
+        list.append(item);
+      }
+      stage.append(list,status);
+      if(!row.started)stage.append(button('開始泡泡默寫',()=>{put({...row,started:true,queue:shuffled(ids)});draw(true);},'bwp-primary'));
+    }else{
+      const word=row.queue[0];
+      const form=els('form','bwp-quiz bwp-check-quiz');
+      const label=els('label','bwp-prompt',byWord.get(word)[1]);
+      label.htmlFor='bwpBubbleAnswer';
+      const input=els('input','bwp-input');input.id='bwpBubbleAnswer';input.autocomplete='off';input.lang='ko';input.required=true;
+      let composing=false;
+      input.addEventListener('compositionstart',()=>{composing=true;});
+      input.addEventListener('compositionend',()=>{composing=false;});
+      input.addEventListener('keydown',event=>{if(event.key==='Enter'&&(composing||event.isComposing||event.repeat||event.keyCode===229))event.preventDefault();});
+      const submit=els('button','bwp-primary','送出答案');submit.type='submit';
+      form.append(label,input,submit);
+      form.addEventListener('submit',event=>{
+        event.preventDefault();
+        if(composing||!input.value.trim()||date()!==today)return;
+        const latest=bubbleClean(load().bubbleDays?.[today]);
+        if(latest?.queue[0]!==word){draw(true);return;}
+        const ok=normalize(input.value)===word;
+        const queue=latest.queue.slice(1);
+        if(!ok)queue.push(word);
+        put({...latest,queue,passed:ok?[...latest.passed,word]:latest.passed});
+        bubbleFeedback=[word,ok];draw(true);
+      });
+      stage.append(form);
+    }
+    shell.append(stage);
+  }
   function poolFor(previous) {
-    const pool = new Map(byWord);
-    // Already-owned learning banks supplement the authored cards locally.
-    // Do not use the TOPIK collection, notes, or unrelated folders.
+    const pool = new Map(byWord), textbook = new Map(), everyday = new Map();
+    // Use the existing Korean textbook first; unrelated and TOPIK banks stay out.
     const banks = typeof folders === 'undefined' ? [] : folders;
     for (const bank of banks) {
       const name = [...(window.banaTidyPicker?.pathFor?.(bank) || []), bank.name].join(' › ');
@@ -30652,37 +30753,55 @@ window.addEventListener('bana-fox-sync-render',()=>{
       for (const { term, definition } of parseCards(bank.content)) {
         const word = normalize(term);
         if (!/^[가-힣]+(?: [가-힣]+){0,3}$/.test(word) || word.length > 24 ||
-            !/[\u3400-\u9fff]/u.test(definition) || definition.length > 100 || pool.has(word)) continue;
+            !/[\u3400-\u9fff]/u.test(definition) || definition.length > 100) continue;
         const meta = bank.cardMeta?.[term], example = Array.isArray(meta?.examples) ? meta.examples[0] : null;
         const kr = String(meta?.example || example?.kr || example?.example || '').slice(0, 220);
         const zh = String(meta?.exampleZh || example?.zh || example?.exampleZh || '').slice(0, 220);
-        pool.set(word, [word, definition, kr, zh]);
+        const card = [word, definition, kr, zh];
+        const source = /大家的韓國語/.test(name) ? textbook : /聊天|泡泡/.test(name) ? null : everyday;
+        if (source && !source.has(word)) source.set(word, card);
+        if (!pool.has(word)) pool.set(word, card);
       }
     }
     const lastWords = previous?.custom || {};
     for (const word of previous?.missed || []) if (!pool.has(word) && lastWords[word]) pool.set(word, lastWords[word]);
+    pool.textbook = textbook;
+    pool.everyday = everyday;
     return pool;
   }
   function model(make = false) {
     const data = load(), day = date();
     if (make && !data.days[day]) {
       const previous = data.days[date(-1)], pool = poolFor(previous);
+      const separate = new Set(bubblePick(day));
+      const allowed = word => !separate.has(word);
+      const ordered = [...new Set([...pool.textbook.keys(), ...pool.everyday.keys(), ...byWord.keys()])].filter(allowed);
       const redo = Array.isArray(previous?.missed) ? [...new Set(previous.missed)].filter(w => pool.has(w)).slice(0, maxRedo) : [];
       const ids = [...redo], custom = {};
       let seen = new Set((data.seen || []).filter(word => pool.has(word)));
       const add = word => {
         if (ids.length < limit && !ids.includes(word)) { ids.push(word); seen.add(word); }
       };
-      for (const word of pool.keys()) if (!seen.has(word)) add(word);
+      const own = [...pool.textbook.keys()].filter(allowed);
+      for (const word of own) if (!seen.has(word)) add(word);
+      if (own.length >= limit) {
+        const yesterday = new Set(previous?.ids || []);
+        for (const word of own) if (!yesterday.has(word)) add(word);
+        for (const word of own) add(word);
+      }
+      for (const word of ordered) if (!seen.has(word)) add(word);
       if (ids.length < limit) {
         // Start a new round only after assigning the last unseen words.
         // Prefer not to repeat yesterday other than intentional missed cards.
         seen = new Set(ids);
         const yesterday = new Set(previous?.ids || []);
-        for (const word of pool.keys()) if (!yesterday.has(word)) add(word);
-        for (const word of pool.keys()) add(word);
+        for (const word of ordered) if (!yesterday.has(word)) add(word);
+        for (const word of ordered) add(word);
       }
-      for (const word of ids) if (!byWord.has(word)) custom[word] = pool.get(word);
+      for (const word of ids) {
+        const personal = pool.textbook.get(word) || pool.everyday.get(word);
+        if (personal || !byWord.has(word)) custom[word] = personal || pool.get(word);
+      }
       data.seen = [...seen];
       data.days[day] = { ids, redo, queues: [[], [], []], passed: [], missed: [], started: [false, false, false], group: 0, custom };
       // Older scores need only IDs and statuses, not a second copy of the bank.
@@ -30726,7 +30845,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
   const groupWords = (item, group = item.group) => item.ids.slice(group * batchSize, (group + 1) * batchSize);
   const groupPassed = (item, group = item.group) => groupWords(item, group).filter(word => item.passed.includes(word)).length;
   const groupDone = item => groupPassed(item) === batchSize;
-  const details = (item, word) => byWord.get(word) || item.custom?.[word] || poolFor(null).get(word) || [word, '中文資料尚未同步', '', ''];
+  const details = (item, word) => item.custom?.[word] || byWord.get(word) || poolFor(null).get(word) || [word, '中文資料尚未同步', '', ''];
   function shuffled(list) {
     const order = [...list];
     for (let pos = order.length - 1; pos > 0; pos--) {
@@ -30768,7 +30887,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
         card = button('', () => open(where), 'bwp-entry');
         card.dataset.bwpEntry = where;
         const text = els('span', 'bwp-entry-copy');
-        text.append(els('strong', '', '每日必背'), els('small', '', '生活・聊天單字，和 TOPIK 分開'));
+        text.append(els('strong', '', '每日必背'), els('small', '', '原題庫 30 字＋泡泡 10 字，和 TOPIK 分開'));
         card.append(art(), text, progress(0), els('span', 'bwp-arrow', '›'));
         const anchor = host.querySelector(where === 'home' ? ':scope > header' : ':scope > .bp-heading');
         if (anchor) anchor.after(card);
@@ -30781,6 +30900,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
   }
   function open(where) {
     origin = where;
+    bubbleView=false;bubbleFeedback=null;
     const [, item] = model(true);
     view = item.started[item.group] ? 'quiz' : 'study';
     feedback = null;
@@ -30824,6 +30944,19 @@ window.addEventListener('bana-fox-sync-render',()=>{
     copy.append(els('small', '', '日常韓文手帳 · 不算入 TOPIK'), heading);
     head.append(back, copy, progress(item.passed.length));
     shell.append(head);
+    const bubbleTab=button('泡泡 10 字・'+(bubbleClean(load().bubbleDays?.[date()])?.passed.length||0)+'/10',()=>{
+      bubbleView=!bubbleView;bubbleFeedback=null;feedback=null;
+      if(!bubbleView)currentView();
+      draw(true);
+    },'bwp-review');
+    shell.append(bubbleTab);
+    if(bubbleView){
+      bubbleRender(shell);
+      const sync=els('small','bwp-sync-status',bwpSyncText());sync.dataset.bwpSync='1';head.append(sync);
+      host.replaceChildren(shell);
+      if(moveFocus)host.querySelector('#bwpBubbleAnswer')?.focus({preventScroll:true});
+      return;
+    }
     const tabs = els('nav', 'bwp-tabs');
     tabs.setAttribute('aria-label', '單字組別');
     for (let group = 0; group < 3; group++) {

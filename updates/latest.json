@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1121,
-  "version": "2026.12.14.1121",
+  "versionCode": 1122,
+  "version": "2026.12.15.1122",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1121-2026.12.14.1121.zip",
-  "bytes": 15069564,
-  "sha256": "07e05ea5c1f4b9457bac4dca31e24ebe267497d38823099993005bed84863da4",
-  "notes": "每日必背新增當天 15 字、三天 45 字抽考；錯超過 5 題重抽，原有分組與週日 100 字不變。"
+  "bundleUrl": "bana-web-1122-2026.12.15.1122.zip",
+  "bytes": 15071771,
+  "sha256": "9f8e2c6b50eb8447d1303a384059ea0a2a15070f3d19cf4e99506f255f97a121",
+  "notes": "每日必背優先原題庫 30 字，另加泡泡 10 字默寫；保留舊進度與晚間解鎖條件。"
 }
