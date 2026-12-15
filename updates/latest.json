@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1123,
-  "version": "2026.12.15.1123",
+  "versionCode": 1124,
+  "version": "2026.12.15.1124",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1123-2026.12.15.1123.zip",
-  "bytes": 15071870,
-  "sha256": "1745809412e106c42de8468c62eec87459edd530c909cfe7d3e51b78a95551b2",
-  "notes": "每日必背合計 40 字：原題庫 30 字＋泡泡 10 字，合併顯示進度；保留舊進度與晚間解鎖條件。"
+  "bundleUrl": "bana-web-1124-2026.12.15.1124.zip",
+  "bytes": 15071974,
+  "sha256": "9f31f6ed22f20e631a9f92725a1ff25f9fd762b285b73e4d8cb32097bd98bafd",
+  "notes": "每日必背四組並排：第 1 組、第 2 組、第 3 組、泡泡；保留 40 字進度與原有紀錄。"
 }

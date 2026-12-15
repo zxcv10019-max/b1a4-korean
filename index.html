@@ -29876,6 +29876,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30171,9 +30177,9 @@ window.addEventListener('bana-fox-sync-render',()=>{
   :is(#banaDailyWordsPage,[data-bwp-mini]) .bwp-shell{padding-inline:8px}
   .bwp-shell h1{font-size:17px}
 }
-.bwp-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
+.bwp-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:8px 0}
 .bwp-tabs .bwp-tab{display:flex;justify-content:center;flex-wrap:wrap;align-items:center;gap:1px 6px;
-  padding:4px;border-radius:10px 10px 6px 6px;background:#f9eee7}
+  padding:4px 2px;min-width:0;border-radius:10px 10px 6px 6px;background:#f9eee7}
 .bwp-tabs .bwp-tab[aria-pressed=true]{background:var(--bwp-pink);border-color:#ba8a91;color:#713a46}
 .bwp-tabs .bwp-tab small{font-size:11px}
 /* Daily check: compact bookmark card, reuses pocket colors and controls. */
@@ -30954,29 +30960,40 @@ window.addEventListener('bana-fox-sync-render',()=>{
     copy.append(els('small', '', '日常韓文手帳 · 不算入 TOPIK'), heading);
     head.append(back, copy, progress(item.passed.length));
     shell.append(head);
-    const bubbleTab=button('泡泡 10 字・'+(bubbleClean(load().bubbleDays?.[date()])?.passed.length||0)+'/10',()=>{
-      bubbleView=!bubbleView;bubbleFeedback=null;feedback=null;
-      if(!bubbleView)currentView();
+    const tabs = els('nav', 'bwp-tabs');
+    tabs.setAttribute('aria-label', '單字組別');
+    for (let group = 0; group < 3; group++) {
+      const tab = button('', () => {
+        if (!bubbleView) return selectGroup(group);
+        bubbleView=false;bubbleFeedback=null;feedback=null;
+        if (group!==item.group) return selectGroup(group);
+        currentView();draw(true);
+      }, 'bwp-tab');
+      tab.dataset.group = String(group);
+      tab.setAttribute('aria-pressed', String(!bubbleView && group === item.group));
+      tab.append(els('b', '', '第 ' + (group + 1) + ' 組'),
+        els('small', '', groupPassed(item, group) + '/' + batchSize));
+      tabs.append(tab);
+    }
+    const bubbleCount=dailyBubblePassed();
+    const bubbleTab=button('',()=>{
+      if(bubbleView)return;
+      bubbleView=true;bubbleFeedback=null;feedback=null;
       draw(true);
-    },'bwp-review');
-    shell.append(bubbleTab);
+    },'bwp-tab');
+    bubbleTab.dataset.bwpBubbleTab='true';
+    bubbleTab.setAttribute('aria-pressed',String(bubbleView));
+    bubbleTab.setAttribute('aria-label','泡泡 10 字・'+bubbleCount+'/10');
+    bubbleTab.append(els('b','','泡泡'),els('small','',bubbleCount+'/10'));
+    tabs.append(bubbleTab);
     if(bubbleView){
+      shell.append(tabs);
       bubbleRender(shell);
       const sync=els('small','bwp-sync-status',bwpSyncText());sync.dataset.bwpSync='1';head.append(sync);
       host.replaceChildren(shell);
       summary();
       if(moveFocus)host.querySelector('#bwpBubbleAnswer')?.focus({preventScroll:true});
       return;
-    }
-    const tabs = els('nav', 'bwp-tabs');
-    tabs.setAttribute('aria-label', '單字組別');
-    for (let group = 0; group < 3; group++) {
-      const tab = button('', () => selectGroup(group), 'bwp-tab');
-      tab.dataset.group = String(group);
-      tab.setAttribute('aria-pressed', String(group === item.group));
-      tab.append(els('b', '', '第 ' + (group + 1) + ' 組'),
-        els('small', '', groupPassed(item, group) + '/' + batchSize));
-      tabs.append(tab);
     }
     if(view==='check15'&&!done) view='study';
     const checks=view==='check15'||view==='check45';
