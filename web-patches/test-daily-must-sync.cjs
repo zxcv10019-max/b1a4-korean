@@ -289,7 +289,8 @@ function record(ids,passed=[],more={}){
     await transport.run('transport-owner',()=>true,r=>r);
     const ids=['설레다','소식'];
     const record={ids,passed:ids,check15:{round:1,ids,answers:[['설레다',false,Date.now()]]}};
-    const checkPayload={days:{'2026-12-14':[record]}};
+    const bubbleDays={'2026-12-14':{ids:['소식'],passed:['소식'],started:true,queue:[]}};
+    const checkPayload={days:{'2026-12-14':[record]},bubbleDays};
     await transport.run('transport-owner',()=>true,()=>checkPayload);
     const rawProgress=await unpack(doc._banaDailyMustProgressV1);
     const split=(await unpack(doc._banaDailyMustCheck15V1))['2026-12-14'][0].check15.round===1&&!rawProgress.days['2026-12-14'][0].check15;
@@ -300,12 +301,14 @@ function record(ids,passed=[],more={}){
     const preserve=restored.days['2026-12-14'][0].check15.answers[0][0]==='설레다'&&restored.days['2026-12-14'][0].marker===2;
     let denied=false;
     try{await transport.run('other-owner',()=>true,()=>({}));}catch{denied=true;}
-    return {doc,writes,denied,split,preserve};
+    const bubble=(await unpack(doc._banaDailyMustBubbleV1))['2026-12-14'].passed[0]==='소식'&&restored.bubbleDays['2026-12-14'].passed[0]==='소식'&&!rawProgress.bubbleDays;
+    return {doc,writes,denied,split,preserve,bubble};
   },upstream);
   assert.equal(transportProof.writes,2);
   assert.equal(transportProof.denied,true);
   assert.equal(transportProof.split,true);
   assert.equal(transportProof.preserve,true);
+  assert.equal(transportProof.bubble,true);
   assert.equal(transportProof.doc.existingDecision,'keep');
   assert.equal(transportProof.doc._banaWeeklyDictationV1,'untouched');
   assert.deepEqual(errors,[]);

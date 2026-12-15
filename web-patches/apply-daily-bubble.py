@@ -42,7 +42,7 @@ swap("const dailyMustCheck15Field='_banaDailyMustCheck15V1';","const dailyMustCh
 swap('      const value=JSON.stringify([doc?.[dailyMustCloudField],doc?.[dailyMustCheck15Field]]);','      const value=JSON.stringify([doc?.[dailyMustCloudField],doc?.[dailyMustCheck15Field],doc?.[dailyMustBubbleField]]);')
 swap('      const [prev,prevCheck]=await Promise.all([topikReviewUnpack(raw),topikReviewUnpack(checkRaw)]);','      const [prev,prevCheck,prevBubble]=await Promise.all([topikReviewUnpack(raw),topikReviewUnpack(checkRaw),topikReviewUnpack(doc?.[dailyMustBubbleField])]);')
 swap('      const next=merge(bwpCloudCheckAttach(prev,prevCheck));','      const next=merge({...bwpCloudCheckAttach(prev,prevCheck),bubbleDays:prevBubble});')
-swap('      const [progress,check]=bwpCloudCheckSplit(next),write={};','''      const {bubbleDays,...ordinary}=next;
+swap('      const [progress,check]=bwpCloudCheckSplit(next),write={};','''      const {bubbleDays={},...ordinary}=next;
       const [progress,check]=bwpCloudCheckSplit(ordinary),write={};
       if(JSON.stringify(prevBubble)!==JSON.stringify(bubbleDays)){
         write[dailyMustBubbleField]=await topikReviewPack(bubbleDays);
