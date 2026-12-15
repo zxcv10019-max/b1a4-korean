@@ -8,7 +8,7 @@ permissions:
   contents: write
 concurrency:
   group: android-content-release
-  cancel-in-progress: ${{ contains(github.event.head_commit.message || '', 'Correct official TOPIK review before publication') || contains(github.event.head_commit.message || '', 'Keep Bubble in Daily Must before publication') }}
+  cancel-in-progress: ${{ contains(github.event.head_commit.message || '', 'Correct official TOPIK review before publication') || contains(github.event.head_commit.message || '', 'Keep Bubble in Daily Must before publication') || contains(github.event.head_commit.message || '', 'Hold intermediate vocabulary release') }}
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -189,7 +189,7 @@ jobs:
           release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'TOPIK 和每日必背的新單字清單同日分開選，不重複抽字；原有作答紀錄保留。')
           PY
       - name: Publish website and app update
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message || '', 'Hold intermediate vocabulary release')
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
