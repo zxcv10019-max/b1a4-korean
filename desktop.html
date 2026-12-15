@@ -29916,6 +29916,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30156,7 +30162,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
   --bwp-ink:#304936;--bwp-muted:#526356;--bwp-line:#e4d5bb;--bwp-cream:#fffbef;
   --bwp-pink:#f7e2e3;--bwp-sage:#edf1df;color:var(--bwp-ink)
 }
-#home .bwp-entry,#practiceHub .bwp-entry{
+#practiceHub .bwp-entry{
   position:relative;display:flex;align-items:center;gap:9px;width:100%;min-width:0;
   margin:0 0 9px;padding:6px 10px;border:1px solid var(--bwp-line);border-radius:14px;
   background:linear-gradient(120deg,#fff5ef,#fffbef 55%,#faf5e7);box-shadow:0 2px #eae2cc;text-align:left
@@ -30206,7 +30212,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
 .bwp-result p{font-size:14px}
 .bwp-result .bwp-feedback-answer{font-size:22px;font-weight:800}
 @media(max-width:350px){
-  #home .bwp-entry,#practiceHub .bwp-entry{gap:5px;padding-inline:6px}
+  #practiceHub .bwp-entry{gap:5px;padding-inline:6px}
   .bwp-entry .bwp-art{width:33px;height:33px}
   :is(#banaDailyWordsPage,[data-bwp-mini]) .bwp-shell{padding-inline:8px}
   .bwp-shell h1{font-size:17px}
@@ -30222,6 +30228,14 @@ window.addEventListener('bana-fox-sync-render',()=>{
 .bwp-required-row{display:flex;align-items:center;justify-content:space-between;gap:7px;min-width:0}
 .bwp-required-row small{font-size:11px;flex-shrink:0;color:#765760}
 .bwp-required-row[data-state=due] small{font-weight:750;color:#874154}
+
+#banaTopikToday > ul:has(.bwp-plan-slot){grid-template-columns:repeat(4,minmax(0,1fr))}
+#banaTopikToday .bwp-plan-entry{height:100%;border-color:#ead6cf;background:#fff3ee;color:#634747}
+#banaTopikToday .bwp-plan-entry .bwp-tag{display:block;padding:0;background:transparent;white-space:normal;line-height:1.35}
+#banaTopikToday .bwp-plan-entry .bwp-tag[data-finished=true]{color:#3b5b42}
+@media(max-width:600px){
+  #banaTopikToday > ul:has(.bwp-plan-slot){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 /* Daily check: compact bookmark card, reuses pocket colors and controls. */
 .bwp-check-start { margin: 2px 0 4px; }
 .bwp-check-card { gap: 8px; text-align: center; }
@@ -30977,20 +30991,28 @@ window.addEventListener('bana-fox-sync-render',()=>{
     const [, item] = model();
     const passed = item?.passed.length || 0;
     for (const [where, host] of [
-      ['home', document.querySelector('#home .bt-practice')],
+      ['home', document.querySelector('#banaTopikToday > ul')],
       ['practiceHub', $('practiceHub')],
     ]) {
       if (!host) continue;
       let card = host.querySelector('.bwp-entry');
       if (!card) {
-        card = button('', () => open(where), 'bwp-entry');
+        const home = where === 'home';
+        card = button('', () => open(where), home ? 'bwp-entry bwp-plan-entry btp-task' : 'bwp-entry');
         card.dataset.bwpEntry = where;
-        const text = els('span', 'bwp-entry-copy');
-        text.append(els('strong', '', '每日必背'), els('small', '', '原題庫 30 字＋泡泡 10 字，和 TOPIK 分開'));
-        card.append(art(), text, progress(0), els('span', 'bwp-arrow', '›'));
-        const anchor = host.querySelector(where === 'home' ? ':scope > header' : ':scope > .bp-heading');
-        if (anchor) anchor.after(card);
-        else host.prepend(card);
+        if (home) {
+          const slot = els('li', 'bwp-plan-slot');
+          card.append(els('b', '', '每日必背'), progress(0));
+          slot.append(card);
+          host.append(slot);
+        } else {
+          const text = els('span', 'bwp-entry-copy');
+          text.append(els('strong', '', '每日必背'), els('small', '', '原題庫 30 字＋泡泡 10 字，和 TOPIK 分開'));
+          card.append(art(), text, progress(0), els('span', 'bwp-arrow', '›'));
+          const anchor = host.querySelector(':scope > .bp-heading');
+          if (anchor) anchor.after(card);
+          else host.prepend(card);
+        }
       }
       const label = card.querySelector('.bwp-tag');
       const next = progress(passed);

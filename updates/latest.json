@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1127,
-  "version": "2026.12.15.1127",
+  "versionCode": 1128,
+  "version": "2026.12.15.1128",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1127-2026.12.15.1127.zip",
-  "bytes": 15073541,
-  "sha256": "3310a6e31f383feea4d258c11084ae7e3289ff4c041a543bc10d002f58c764da",
-  "notes": "三天 45 字從 12/13 的原有完成紀錄開始計算，保留進度及晚間解鎖規則。"
+  "bundleUrl": "bana-web-1128-2026.12.15.1128.zip",
+  "bytes": 15073808,
+  "sha256": "cda7403bda8997791e97fdd83b9b81f26c46fd6e8bc344cdad401249ac8d6225",
+  "notes": "首頁的小狐狸韓檢計畫加入每日必背入口，保留獨立題庫與進度。"
 }
