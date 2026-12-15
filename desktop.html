@@ -5561,7 +5561,10 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
   outline:1px dashed #a7bd94;outline-offset:-3px;
 }
 </style>
-</head>
+<!-- BANA_DAILY_CARRYOVER_STYLE --><style>
+#banaTopikToday .bwp-carry-list{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0;color:#684e48;font-size:12px}
+#banaTopikToday .bwp-carry-link{min-height:40px;border-radius:10px;border:1px solid #ead4bf;background:#fff7eb;padding:4px 9px;color:#684e48}
+</style></head>
 <body>
 <div class="app">
   <main class="main">
@@ -29922,6 +29925,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30254,6 +30263,9 @@ window.addEventListener('bana-fox-sync-render',()=>{
   const pageId = 'banaDailyWordsPage';
   const $ = id => document.getElementById(id);
   const date = (offset = 0) => new Date(Date.now() + (8 + offset * 24) * 3600000).toISOString().slice(0, 10);
+  const bwpCarryStart='2026-12-15';
+  let bwpCarryDay='';
+  function bwpLessonDay(){return bwpCarryDay&&bwpValidDay(bwpCarryDay)?bwpCarryDay:date();}
   const normalize = word => String(word).normalize('NFC').trim().replace(/\s+/g, ' ');
   const els = (tag, cls, value) => {
     const el = document.createElement(tag);
@@ -30274,11 +30286,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
     const [, item] = model(true);
     view = item.started[item.group] ? 'quiz' : 'study';
     feedback = null;
-    activeDate = date();
+    activeDate = bwpLessonDay();
   }
   window.banaDailyWords = {
     enterMini(host, back) {
       if (!host || miniHost === host && host.querySelector('.bwp-shell')) return;
+      bwpCarryDay='';
       miniHost = host;
       miniBack = back;
       host.dataset.bwpMini = 'true';
@@ -30455,6 +30468,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
   function bwpAuth(){
     const now=bwpUid(),uid=bwpAllowed(now)?now:null;
     if(bwpSyncOwner===uid){bwpQueue(90);return;}
+    bwpCarryDay='';
     bwpGeneration++;bwpSynced=false;feedback=null;view='study';bwpCycleActiveDay='';bubbleView=false;bubbleFeedback=null;
     bwpWatch?.();bwpWatch=null;
     bwpSyncOwner=uid;
@@ -30473,15 +30487,15 @@ window.addEventListener('bana-fox-sync-render',()=>{
       const packet=await cloud.run(uid,active,remote=>bwpMergeRemote(remote,bwpLoad()));
       if(!active())return;
       const local=bwpLoad(),next=bwpMergeLocal(local,packet),host=bwpHost();
-      const current=local.days[date()],incoming=next.days[date()];
-      const bubbleChanged=JSON.stringify(local.bubbleDays?.[date()])!==JSON.stringify(next.bubbleDays?.[date()]);
+      const lessonDay=bwpLessonDay(),current=local.days[lessonDay],incoming=next.days[lessonDay];
+      const bubbleChanged=JSON.stringify(local.bubbleDays?.[lessonDay])!==JSON.stringify(next.bubbleDays?.[lessonDay]);
       const changed=bubbleChanged||JSON.stringify(current)!==JSON.stringify(incoming)||view==='check45'&&JSON.stringify(bwpCheckContext(local))!==JSON.stringify(bwpCheckContext(next));
       // Do not invalidate a question or replace text while the learner answers.
       // A completed feedback card is also kept until they move on.
       if(changed&&host?.querySelector('.bwp-shell')&&(feedback||host.querySelector('.bwp-quiz:not(.bwp-check-quiz)')||host.querySelector('#bwpCheckAnswer')?.value||bubbleView&&(bubbleFeedback||host.querySelector('#bwpBubbleAnswer')?.value))){
         const data={...next,days:{...next.days}};
-        if(current)data.days[date()]=current;
-        if(bubbleView&&bubbleChanged&&local.bubbleDays?.[date()])data.bubbleDays={...data.bubbleDays,[date()]:local.bubbleDays[date()]};
+        if(current)data.days[lessonDay]=current;
+        if(bubbleView&&bubbleChanged&&local.bubbleDays?.[lessonDay])data.bubbleDays={...data.bubbleDays,[lessonDay]:local.bubbleDays[lessonDay]};
         if(JSON.stringify(local)!==JSON.stringify(data))bwpRemember(bwpSlot(uid),data);
         bwpSynced=false;return;
       }
@@ -30491,6 +30505,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
       if(!fullySaved)bwpAgain=true;
       if(changed)bwpRefresh();
       else {
+        summary();
         const status=host?.querySelector('[data-bwp-sync]');
         if(status)status.textContent=bwpSyncText();
       }
@@ -30764,7 +30779,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
 
   const bubbleWords='바쁘다 기다리다 답장 소식 보고 싶다 응원하다 고마워요 반갑다 피곤하다 쉬다 오랜만 괜찮다 다행이다 귀엽다 장난 웃기다 농담 진심 궁금하다 근황 퇴근하다 출근하다 늦다 방금 아까 벌써 가끔 갑자기 나중에 다시 연락하다 걱정하다 설레다 기대하다 아쉽다 든든하다 행복하다 기분 서로 덕분 칭찬 기념 가사 목소리 무대 공연 영상 올리다 공개하다 알림 혹시 그냥 드디어 푹 주말'.split(' ').reduce((a,w,i,all)=>{if(w==='보고')a.push('보고 싶다');else if(i===0||all[i-1]!=='보고')a.push(w);return a;},[]).filter(w=>byWord.has(w));
   const bubbleSize=10;
-  const dailyBubblePassed=()=>bubbleClean(load().bubbleDays?.[date()])?.passed.length||0;
+  const dailyBubblePassed=(day=bwpLessonDay())=>bubbleClean(load().bubbleDays?.[day])?.passed.length||0;
   let bubbleView=false,bubbleFeedback=null,bubbleDate='';
   function bubbleClean(row){
     if(!row||!Array.isArray(row.ids))return null;
@@ -30791,7 +30806,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     return out;
   }
   function bubbleRender(shell){
-    const today=date(),[data,core]=model();
+    const today=bwpLessonDay(),[data,core]=model();
     if(bubbleDate!==today){bubbleDate=today;bubbleFeedback=null;}
     const saved=bubbleClean(data.bubbleDays?.[today]);
     const ids=saved?.ids||bubblePick(today,core.ids);
@@ -30801,7 +30816,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     stage.dataset.bwpBubble='true';
     const put=next=>{
       const current=load();
-      if(date()!==today)return;
+      if(bwpLessonDay()!==today)return;
       current.bubbleDays={...current.bubbleDays,[today]:next};
       save(current);
     };
@@ -30838,7 +30853,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
       form.append(label,input,submit);
       form.addEventListener('submit',event=>{
         event.preventDefault();
-        if(composing||!input.value.trim()||date()!==today)return;
+        if(composing||!input.value.trim()||bwpLessonDay()!==today)return;
         const latest=bubbleClean(load().bubbleDays?.[today]);
         if(latest?.queue[0]!==word){draw(true);return;}
         const ok=normalize(input.value)===word;
@@ -30878,9 +30893,10 @@ window.addEventListener('bana-fox-sync-render',()=>{
     return pool;
   }
   function model(make = false) {
-    const data = load(), day = date();
+    const data = load(), day = bwpLessonDay();
     if (make && !data.days[day]) {
-      const previous = data.days[date(-1)], pool = poolFor(previous);
+      const prior = new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+      const previous = data.days[prior], pool = poolFor(previous);
       const separate = new Set(bubblePick(day));
       const allowed = word => !separate.has(word);
       const ordered = [...new Set([...pool.textbook.keys(), ...pool.everyday.keys(), ...byWord.keys()])].filter(allowed);
@@ -30913,7 +30929,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
       data.seen = [...seen];
       data.days[day] = { ids, redo, queues: [[], [], []], passed: [], missed: [], started: [false, false, false], group: 0, custom };
       // Older scores need only IDs and statuses, not a second copy of the bank.
-      for (const oldDay of Object.keys(data.days)) if (oldDay < date(-6)) delete data.days[oldDay].custom;
+      for (const oldDay of Object.keys(data.days)) if (oldDay < date(-6) && data.days[oldDay].passed?.length===limit) delete data.days[oldDay].custom;
       save(data);
     }
     return [data, data.days[day]];
@@ -30977,18 +30993,47 @@ window.addEventListener('bana-fox-sync-render',()=>{
     if (src) image.src = src;
     return image;
   }
-  function progress(passed) {
-    const bubblePassed = dailyBubblePassed();
+  function progress(passed, day=bwpLessonDay()) {
+    const bubblePassed = dailyBubblePassed(day);
     const total = limit + bubbleSize;
     const allWords = passed === limit && bubblePassed === bubbleSize;
-    const pending = bwpRequiredTasks().pending;
+    const pending = day===date()&&bwpRequiredTasks().pending;
     const complete = allWords && !pending;
     const s = els('span', 'bwp-tag', `已背會 ${passed + bubblePassed}/${total}${pending ? '・有必做測驗' : complete ? '・今日完成 ✓' : ''}`);
     s.dataset.finished = String(complete);
     return s;
   }
+  function bwpCarryRows(data){
+    const out=[], yesterday=date(-1);
+    if(yesterday<bwpCarryStart)return out;
+    const days=[...new Set([yesterday,...Object.keys(data.days||{})])].filter(d=>d>=bwpCarryStart&&d<=yesterday&&bwpValidDay(d)).sort().reverse();
+    for(const day of days){
+      const core=data.days?.[day]?.passed?.length||0;
+      const bubble=bubbleClean(data.bubbleDays?.[day])?.passed.length||0;
+      if(core===limit&&bubble===bubbleSize)continue;
+      out.push({day,core,bubble});
+    }
+    return out;
+  }
+  function bwpCarrySummary(data){
+    const list=document.querySelector('#banaTopikToday > ul');
+    if(!list)return;
+    const items=bwpCarryRows(data), old=list.parentElement.querySelector('.bwp-carry-list');
+    if(!items.length){old?.remove();return;}
+    const stamp=JSON.stringify(items);
+    if(old?.dataset.carryStamp===stamp)return;
+    const group=els('div','bwp-carry-list');group.dataset.carryStamp=stamp;
+    group.append(els('b','','🦊 小狐狸補進度'));
+    for(const {day,core,bubble} of items){
+      const remain=limit+ bubbleSize-core-bubble;
+      const link=button((day===date(-1)?'補昨天的每日必背':('補 '+day.slice(5).replace('-','/')+' 的每日必背'))+'・還有 '+remain+' 字',()=>open('home',day),'bwp-carry-link');
+      link.dataset.bwpCarryDay=day;group.append(link);
+    }
+    if(old)old.replaceWith(group);else list.after(group);
+  }
   function summary() {
-    const [, item] = model();
+    const data=load(),item=data.days?.[date()];
+    bwpCarrySummary(data);
     const passed = item?.passed.length || 0;
     for (const [where, host] of [
       ['home', document.querySelector('#banaTopikToday > ul')],
@@ -31002,37 +31047,53 @@ window.addEventListener('bana-fox-sync-render',()=>{
         card.dataset.bwpEntry = where;
         if (home) {
           const slot = els('li', 'bwp-plan-slot');
-          card.append(els('b', '', '每日必背'), progress(0));
+          card.append(els('b', '', '每日必背'), progress(0,date()));
           slot.append(card);
           host.append(slot);
         } else {
           const text = els('span', 'bwp-entry-copy');
           text.append(els('strong', '', '每日必背'), els('small', '', '原題庫 30 字＋泡泡 10 字，和 TOPIK 分開'));
-          card.append(art(), text, progress(0), els('span', 'bwp-arrow', '›'));
+          card.append(art(), text, progress(0,date()), els('span', 'bwp-arrow', '›'));
           const anchor = host.querySelector(':scope > .bp-heading');
           if (anchor) anchor.after(card);
           else host.prepend(card);
         }
       }
       const label = card.querySelector('.bwp-tag');
-      const next = progress(passed);
+      const next = progress(passed,date());
       if (label.textContent !== next.textContent) label.replaceWith(next);
     }
   }
-  function open(where) {
+  function open(where, due='') {
+    bwpCarryDay=due&&due<date()&&bwpValidDay(due)?due:'';
+    origin = where;
+    if(bwpCarryDay){
+      currentView();
+      const [data,item]=model();
+      const first=[0,1,2].find(g=>groupPassed(item,g)<groupWords(item,g).length);
+      if(first===undefined)bubbleView=true;
+      else {
+        bubbleView=false;
+        if(first!==item.group){
+          item.group=first;save(data);currentView();
+        }
+      }
+      bubbleFeedback=null;goPage(pageId);draw(true);bwpQueue(160);return;
+    }
+
     origin = where;
     bubbleView=false;bubbleFeedback=null;
     const [, item] = model(true);
     view = item.started[item.group] ? 'quiz' : 'study';
     feedback = null;
-    activeDate = date();
+    activeDate = bwpLessonDay();
     goPage(pageId);
     draw(true);bwpQueue(160);
   }
   function restore() {
     const [, item] = model(true);
-    if (date() !== activeDate) {
-      activeDate = date();
+    if (bwpLessonDay() !== activeDate) {
+      activeDate = bwpLessonDay();
       feedback = null;
       view = item.started[item.group] ? 'quiz' : 'study';
     }
@@ -31058,13 +31119,14 @@ window.addEventListener('bana-fox-sync-render',()=>{
     const item = restore(), done = isComplete(item);
     const shell = els('article', 'bwp-shell');
     const head = els('header', 'bwp-head');
-    const heading = els('h1', '', '小狐狸的每日必背');
+    const heading = els('h1', '', bwpCarryDay?'補做 '+bwpLessonDay().slice(5).replace('-','/')+' 的每日必背':'小狐狸的每日必背');
     heading.id = 'bwpTitle';
     const back = button('‹ 返回', () => miniHost ? miniBack?.() : goPage(origin), 'bwp-back');
     const copy = els('div', 'bwp-head-copy');
     copy.append(els('small', '', '日常韓文手帳 · 不算入 TOPIK'), heading);
     head.append(back, copy, progress(item.passed.length));
     shell.append(head);
+    if(bwpCarryDay)shell.append(button('回今天的每日必背',()=>open(origin),'bwp-review'));
     const tabs = els('nav', 'bwp-tabs');
     tabs.setAttribute('aria-label', '單字組別');
     for (let group = 0; group < 3; group++) {
@@ -31092,7 +31154,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     bubbleTab.append(els('b','','泡泡'),els('small','',bubbleCount+'/10'));
     tabs.append(bubbleTab);
     if(bubbleView){
-      shell.append(tabs,bwpRequiredPanel(host));
+      shell.append(tabs);if(!bwpCarryDay)shell.append(bwpRequiredPanel(host));
       bubbleRender(shell);
       const sync=els('small','bwp-sync-status',bwpSyncText());sync.dataset.bwpSync='1';head.append(sync);
       host.replaceChildren(shell);
@@ -31104,14 +31166,14 @@ window.addEventListener('bana-fox-sync-render',()=>{
     const checks=view==='check15'||view==='check45';
     if(!checks){
       shell.append(tabs);
-      if(done&&item.ids.length===limit&&!feedback){
+      if(!bwpCarryDay&&done&&item.ids.length===limit&&!feedback){
         const run=bwpCheckRun(item.check15,item.ids,bwpShortSize);
         const label=bwpCheckFinished(run)?'看今日 15 字抽考結果':run?'繼續今日 15 字抽考':'今日 15 字抽考';
         const check=button(label,()=>bwpCheckOpen('check15'),'bwp-primary bwp-check-start');
         check.dataset.bwpCheckStart='true';
         shell.append(check);
       }
-      shell.append(bwpRequiredPanel(host));
+      if(!bwpCarryDay)shell.append(bwpRequiredPanel(host));
     }
     if(checks){
       bwpCheckDraw(load(),shell);
@@ -31226,7 +31288,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     draw(true);
   }
   function answer(word, response) {
-    if (date() !== activeDate) { draw(true); return; }
+    if (bwpLessonDay() !== activeDate) { draw(true); return; }
     const [data, item] = model();
     const queue = item?.queues[item.group];
     if (!queue || queue[0] !== word) { draw(true); return; }
@@ -31258,14 +31320,14 @@ window.addEventListener('bana-fox-sync-render',()=>{
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         summary();
-        if ((miniHost || $(pageId).classList.contains('active')) && date() !== activeDate) draw();
+        if ((miniHost || $(pageId).classList.contains('active')) && bwpLessonDay() !== activeDate) draw();
       }
     });
     window.setInterval(() => {
       if (document.hidden) return;
       if (!bwpSynced) bwpAuth();
       summary();
-      if ((miniHost || $(pageId).classList.contains('active')) && date() !== activeDate) draw();
+      if ((miniHost || $(pageId).classList.contains('active')) && bwpLessonDay() !== activeDate) draw();
     }, 60000);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });

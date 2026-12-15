@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1128,
-  "version": "2026.12.15.1128",
+  "versionCode": 1129,
+  "version": "2026.12.15.1129",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1128-2026.12.15.1128.zip",
-  "bytes": 15073808,
-  "sha256": "cda7403bda8997791e97fdd83b9b81f26c46fd6e8bc344cdad401249ac8d6225",
-  "notes": "首頁的小狐狸韓檢計畫加入每日必背入口，保留獨立題庫與進度。"
+  "bundleUrl": "bana-web-1129-2026.12.15.1129.zip",
+  "bytes": 15074644,
+  "sha256": "d77e573626e074d8baa218ee0c37d499892803fe30c839ec995eb855c52b5d8d",
+  "notes": "韓檢計畫會顯示前一天尚未完成的每日必背，補做不改寫今天的進度。"
 }
