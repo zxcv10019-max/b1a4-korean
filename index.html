@@ -24910,6 +24910,7 @@ function tpTopikWeeklyOpen(){
     else home();
   });
 }
+window.banaTopikRequiredFocus=()=>window.banaWeeklyDictation?.required('topik',tpTopikWeeklyRows)?.state==='due';
 function tpTopikWeeklyTaskButton(){
   const b=tpGroupButton('TOPIK 週日默寫 · 100 字',tpTopikWeeklyOpen);
   b.dataset.topikWeekly100='1';
@@ -29903,6 +29904,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30597,6 +30604,11 @@ window.addEventListener('bana-fox-sync-render',()=>{
     const weekly=window.banaWeeklyDictation?.required('daily',dailyWeeklyRows)??{state:'waiting'};
     return {cycle,weekly,pending:cycle.state==='due'||weekly.state==='due'};
   }
+  // The Android shell reads the same requirements as the study screen.
+  window.banaDailyMustRequiredFocus=()=>{
+    const state=bwpRequiredTasks();
+    return Number(state.cycle.state==='due')+(state.weekly.state==='due'?2:0);
+  };
   function bwpRequiredPanel(host){
     const {cycle,weekly}=bwpRequiredTasks();
     const panel=els('section','bwp-required');

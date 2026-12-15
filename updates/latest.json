@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1125,
-  "version": "2026.12.15.1125",
+  "versionCode": 1126,
+  "version": "2026.12.15.1126",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1125-2026.12.15.1125.zip",
-  "bytes": 15073415,
-  "sha256": "18c5b366b33117ae79a2f1e0557175e93ef3f589c1e29e5a6e28f00bf7db2ce7",
-  "notes": "三天 45 字與週日 100 字到期列為必做，顯示待測驗、補考與完成；原有紀錄及晚間鎖不變。"
+  "bundleUrl": "bana-web-1126-2026.12.15.1126.zip",
+  "bytes": 15073534,
+  "sha256": "0459cbb25484557c904e57dcc6670dd8aa02385b3667c5ca7f2e17a047e1674a",
+  "notes": "保留定期必做抽考和學習紀錄，支援新版 Android 晚間解鎖讀取抽考進度。"
 }
