@@ -42,7 +42,7 @@ const t = Date.parse('2026-12-12T15:58:00Z'), today = '2026-12-12', tomorrow = '
     await entry.click();
     assert.equal(await current.locator('.bwp-word').count(), 10);
     assert.equal(await current.locator('.bwp-tab').count(), 3);
-    assert.match(await current.locator('.bwp-head').textContent(), /已背會 0\/30/);
+    assert.match(await current.locator('.bwp-head').textContent(), /已背會 0\/40/);
     assert.equal(await current.locator('.bwp-art').evaluate(el => el.naturalWidth > 0), true);
     const initial = await item();
     assert.equal(new Set(initial.ids).size, 30);
@@ -64,7 +64,7 @@ const t = Date.parse('2026-12-12T15:58:00Z'), today = '2026-12-12', tomorrow = '
     assert.match(await bubble.textContent(),/已背會 10\/10/);
     await bubble.getByRole('button',{name:'返回每日必背 30 字'}).click();
     assert.deepEqual(await item(),initial);
-    assert.match(await current.locator('.bwp-head').textContent(), /已背會 0\/30/);
+    assert.match(await current.locator('.bwp-head').textContent(), /已背會 10\/40/);
     await start();
     const day = await item();
     assert.notDeepEqual(day.queues[0], day.ids.slice(0, 10));
@@ -89,7 +89,7 @@ const t = Date.parse('2026-12-12T15:58:00Z'), today = '2026-12-12', tomorrow = '
     await input.press('Enter');
     await next();
     await p.reload({waitUntil:'domcontentloaded'});
-    assert.match(await current.locator('.bwp-head').textContent(), /已背會 1\/30/);
+    assert.match(await current.locator('.bwp-head').textContent(), /已背會 11\/40/);
     const respond = async () => {
       const word = await currentWord();
       await input.fill(word);
@@ -104,16 +104,16 @@ const t = Date.parse('2026-12-12T15:58:00Z'), today = '2026-12-12', tomorrow = '
       await start();
       for(let j=0;j<10;j++) await respond();
     }
-    assert.match(await current.locator('.bwp-result').textContent(), /今天 30 個字都背會了/);
+    assert.match(await current.locator('.bwp-result').textContent(), /今天 40 個字都背會了/);
     await back();
-    assert.match(await entry.textContent(), /今日完成/);
+    assert.match(await entry.textContent(), /已背會 40\/40.*今日完成/);
     assert.equal(await getTopik(), original);
     assert.equal(await getBanks(), banksBefore);
 
     await p.clock.setFixedTime(new Date(t + 4 * 60000));
     await p.setViewportSize({width:320,height:686});
     await entry.click();
-    assert.match(await current.locator('.bwp-head').textContent(), /已背會 0\/30/);
+    assert.match(await current.locator('.bwp-head').textContent(), /已背會 0\/40/);
     const following = (await state()).days[tomorrow];
     assert.equal(following.ids[0], missed);
     assert.equal(new Set(following.ids).size, 30);

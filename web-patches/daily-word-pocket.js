@@ -131,8 +131,11 @@
     return image;
   }
   function progress(passed) {
-    const s = els('span', 'bwp-tag', passed === limit ? '今日完成 ✓' : `已背會 ${passed}/${limit}`);
-    s.dataset.finished = String(passed === limit);
+    const bubblePassed = dailyBubblePassed();
+    const total = limit + bubbleSize;
+    const complete = passed === limit && bubblePassed === bubbleSize;
+    const s = els('span', 'bwp-tag', `已背會 ${passed + bubblePassed}/${total}${complete ? '・今日完成 ✓' : ''}`);
+    s.dataset.finished = String(complete);
     return s;
   }
   function summary() {
@@ -263,11 +266,11 @@
       const box = els('section', 'bwp-result');
       box.dataset.correct = 'true';
       if (done) {
-        box.append(art(), els('h2', '', '今天 30 個字都背會了！'),
+        box.append(art(), els('h2', '', dailyBubblePassed() === bubbleSize ? '今天 40 個字都背會了！' : '原題庫 30 字完成，還有泡泡 10 字'),
           els('p', '', item.missed.length ? '卡住的字，明天再抽最多 5 個來練。' : '今天的小狐狸印章到手！'));
       } else {
         const nextGroup = [1, 2].map(offset => (item.group + offset) % 3).find(group => groupPassed(item, group) < batchSize);
-        box.append(art(), els('h2', '', '這組 10 個字都背會了！'), els('p', '', '今天已背會 ' + item.passed.length + '/30。'),
+        box.append(art(), els('h2', '', '這組 10 個字都背會了！'), els('p', '', '原題庫已背會 ' + item.passed.length + '/30。'),
           button('去第 ' + (nextGroup + 1) + ' 組 ›', () => selectGroup(nextGroup), 'bwp-primary'));
       }
       box.append(button('再看這組單字', () => { view = 'study'; draw(true); }, done ? 'bwp-primary' : 'bwp-review'));

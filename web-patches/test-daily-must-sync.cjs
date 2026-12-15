@@ -200,6 +200,8 @@ function record(ids,passed=[],more={}){
   await source.evaluate(()=>window.banaTopik.setMiniStudy(false));
   await launch(source).filter({hasText:'看今日 15 字抽考結果'}).waitFor();
   await lesson(source).getByRole('button',{name:'每日必背週日默寫 · 100 字'}).waitFor();
+  assert.match(await lesson(source).locator('.bwp-head').textContent(),/已背會 30\/40/);
+  assert.doesNotMatch(await lesson(source).locator('.bwp-head').textContent(),/今日完成/);
   // Both quiz modes need exactly 6 errors to trigger a fresh complete draw.
   const dates=['2026-12-14','2026-12-15','2026-12-16'];
   const eligible=bank.slice(0,90);

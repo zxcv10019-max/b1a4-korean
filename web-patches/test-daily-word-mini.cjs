@@ -26,10 +26,10 @@ const day='2026-12-14',daily='bana_daily_word_pocket_v1',topik='bana_topik_april
   const priorTopik=await p.evaluate(k=>localStorage.getItem(k),topik);
   await mini.locator('#bwpResponse').fill(q);
   await mini.getByRole('button',{name:'送出答案'}).click();
-  assert.match(await mini.locator('.bwp-head').textContent(),/已背會 1\/30/);
+  assert.match(await mini.locator('.bwp-head').textContent(),/已背會 1\/40/);
   assert.equal(await p.evaluate(k=>localStorage.getItem(k),topik),priorTopik,'daily answer is not a TOPIK answer');
   await p.evaluate(()=>window.banaTopik.setMiniStudy(false));
-  assert.match(await full.locator('.bwp-head').textContent(),/已背會 1\/30/);
+  assert.match(await full.locator('.bwp-head').textContent(),/已背會 1\/40/);
   assert.equal(await full.locator('#bwpResponse').count(),1);
   const next=(await item()).queues[0][0];
   await p.evaluate(()=>window.banaTopik.setMiniStudy(true));
