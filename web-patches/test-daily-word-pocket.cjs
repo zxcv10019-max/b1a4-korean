@@ -41,7 +41,10 @@ const t = Date.parse('2026-12-12T15:58:00Z'), today = '2026-12-12', tomorrow = '
     const tab = g => current.locator('[data-group="'+g+'"]').click();
     await entry.click();
     assert.equal(await current.locator('.bwp-word').count(), 10);
-    assert.equal(await current.locator('.bwp-tab').count(), 3);
+    const groupTabs=current.locator('.bwp-tabs .bwp-tab');
+    assert.equal(await groupTabs.count(),4);
+    const rects=await groupTabs.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+    assert.ok(rects.every((r,i)=>r.top===rects[0].top&&r.width>=44&&(!i||r.left>rects[i-1].left)));
     assert.match(await current.locator('.bwp-head').textContent(), /已背會 0\/40/);
     assert.equal(await current.locator('.bwp-art').evaluate(el => el.naturalWidth > 0), true);
     const initial = await item();
@@ -62,7 +65,10 @@ const t = Date.parse('2026-12-12T15:58:00Z'), today = '2026-12-12', tomorrow = '
       await bubble.getByRole('button',{name:'繼續 ›'}).click();
     }
     assert.match(await bubble.textContent(),/已背會 10\/10/);
-    await bubble.getByRole('button',{name:'返回每日必背 30 字'}).click();
+    assert.equal(await current.locator('[data-bwp-bubble-tab]').getAttribute('aria-pressed'),'true');
+    await tab(0);
+    assert.equal(await bubble.count(),0);
+    assert.equal(await current.locator('[data-group="0"]').getAttribute('aria-pressed'),'true');
     assert.deepEqual(await item(),initial);
     assert.match(await current.locator('.bwp-head').textContent(), /已背會 10\/40/);
     await start();

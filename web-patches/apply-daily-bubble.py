@@ -13,22 +13,35 @@ def swap(old,new):
 swap('  function poolFor(previous) {\n',(root/'daily-bubble.js').read_text(encoding='utf-8').rstrip()+'\n  function poolFor(previous) {\n')
 swap('      if(byWord.has(ko))continue;\n','')
 swap('const details = (item, word) => byWord.get(word) || item.custom?.[word]', 'const details = (item, word) => item.custom?.[word] || byWord.get(word)')
-swap('    shell.append(head);\n    const tabs',"""    shell.append(head);
-    const bubbleTab=button('泡泡 10 字・'+(bubbleClean(load().bubbleDays?.[date()])?.passed.length||0)+'/10',()=>{
-      bubbleView=!bubbleView;bubbleFeedback=null;feedback=null;
-      if(!bubbleView)currentView();
+swap("const tab = button('', () => selectGroup(group), 'bwp-tab');", """const tab = button('', () => {
+        if (!bubbleView) return selectGroup(group);
+        bubbleView=false;bubbleFeedback=null;feedback=null;
+        if (group!==item.group) return selectGroup(group);
+        currentView();draw(true);
+      }, 'bwp-tab');""")
+swap("String(group === item.group)", "String(!bubbleView && group === item.group)")
+swap('      tabs.append(tab);\n    }',"""      tabs.append(tab);
+    }
+    const bubbleCount=dailyBubblePassed();
+    const bubbleTab=button('',()=>{
+      if(bubbleView)return;
+      bubbleView=true;bubbleFeedback=null;feedback=null;
       draw(true);
-    },'bwp-review');
-    shell.append(bubbleTab);
+    },'bwp-tab');
+    bubbleTab.dataset.bwpBubbleTab='true';
+    bubbleTab.setAttribute('aria-pressed',String(bubbleView));
+    bubbleTab.setAttribute('aria-label','泡泡 10 字・'+bubbleCount+'/10');
+    bubbleTab.append(els('b','','泡泡'),els('small','',bubbleCount+'/10'));
+    tabs.append(bubbleTab);
     if(bubbleView){
+      shell.append(tabs);
       bubbleRender(shell);
       const sync=els('small','bwp-sync-status',bwpSyncText());sync.dataset.bwpSync='1';head.append(sync);
       host.replaceChildren(shell);
       summary();
       if(moveFocus)host.querySelector('#bwpBubbleAnswer')?.focus({preventScroll:true});
       return;
-    }
-    const tabs""")
+    }""")
 swap("    origin = where;\n    const [, item] = model(true);","    origin = where;\n    bubbleView=false;bubbleFeedback=null;\n    const [, item] = model(true);")
 swap("view='study';bwpCycleActiveDay='';","view='study';bwpCycleActiveDay='';bubbleView=false;bubbleFeedback=null;")
 swap('    return {days,seen,seenDay:newDay>oldDay?newDay:oldDay};','    return {days,seen,seenDay:newDay>oldDay?newDay:oldDay,bubbleDays:bubbleMerge(remote?.bubbleDays,local.bubbleDays)};')

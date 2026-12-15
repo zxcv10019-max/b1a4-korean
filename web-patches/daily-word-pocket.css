@@ -57,8 +57,8 @@
   #banaDailyWordsPage .bwp-shell{padding-inline:8px}
   .bwp-shell h1{font-size:17px}
 }
-.bwp-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
+.bwp-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:8px 0}
 .bwp-tabs .bwp-tab{display:flex;justify-content:center;flex-wrap:wrap;align-items:center;gap:1px 6px;
-  padding:4px;border-radius:10px 10px 6px 6px;background:#f9eee7}
+  padding:4px 2px;min-width:0;border-radius:10px 10px 6px 6px;background:#f9eee7}
 .bwp-tabs .bwp-tab[aria-pressed=true]{background:var(--bwp-pink);border-color:#ba8a91;color:#713a46}
 .bwp-tabs .bwp-tab small{font-size:11px}

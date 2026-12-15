@@ -38,6 +38,15 @@ const day='2026-12-14',daily='bana_daily_word_pocket_v1',topik='bana_topik_april
   assert.equal((await item()).queues[0][0],next);
   assert.equal(await mini.locator('.bwp-shell').count(),1);
   assert.equal(await mini.locator('.bwp-shell').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+  await p.setViewportSize({width:320,height:710});
+  const boxes=await mini.locator('.bwp-tabs .bwp-tab').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+  assert.equal(boxes.length,4);
+  assert.ok(boxes.every((r,i)=>r.top===boxes[0].top&&r.width>=44&&(!i||r.left>boxes[i-1].left)));
+  await mini.locator('[data-bwp-bubble-tab]').click();
+  assert.equal(await mini.locator('[data-bwp-bubble] .bwp-word').count(),10);
+  await mini.locator('[data-group="0"]').click();
+  assert.equal((await item()).queues[0][0],next);
+  assert.equal(await mini.locator('#bwpResponse').count(),1);
   assert.deepEqual(errs,[]);
   console.log('PASS: mini starts from the current daily lesson, uses the same three groups and exact dictation cursor, updates full progress, fits the compact window, and leaves TOPIK separate.');
  }finally{await b.close();}
