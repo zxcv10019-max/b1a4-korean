@@ -79,4 +79,6 @@ style=r'''<style id="bana-topik-course-mobile-keyboard">
 </style>'''
 first=s.index('<script id="bana-topik-script">')
 s=s[:first]+style+s[first:]
+s=s.replace('<summary>原有 30 字課程與文法</summary>',
+    '<summary>備用｜原有 30 字課程與文法</summary><p class="tp-note">可選練習，不計入每日任務或晚間解鎖；既有進度會保留。</p>',1)
 p.write_text(s)

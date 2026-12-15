@@ -2,13 +2,16 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1])
 s=p.read_text()
-if 'function bwpDraftDailyPool(' in s:
+topik_ready="function banaDailyDistinctKey(" in s
+daily_ready="function bwpDraftDailyPool(" in s
+if topik_ready and daily_ready:
     raise SystemExit(0)
 def rep(a,b,n=1):
     global s
     assert s.count(a)==n,(a,s.count(a),n)
     s=s.replace(a,b)
-rep("function muse17Vocab(startQuiz=false){", r"""function banaDailyDistinctKey(value){
+if not topik_ready:
+    rep("function muse17Vocab(startQuiz=false){", r"""function banaDailyDistinctKey(value){
   return String(value||'').normalize('NFC').replace(/\s+/gu,'').toLowerCase();
 }
 function banaDistinctDailyDate(day){return new Date(day*86400000).toISOString().slice(0,10);}
@@ -17,13 +20,16 @@ window.banaTopikAssignedDailyKeys=iso=>{
   return [...(muse17Store.wordDays?.[Date.parse(iso+'T00:00:00Z')/86400000]?.keys||[])];
 };
 function muse17Vocab(startQuiz=false){""")
-rep("  const pool=muse17WordPool(), day=muse17Day();\n  const days=muse17Store.wordDays ||= {};", """  const pool=muse17WordPool(), day=muse17Day(), iso=banaDistinctDailyDate(day);
+    rep("  const pool=muse17WordPool(), day=muse17Day();\n  const days=muse17Store.wordDays ||= {};", """  const pool=muse17WordPool(), day=muse17Day(), iso=banaDistinctDailyDate(day);
   const reserve=iso>='2026-12-15'?(window.banaDailyWords?.reservedKeys?.(iso)||[]):[];
   const other=new Set(reserve.map(banaDailyDistinctKey));
   const unused=term=>!other.has(banaDailyDistinctKey(term));
   const days=muse17Store.wordDays ||= {};""")
-rep("    const proposed=[...pool.keys()].filter(term=>!seen.has(term)).slice(0,muse17Goal);","    const proposed=[...pool.keys()].filter(term=>!seen.has(term)&&unused(term)).slice(0,muse17Goal);")
-rep("    d.keys=active.concat([...pool.keys()].filter(term=>!seen.has(term)).slice(0,muse17Goal-active.length));","    d.keys=active.concat([...pool.keys()].filter(term=>!seen.has(term)&&unused(term)).slice(0,muse17Goal-active.length));")
+    rep("    const proposed=[...pool.keys()].filter(term=>!seen.has(term)).slice(0,muse17Goal);","    const proposed=[...pool.keys()].filter(term=>!seen.has(term)&&unused(term)).slice(0,muse17Goal);")
+    rep("    d.keys=active.concat([...pool.keys()].filter(term=>!seen.has(term)).slice(0,muse17Goal-active.length));","    d.keys=active.concat([...pool.keys()].filter(term=>!seen.has(term)&&unused(term)).slice(0,muse17Goal-active.length));")
+if daily_ready:
+    p.write_text(s)
+    raise SystemExit(0)
 # The Daily Must dry-run is read-only. TOPIK can reserve those same candidates even when opened first.
 a=s.index('  function model(make = false) {')
 b=s.index('  // BANA_DAILY_WORD_WEEKLY_START',a)

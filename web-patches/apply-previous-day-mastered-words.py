@@ -2,13 +2,16 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1])
 s=p.read_text()
-if 'window.banaPreviousTopikMastered=' in s:
+topik_ready="window.banaPreviousTopikMastered=" in s
+daily_ready="function bwpPreviousMustMastered(" in s
+if topik_ready and daily_ready:
     raise SystemExit(0)
 def rep(a,b):
     global s
     assert s.count(a)==1,(a,s.count(a))
     s=s.replace(a,b)
-rep("function muse17Vocab(startQuiz=false){", """window.banaPreviousTopikMastered=iso=>{
+if not topik_ready:
+    rep("function muse17Vocab(startQuiz=false){", """window.banaPreviousTopikMastered=iso=>{
   if(iso<'2026-12-15')return [];
   const day=Date.parse(iso+'T00:00:00Z')/86400000;
   if(!Number.isInteger(day))return [];
@@ -16,8 +19,11 @@ rep("function muse17Vocab(startQuiz=false){", """window.banaPreviousTopikMastere
   return [...(d?.passesByMode?.dictation||[])];
 };
 function muse17Vocab(startQuiz=false){""")
-rep("  const other=new Set(reserve.map(banaDailyDistinctKey));", """  const yesterday=iso>='2026-12-15'?(window.banaDailyWords?.previousMastered?.(iso)||[]):[];
+    rep("  const other=new Set(reserve.map(banaDailyDistinctKey));", """  const yesterday=iso>='2026-12-15'?(window.banaDailyWords?.previousMastered?.(iso)||[]):[];
   const other=new Set([...reserve,...yesterday,...window.banaPreviousTopikMastered(iso)].map(banaDailyDistinctKey));""")
+if daily_ready:
+    p.write_text(s)
+    raise SystemExit(0)
 rep("    reservedKeys(day){","""    previousMastered(day){
       if(day!==date())return [];
       return bwpPreviousMustMastered(load(),day);
