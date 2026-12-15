@@ -37,9 +37,8 @@
     } catch { savedLocally = false; }
   }
   function poolFor(previous) {
-    const pool = new Map(byWord);
-    // Already-owned learning banks supplement the authored cards locally.
-    // Do not use the TOPIK collection, notes, or unrelated folders.
+    const pool = new Map(byWord), textbook = new Map(), everyday = new Map();
+    // Use the existing Korean textbook first; unrelated and TOPIK banks stay out.
     const banks = typeof folders === 'undefined' ? [] : folders;
     for (const bank of banks) {
       const name = [...(window.banaTidyPicker?.pathFor?.(bank) || []), bank.name].join(' › ');
@@ -47,37 +46,55 @@
       for (const { term, definition } of parseCards(bank.content)) {
         const word = normalize(term);
         if (!/^[가-힣]+(?: [가-힣]+){0,3}$/.test(word) || word.length > 24 ||
-            !/[\u3400-\u9fff]/u.test(definition) || definition.length > 100 || pool.has(word)) continue;
+            !/[\u3400-\u9fff]/u.test(definition) || definition.length > 100) continue;
         const meta = bank.cardMeta?.[term], example = Array.isArray(meta?.examples) ? meta.examples[0] : null;
         const kr = String(meta?.example || example?.kr || example?.example || '').slice(0, 220);
         const zh = String(meta?.exampleZh || example?.zh || example?.exampleZh || '').slice(0, 220);
-        pool.set(word, [word, definition, kr, zh]);
+        const card = [word, definition, kr, zh];
+        const source = /大家的韓國語/.test(name) ? textbook : /聊天|泡泡/.test(name) ? null : everyday;
+        if (source && !source.has(word)) source.set(word, card);
+        if (!pool.has(word)) pool.set(word, card);
       }
     }
     const lastWords = previous?.custom || {};
     for (const word of previous?.missed || []) if (!pool.has(word) && lastWords[word]) pool.set(word, lastWords[word]);
+    pool.textbook = textbook;
+    pool.everyday = everyday;
     return pool;
   }
   function model(make = false) {
     const data = load(), day = date();
     if (make && !data.days[day]) {
       const previous = data.days[date(-1)], pool = poolFor(previous);
+      const separate = new Set(bubblePick(day));
+      const allowed = word => !separate.has(word);
+      const ordered = [...new Set([...pool.textbook.keys(), ...pool.everyday.keys(), ...byWord.keys()])].filter(allowed);
       const redo = Array.isArray(previous?.missed) ? [...new Set(previous.missed)].filter(w => pool.has(w)).slice(0, maxRedo) : [];
       const ids = [...redo], custom = {};
       let seen = new Set((data.seen || []).filter(word => pool.has(word)));
       const add = word => {
         if (ids.length < limit && !ids.includes(word)) { ids.push(word); seen.add(word); }
       };
-      for (const word of pool.keys()) if (!seen.has(word)) add(word);
+      const own = [...pool.textbook.keys()].filter(allowed);
+      for (const word of own) if (!seen.has(word)) add(word);
+      if (own.length >= limit) {
+        const yesterday = new Set(previous?.ids || []);
+        for (const word of own) if (!yesterday.has(word)) add(word);
+        for (const word of own) add(word);
+      }
+      for (const word of ordered) if (!seen.has(word)) add(word);
       if (ids.length < limit) {
         // Start a new round only after assigning the last unseen words.
         // Prefer not to repeat yesterday other than intentional missed cards.
         seen = new Set(ids);
         const yesterday = new Set(previous?.ids || []);
-        for (const word of pool.keys()) if (!yesterday.has(word)) add(word);
-        for (const word of pool.keys()) add(word);
+        for (const word of ordered) if (!yesterday.has(word)) add(word);
+        for (const word of ordered) add(word);
       }
-      for (const word of ids) if (!byWord.has(word)) custom[word] = pool.get(word);
+      for (const word of ids) {
+        const personal = pool.textbook.get(word) || pool.everyday.get(word);
+        if (personal || !byWord.has(word)) custom[word] = personal || pool.get(word);
+      }
       data.seen = [...seen];
       data.days[day] = { ids, redo, queues: [[], [], []], passed: [], missed: [], started: [false, false, false], group: 0, custom };
       // Older scores need only IDs and statuses, not a second copy of the bank.
@@ -131,7 +148,7 @@
         card = button('', () => open(where), 'bwp-entry');
         card.dataset.bwpEntry = where;
         const text = els('span', 'bwp-entry-copy');
-        text.append(els('strong', '', '每日必背'), els('small', '', '生活・聊天單字，和 TOPIK 分開'));
+        text.append(els('strong', '', '每日必背'), els('small', '', '原題庫 30 字＋泡泡 10 字，和 TOPIK 分開'));
         card.append(art(), text, progress(0), els('span', 'bwp-arrow', '›'));
         const anchor = host.querySelector(where === 'home' ? ':scope > header' : ':scope > .bp-heading');
         if (anchor) anchor.after(card);

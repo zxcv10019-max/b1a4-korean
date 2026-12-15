@@ -1,7 +1,7 @@
 name: Publish web content updates
 on:
   push:
-    branches: [main]
+    branches: [main, daily-word-bank-and-bubble]
     paths: ['web-patches/**', '.github/workflows/web-content.yml']
   workflow_dispatch:
 permissions:
@@ -113,6 +113,7 @@ jobs:
           python3 web-patches/apply-dictation-enter.py index.html
           python3 web-patches/apply-daily-must-sync.py index.html
           python3 web-patches/apply-daily-must-check15.py index.html
+          python3 web-patches/apply-daily-bubble.py index.html
           python3 web-patches/apply-topik-station-reading-ten.py index.html
       - uses: actions/setup-node@v4
         with:
@@ -180,9 +181,10 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.14.'+str(code),'每日必背新增當天 15 字、三天 45 字抽考；錯超過 5 題重抽，原有分組與週日 100 字不變。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'每日必背優先原題庫 30 字，另加泡泡 10 字默寫；保留舊進度與晚間解鎖條件。')
           PY
       - name: Publish website and app update
+        if: github.ref == 'refs/heads/main'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

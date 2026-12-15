@@ -46,6 +46,25 @@ const t = Date.parse('2026-12-12T15:58:00Z'), today = '2026-12-12', tomorrow = '
     assert.equal(await current.locator('.bwp-art').evaluate(el => el.naturalWidth > 0), true);
     const initial = await item();
     assert.equal(new Set(initial.ids).size, 30);
+    assert.equal(initial.ids[0], '늦가을');
+    assert.equal(initial.custom.늦가을[2], '늦가을이에요.');
+    await current.getByRole('button',{name:'泡泡 10 字・0/10'}).click();
+    const bubble=current.locator('[data-bwp-bubble]');
+    assert.equal(await bubble.locator('.bwp-word').count(),10);
+    await bubble.getByRole('button',{name:'開始泡泡默寫'}).click();
+    const startBubble=(await state()).bubbleDays[today];
+    assert.equal(new Set(startBubble.ids).size,10);
+    assert.ok(startBubble.ids.every(w=>!initial.ids.includes(w)));
+    for(let n=0;n<11;n++){
+      const row=(await state()).bubbleDays[today];
+      await bubble.locator('#bwpBubbleAnswer').fill(n===0?'가나다':row.queue[0]);
+      await bubble.getByRole('button',{name:'送出答案'}).click();
+      await bubble.getByRole('button',{name:'繼續 ›'}).click();
+    }
+    assert.match(await bubble.textContent(),/已背會 10\/10/);
+    await bubble.getByRole('button',{name:'返回每日必背 30 字'}).click();
+    assert.deepEqual(await item(),initial);
+    assert.match(await current.locator('.bwp-head').textContent(), /已背會 0\/30/);
     await start();
     const day = await item();
     assert.notDeepEqual(day.queues[0], day.ids.slice(0, 10));
