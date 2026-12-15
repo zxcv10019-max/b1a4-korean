@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1130,
-  "version": "2026.12.15.1130",
+  "versionCode": 1131,
+  "version": "2026.12.15.1131",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1130-2026.12.15.1130.zip",
-  "bytes": 15074760,
-  "sha256": "4113ec444602347aeb52c983a3243e0290c6b12a8cb98dd362a27808d2f62614",
+  "bundleUrl": "bana-web-1131-2026.12.15.1131.zip",
+  "bytes": 15074768,
+  "sha256": "f470d04aea49d3afabdeb9dd15bee346fe2690c362bd48ec19b827242fc2a066",
   "notes": "Windows 小窗背單字改為直接點選三個組別，不再用下拉選單。"
 }
