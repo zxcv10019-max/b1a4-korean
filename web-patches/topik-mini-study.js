@@ -1,6 +1,6 @@
 /* The same renderer and progress model are used in the normal and mini shells. */
 let miniRestore=null, miniView='words';
-let miniFoxDay=null, miniFoxGroup=0, miniFoxCover='';
+let miniFoxDay=null, miniFoxGroup=0, miniFoxCover='', miniFoxBubble=false;
 const miniRegular=()=>['study','baseline'].includes(muse17DayType());
 const miniQuietPreview=()=>{
   if(miniRegular())muse17Vocab();
@@ -8,7 +8,10 @@ const miniQuietPreview=()=>{
 };
 function miniFoxDraw(focus){
   const regular=miniRegular(), day=muse17Day(), pool=muse17WordPool();
-  if(day!==miniFoxDay){miniFoxDay=day;miniFoxGroup=0;}
+  if(day!==miniFoxDay){miniFoxDay=day;miniFoxGroup=0;miniFoxBubble=false;}
+  window.banaDailyWords?.leaveMini();
+  const canBubble=typeof window.banaDailyWords?.enterMini==='function';
+  const inBubble=canBubble&&miniFoxBubble;
   const words=regular
     ?(muse17Store.wordDays?.[day]?.keys||[]).map(key=>pool.get(key)).filter(Boolean)
     :muse17WeeklyWords().slice(0,20);
@@ -18,7 +21,8 @@ function miniFoxDraw(focus){
   const read=new Set(museQuietStored(day).read);
   const readCount=words.filter(row=>read.has(row.ko)).length;
   const groupText=Array.from({length:countGroups},(_,i)=>
-    '<button type="button" data-mini-fox-group="'+i+'" aria-pressed="'+(i===miniFoxGroup)+'" aria-controls="banaMiniFoxRows"><b>第 '+(i+1)+' 組</b><small>'+(i*10+1)+'–'+Math.min((i+1)*10,words.length)+'</small></button>').join('');
+    '<button type="button" data-mini-fox-group="'+i+'" aria-pressed="'+(!inBubble&&i===miniFoxGroup)+'" aria-controls="banaMiniFoxRows"><b>第 '+(i+1)+' 組</b><small>'+(i*10+1)+'–'+Math.min((i+1)*10,words.length)+'</small></button>').join('')+(canBubble?
+    '<button type="button" data-mini-fox-bubble aria-pressed="'+inBubble+'"><b>泡泡</b><small>10 字</small></button>':'');
   const covers=[['ko','韓文'],['zh','中文']].map(([field,label])=>
     '<button type="button" data-mini-fox-cover="'+field+'" aria-pressed="'+(miniFoxCover===field)+'" aria-controls="banaMiniFoxRows">'+(miniFoxCover===field?'顯示':'遮住')+label+'</button>').join('');
   const heart='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>';
@@ -33,14 +37,14 @@ function miniFoxDraw(focus){
       '<button type="button" class="bana-mini-fox-read" data-mini-fox-i="'+i+'" aria-pressed="'+current+'" title="切換已讀" aria-label="'+label+'已讀">'+(current?'✓':'○')+'</button></li>';
   }).join('');
   body.innerHTML='<section class="bana-mini-fox-sheet" aria-labelledby="banaMiniFoxTitle" data-cover="'+miniFoxCover+'">'+
-    '<header class="bana-mini-fox-heading"><div><h2 id="banaMiniFoxTitle">狐狸的單字練習本</h2><p>TOPIK I · '+(regular?'每日 30 字':'本週複習')+'</p></div>'+
-    '<span id="tpQuietProgress" role="status">已讀 '+readCount+'/'+(regular?muse17Goal:words.length)+'</span></header>'+
-    (countGroups?'<div class="bana-mini-fox-controls"><div id="banaMiniFoxGroup" class="bana-mini-fox-groups" role="group" aria-label="組別">'+groupText+'</div>'+
-    '<div class="bana-mini-fox-covers" role="group" aria-label="遮住單字欄位">'+covers+'</div></div>'+
+    '<header class="bana-mini-fox-heading"><div><h2 id="banaMiniFoxTitle">狐狸的單字練習本</h2><p>'+(inBubble?'每日必背 · 泡泡 10 字':('TOPIK I · '+(regular?'每日 30 字':'本週複習')))+'</p></div>'+
+    '<span id="tpQuietProgress" role="status" '+(inBubble?'hidden':'')+'>已讀 '+readCount+'/'+(regular?muse17Goal:words.length)+'</span></header>'+
+    (countGroups||canBubble?'<div class="bana-mini-fox-controls' +(canBubble?' has-bubble':'')+'"><div id="banaMiniFoxGroup" class="bana-mini-fox-groups" role="group" aria-label="組別">'+groupText+'</div>'+
+    (inBubble?'':'<div class="bana-mini-fox-covers" role="group" aria-label="遮住單字欄位">'+covers+'</div>')+'</div>'+ (inBubble?'<div id="banaMiniFoxBubbleHost"></div>':
     '<div class="bana-mini-fox-columns" aria-hidden="true"><span '+(miniFoxCover==='ko'?'hidden':'')+'>韓文</span><span '+(miniFoxCover==='zh'?'hidden':'')+'>中文翻譯</span></div>'+
     '<ol id="banaMiniFoxRows" aria-label="TOPIK 單字與翻譯">'+rows+'</ol>'+
     '<div class="bana-mini-fox-actions"><button type="button" id="banaMiniFoxAll" '+(readCount===words.length?'disabled':'')+'>標記全部已讀</button>'+
-    muse17Button('muse17-review','複習這週')+'</div>':'<p>目前沒有可讀的單字。你可以到備考計畫勾選現有題庫。</p>')+
+    muse17Button('muse17-review','複習這週')+'</div>'):'<p>目前沒有可讀的單字。你可以到備考計畫勾選現有題庫。</p>')+
     '<p id="banaMiniFoxNotice" role="status"></p></section>';
   if(logo){
     const image=logo.cloneNode();
@@ -56,10 +60,14 @@ function miniFoxDraw(focus){
   };
   for(const b of body.querySelectorAll('[data-mini-fox-group]'))b.onclick=()=>{
     const i=Number(b.dataset.miniFoxGroup);
-    if(i===miniFoxGroup)return;
+    if(i===miniFoxGroup&&!inBubble)return;
+    miniFoxBubble=false;
     miniFoxGroup=i;
     redraw('[data-mini-fox-group="'+i+'"]');
   };
+  const bubbleBtn=body.querySelector('[data-mini-fox-bubble]');
+  if(bubbleBtn)bubbleBtn.onclick=()=>{if(!inBubble){miniFoxBubble=true;redraw('[data-mini-fox-bubble]');}};
+  if(inBubble)window.banaDailyWords.enterMini(el('banaMiniFoxBubbleHost'),()=>{miniFoxBubble=false;redraw('[data-mini-fox-group="'+miniFoxGroup+'"]');},true);
   for(const b of body.querySelectorAll('[data-mini-fox-cover]'))b.onclick=()=>{
     const field=b.dataset.miniFoxCover;
     miniFoxCover=miniFoxCover===field?'':field;
