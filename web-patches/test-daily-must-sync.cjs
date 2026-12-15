@@ -229,6 +229,8 @@ function record(ids,passed=[],more={}){
     }
     return used;
   }
+  const required45=lesson(cycle).locator('[data-bwp-required="cycle"]');
+  assert.equal(await required45.getAttribute('data-state'),'due','third finished day makes 45 required');
   const redo=n=>cycle.getByRole('button',{name:'隨機重抽 '+n+' 字',exact:true});
   await lesson(cycle).locator('[data-bwp-check-cycle]').click();
   const full45=cycle.getByRole('button',{name:'開始抽考 45 字',exact:true});
@@ -236,6 +238,9 @@ function record(ids,passed=[],more={}){
   const first45=await take(45,6);
   assert.equal(first45.length,45);
   for(const d of dates)assert.ok(first45.includes(threeDays.days[d].missed[0]),'initial cycle prioritizes past misses');
+  await cycle.getByRole('button',{name:'返回今日單字',exact:true}).click();
+  assert.match(await required45.textContent(),/必做・待重抽/);
+  await lesson(cycle).locator('[data-bwp-check-cycle]').click();
   await redo(45).click();
   const start45=(await slot()).check45.run;
   assert.equal(start45.round,2);assert.equal(start45.answers.length,0);
@@ -244,6 +249,7 @@ function record(ids,passed=[],more={}){
   assert.equal(await redo(45).count(),0,'exactly 5 mistakes passes 45');
   assert.equal(await cycle.locator('.bwp-check-score').textContent(),'答對 40 / 45 字');
   await cycle.getByRole('button',{name:'返回今日單字',exact:true}).click();
+  assert.equal(await required45.getAttribute('data-state'),'complete','five mistakes or fewer satisfies 45');
   await launch(cycle).click();
   await cycle.getByRole('button',{name:'開始抽考 15 字',exact:true}).click();
   const first15=await take(15,6);
@@ -261,6 +267,7 @@ function record(ids,passed=[],more={}){
 
   const early=await tab({name:'only two study days',legacy:{days:Object.fromEntries(dates.slice(0,2).map(d=>[d,threeDays.days[d]]))},user:'early-owner',known:'early-owner',when:dates[2],mobile:true});
   await open(early);
+  assert.equal(await lesson(early).locator('[data-bwp-required="cycle"]').getAttribute('data-state'),'waiting');
   await lesson(early).locator('[data-bwp-check-cycle]').click();
   await early.getByText('已累積 2/3 個完成日，滿 3 天開考。',{exact:true}).waitFor();
   assert.equal(await early.getByRole('button',{name:'開始抽考 45 字',exact:true}).count(),0);

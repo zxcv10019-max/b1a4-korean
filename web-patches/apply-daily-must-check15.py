@@ -45,11 +45,7 @@ swap("""    shell.append(tabs);
         check.dataset.bwpCheckStart='true';
         shell.append(check);
       }
-      if(view==='study'||groupDone(item)){
-        const cycle=button('三天 45 字抽考',()=>bwpCheckOpen('check45'),'bwp-review');
-        cycle.dataset.bwpCheckCycle='true';
-        shell.append(cycle,dailyWeeklyButton(host));
-      }
+      shell.append(bwpRequiredPanel(host));
     }
     if(checks){
       bwpCheckDraw(load(),shell);

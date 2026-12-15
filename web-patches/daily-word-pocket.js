@@ -133,8 +133,10 @@
   function progress(passed) {
     const bubblePassed = dailyBubblePassed();
     const total = limit + bubbleSize;
-    const complete = passed === limit && bubblePassed === bubbleSize;
-    const s = els('span', 'bwp-tag', `已背會 ${passed + bubblePassed}/${total}${complete ? '・今日完成 ✓' : ''}`);
+    const allWords = passed === limit && bubblePassed === bubbleSize;
+    const pending = bwpRequiredTasks().pending;
+    const complete = allWords && !pending;
+    const s = els('span', 'bwp-tag', `已背會 ${passed + bubblePassed}/${total}${pending ? '・有必做測驗' : complete ? '・今日完成 ✓' : ''}`);
     s.dataset.finished = String(complete);
     return s;
   }

@@ -94,6 +94,42 @@
     }
     return {rows:[...snap.values()],weak:[...weak]};
   }
+  function bwpRequiredTasks(data=load()){
+    const next=bwpCyclePlan(data),run=next.cycle?.run;
+    const size=next.days?bwpCycleRows(data,next.days).rows.length:0;
+    const cycle=(next.days&&size>=bwpCycleSize||run&&!bwpCheckPassed(run))
+      ?{state:'due',label:bwpCheckFinished(run)?'必做・待重抽':run?'必做・'+run.answers.length+'/45':'必做・待測驗'}
+      :run&&bwpCheckPassed(run)?{state:'complete',label:'已通過 ✓'}
+        :{state:'waiting',label:next.days?'可考單字未滿 45 個':(next.waiting??0)+'/3 天'};
+    const weekly=window.banaWeeklyDictation?.required('daily',dailyWeeklyRows)??{state:'waiting'};
+    return {cycle,weekly,pending:cycle.state==='due'||weekly.state==='due'};
+  }
+  function bwpRequiredPanel(host){
+    const {cycle,weekly}=bwpRequiredTasks();
+    const panel=els('section','bwp-required');
+    panel.setAttribute('aria-label','定期必做測驗');
+    panel.append(els('h2','','定期必做測驗'));
+    const first=button('三天 45 字抽考',()=>{bubbleView=false;bubbleFeedback=null;bwpCheckOpen('check45');},'bwp-review');
+    first.dataset.bwpCheckCycle='true';
+    const second=dailyWeeklyButton(host);
+    for(const [key,control,state,label] of [
+      ['cycle',first,cycle.state,cycle.label],
+      ['weekly',second,weekly.state,window.banaWeeklyDictation?.requiredLabel(weekly)||'尚未開考']
+    ]){
+      const row=els('div','bwp-required-row');row.dataset.bwpRequired=key;row.dataset.state=state;
+      const status=els('small','',label);status.id='bwp-required-'+key;
+      control.setAttribute('aria-describedby',status.id);row.append(control,status);panel.append(row);
+    }
+    return panel;
+  }
+  function bwpRefreshRequired(){
+    summary();
+    const host=bwpHost(),panel=host?.querySelector('.bwp-required'),label=host?.querySelector('.bwp-head .bwp-tag');
+    if(panel)panel.replaceWith(bwpRequiredPanel(host));
+    if(label)label.replaceWith(progress(model()[1]?.passed.length||0));
+  }
+  window.addEventListener('bana-weekly-dictation-updated',bwpRefreshRequired);
+  window.addEventListener('bana-topik-cloud-auth',bwpRefreshRequired);
   function bwpCheckContext(data){
     if(view==='check45'){
       const stored=bwpCycleActiveDay&&bwpCheckCycle(data.days[bwpCycleActiveDay]?.check45,bwpCycleActiveDay);

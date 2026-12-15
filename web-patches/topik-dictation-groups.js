@@ -194,11 +194,25 @@ function tpTopikWeeklyOpen(){
     else home();
   });
 }
+function tpTopikWeeklyTaskButton(){
+  const b=tpGroupButton('TOPIK 週日默寫 · 100 字',tpTopikWeeklyOpen);
+  b.dataset.topikWeekly100='1';
+  return b;
+}
+function tpTopikWeeklyTaskLabels(){
+  const ui=window.banaWeeklyDictation;
+  const controls=document.querySelectorAll('[data-topik-weekly-100]');
+  if(!ui||!controls.length)return;
+  const task=ui.required('topik',tpTopikWeeklyRows);
+  for(const b of controls)b.textContent='TOPIK 週日默寫 · 100 字｜'+ui.requiredLabel(task);
+}
+window.addEventListener('bana-weekly-dictation-updated',tpTopikWeeklyTaskLabels);
 function tpTopikWeeklyMount(){
   const shelf=el('tpStudySchedule')?.querySelector(':scope>.tp-clean-content');
   if(shelf&&!shelf.querySelector('[data-topik-weekly-100]')){
-    const b=tpGroupButton('TOPIK 週日默寫 · 100 字',tpTopikWeeklyOpen);b.dataset.topikWeekly100='1';shelf.prepend(b);
+    shelf.prepend(tpTopikWeeklyTaskButton());
   }
+  tpTopikWeeklyTaskLabels();
 }
 const tpGroupOldHome=home;
 home=function(){const r=tpGroupOldHome.apply(this,arguments);tpTopikWeeklyMount();return r;};
@@ -207,6 +221,7 @@ muse17DrawDaily=function(){const r=tpGroupOldDaily.apply(this,arguments);tpTopik
 const tpGroupOldWeeklyReview=muse17Review;
 muse17Review=function(){
   const r=tpGroupOldWeeklyReview.apply(this,arguments);
-  el('tpBody')?.querySelector(':scope>div>h3')?.after(tpGroupButton('TOPIK 週日默寫 · 100 字',tpTopikWeeklyOpen));
+  el('tpBody')?.querySelector(':scope>div>h3')?.after(tpTopikWeeklyTaskButton());
+  tpTopikWeeklyTaskLabels();
   return r;
 };

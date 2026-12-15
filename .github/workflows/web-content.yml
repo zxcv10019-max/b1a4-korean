@@ -1,7 +1,7 @@
 name: Publish web content updates
 on:
   push:
-    branches: [main, daily-must-one-row]
+    branches: [main, required-spaced-word-tests]
     paths: ['web-patches/**', '.github/workflows/web-content.yml']
   workflow_dispatch:
 permissions:
@@ -148,6 +148,7 @@ jobs:
           node web-patches/test-topik-dictation-groups.cjs
           node web-patches/test-dictation-enter.cjs
           node web-patches/test-daily-must-sync.cjs
+          node web-patches/test-required-word-tests.cjs
           node web-patches/test-topik-daily-grammar.cjs
           node web-patches/test-topik-biweekly-mistakes.cjs
           node web-patches/test-topik-new-reviews-integration.cjs
@@ -181,7 +182,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'每日必背四組並排：第 1 組、第 2 組、第 3 組、泡泡；保留 40 字進度與原有紀錄。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'三天 45 字與週日 100 字到期列為必做，顯示待測驗、補考與完成；原有紀錄及晚間鎖不變。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'

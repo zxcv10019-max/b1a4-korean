@@ -9,6 +9,7 @@ const uid=()=>window.banaWeeklyDictationCloud?.uid()||null;
 const bucket=owner=>owner?'account:'+owner:'guest';
 const today=()=>Math.floor((Date.now()+8*3600000)/dayMs);
 const sunday=()=>today()-((today()+4)%7);
+const firstRequiredSunday=Date.UTC(2026,11,20)/dayMs;
 const date=d=>new Date(d*dayMs).toISOString().slice(0,10);
 const norm=v=>String(v??'').normalize('NFC').replace(/\s+/gu,'');
 const timestamp=v=>Number.isSafeInteger(v)&&v>=1700000000000&&v<4102444800000;
@@ -62,7 +63,8 @@ function saveMap(owner,value){
     const all=JSON.parse(localStorage.getItem(key)||'{}'),next=cleanMap(value);
     if(stable(all?.[bucket(owner)]||{})===stable(next))return true;
     localStorage.setItem(key,JSON.stringify({...(obj(all)?all:{}),[bucket(owner)]:next}));
-    window.banaFlushLocalState?.();return true;
+    window.banaFlushLocalState?.();
+    window.dispatchEvent(new Event('bana-weekly-dictation-updated'));return true;
   }catch{return false;}
 }
 function queue(delay=550){
@@ -94,13 +96,16 @@ window.addEventListener('bana-topik-cloud-auth',()=>{
     const view=active;
     // Do not display a signed-out account's weekly answers after changing user.
     if(view.host.querySelector('.bana-weekly-dictation')){
-      view.owner=uid();view.sunday=sunday();view.id=slot(view.kind,view.sunday,view.owner)?.id;
+      view.owner=uid();
+      const task=required(view.kind,view.readRows,view.owner);
+      view.sunday=task.state==='due'?task.anchor:sunday();
+      view.id=slot(view.kind,view.sunday,view.owner)?.id;
       render(view,false);
     }else active=null;
   }
   queue(400);
 });
-function candidates(source,anchor,readRows,owner){
+function candidates(source,anchor,readRows,owner,random=true){
   const tested=new Set(Object.values(mapOf(owner)).filter(r=>r.kind===source&&r.submitted).flatMap(r=>r.rows.map(x=>norm(x[0]))));
   const rows=new Map();
   for(const r of readRows()){
@@ -115,7 +120,7 @@ function candidates(source,anchor,readRows,owner){
     }
   }
   const meanings=new Set();
-  return shuffle([...rows.values()]).sort((a,b)=>Number(b.current)-Number(a.current)||Number(b.weak)-Number(a.weak)||Number(tested.has(norm(a.pair[0])))-Number(tested.has(norm(b.pair[0]))))
+  return (random?shuffle([...rows.values()]):[...rows.values()]).sort((a,b)=>Number(b.current)-Number(a.current)||Number(b.weak)-Number(a.weak)||Number(tested.has(norm(a.pair[0])))-Number(tested.has(norm(b.pair[0]))))
     .filter(x=>{const m=norm(x.pair[1]);if(meanings.has(m))return false;meanings.add(m);return true;}).map(x=>x.pair);
 }
 function shuffle(rows){
@@ -124,7 +129,29 @@ function shuffle(rows){
   return arr;
 }
 function slot(kind,anchor,owner){
-  return Object.values(mapOf(owner)).find(x=>x.kind===kind&&x.sunday===anchor);
+  const rounds=Object.values(mapOf(owner)).filter(x=>x.kind===kind&&x.sunday===anchor);
+  return rounds.find(x=>x.submitted)||rounds[0];
+}
+function required(kind,readRows,owner=uid()){
+  const latest=sunday(),sessions=Object.values(mapOf(owner)).filter(r=>r.kind===kind);
+  const completed=new Set(sessions.filter(r=>r.submitted).map(r=>r.sunday));
+  const pending=sessions.filter(r=>!r.submitted&&!completed.has(r.sunday)&&r.sunday<=latest).sort((a,b)=>a.sunday-b.sunday);
+  const rows=readRows(),getCount=anchor=>candidates(kind,anchor,()=>rows,owner,false).length;
+  // Start with the first Sunday after this policy was requested. Old scores
+  // stay readable; old started rounds can also be finished.
+  const earliest=Math.max(firstRequiredSunday,latest-7*59);
+  for(let anchor=Math.min(earliest,pending[0]?.sunday??earliest);anchor<=latest;anchor+=7){
+    if(completed.has(anchor))continue;
+    const started=pending.find(r=>r.sunday===anchor);
+    if(started)return {state:'due',anchor,answered:Object.keys(started.answers).length};
+    if(anchor>=earliest&&getCount(anchor)>=amount)return {state:'due',anchor,answered:0};
+  }
+  return completed.has(latest)?{state:'complete',anchor:latest}:{state:'waiting',anchor:latest+7};
+}
+function requiredLabel(task){
+  if(task.state==='due')return (task.anchor<sunday()?'待補考':'必做')+(task.answered?' '+task.answered+'/100':'');
+  if(task.state==='complete')return '已交卷 ✓';
+  return '尚未開考';
 }
 function node(tag,text,cls){
   const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;
@@ -151,6 +178,8 @@ function render(view,focus=false){
   const page=node('section',null,'bana-weekly-dictation');
   const heading=node('h3',kinds[view.kind]+'｜週日 100 字默寫');heading.tabIndex=-1;
   const note=node('p',date(view.sunday)+' 週日回合 · 100 字一次考，不分組');
+  const requiredTask=required(view.kind,view.readRows,view.owner);
+  if(requiredTask.state==='due'&&requiredTask.anchor===view.sunday)note.textContent+=' · '+requiredLabel(requiredTask);
   const back=btn('‹ 返回',()=>{if(active!==view)return;active=null;view.back();});
   const res=node('article',null,'bana-weekly-paper');
   const status=node('p');status.setAttribute('role','status');
@@ -201,10 +230,11 @@ function render(view,focus=false){
   res.append(status);view.host.replaceChildren(page);
   if(focus)(page.querySelector('input')||heading).focus({preventScroll:true});
 }
-window.banaWeeklyDictation={
+window.banaWeeklyDictation={required,requiredLabel,
   open(kind,host,readRows,back){
     if(!kindOkay(kind)||!host?.isConnected||typeof readRows!=='function'||typeof back!=='function')return;
-    const owner=uid(),anchor=sunday();
+    const owner=uid(),task=required(kind,readRows,owner);
+    const anchor=task.state==='due'?task.anchor:sunday();
     active={kind,owner,sunday:anchor,host,readRows,back,id:slot(kind,anchor,owner)?.id};
     render(active,true);queue(150);
   }

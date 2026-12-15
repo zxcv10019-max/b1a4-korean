@@ -34,7 +34,7 @@ swap('      tabs.append(tab);\n    }',"""      tabs.append(tab);
     bubbleTab.append(els('b','','泡泡'),els('small','',bubbleCount+'/10'));
     tabs.append(bubbleTab);
     if(bubbleView){
-      shell.append(tabs);
+      shell.append(tabs,bwpRequiredPanel(host));
       bubbleRender(shell);
       const sync=els('small','bwp-sync-status',bwpSyncText());sync.dataset.bwpSync='1';head.append(sync);
       host.replaceChildren(shell);

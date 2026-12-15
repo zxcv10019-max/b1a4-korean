@@ -62,3 +62,9 @@
   padding:4px 2px;min-width:0;border-radius:10px 10px 6px 6px;background:#f9eee7}
 .bwp-tabs .bwp-tab[aria-pressed=true]{background:var(--bwp-pink);border-color:#ba8a91;color:#713a46}
 .bwp-tabs .bwp-tab small{font-size:11px}
+
+.bwp-required{margin:8px 0;padding:8px;border:1px solid var(--bwp-line,#ebd7ce);border-radius:12px;background:#fffaf6}
+.bwp-required h2{margin:0 0 4px;font-size:13px}
+.bwp-required-row{display:flex;align-items:center;justify-content:space-between;gap:7px;min-width:0}
+.bwp-required-row small{font-size:11px;flex-shrink:0;color:#765760}
+.bwp-required-row[data-state=due] small{font-weight:750;color:#874154}
