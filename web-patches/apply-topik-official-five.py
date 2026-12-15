@@ -118,7 +118,7 @@ function tpFiveRender(focus=true){
 }
 const tpFivePriorPractice=muse17Practice;
 muse17Practice=function(section){
-  if(section!=='listen'||muse17Day()<tpFiveAnchor)return tpFivePriorPractice.apply(this,arguments);
+  if(section!=='listen'||muse17Day()<tpFiveAnchor||state.attempt)return tpFivePriorPractice.apply(this,arguments);
   tpFiveOffset=0;tpFiveForSplit=false;tpFiveRender();
 };
 const tpFivePriorResult=drawResult;

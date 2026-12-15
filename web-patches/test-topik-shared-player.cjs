@@ -7,6 +7,8 @@ const native=process.env.TOPIK_NATIVE_BOOT?readFileSync(process.env.TOPIK_NATIVE
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
   try{
     const p=await browser.newPage({viewport:{width:430,height:860}});
+    // Keep coverage for the Korean TTS player used by older listening attempts.
+    await p.clock.setFixedTime(new Date("2026-12-13T05:00:00Z"));
     await p.addInitScript(isNative=>{
       localStorage.setItem('b1a4_green_study_empty_v3',JSON.stringify([{
         name:'測試單字庫',languageFolderId:'speech-audio-test',

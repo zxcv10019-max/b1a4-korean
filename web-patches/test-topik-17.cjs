@@ -152,18 +152,13 @@ async function studyAndCalendar(browser){
   await openPlan(p);
   assert.match(await p.locator('#tp17WeekSummary').textContent(),/第 7 週/);
   await p.locator('[data-tp="muse17-listen"]').click();
-  assert.match(await p.locator('.tp-exam-top b').textContent(),/聽力 · 1\/10/);
-  assert.match(await p.locator('#tpTimer').textContent(),/15:00/);
-  await p.locator('[data-tp="play"]').click();
-  assert.equal(await p.evaluate(()=>window.topik17Spoken.length),1);
-  if(native)assert.equal(await p.evaluate(()=>typeof window.__banaSpeechDone),'function');
-  for(let i=0;i<10;i++){
-    await p.locator('[data-tp="answer"][data-i="0"]').click();
-    if(i<9)await p.locator('[data-tp="next"]').click();
-  }
-  await p.locator('[data-tp="submit"]').click();
-  await wait(p,'.tp-result');
-  await p.locator('.tp-actions [data-tp="home"]').click();
+  assert.match(await p.locator('#tpFiveTitle').textContent(),/官方聽力.*5 題/);
+  assert.equal(await p.locator('#tpFiveAudio').count(),1);
+  assert.equal(await p.evaluate(()=>window.topik17Spoken.length),0);
+  for(const input of await p.locator('#tpFiveForm input[type="radio"][value="0"]').all())await input.check();
+  await p.locator('#tpFiveForm button').click();
+  await wait(p,'#tpFiveResults');
+  await p.locator('[data-tp="tp-five-back"]').click();
   assert.match(await p.locator('#tp17WeekSummary').textContent(),/聽力 1\/2/);
   await p.locator('[data-tp="muse17-read"]').click();
   assert.match(await p.locator('.tp-exam-top b').textContent(),/閱讀 · 1\/10/);
