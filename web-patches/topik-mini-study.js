@@ -18,7 +18,7 @@ function miniFoxDraw(focus){
   const read=new Set(museQuietStored(day).read);
   const readCount=words.filter(row=>read.has(row.ko)).length;
   const groupText=Array.from({length:countGroups},(_,i)=>
-    '<option value="'+i+'" '+(i===miniFoxGroup?'selected':'')+'>第 '+(i+1)+' 組 · '+(i*10+1)+'–'+Math.min((i+1)*10,words.length)+'</option>').join('');
+    '<button type="button" data-mini-fox-group="'+i+'" aria-pressed="'+(i===miniFoxGroup)+'" aria-controls="banaMiniFoxRows"><b>第 '+(i+1)+' 組</b><small>'+(i*10+1)+'–'+Math.min((i+1)*10,words.length)+'</small></button>').join('');
   const covers=[['ko','韓文'],['zh','中文']].map(([field,label])=>
     '<button type="button" data-mini-fox-cover="'+field+'" aria-pressed="'+(miniFoxCover===field)+'" aria-controls="banaMiniFoxRows">'+(miniFoxCover===field?'顯示':'遮住')+label+'</button>').join('');
   const heart='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>';
@@ -35,7 +35,7 @@ function miniFoxDraw(focus){
   body.innerHTML='<section class="bana-mini-fox-sheet" aria-labelledby="banaMiniFoxTitle" data-cover="'+miniFoxCover+'">'+
     '<header class="bana-mini-fox-heading"><div><h2 id="banaMiniFoxTitle">狐狸的單字練習本</h2><p>TOPIK I · '+(regular?'每日 30 字':'本週複習')+'</p></div>'+
     '<span id="tpQuietProgress" role="status">已讀 '+readCount+'/'+(regular?muse17Goal:words.length)+'</span></header>'+
-    (countGroups?'<div class="bana-mini-fox-controls"><label>組別 <select id="banaMiniFoxGroup">'+groupText+'</select></label>'+
+    (countGroups?'<div class="bana-mini-fox-controls"><div id="banaMiniFoxGroup" class="bana-mini-fox-groups" role="group" aria-label="組別">'+groupText+'</div>'+
     '<div class="bana-mini-fox-covers" role="group" aria-label="遮住單字欄位">'+covers+'</div></div>'+
     '<div class="bana-mini-fox-columns" aria-hidden="true"><span '+(miniFoxCover==='ko'?'hidden':'')+'>韓文</span><span '+(miniFoxCover==='zh'?'hidden':'')+'>中文翻譯</span></div>'+
     '<ol id="banaMiniFoxRows" aria-label="TOPIK 單字與翻譯">'+rows+'</ol>'+
@@ -54,8 +54,12 @@ function miniFoxDraw(focus){
     miniFoxDraw(selector);
     if(dialog)dialog.scrollTop=y;
   };
-  const picker=el('banaMiniFoxGroup');
-  if(picker)picker.onchange=()=>{miniFoxGroup=Number(picker.value);redraw('#banaMiniFoxGroup');};
+  for(const b of body.querySelectorAll('[data-mini-fox-group]'))b.onclick=()=>{
+    const i=Number(b.dataset.miniFoxGroup);
+    if(i===miniFoxGroup)return;
+    miniFoxGroup=i;
+    redraw('[data-mini-fox-group="'+i+'"]');
+  };
   for(const b of body.querySelectorAll('[data-mini-fox-cover]'))b.onclick=()=>{
     const field=b.dataset.miniFoxCover;
     miniFoxCover=miniFoxCover===field?'':field;

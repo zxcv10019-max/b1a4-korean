@@ -7,7 +7,7 @@ const skin=readFileSync('desktop-transparent/skin.js','utf8');
 (async()=>{
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
   try{
-    const p=await browser.newPage({viewport:{width:460,height:580}});
+    const p=await browser.newPage({viewport:{width:388,height:580}});
     p.on('pageerror', e=>console.error('Page error:',e.message));
     await p.clock.setFixedTime(new Date('2026-12-12T02:00:00Z'));
     await p.addInitScript(()=>{
@@ -40,7 +40,10 @@ const skin=readFileSync('desktop-transparent/skin.js','utf8');
     assert.equal(await study.getByRole('button',{name:'背單字'}).isVisible(),true);
     const rows=study.locator('#banaMiniFoxRows li'), group=study.locator('#banaMiniFoxGroup');
     assert.equal(await rows.count(),10);
-    assert.equal(await group.locator('option').count(),3);
+    assert.equal(await group.locator('button[data-mini-fox-group]').count(),3);
+    assert.equal(await study.locator('select#banaMiniFoxGroup').count(),0);
+    assert.equal(await group.locator('[aria-pressed="true"]').innerText(),'第 1 組\n1–10');
+    assert.ok(await group.locator('button').evaluateAll(items=>items.every(x=>x.getBoundingClientRect().right<=innerWidth&&x.getBoundingClientRect().top===items[0].getBoundingClientRect().top)));
     assert.equal(await rows.first().locator('[lang="ko"]').textContent(),first);
     assert.notEqual(await rows.first().evaluate(e=>getComputedStyle(e).backgroundColor),await rows.nth(1).evaluate(e=>getComputedStyle(e).backgroundColor));
     assert.equal(await rows.last().evaluate(e=>e.getBoundingClientRect().right<=innerWidth),true);
@@ -56,11 +59,14 @@ const skin=readFileSync('desktop-transparent/skin.js','utf8');
     const before=await p.evaluate(()=>localStorage.getItem('bana_fox_workbook_v2'));
     await study.locator('[data-mini-fox-i="0"]').click();
     assert.equal(await study.locator('#tpQuietProgress').textContent(),'已讀 1/30');
-    await group.selectOption('1');
+    await group.locator('[data-mini-fox-group="1"]').click();
+    assert.equal(await group.locator('[data-mini-fox-group="1"]').getAttribute('aria-pressed'),'true');
     assert.notEqual(await rows.first().locator('[lang="ko"]').textContent(),first);
-    await group.selectOption('2');
+    await group.locator('[data-mini-fox-group="2"]').click();
+    assert.equal(await group.locator('[data-mini-fox-group="2"]').getAttribute('aria-pressed'),'true');
     assert.equal(await rows.count(),10);
-    await group.selectOption('0');
+    await group.locator('[data-mini-fox-group="0"]').click();
+    assert.equal(await group.locator('[data-mini-fox-group="0"]').getAttribute('aria-pressed'),'true');
     assert.equal(await study.locator('[data-mini-fox-i="0"]').getAttribute('aria-pressed'),'true');
     assert.equal(await p.evaluate(()=>localStorage.getItem('bana_fox_workbook_v2')),before);
     if(process.env.MINI_SCREENSHOT)await p.screenshot({path:process.env.MINI_SCREENSHOT});

@@ -184,7 +184,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'韓檢計畫會顯示前一天尚未完成的每日必背，補做不改寫今天的進度。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'Windows 小窗背單字改為直接點選三個組別，不再用下拉選單。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'
