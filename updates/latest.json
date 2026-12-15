@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1129,
-  "version": "2026.12.15.1129",
+  "versionCode": 1130,
+  "version": "2026.12.15.1130",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1129-2026.12.15.1129.zip",
-  "bytes": 15074644,
-  "sha256": "d77e573626e074d8baa218ee0c37d499892803fe30c839ec995eb855c52b5d8d",
-  "notes": "韓檢計畫會顯示前一天尚未完成的每日必背，補做不改寫今天的進度。"
+  "bundleUrl": "bana-web-1130-2026.12.15.1130.zip",
+  "bytes": 15074760,
+  "sha256": "4113ec444602347aeb52c983a3243e0290c6b12a8cb98dd362a27808d2f62614",
+  "notes": "Windows 小窗背單字改為直接點選三個組別，不再用下拉選單。"
 }

@@ -5470,7 +5470,10 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
  #tpMask .tp-forest-tickets button{padding-inline:5px}
 }
 </style>
-<style id="bana-topik-mode-progress-style">
+<!-- BANA_DAILY_CARRYOVER_STYLE --><style>
+#banaTopikToday .bwp-carry-list{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0;color:#684e48;font-size:12px}
+#banaTopikToday .bwp-carry-link{min-height:40px;border-radius:10px;border:1px solid #ead4bf;background:#fff7eb;padding:4px 9px;color:#684e48}
+</style><style id="bana-topik-mode-progress-style">
 #tpMask .tp-fox-mode-progress{
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:3px 0 6px;
 }
@@ -5561,10 +5564,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
   outline:1px dashed #a7bd94;outline-offset:-3px;
 }
 </style>
-<!-- BANA_DAILY_CARRYOVER_STYLE --><style>
-#banaTopikToday .bwp-carry-list{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0;color:#684e48;font-size:12px}
-#banaTopikToday .bwp-carry-link{min-height:40px;border-radius:10px;border:1px solid #ead4bf;background:#fff7eb;padding:4px 9px;color:#684e48}
-</style></head>
+</head>
 <body>
 <div class="app">
   <main class="main">
@@ -18129,7 +18129,15 @@ html.bana-mini-study #tpMask .bana-mini-fox-controls label {display:inline-flex;
 html.bana-mini-study #tpMask .bana-mini-fox-controls :is(button,select),
 html.bana-mini-study #tpMask .bana-mini-fox-actions button {
   width:auto; min-height:32px; padding:3px 8px; margin:0; font-size:11px;
-}</style>
+}
+
+
+html.bana-mini-study #tpMask .bana-mini-fox-groups{display:flex;gap:4px;align-items:stretch;flex:1 1 auto;min-width:0}
+html.bana-mini-study #tpMask .bana-mini-fox-groups button{display:grid;place-content:center;gap:1px;flex:1 1 0;min-width:0;min-height:34px;padding:2px 5px;white-space:nowrap;line-height:1.2}
+.bana-mini-fox-groups button small{font-size:10px;color:#52664d}
+html.bana-mini-study #tpMask .bana-mini-fox-groups button[aria-pressed="true"]{background:#e6eddc;border-color:#94a88a}
+.bana-mini-fox-covers{flex-shrink:0}
+@media(max-width:340px){.bana-mini-fox-covers{margin-left:auto}}</style>
 <style id="bana-topik-split-practice-style">#tpMask .tp-split-practice{margin:16px 0;padding:12px;border:1px solid #dbe4cd;border-radius:13px;background:#faf7eb}
 #tpMask .tp-split-practice h3{margin:0 0 6px}
 #tpMask .tp-split-parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}
@@ -19435,7 +19443,7 @@ function miniFoxDraw(focus){
   const read=new Set(museQuietStored(day).read);
   const readCount=words.filter(row=>read.has(row.ko)).length;
   const groupText=Array.from({length:countGroups},(_,i)=>
-    '<option value="'+i+'" '+(i===miniFoxGroup?'selected':'')+'>第 '+(i+1)+' 組 · '+(i*10+1)+'–'+Math.min((i+1)*10,words.length)+'</option>').join('');
+    '<button type="button" data-mini-fox-group="'+i+'" aria-pressed="'+(i===miniFoxGroup)+'" aria-controls="banaMiniFoxRows"><b>第 '+(i+1)+' 組</b><small>'+(i*10+1)+'–'+Math.min((i+1)*10,words.length)+'</small></button>').join('');
   const covers=[['ko','韓文'],['zh','中文']].map(([field,label])=>
     '<button type="button" data-mini-fox-cover="'+field+'" aria-pressed="'+(miniFoxCover===field)+'" aria-controls="banaMiniFoxRows">'+(miniFoxCover===field?'顯示':'遮住')+label+'</button>').join('');
   const heart='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>';
@@ -19452,7 +19460,7 @@ function miniFoxDraw(focus){
   body.innerHTML='<section class="bana-mini-fox-sheet" aria-labelledby="banaMiniFoxTitle" data-cover="'+miniFoxCover+'">'+
     '<header class="bana-mini-fox-heading"><div><h2 id="banaMiniFoxTitle">狐狸的單字練習本</h2><p>TOPIK I · '+(regular?'每日 30 字':'本週複習')+'</p></div>'+
     '<span id="tpQuietProgress" role="status">已讀 '+readCount+'/'+(regular?muse17Goal:words.length)+'</span></header>'+
-    (countGroups?'<div class="bana-mini-fox-controls"><label>組別 <select id="banaMiniFoxGroup">'+groupText+'</select></label>'+
+    (countGroups?'<div class="bana-mini-fox-controls"><div id="banaMiniFoxGroup" class="bana-mini-fox-groups" role="group" aria-label="組別">'+groupText+'</div>'+
     '<div class="bana-mini-fox-covers" role="group" aria-label="遮住單字欄位">'+covers+'</div></div>'+
     '<div class="bana-mini-fox-columns" aria-hidden="true"><span '+(miniFoxCover==='ko'?'hidden':'')+'>韓文</span><span '+(miniFoxCover==='zh'?'hidden':'')+'>中文翻譯</span></div>'+
     '<ol id="banaMiniFoxRows" aria-label="TOPIK 單字與翻譯">'+rows+'</ol>'+
@@ -19471,8 +19479,12 @@ function miniFoxDraw(focus){
     miniFoxDraw(selector);
     if(dialog)dialog.scrollTop=y;
   };
-  const picker=el('banaMiniFoxGroup');
-  if(picker)picker.onchange=()=>{miniFoxGroup=Number(picker.value);redraw('#banaMiniFoxGroup');};
+  for(const b of body.querySelectorAll('[data-mini-fox-group]'))b.onclick=()=>{
+    const i=Number(b.dataset.miniFoxGroup);
+    if(i===miniFoxGroup)return;
+    miniFoxGroup=i;
+    redraw('[data-mini-fox-group="'+i+'"]');
+  };
   for(const b of body.querySelectorAll('[data-mini-fox-cover]'))b.onclick=()=>{
     const field=b.dataset.miniFoxCover;
     miniFoxCover=miniFoxCover===field?'':field;
@@ -29726,6 +29738,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-today-sync button{min-height:44px;border:1px solid #d3dfc6;background:#fffdf2;border-radius:10px;padding:5px 10px;color:#37553c}
 #tpMask .tp-today-sync [hidden]{display:none!important}
 #tpMask .tp-today-sync button:disabled{opacity:.55}
+</style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
 <style id="bana-topik-dictation-reread-css">
 #tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
