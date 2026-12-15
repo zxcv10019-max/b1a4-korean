@@ -32,6 +32,8 @@ const t = Date.parse('2026-12-12T15:58:00Z'), today = '2026-12-12', tomorrow = '
     const currentWord = async () => {
       const day = await item(); return day.queues[day.group][0];
     };
+    // Fixed per-page shuffle seed: use the same real Fisher-Yates paths in CI and locally.
+    await p.evaluate(()=>{let seed=23;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);});
     const getTopik = () => p.evaluate(k => localStorage.getItem(k), topik);
     const getBanks = () => p.evaluate(k => localStorage.getItem(k), bankKey);
     const original = await getTopik(), banksBefore = await getBanks();
@@ -125,6 +127,11 @@ const t = Date.parse('2026-12-12T15:58:00Z'), today = '2026-12-12', tomorrow = '
     assert.equal(new Set(following.ids).size, 30);
     assert.equal(following.ids.filter(x => day.ids.includes(x)).length, 1);
     assert.equal(await current.locator('.bwp-redo').count(), 1);
+    await current.locator('[data-bwp-bubble-tab]').click();
+    await current.getByRole('button',{name:'開始泡泡默寫'}).click();
+    const bubbleTomorrow=(await state()).bubbleDays[tomorrow];
+    assert.equal(bubbleTomorrow.ids.length,10);
+    assert.ok(bubbleTomorrow.ids.every(word=>!following.ids.includes(word)));
     assert.equal(await current.locator('.bwp-shell').evaluate(e => e.scrollWidth <= e.clientWidth + 1), true);
     await p.goBack({waitUntil:'domcontentloaded'});
     assert.equal(await p.locator('#home.active').count(), 1);

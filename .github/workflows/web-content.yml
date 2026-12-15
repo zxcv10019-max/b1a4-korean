@@ -118,6 +118,7 @@ jobs:
           python3 web-patches/apply-daily-carryover.py index.html
           python3 web-patches/apply-separate-daily-word-pools.py index.html
           python3 web-patches/apply-previous-day-mastered-words.py index.html
+          python3 web-patches/apply-daily-redo-priority.py index.html
           python3 web-patches/apply-topik-grammar-context.py index.html
           python3 web-patches/apply-topik-official-five.py index.html
           python3 web-patches/apply-topik-focus-history.py index.html
