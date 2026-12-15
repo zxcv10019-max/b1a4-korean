@@ -12,7 +12,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Apply web changes
@@ -118,6 +118,10 @@ jobs:
           python3 web-patches/apply-daily-carryover.py index.html
           python3 web-patches/apply-separate-daily-word-pools.py index.html
           python3 web-patches/apply-previous-day-mastered-words.py index.html
+          python3 web-patches/apply-topik-grammar-context.py index.html
+          python3 web-patches/apply-topik-official-five.py index.html
+          python3 web-patches/apply-topik-focus-history.py index.html
+          python3 web-patches/apply-topik-course-mobile-keyboard.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -156,6 +160,9 @@ jobs:
           node web-patches/test-previous-day-mastered-words.cjs
           node web-patches/test-required-word-tests.cjs
           node web-patches/test-topik-daily-grammar.cjs
+          node web-patches/test-topik-grammar-context.cjs
+          node web-patches/test-topik-official-five.cjs
+          node web-patches/test-topik-course-mobile-keyboard.cjs
           node web-patches/test-topik-biweekly-mistakes.cjs
           node web-patches/test-topik-new-reviews-integration.cjs
           node web-patches/test-ai-typo-pair-check.cjs
@@ -188,7 +195,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'TOPIK、每日必背與泡泡的當日新字去重，昨天默寫答對的字不再當新字，原進度保留。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'TOPIK 文法題增加用法辨別與語境題；官方聽力每回五題；修正站內閱讀交卷同步，手機雙向默寫按鈕不再被鍵盤擋住。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'
