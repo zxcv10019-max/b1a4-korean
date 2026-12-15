@@ -29870,6 +29870,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30408,14 +30414,14 @@ window.addEventListener('bana-fox-sync-render',()=>{
       if(!active())return;
       const local=bwpLoad(),next=bwpMergeLocal(local,packet),host=bwpHost();
       const current=local.days[date()],incoming=next.days[date()];
-      const bubbleChanged=bubbleView&&JSON.stringify(local.bubbleDays?.[date()])!==JSON.stringify(next.bubbleDays?.[date()]);
+      const bubbleChanged=JSON.stringify(local.bubbleDays?.[date()])!==JSON.stringify(next.bubbleDays?.[date()]);
       const changed=bubbleChanged||JSON.stringify(current)!==JSON.stringify(incoming)||view==='check45'&&JSON.stringify(bwpCheckContext(local))!==JSON.stringify(bwpCheckContext(next));
       // Do not invalidate a question or replace text while the learner answers.
       // A completed feedback card is also kept until they move on.
       if(changed&&host?.querySelector('.bwp-shell')&&(feedback||host.querySelector('.bwp-quiz:not(.bwp-check-quiz)')||host.querySelector('#bwpCheckAnswer')?.value||bubbleView&&(bubbleFeedback||host.querySelector('#bwpBubbleAnswer')?.value))){
         const data={...next,days:{...next.days}};
         if(current)data.days[date()]=current;
-        if(bubbleChanged&&local.bubbleDays?.[date()])data.bubbleDays={...data.bubbleDays,[date()]:local.bubbleDays[date()]};
+        if(bubbleView&&bubbleChanged&&local.bubbleDays?.[date()])data.bubbleDays={...data.bubbleDays,[date()]:local.bubbleDays[date()]};
         if(JSON.stringify(local)!==JSON.stringify(data))bwpRemember(bwpSlot(uid),data);
         bwpSynced=false;return;
       }
@@ -30657,6 +30663,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
 
   const bubbleWords='바쁘다 기다리다 답장 소식 보고 싶다 응원하다 고마워요 반갑다 피곤하다 쉬다 오랜만 괜찮다 다행이다 귀엽다 장난 웃기다 농담 진심 궁금하다 근황 퇴근하다 출근하다 늦다 방금 아까 벌써 가끔 갑자기 나중에 다시 연락하다 걱정하다 설레다 기대하다 아쉽다 든든하다 행복하다 기분 서로 덕분 칭찬 기념 가사 목소리 무대 공연 영상 올리다 공개하다 알림 혹시 그냥 드디어 푹 주말'.split(' ').reduce((a,w,i,all)=>{if(w==='보고')a.push('보고 싶다');else if(i===0||all[i-1]!=='보고')a.push(w);return a;},[]).filter(w=>byWord.has(w));
   const bubbleSize=10;
+  const dailyBubblePassed=()=>bubbleClean(load().bubbleDays?.[date()])?.passed.length||0;
   let bubbleView=false,bubbleFeedback=null,bubbleDate='';
   function bubbleClean(row){
     if(!row||!Array.isArray(row.ids))return null;
@@ -30870,8 +30877,11 @@ window.addEventListener('bana-fox-sync-render',()=>{
     return image;
   }
   function progress(passed) {
-    const s = els('span', 'bwp-tag', passed === limit ? '今日完成 ✓' : `已背會 ${passed}/${limit}`);
-    s.dataset.finished = String(passed === limit);
+    const bubblePassed = dailyBubblePassed();
+    const total = limit + bubbleSize;
+    const complete = passed === limit && bubblePassed === bubbleSize;
+    const s = els('span', 'bwp-tag', `已背會 ${passed + bubblePassed}/${total}${complete ? '・今日完成 ✓' : ''}`);
+    s.dataset.finished = String(complete);
     return s;
   }
   function summary() {
@@ -30954,6 +30964,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
       bubbleRender(shell);
       const sync=els('small','bwp-sync-status',bwpSyncText());sync.dataset.bwpSync='1';head.append(sync);
       host.replaceChildren(shell);
+      summary();
       if(moveFocus)host.querySelector('#bwpBubbleAnswer')?.focus({preventScroll:true});
       return;
     }
@@ -31037,11 +31048,11 @@ window.addEventListener('bana-fox-sync-render',()=>{
       const box = els('section', 'bwp-result');
       box.dataset.correct = 'true';
       if (done) {
-        box.append(art(), els('h2', '', '今天 30 個字都背會了！'),
+        box.append(art(), els('h2', '', dailyBubblePassed() === bubbleSize ? '今天 40 個字都背會了！' : '原題庫 30 字完成，還有泡泡 10 字'),
           els('p', '', item.missed.length ? '卡住的字，明天再抽最多 5 個來練。' : '今天的小狐狸印章到手！'));
       } else {
         const nextGroup = [1, 2].map(offset => (item.group + offset) % 3).find(group => groupPassed(item, group) < batchSize);
-        box.append(art(), els('h2', '', '這組 10 個字都背會了！'), els('p', '', '今天已背會 ' + item.passed.length + '/30。'),
+        box.append(art(), els('h2', '', '這組 10 個字都背會了！'), els('p', '', '原題庫已背會 ' + item.passed.length + '/30。'),
           button('去第 ' + (nextGroup + 1) + ' 組 ›', () => selectGroup(nextGroup), 'bwp-primary'));
       }
       box.append(button('再看這組單字', () => { view = 'study'; draw(true); }, done ? 'bwp-primary' : 'bwp-review'));
