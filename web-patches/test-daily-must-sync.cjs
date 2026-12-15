@@ -203,7 +203,7 @@ function record(ids,passed=[],more={}){
   assert.match(await lesson(source).locator('.bwp-head').textContent(),/已背會 30\/40/);
   assert.doesNotMatch(await lesson(source).locator('.bwp-head').textContent(),/今日完成/);
   // Both quiz modes need exactly 6 errors to trigger a fresh complete draw.
-  const dates=['2026-12-14','2026-12-15','2026-12-16'];
+  const dates=['2026-12-13','2026-12-14','2026-12-15'];
   const eligible=bank.slice(0,90);
   const threeDays={days:Object.fromEntries(dates.map((d,i)=>{
     const words=eligible.slice(i*30,(i+1)*30).map(x=>x[0]);
@@ -230,7 +230,8 @@ function record(ids,passed=[],more={}){
     return used;
   }
   const required45=lesson(cycle).locator('[data-bwp-required="cycle"]');
-  assert.equal(await required45.getAttribute('data-state'),'due','third finished day makes 45 required');
+  assert.equal(await required45.getAttribute('data-state'),'due','Dec 13–15 are the first three completed study days');
+  assert.equal((await cycle.evaluate(()=>window.banaDailyMustRequiredFocus()))&1,1,'the Android evening gate also sees this due cycle');
   const redo=n=>cycle.getByRole('button',{name:'隨機重抽 '+n+' 字',exact:true});
   await lesson(cycle).locator('[data-bwp-check-cycle]').click();
   const full45=cycle.getByRole('button',{name:'開始抽考 45 字',exact:true});
@@ -250,6 +251,7 @@ function record(ids,passed=[],more={}){
   assert.equal(await cycle.locator('.bwp-check-score').textContent(),'答對 40 / 45 字');
   await cycle.getByRole('button',{name:'返回今日單字',exact:true}).click();
   assert.equal(await required45.getAttribute('data-state'),'complete','five mistakes or fewer satisfies 45');
+  assert.equal((await cycle.evaluate(()=>window.banaDailyMustRequiredFocus()))&1,0,'the Android evening gate no longer sees a due 45 after passing');
   await launch(cycle).click();
   await cycle.getByRole('button',{name:'開始抽考 15 字',exact:true}).click();
   const first15=await take(15,6);

@@ -1,5 +1,5 @@
   // BANA_DAILY_MUST_CHECK15_V1
-  const bwpShortSize=15,bwpCycleSize=45,bwpRetryAbove=5,bwpCycleStart='2026-12-14';
+  const bwpShortSize=15,bwpCycleSize=45,bwpRetryAbove=5,bwpCycleStart='2026-12-13';
   let bwpCycleActiveDay='';
   function bwpCheckAnswers(ids,answers){
     const byId=new Map();

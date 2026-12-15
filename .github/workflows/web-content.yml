@@ -1,7 +1,7 @@
 name: Publish web content updates
 on:
   push:
-    branches: [main, focus-lock-required-tests]
+    branches: [main, daily-45-count-december-13]
     paths: ['web-patches/**', '.github/workflows/web-content.yml']
   workflow_dispatch:
 permissions:
@@ -182,7 +182,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'保留定期必做抽考和學習紀錄，支援新版 Android 晚間解鎖讀取抽考進度。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'三天 45 字從 12/13 的原有完成紀錄開始計算，保留進度及晚間解鎖規則。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'
