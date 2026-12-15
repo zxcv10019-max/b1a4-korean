@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1132,
-  "version": "2026.12.15.1132",
+  "versionCode": 1133,
+  "version": "2026.12.15.1133",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1132-2026.12.15.1132.zip",
-  "bytes": 15075885,
-  "sha256": "bc61d9d882a0d2e7ba2a2dcb643da7cf7195a832403ac5b910262dd5174ea375",
-  "notes": "TOPIK、每日必背與泡泡的當日新字去重，昨天默寫答對的字不再當新字，原進度保留。"
+  "bundleUrl": "bana-web-1133-2026.12.15.1133.zip",
+  "bytes": 15094044,
+  "sha256": "9c64c0cca11420509c6c5ed16bcdfc5f7dcb47975bb51a18aa7c6554595d54cb",
+  "notes": "TOPIK 文法題增加用法辨別與語境題；官方聽力每回五題；修正站內閱讀交卷同步，手機雙向默寫按鈕不再被鍵盤擋住。"
 }
