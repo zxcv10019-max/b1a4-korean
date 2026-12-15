@@ -194,6 +194,7 @@ function tpTopikWeeklyOpen(){
     else home();
   });
 }
+window.banaTopikRequiredFocus=()=>window.banaWeeklyDictation?.required('topik',tpTopikWeeklyRows)?.state==='due';
 function tpTopikWeeklyTaskButton(){
   const b=tpGroupButton('TOPIK 週日默寫 · 100 字',tpTopikWeeklyOpen);
   b.dataset.topikWeekly100='1';

@@ -9,6 +9,7 @@ const html=readFileSync(process.argv[2]||'index.html');
   const p=await browser.newPage();
   await p.route('**/*',r=>r.request().url()===url?r.fulfill({body:html,contentType:'text/html; charset=utf-8'}):r.fulfill({status:404,body:''}));
   await p.goto(url,{waitUntil:'domcontentloaded'});
+  assert.deepEqual(await p.evaluate(()=>[window.banaDailyMustRequiredFocus(),window.banaTopikRequiredFocus()]),[0,false]);
   const ref=Date.parse('2026-12-20T00:00:00Z'),day=ref/86400000;
   const checks=async (when,submitted=false)=> {
     await p.clock.setFixedTime(new Date(when));

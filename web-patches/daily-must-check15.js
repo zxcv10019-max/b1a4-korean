@@ -104,6 +104,11 @@
     const weekly=window.banaWeeklyDictation?.required('daily',dailyWeeklyRows)??{state:'waiting'};
     return {cycle,weekly,pending:cycle.state==='due'||weekly.state==='due'};
   }
+  // The Android shell reads the same requirements as the study screen.
+  window.banaDailyMustRequiredFocus=()=>{
+    const state=bwpRequiredTasks();
+    return Number(state.cycle.state==='due')+(state.weekly.state==='due'?2:0);
+  };
   function bwpRequiredPanel(host){
     const {cycle,weekly}=bwpRequiredTasks();
     const panel=els('section','bwp-required');
