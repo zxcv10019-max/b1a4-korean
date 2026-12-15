@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1131,
-  "version": "2026.12.15.1131",
+  "versionCode": 1132,
+  "version": "2026.12.15.1132",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1131-2026.12.15.1131.zip",
-  "bytes": 15074768,
-  "sha256": "f470d04aea49d3afabdeb9dd15bee346fe2690c362bd48ec19b827242fc2a066",
-  "notes": "Windows 小窗背單字改為直接點選三個組別，不再用下拉選單。"
+  "bundleUrl": "bana-web-1132-2026.12.15.1132.zip",
+  "bytes": 15075885,
+  "sha256": "bc61d9d882a0d2e7ba2a2dcb643da7cf7195a832403ac5b910262dd5174ea375",
+  "notes": "TOPIK、每日必背與泡泡的當日新字去重，昨天默寫答對的字不再當新字，原進度保留。"
 }

@@ -18912,15 +18912,34 @@ function muse17ModeProgress(d, words) {
   const recognition = d?.passesByMode ? d.passesByMode.recognition : d?.passed;
   return {recognition:count(recognition),dictation:count(d?.passesByMode?.dictation),total:keys.size};
 }
+function banaDailyDistinctKey(value){
+  return String(value||'').normalize('NFC').replace(/\s+/gu,'').toLowerCase();
+}
+function banaDistinctDailyDate(day){return new Date(day*86400000).toISOString().slice(0,10);}
+window.banaTopikAssignedDailyKeys=iso=>{
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(iso)||iso<'2026-12-15')return [];
+  return [...(muse17Store.wordDays?.[Date.parse(iso+'T00:00:00Z')/86400000]?.keys||[])];
+};
+window.banaPreviousTopikMastered=iso=>{
+  if(iso<'2026-12-15')return [];
+  const day=Date.parse(iso+'T00:00:00Z')/86400000;
+  if(!Number.isInteger(day))return [];
+  const d=muse17Store.wordDays?.[day-1];
+  return [...(d?.passesByMode?.dictation||[])];
+};
 function muse17Vocab(startQuiz=false){
-  const pool=muse17WordPool(), day=muse17Day();
+  const pool=muse17WordPool(), day=muse17Day(), iso=banaDistinctDailyDate(day);
+  const reserve=iso>='2026-12-15'?(window.banaDailyWords?.reservedKeys?.(iso)||[]):[];
+  const yesterday=iso>='2026-12-15'?(window.banaDailyWords?.previousMastered?.(iso)||[]):[];
+  const other=new Set([...reserve,...yesterday,...window.banaPreviousTopikMastered(iso)].map(banaDailyDistinctKey));
+  const unused=term=>!other.has(banaDailyDistinctKey(term));
   const days=muse17Store.wordDays ||= {};
   const old=days[day];
   if(!old||!Array.isArray(old.keys)||!Array.isArray(old.passed)){
     const seen=new Set(Object.entries(days).filter(([when])=>Number(when)!==day).flatMap(([,value])=>value?.passed||[]));
     for(const term of window.banaTopik17AlreadyLearned?.()||[])seen.add(muse17WordKey(term));
     for(const term of window.banaTopikVerifiedOldWords?.(day)||[])seen.add(term);
-    const proposed=[...pool.keys()].filter(term=>!seen.has(term)).slice(0,muse17Goal);
+    const proposed=[...pool.keys()].filter(term=>!seen.has(term)&&unused(term)).slice(0,muse17Goal);
     days[day]={keys:proposed,passed:[],missed:[],pos:0,quiz:false};
     if(!muse17Write())delete days[day];
   }
@@ -18932,7 +18951,7 @@ function muse17Vocab(startQuiz=false){
     for(const term of window.banaTopik17AlreadyLearned?.()||[])seen.add(muse17WordKey(term));
     for(const term of window.banaTopikVerifiedOldWords?.(day)||[])seen.add(term);
     for(const k of active)seen.add(k);
-    d.keys=active.concat([...pool.keys()].filter(term=>!seen.has(term)).slice(0,muse17Goal-active.length));
+    d.keys=active.concat([...pool.keys()].filter(term=>!seen.has(term)&&unused(term)).slice(0,muse17Goal-active.length));
     muse17Write();
   }
   if(startQuiz){d.quiz=true;muse17Write();}
@@ -29955,6 +29974,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30313,6 +30338,15 @@ window.addEventListener('bana-fox-sync-render',()=>{
     activeDate = bwpLessonDay();
   }
   window.banaDailyWords = {
+    previousMastered(day){
+      if(day!==date())return [];
+      return bwpPreviousMustMastered(load(),day);
+    },
+    reservedKeys(day){
+      if(day!==date())return [];
+      const data=load(),core=data.days?.[day]?.ids||bwpDraftDailyPool(data,day).ids;
+      return [...core,...bwpDailyBubbleIds(data,day,core)];
+    },
     enterMini(host, back) {
       if (!host || miniHost === host && host.querySelector('.bwp-shell')) return;
       bwpCarryDay='';
@@ -30802,12 +30836,14 @@ window.addEventListener('bana-fox-sync-render',()=>{
 
 
   const bubbleWords='바쁘다 기다리다 답장 소식 보고 싶다 응원하다 고마워요 반갑다 피곤하다 쉬다 오랜만 괜찮다 다행이다 귀엽다 장난 웃기다 농담 진심 궁금하다 근황 퇴근하다 출근하다 늦다 방금 아까 벌써 가끔 갑자기 나중에 다시 연락하다 걱정하다 설레다 기대하다 아쉽다 든든하다 행복하다 기분 서로 덕분 칭찬 기념 가사 목소리 무대 공연 영상 올리다 공개하다 알림 혹시 그냥 드디어 푹 주말'.split(' ').reduce((a,w,i,all)=>{if(w==='보고')a.push('보고 싶다');else if(i===0||all[i-1]!=='보고')a.push(w);return a;},[]).filter(w=>byWord.has(w));
+  const bubbleFallback='추천하다 뿌듯하다 부럽다 솔직하다 사진첩 산책 동네 도착하다 챙기다 깜빡하다 간식 따뜻하다 매콤하다 고소하다 우산 쌀쌀하다 흐리다 포근하다 잠들다 깨다 늦잠 예약하다 듣다 연습하다 틀리다 기억나다 미루다 서두르다 천천히 편하다 편집하다 충전하다 메모 확인하다 고르다 바꾸다 가까이 멀다 헤매다 걸리다 남다 부족하다 달다 정리하다 별로 어차피'.split(' ').filter(w=>byWord.has(w));
+  const bubbleAllowed=new Set([...bubbleWords,...bubbleFallback]);
   const bubbleSize=10;
   const dailyBubblePassed=(day=bwpLessonDay())=>bubbleClean(load().bubbleDays?.[day])?.passed.length||0;
   let bubbleView=false,bubbleFeedback=null,bubbleDate='';
   function bubbleClean(row){
     if(!row||!Array.isArray(row.ids))return null;
-    const ids=[...new Set(row.ids.filter(w=>bubbleWords.includes(w)))];
+    const ids=[...new Set(row.ids.filter(w=>bubbleAllowed.has(w)))];
     if(ids.length!==bubbleSize)return null;
     const only=a=>[...new Set((Array.isArray(a)?a:[]).filter(w=>ids.includes(w)))];
     const passed=only(row.passed),started=row.started===true||passed.length>0;
@@ -30815,7 +30851,8 @@ window.addEventListener('bana-fox-sync-render',()=>{
   }
   function bubblePick(day,exclude=[]){
     const offset=((Math.floor(Date.parse(day+'T00:00:00Z')/86400000)*bubbleSize)%bubbleWords.length+bubbleWords.length)%bubbleWords.length;
-    return [...bubbleWords.slice(offset),...bubbleWords.slice(0,offset)].filter(w=>!exclude.includes(w)).slice(0,bubbleSize);
+    const skip=new Set(exclude.map(bwpDailyDistinctKey));
+    return [...new Set([...bubbleWords.slice(offset),...bubbleWords.slice(0,offset),...bubbleFallback])].filter(w=>!skip.has(bwpDailyDistinctKey(w))).slice(0,bubbleSize);
   }
   function bubbleMerge(left,right){
     const out={};
@@ -30833,7 +30870,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     const today=bwpLessonDay(),[data,core]=model();
     if(bubbleDate!==today){bubbleDate=today;bubbleFeedback=null;}
     const saved=bubbleClean(data.bubbleDays?.[today]);
-    const ids=saved?.ids||bubblePick(today,core.ids);
+    const ids=saved?.ids||bwpDailyBubbleIds(data,today,core.ids);
     if(ids.length<bubbleSize){shell.append(els('p','','泡泡字表未載入，請重新開啟。'));return;}
     const row=saved||{ids,passed:[],started:false,queue:[]};
     const stage=els('section','bwp-result bwp-check-card');
@@ -30916,20 +30953,38 @@ window.addEventListener('bana-fox-sync-render',()=>{
     pool.everyday = everyday;
     return pool;
   }
-  function model(make = false) {
-    const data = load(), day = bwpLessonDay();
-    if (make && !data.days[day]) {
+  function bwpDailyDistinctKey(value){return String(value||'').normalize('NFC').replace(/\s+/gu,'').toLowerCase();}
+  function bwpPreviousMustMastered(data,day){
+    if(day<'2026-12-15')return [];
+    const yesterday=new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+    return [...(data.days?.[yesterday]?.passed||[]),...(bubbleClean(data.bubbleDays?.[yesterday])?.passed||[])];
+  }
+  function bwpAlreadyMastered(data,day){
+    return [...bwpPreviousMustMastered(data,day),...(window.banaPreviousTopikMastered?.(day)||[])];
+  }
+  function bwpOtherTopikKeys(day){
+    return day>='2026-12-15'?(window.banaTopikAssignedDailyKeys?.(day)||[]):[];
+  }
+  function bwpDailyBubbleIds(data,day,core=[]){
+    const saved=bubbleClean(data.bubbleDays?.[day]);
+    if(saved)return saved.ids;
+    return bubblePick(day,[...core,...bwpOtherTopikKeys(day),...bwpAlreadyMastered(data,day)]);
+  }
+  function bwpDraftDailyPool(data,day) {
       const prior = new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
       const previous = data.days[prior], pool = poolFor(previous);
-      const separate = new Set(bubblePick(day));
-      const allowed = word => !separate.has(word);
+      const separate = new Set([...bwpDailyBubbleIds(data,day),...bwpOtherTopikKeys(day),...bwpAlreadyMastered(data,day)].map(bwpDailyDistinctKey));
+      const allowed = word => !separate.has(bwpDailyDistinctKey(word));
       const ordered = [...new Set([...pool.textbook.keys(), ...pool.everyday.keys(), ...byWord.keys()])].filter(allowed);
-      const redo = Array.isArray(previous?.missed) ? [...new Set(previous.missed)].filter(w => pool.has(w)).slice(0, maxRedo) : [];
-      const ids = [...redo], custom = {};
+      const redo = Array.isArray(previous?.missed) ? [...new Set(previous.missed)].filter(w => pool.has(w)&&allowed(w)).slice(0, maxRedo) : [];
+      const ids = [], custom = {};
+      const chosen=new Set();
       let seen = new Set((data.seen || []).filter(word => pool.has(word)));
       const add = word => {
-        if (ids.length < limit && !ids.includes(word)) { ids.push(word); seen.add(word); }
+        const key=bwpDailyDistinctKey(word);
+        if (ids.length<limit&&!chosen.has(key)){ids.push(word);chosen.add(key);seen.add(word);}
       };
+      redo.forEach(add);
       const own = [...pool.textbook.keys()].filter(allowed);
       for (const word of own) if (!seen.has(word)) add(word);
       if (own.length >= limit) {
@@ -30950,13 +31005,18 @@ window.addEventListener('bana-fox-sync-render',()=>{
         const personal = pool.textbook.get(word) || pool.everyday.get(word);
         if (personal || !byWord.has(word)) custom[word] = personal || pool.get(word);
       }
-      data.seen = [...seen];
-      data.days[day] = { ids, redo, queues: [[], [], []], passed: [], missed: [], started: [false, false, false], group: 0, custom };
-      // Older scores need only IDs and statuses, not a second copy of the bank.
+    return {ids,redo:redo.filter(w=>ids.includes(w)),custom,seen:[...seen]};
+  }
+  function model(make = false) {
+    const data=load(),day=bwpLessonDay();
+    if(make&&!data.days[day]){
+      const {ids,redo,custom,seen}=bwpDraftDailyPool(data,day);
+      data.seen=seen;
+      data.days[day]={ids,redo,queues:[[],[],[]],passed:[],missed:[],started:[false,false,false],group:0,custom};
       for (const oldDay of Object.keys(data.days)) if (oldDay < date(-6) && data.days[oldDay].passed?.length===limit) delete data.days[oldDay].custom;
       save(data);
     }
-    return [data, data.days[day]];
+    return [data,data.days[day]];
   }
   // BANA_DAILY_WORD_WEEKLY_START
   let dailyCover='';
