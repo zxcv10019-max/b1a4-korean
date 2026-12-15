@@ -29910,6 +29910,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30499,7 +30505,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
   }
   // BANA_DAILY_MUST_SYNC_END
   // BANA_DAILY_MUST_CHECK15_V1
-  const bwpShortSize=15,bwpCycleSize=45,bwpRetryAbove=5,bwpCycleStart='2026-12-14';
+  const bwpShortSize=15,bwpCycleSize=45,bwpRetryAbove=5,bwpCycleStart='2026-12-13';
   let bwpCycleActiveDay='';
   function bwpCheckAnswers(ids,answers){
     const byId=new Map();

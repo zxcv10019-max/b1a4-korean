@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1126,
-  "version": "2026.12.15.1126",
+  "versionCode": 1127,
+  "version": "2026.12.15.1127",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1126-2026.12.15.1126.zip",
-  "bytes": 15073534,
-  "sha256": "0459cbb25484557c904e57dcc6670dd8aa02385b3667c5ca7f2e17a047e1674a",
-  "notes": "保留定期必做抽考和學習紀錄，支援新版 Android 晚間解鎖讀取抽考進度。"
+  "bundleUrl": "bana-web-1127-2026.12.15.1127.zip",
+  "bytes": 15073541,
+  "sha256": "3310a6e31f383feea4d258c11084ae7e3289ff4c041a543bc10d002f58c764da",
+  "notes": "三天 45 字從 12/13 的原有完成紀錄開始計算，保留進度及晚間解鎖規則。"
 }
