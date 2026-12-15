@@ -8,7 +8,7 @@ permissions:
   contents: write
 concurrency:
   group: android-content-release
-  cancel-in-progress: ${{ contains(github.event.head_commit.message || '', 'Correct official TOPIK review before publication') }}
+  cancel-in-progress: ${{ contains(github.event.head_commit.message || '', 'Correct official TOPIK review before publication') || contains(github.event.head_commit.message || '', 'Keep Bubble in Daily Must before publication') }}
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -116,7 +116,6 @@ jobs:
           python3 web-patches/apply-daily-bubble.py index.html
           python3 web-patches/apply-topik-station-reading-ten.py index.html
           python3 web-patches/apply-daily-carryover.py index.html
-          python3 web-patches/apply-mini-bubble-shortcut.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -185,7 +184,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'Windows 小窗比照完整版並排三組單字與泡泡頁籤，泡泡沿用每日必背進度。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'Windows 小窗背單字改為直接點選三個組別，不再用下拉選單。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'

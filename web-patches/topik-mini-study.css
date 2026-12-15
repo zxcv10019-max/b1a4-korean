@@ -107,9 +107,3 @@ html.bana-mini-study #tpMask .bana-mini-fox-groups button{display:grid;place-con
 html.bana-mini-study #tpMask .bana-mini-fox-groups button[aria-pressed="true"]{background:#e6eddc;border-color:#94a88a}
 .bana-mini-fox-covers{flex-shrink:0}
 @media(max-width:340px){.bana-mini-fox-covers{margin-left:auto}}
-
-html.bana-mini-study #tpMask .bana-mini-fox-controls.has-bubble .bana-mini-fox-groups{flex:1 0 100%}
-.bana-mini-fox-groups [data-mini-fox-bubble]{background:#fff1ef}
-#banaMiniFoxBubbleHost .bwp-shell{padding:3px 0;border:0;box-shadow:none;margin:0}
-#banaMiniFoxBubbleHost .bwp-shell > :is(.bwp-head,.bwp-tabs,.bwp-required),
-#banaMiniFoxBubbleHost .bwp-bubble-back{display:none}
