@@ -182,7 +182,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'三天 45 字從 12/13 的原有完成紀錄開始計算，保留進度及晚間解鎖規則。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.15.'+str(code),'首頁的小狐狸韓檢計畫加入每日必背入口，保留獨立題庫與進度。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'

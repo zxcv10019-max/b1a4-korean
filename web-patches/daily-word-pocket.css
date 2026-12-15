@@ -2,7 +2,7 @@
   --bwp-ink:#304936;--bwp-muted:#526356;--bwp-line:#e4d5bb;--bwp-cream:#fffbef;
   --bwp-pink:#f7e2e3;--bwp-sage:#edf1df;color:var(--bwp-ink)
 }
-#home .bwp-entry,#practiceHub .bwp-entry{
+#practiceHub .bwp-entry{
   position:relative;display:flex;align-items:center;gap:9px;width:100%;min-width:0;
   margin:0 0 9px;padding:6px 10px;border:1px solid var(--bwp-line);border-radius:14px;
   background:linear-gradient(120deg,#fff5ef,#fffbef 55%,#faf5e7);box-shadow:0 2px #eae2cc;text-align:left
@@ -52,7 +52,7 @@
 .bwp-result p{font-size:14px}
 .bwp-result .bwp-feedback-answer{font-size:22px;font-weight:800}
 @media(max-width:350px){
-  #home .bwp-entry,#practiceHub .bwp-entry{gap:5px;padding-inline:6px}
+  #practiceHub .bwp-entry{gap:5px;padding-inline:6px}
   .bwp-entry .bwp-art{width:33px;height:33px}
   #banaDailyWordsPage .bwp-shell{padding-inline:8px}
   .bwp-shell h1{font-size:17px}
@@ -68,3 +68,11 @@
 .bwp-required-row{display:flex;align-items:center;justify-content:space-between;gap:7px;min-width:0}
 .bwp-required-row small{font-size:11px;flex-shrink:0;color:#765760}
 .bwp-required-row[data-state=due] small{font-weight:750;color:#874154}
+
+#banaTopikToday > ul:has(.bwp-plan-slot){grid-template-columns:repeat(4,minmax(0,1fr))}
+#banaTopikToday .bwp-plan-entry{height:100%;border-color:#ead6cf;background:#fff3ee;color:#634747}
+#banaTopikToday .bwp-plan-entry .bwp-tag{display:block;padding:0;background:transparent;white-space:normal;line-height:1.35}
+#banaTopikToday .bwp-plan-entry .bwp-tag[data-finished=true]{color:#3b5b42}
+@media(max-width:600px){
+  #banaTopikToday > ul:has(.bwp-plan-slot){grid-template-columns:repeat(2,minmax(0,1fr))}
+}

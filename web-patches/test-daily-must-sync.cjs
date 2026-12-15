@@ -66,7 +66,19 @@ function record(ids,passed=[],more={}){
  // Start tests sequentially at the transaction boundary to exercise actual
  // account migration on the two screens without using a real cloud account.
  const lesson=p=>p.locator('#banaDailyWordsPage.active');
- const open=p=>p.locator('#home .bwp-entry').click();
+ const tile=p=>p.locator('#banaTopikToday > ul > li [data-bwp-entry="home"]');
+ const open=p=>tile(p).click();
+ async function verifyPlan(p,words,columns){
+   assert.equal(await p.locator('#home .bt-practice .bwp-entry').count(),0,'no duplicate home entry');
+   assert.equal(await p.locator('#banaTopikToday > ul > li > button').count(),4);
+   assert.match(await tile(p).innerText(),new RegExp('每日必背.*已背會 '+words+'/40','s'));
+   const grid=await tile(p).evaluate(el=>{
+     const list=el.closest('ul');
+     return {columns:getComputedStyle(list).gridTemplateColumns.split(' ').length,
+       fits:[...list.children].every(x=>x.getBoundingClientRect().right<=list.getBoundingClientRect().right+1)};
+   });
+   assert.deepEqual(grid,{columns,fits:true});
+ }
  const read=(p,owner=uid)=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key+':'+owner);
  async function waitCloud(p,length){
    for(let i=0;i<100;i++){
@@ -78,12 +90,14 @@ function record(ids,passed=[],more={}){
  try{
   const rotated=[...fixtureWords.slice(10),...first];
   const mobile=await tab({name:'phone',legacy:{days:{[today]:record(rotated)},seen:rotated},mobile:true,offline:true});
+  await verifyPlan(mobile,0,2);
   await open(mobile);
   assert.match(await lesson(mobile).locator('.bwp-tab').first().textContent(),/0\/10/);
   assert.notEqual(await lesson(mobile).locator('.bwp-word-line strong').first().textContent(),first[0]);
 
   const raw={days:{[today]:record(fixtureWords,first),[old]:record(fixtureWords,[first[0]])},seen:fixtureWords};
   const pc=await tab({name:'old Windows',legacy:raw});
+  await verifyPlan(pc,10,4);
   await open(pc);
   assert.match(await lesson(pc).locator('.bwp-tab').first().textContent(),/10\/10/);
   await waitCloud(pc,10);
@@ -105,6 +119,9 @@ function record(ids,passed=[],more={}){
   await lesson(pc).locator('.bwp-tab').nth(1).getByText('1/10',{exact:true}).waitFor({timeout:10000});
   assert.equal((await read(pc)).days[today].passed.length,11);
   assert.equal((await read(pc)).days[today].group,0,'group focus is local');
+  await lesson(pc).locator('.bwp-back').click();
+  await verifyPlan(pc,11,4);
+  await open(pc);
 
   await mobile.evaluate(()=>{window.testDailyUid='different-owner';window.dispatchEvent(new Event('bana-topik-cloud-auth'));});
   await lesson(mobile).locator('.bwp-tab').first().getByText('0/10',{exact:true}).waitFor({timeout:6000});

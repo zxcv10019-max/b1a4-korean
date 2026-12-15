@@ -144,20 +144,28 @@
     const [, item] = model();
     const passed = item?.passed.length || 0;
     for (const [where, host] of [
-      ['home', document.querySelector('#home .bt-practice')],
+      ['home', document.querySelector('#banaTopikToday > ul')],
       ['practiceHub', $('practiceHub')],
     ]) {
       if (!host) continue;
       let card = host.querySelector('.bwp-entry');
       if (!card) {
-        card = button('', () => open(where), 'bwp-entry');
+        const home = where === 'home';
+        card = button('', () => open(where), home ? 'bwp-entry bwp-plan-entry btp-task' : 'bwp-entry');
         card.dataset.bwpEntry = where;
-        const text = els('span', 'bwp-entry-copy');
-        text.append(els('strong', '', '每日必背'), els('small', '', '原題庫 30 字＋泡泡 10 字，和 TOPIK 分開'));
-        card.append(art(), text, progress(0), els('span', 'bwp-arrow', '›'));
-        const anchor = host.querySelector(where === 'home' ? ':scope > header' : ':scope > .bp-heading');
-        if (anchor) anchor.after(card);
-        else host.prepend(card);
+        if (home) {
+          const slot = els('li', 'bwp-plan-slot');
+          card.append(els('b', '', '每日必背'), progress(0));
+          slot.append(card);
+          host.append(slot);
+        } else {
+          const text = els('span', 'bwp-entry-copy');
+          text.append(els('strong', '', '每日必背'), els('small', '', '原題庫 30 字＋泡泡 10 字，和 TOPIK 分開'));
+          card.append(art(), text, progress(0), els('span', 'bwp-arrow', '›'));
+          const anchor = host.querySelector(':scope > .bp-heading');
+          if (anchor) anchor.after(card);
+          else host.prepend(card);
+        }
       }
       const label = card.querySelector('.bwp-tag');
       const next = progress(passed);
