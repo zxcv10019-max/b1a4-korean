@@ -128,6 +128,7 @@ jobs:
           python3 web-patches/apply-topik-course-mobile-keyboard.py index.html
           python3 web-patches/apply-bubble-shown-snapshot.py index.html
           python3 web-patches/apply-mini-meaning-layout.py index.html
+          python3 web-patches/apply-daily15-weekly-priority.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -166,6 +167,7 @@ jobs:
           node web-patches/test-daily-mini-compact.cjs
           node web-patches/test-mini-meaning.cjs
           node web-patches/test-mini-meaning-layout.cjs
+          node web-patches/test-daily15-weekly-priority.cjs
           node web-patches/test-bubble-shown-snapshot.cjs
           node web-patches/test-bubble-restore.cjs
           node web-patches/test-separate-daily-word-pools.cjs
