@@ -21272,17 +21272,21 @@ function tpdgDomain(day=tpdgDay){
   const ids=tpdgIds(tpdgWeek,day);
   return ids.map(id=>({id,lesson:tpwgCourse.lessons[id],state:tpdgState(tpdgWeek,day,id)}));
 }
+// BANA_TOPIK_GRAMMAR_WEEKLY_CADENCE_V1
+const tpdgReviewDay=6; // Keep the existing study week's seventh day, Taipei time.
+const tpdgReviewDate=week=>tpdgDate(week,tpdgReviewDay);
+const tpdgReviewAvailable=week=>muse17Day()>=tpdgReviewDate(week);
 function tpdgNotice(){
   const root=el('tp17Daily'), legacy=el('tpwgDailyCard');
   if(!root||!legacy)return;
-  const week=tpdgShownWeek(), day=tpdgOffset(week), review=day===6||(week===17&&week===muse17Week()&&muse17DayType()==='closing');
+  const week=tpdgShownWeek(), day=tpdgOffset(week), review=day===tpdgReviewDay;
   const ids=tpdgIds(week,day), total=ids.length;
   const mastered=ids.filter(id=>tpdgMastered(tpdgState(week,day,id))).length;
-  const label=review||!total?'複習本週文法':tpdgPreview(week,day)?'預習第 1 天 · '+muse17Date(tpdgPeriod(1)):'第 '+(day+1)+' 天 · 讀 '+total+' 個文法';
+  const label=review?'本週文法複習':!total?'查看文法課程':tpdgPreview(week,day)?'預習第 1 天 · '+muse17Date(tpdgPeriod(1)):'第 '+(day+1)+' 天 · 讀 '+total+' 個文法';
   const hasQuietRead=week===muse17Week()&&museQuietStored().grammar;
   const panel=document.createElement('article');panel.className='tp17-task';panel.id='tpdgDailyCard';
   panel.innerHTML='<header><b>文法</b><span>20 分鐘</span></header><p>'+
-    (review?'複習日不排新文法，可回看本週內容。':!total?'題庫已排完，不把舊文法當新課；可回看之前的課程。':'新文法優先，每個先考 10 題。沒答對的換題再考。已掌握 '+mastered+'/'+total+(mastered===total?' · 今日完成':''))+
+    (review?'每週一次，複習本週學過的文法。':!total?'今天沒有新文法。複習安排在 '+muse17Date(tpdgReviewDate(week))+'。':'新文法優先，每個先考 10 題。沒答對的換題再考。已掌握 '+mastered+'/'+total+(mastered===total?' · 今日完成':''))+
     '</p>'+(hasQuietRead?'<p>速讀：文法已讀，不計入文法小考。</p>':'')+
     '<div class="tp17-task-actions">'+tpdgButton('tpdg-open',label)+muse17Button('muse17-user-grammar','我的文法')+'</div>';
   legacy.replaceWith(panel);
@@ -21291,7 +21295,7 @@ const tpdgPreviousDraw=muse17DrawDaily;
 muse17DrawDaily=function(){const result=tpdgPreviousDraw.apply(this,arguments);tpdgNotice();return result;};
 function tpdgFrame(title,content,focus){
   screen='muse17-daily-grammar';
-  const dayText=tpdgDay===6?'複習日':(tpdgPreview(tpdgWeek,tpdgDay)?'預習':'')+'第 '+(tpdgDay+1)+' 天 · '+muse17Date(tpdgDate(tpdgWeek,tpdgDay));
+  const dayText=tpdgDay===tpdgReviewDay?(tpdgReviewAvailable(tpdgWeek)?'複習日':'課程回顧'):(tpdgPreview(tpdgWeek,tpdgDay)?'預習':'')+'第 '+(tpdgDay+1)+' 天 · '+muse17Date(tpdgDate(tpdgWeek,tpdgDay));
   el('tpBody').innerHTML='<section class="tpdg" aria-labelledby="tpdgTitle"><nav>'+tpdgButton('tpdg-back','‹ 備考計畫')+
     '</nav><header><small>TOPIK I · 第 '+tpdgWeek+' 週 · '+e(dayText)+'</small><h3 id="tpdgTitle" tabindex="-1">'+e(title)+
     '</h3></header>'+content+'<p id="tpdgNotice" role="status"></p><p class="tp-note">站內原創練習，非官方試題。</p></section>';
@@ -21301,7 +21305,7 @@ function tpdgDayNav(){
   return '<div class="tpdg-actions" aria-label="選擇本週練習日">'+Array.from({length:7},(_,i)=>{
     const lessons=tpdgDomain(i), completed=i!==6&&lessons.length>0&&lessons.every(p=>tpdgMastered(p.state));
     return '<button type="button" data-tp="tpdg-day" data-id="'+i+'" aria-pressed="'+(i===tpdgDay)+'">'+
-      (i===6?'複習日':'第 '+(i+1)+' 天'+(completed?' ✓':''))+'</button>';
+      (i===tpdgReviewDay?(tpdgReviewAvailable(tpdgWeek)?'複習日':'回看本週'):'第 '+(i+1)+' 天'+(completed?' ✓':''))+'</button>';
   }).join('')+'</div>';
 }
 function tpdgArchiveEntry(){
@@ -21312,7 +21316,7 @@ function tpdgArchiveEntry(){
 function tpdgStudy(focus){
   const points=tpdgDomain(),mastered=points.filter(p=>tpdgMastered(p.state)).length;
   if(tpdgDay!==6&&!points.length){
-    tpdgFrame('今天沒有新文法',tpdgDayNav()+'<p>題庫已排完。可以回看已學的課程，不用把複習當新課。</p>'+tpdgButton('tpdg-day','回看本週文法',{id:6})+tpdgArchiveEntry(),focus);
+    tpdgFrame('今天沒有新文法',tpdgDayNav()+'<p>本週複習安排在 '+e(muse17Date(tpdgReviewDate(tpdgWeek)))+'。今天不用另外做一回。</p>'+tpdgArchiveEntry(),focus);
     return;
   }
   if(tpdgDay===6){
@@ -21321,7 +21325,24 @@ function tpdgStudy(focus){
       return '<li><b>第 '+(i+1)+' 天 · '+done+'/'+rows.length+'</b><p lang="ko">'+e(rows.map(p=>p.lesson.form).join('、'))+
         '</p>'+tpdgButton('tpdg-day','回看第 '+(i+1)+' 天',{id:i})+'</li>';
     }).join('');
-    tpdgFrame('本週文法複習',tpdgDayNav()+'<p>複習日不加新文法。從本週還沒掌握的項目開始即可。</p><ul class="tpdg-cards">'+plans+'</ul>'+tpdgArchiveEntry(),focus);
+    const available=tpdgReviewAvailable(tpdgWeek);
+    const items=new Map();
+    for(let i=0;i<tpdgReviewDay;i++){
+      for(const point of tpdgDomain(i)){
+        if(!point.state.read&&!tpdgAttempts(point.state))continue;
+        const done=tpdgMastered(point.state), previous=items.get(point.id);
+        if(!previous||(!previous.done&&done)||previous.done===done)items.set(point.id,{...point,i,done});
+      }
+    }
+    const topics=[...items.values()].sort((a,b)=>Number(a.done)-Number(b.done));
+    const reviewList=!available?'':topics.length?'<ul class="tpdg-cards" id="tpdgWeeklyReviewTopics">'+topics.map(({lesson,i,done})=>
+      '<li><h4 lang="ko">'+e(lesson.form)+'</h4><p>'+e(lesson.tip)+'</p><p>'+
+      (done?'已掌握':'優先複習')+'</p>'+tpdgButton('tpdg-day','回到這堂文法',{id:i})+'</li>').join('')+'</ul>':
+      '<p>這週還沒有已讀或做過的文法。</p>';
+    tpdgFrame(available?'本週文法複習':'本週課程回顧',tpdgDayNav()+
+      (available?'<p>每週集中複習一次。先看還不熟的，這裡不排新課。</p>':'<p>複習日是 '+e(muse17Date(tpdgReviewDate(tpdgWeek)))+'。現在可以回看課程，不用提前做一回。</p>')+
+      reviewList+(available?'<details><summary>按日期回看課程</summary><ul class="tpdg-cards">'+plans+'</ul></details>':'<ul class="tpdg-cards">'+plans+'</ul>')+
+      tpdgArchiveEntry(),focus);
     return;
   }
   const preview=tpdgPreview(tpdgWeek,tpdgDay), today=tpdgDate(tpdgWeek,tpdgDay)===muse17Day();
@@ -21390,7 +21411,6 @@ prepRouteStart=function(act,btn){
   if(act==='tpdg-open'){
     tpdgWeek=tpdgShownWeek();
     tpdgDay=tpdgOffset(tpdgWeek);
-    if(tpdgWeek===17&&tpdgWeek===muse17Week()&&muse17DayType()==='closing')tpdgDay=6;
     tpdgStudy();return true;
   }
   if(act==='tpdg-day'){
@@ -30339,6 +30359,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-today-sync button{min-height:44px;border:1px solid #d3dfc6;background:#fffdf2;border-radius:10px;padding:5px 10px;color:#37553c}
 #tpMask .tp-today-sync [hidden]{display:none!important}
 #tpMask .tp-today-sync button:disabled{opacity:.55}
+</style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
 <style id="bana-topik-dictation-reread-css">
 #tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
