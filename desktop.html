@@ -4652,30 +4652,35 @@ const dailyMustCloudField='_banaDailyMustProgressV1';
 // BANA_DAILY_CHECK15_TRANSPORT_V1: older clients may write ordinary progress
 // without altering the independently stored daily check results.
 const dailyMustCheck15Field='_banaDailyMustCheck15V1';
+const dailyMustCheckMissesField='_banaDailyMustCheckMissesV1';
 const dailyMustBubbleField='_banaDailyMustBubbleV1';
 function bwpCloudCheckSplit(packet){
-  const progress={...packet},check={};
-  if(!packet.days||typeof packet.days!=='object')return [progress,check];
+  const progress={...packet},check={},archive={};
+  if(!packet.days||typeof packet.days!=='object')return [progress,check,archive];
   progress.days={};
   for(const [day,rows] of Object.entries(packet.days)){
     if(!Array.isArray(rows)){progress.days[day]=rows;continue;}
     progress.days[day]=rows.map(row=>{
-      const {check15,check45,...rest}=row||{};
+      const {check15,check45,check15Mistakes,...rest}=row||{};
+      if(Array.isArray(check15Mistakes)&&check15Mistakes.length)(archive[day]||=[]).push({ids:rest.ids,check15Mistakes});
       if(check15||check45){
         (check[day]||=[]).push({ids:rest.ids,...(check15?{check15}:{}),...(check45?{check45}:{})});
       }
       return rest;
     });
   }
-  return [progress,check];
+  return [progress,check,archive];
 }
-function bwpCloudCheckAttach(progress,check){
-  if(!progress.days||!check||typeof check!=='object')return progress;
+function bwpCloudCheckAttach(progress,check,archive){
+  if(!progress?.days)return progress;
   for(const [day,rows] of Object.entries(progress.days)){
-    if(!Array.isArray(rows)||!Array.isArray(check[day]))continue;
+    if(!Array.isArray(rows))continue;
     for(const row of rows){
       if(!Array.isArray(row?.ids))continue;
-      const matched=check[day].find(x=>Array.isArray(x?.ids)&&x.ids.length===row.ids.length&&x.ids.every((w,i)=>w===row.ids[i]));
+      const same=x=>Array.isArray(x?.ids)&&x.ids.length===row.ids.length&&x.ids.every((w,i)=>w===row.ids[i]);
+      const matched=Array.isArray(check?.[day])?check[day].find(same):null;
+      const saved=Array.isArray(archive?.[day])?archive[day].find(same):null;
+      if(Array.isArray(saved?.check15Mistakes))row.check15Mistakes=saved.check15Mistakes;
       if(matched?.check15)row.check15=matched.check15;
       if(matched?.check45)row.check45=matched.check45;
     }
@@ -4690,7 +4695,7 @@ window.banaDailyMustCloud={
     return refs(uid).onSnapshot(snap=>{
       if(firebaseAuth.currentUser?.uid!==uid||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
       const doc=snap.exists?snap.data():null;
-      const value=JSON.stringify([doc?.[dailyMustCloudField],doc?.[dailyMustCheck15Field],doc?.[dailyMustBubbleField]]);
+      const value=JSON.stringify([doc?.[dailyMustCloudField],doc?.[dailyMustCheck15Field],doc?.[dailyMustBubbleField],doc?.[dailyMustCheckMissesField]]);
       if(value!==previous){previous=value;changed();}
     },()=>{});
   },
@@ -4703,12 +4708,16 @@ window.banaDailyMustCloud={
       if(!snap.exists)throw Error('unready');
       const doc=snap.data();
       const raw=doc?.[dailyMustCloudField],checkRaw=doc?.[dailyMustCheck15Field];
-      const [prev,prevCheck,prevBubble]=await Promise.all([topikReviewUnpack(raw),topikReviewUnpack(checkRaw),topikReviewUnpack(doc?.[dailyMustBubbleField])]);
+      const [prev,prevCheck,prevBubble,prevArchive]=await Promise.all([topikReviewUnpack(raw),topikReviewUnpack(checkRaw),topikReviewUnpack(doc?.[dailyMustBubbleField]),topikReviewUnpack(doc?.[dailyMustCheckMissesField])]);
       const beforeText=JSON.stringify(prev);
-      const next=merge({...bwpCloudCheckAttach(prev,prevCheck),bubbleDays:prevBubble});
+      const next=merge({...bwpCloudCheckAttach(prev,prevCheck,prevArchive),bubbleDays:prevBubble});
       if(!raw&&!Object.keys(next.days||{}).length)return next;
       const {bubbleDays={},...ordinary}=next;
-      const [progress,check]=bwpCloudCheckSplit(ordinary),write={};
+      const [progress,check,archive]=bwpCloudCheckSplit(ordinary),write={};
+      if(JSON.stringify(prevArchive)!==JSON.stringify(archive)){
+        write[dailyMustCheckMissesField]=await topikReviewPack(archive);
+        if(write[dailyMustCheckMissesField].length>96000)throw Error('limit');
+      }
       if(JSON.stringify(prevBubble)!==JSON.stringify(bubbleDays)){
         write[dailyMustBubbleField]=await topikReviewPack(bubbleDays);
         if(write[dailyMustBubbleField].length>96000)throw Error('limit');
@@ -30343,6 +30352,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30827,6 +30842,13 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   function bwpSlot(uid=bwpUid()){
     return uid?key+':'+encodeURIComponent(uid):bwpRead(bwpOwner)?key+':guest':key;
   }
+  // BANA_DAILY_15_WEEKLY_PRIORITY_V1
+  function bwpCheck15MistakesFor(row){
+    if(!Array.isArray(row?.ids))return [];
+    const run=bwpCheckRun(row.check15,row.ids,bwpShortSize);
+    const actualWrong=(run?.answers||[]).filter(a=>a[1]===false).map(a=>a[0]);
+    return bwpUnique([...bwpList(row.check15Mistakes),...actualWrong].filter(w=>row.ids.includes(w))).sort();
+  }
   function bwpCleanRow(r){
     if(!bwpObj(r))return null;
     const ids=bwpUnique(bwpList(r.ids).filter(bwpWord));
@@ -30845,10 +30867,11 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       custom[ko]=[ko,card[1].slice(0,100),String(card[2]||'').slice(0,220),String(card[3]||'').slice(0,220)];
     }
     const check15=bwpCheckRun(r.check15,ids,bwpShortSize),check45=bwpCheckCycle(r.check45);
+    const check15Mistakes=bwpCheck15MistakesFor({...r,ids,check15});
     const recognition=only(r.recognition).sort();
     return {ids,passed,missed,started,queues,redo:only(r.redo).slice(0,maxRedo),custom,
       ...(recognition.length?{recognition}:{}),
-      ...(check15?{check15}:{}),...(check45?{check45}:{}),at:Number.isSafeInteger(r.at)&&r.at>=0&&r.at<=Date.now()+300000?r.at:0};
+      ...(check15?{check15}:{}),...(check45?{check45}:{}),...(check15Mistakes.length?{check15Mistakes}:{}),at:Number.isSafeInteger(r.at)&&r.at>=0&&r.at<=Date.now()+300000?r.at:0};
   }
   const bwpRank=(a,b)=>b.passed.length-a.passed.length||b.missed.length-a.missed.length||
     b.started.filter(Boolean).length-a.started.filter(Boolean).length||b.at-a.at||
@@ -30859,7 +30882,8 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       recognition:[...bwpList(a.recognition),...bwpList(b.recognition)],
       started:a.started.map((x,i)=>x||b.started[i]),redo:[...newer.redo,...other.redo],
       queues:newer.queues.map((q,i)=>[...q,...other.queues[i]]),custom:{...other.custom,...newer.custom},
-      check15:bwpCheckMerge(a.check15,b.check15),check45:bwpCheckMergeCycle(a.check45,b.check45)});
+      check15:bwpCheckMerge(a.check15,b.check15),check45:bwpCheckMergeCycle(a.check45,b.check45),
+      check15Mistakes:[...bwpCheck15MistakesFor(a),...bwpCheck15MistakesFor(b)]});
   }
   function bwpMergeRows(rows){
     const groups=new Map();
@@ -31189,7 +31213,11 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     const weak=now.kind==='check45'&&!now.run?bwpCycleRows(data,now.days).weak:[];
     const run=bwpCheckSample(now.pool.map(x=>x[0]),now.day,now.size,now.run,weak);
     if(now.kind==='check45'){bwpCycleActiveDay=now.day;now.row.check45={days:now.days||now.cycle.days,rows:now.pool,run};}
-    else now.row.check15=run;
+    else {
+      const archive=bwpCheck15MistakesFor(now.row);
+      if(archive.length)now.row.check15Mistakes=archive;
+      now.row.check15=run;
+    }
     save(data);draw(true);
   }
   function bwpCheckDraw(data,shell){
@@ -31228,6 +31256,16 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
         }
         stage.append(list,live);
       }else stage.append(els('p','','全部寫對了！給你一枚小狐狸印章。'));
+      if(kind==='check15'){
+        const past=bwpCheck15MistakesFor(context.row);
+        if(past.length){
+          const log=els('details','bwp-check-history');log.dataset.bwpCheckHistory='1';
+          log.append(els('summary','','這天累計錯字・'+past.length+' 個（含重抽，列入週考優先）'));
+          const words=els('ul','bwp-list');
+          for(const word of past)words.append(els('li','bwp-word',word+'｜'+(meanings.get(word)||details(context.row,word)[1])));
+          log.append(words);stage.append(log);
+        }
+      }
       if(context.waiting!=null)stage.append(els('p','bwp-hint','下一回：已累積 '+context.waiting+'/3 天。'));
     }else{
       const current=run.ids.find(ko=>!run.answers.some(x=>x[0]===ko));
@@ -31265,7 +31303,10 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     if(context.kind==='check45')context.row.check45={...context.cycle,run};
     else {
       context.row.check15=run;
-      if(!correct&&!context.row.missed.includes(word))context.row.missed.push(word);
+      if(!correct){
+        context.row.check15Mistakes=bwpCheck15MistakesFor(context.row);
+        if(!context.row.missed.includes(word))context.row.missed.push(word);
+      }
     }
     save(data);draw(true);
   }
@@ -31568,7 +31609,13 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       const {ids,redo,custom,seen}=bwpDraftDailyPool(data,day);
       data.seen=seen;
       data.days[day]={ids,redo,queues:[[],[],[]],passed:[],missed:[],started:[false,false,false],group:0,custom};
-      for (const oldDay of Object.keys(data.days)) if (oldDay < date(-6) && data.days[oldDay].passed?.length===limit) delete data.days[oldDay].custom;
+      for(const oldDay of Object.keys(data.days)){
+        const old=data.days[oldDay];
+        if(oldDay>=date(-6)||old.passed?.length!==limit||!old.custom)continue;
+        const keep=new Set([...bwpCheck15MistakesFor(old),...bwpList(old.missed)]);
+        old.custom=Object.fromEntries(Object.entries(old.custom).filter(([word])=>keep.has(word)));
+        if(!Object.keys(old.custom).length)delete old.custom;
+      }
       save(data);
     }
     return [data,data.days[day]];
@@ -31664,10 +31711,14 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     for(const [day,item] of Object.entries(data.days||{})){
       const stamp=Date.parse(day+'T00:00:00Z')/86400000;
       if(!Number.isInteger(stamp)||!item)continue;
-      const seen=new Set([...(item.passed||[]),...(item.missed||[])]),weak=new Set(item.missed||[]);
-      for(const ko of seen){
-        const row=byWord.get(ko)||item.custom?.[ko]||cached.get(ko);
-        if(row)out.push({ko:row[0],zh:row[1],day:stamp,weak:weak.has(ko)});
+      for(const variant of [item,...bwpList(data.dailyMustAlternates?.[day])]){
+        const missed15=new Set(bwpCheck15MistakesFor(variant));
+        const seen=new Set([...bwpList(variant.passed),...bwpList(variant.missed),...missed15]);
+        const weak=new Set(bwpList(variant.missed));
+        for(const ko of seen){
+          const row=variant.custom?.[ko]||byWord.get(ko)||cached.get(ko);
+          if(row)out.push({ko:row[0],zh:row[1],day:stamp,weak:weak.has(ko)||missed15.has(ko),daily15Miss:missed15.has(ko)});
+        }
       }
     }
     return out;
@@ -32212,14 +32263,15 @@ function candidates(source,anchor,readRows,owner,random=true){
     const pair=cleanWord([r.ko,r.zh]);if(!pair)continue;
     const k=norm(pair[0]),found=rows.get(k);
     const current=r.day>=anchor-6,weak=r.weak===true;
-    if(!found)rows.set(k,{pair,day:r.day,current,weak});
+    const recentMiss=source==='daily'&&r.daily15Miss===true?(current?2:1):0;
+    if(!found)rows.set(k,{pair,day:r.day,current,weak,recentMiss});
     else {
-      found.current||=current;found.weak||=weak;
+      found.current||=current;found.weak||=weak;found.recentMiss=Math.max(found.recentMiss,recentMiss);
       if(r.day>found.day){found.day=r.day;found.pair=pair;}
     }
   }
   const meanings=new Set();
-  return (random?shuffle([...rows.values()]):[...rows.values()]).sort((a,b)=>Number(b.current)-Number(a.current)||Number(b.weak)-Number(a.weak)||Number(tested.has(norm(a.pair[0])))-Number(tested.has(norm(b.pair[0]))))
+  return (random?shuffle([...rows.values()]):[...rows.values()]).sort((a,b)=>b.recentMiss-a.recentMiss||Number(b.current)-Number(a.current)||Number(b.weak)-Number(a.weak)||Number(tested.has(norm(a.pair[0])))-Number(tested.has(norm(b.pair[0]))))
     .filter(x=>{const m=norm(x.pair[1]);if(meanings.has(m))return false;meanings.add(m);return true;}).map(x=>x.pair);
 }
 function shuffle(rows){
@@ -32285,7 +32337,7 @@ function render(view,focus=false){
   page.append(back,heading,note,res);
   if(!r){
     const list=candidates(view.kind,view.sunday,view.readRows,view.owner);
-    res.append(node('p','優先用這一週練過的字和錯字；不足時補以前練過的字，不混用另一個詞庫。'));
+    res.append(node('p',view.kind==='daily'?'優先抽每日 15 字抽考答錯的字，再補本週和以前背過的每日必背；不混用 TOPIK。':'優先用這一週練過的字和錯字；不足時補以前練過的字，不混用另一個詞庫。'));
     if(list.length<amount)res.append(node('p','目前累積 '+list.length+' 個可考單字；滿 100 個才開考。'));
     else res.append(btn('開始這回 100 字',()=>transact(view,old=>{
       if(old)return old;

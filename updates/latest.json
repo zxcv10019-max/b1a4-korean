@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1138,
-  "version": "2026.12.16.1138",
+  "versionCode": 1139,
+  "version": "2026.12.16.1139",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1138-2026.12.16.1138.zip",
-  "bytes": 15099041,
-  "sha256": "f9d3f27d1fc72dea954b88bc3037df67bb686b9a8b1ffcbef02436a1ff102631",
+  "bundleUrl": "bana-web-1139-2026.12.16.1139.zip",
+  "bytes": 15099840,
+  "sha256": "9497be72400969b6628a8a24159bd4e8af6d48b465bace9110bdfeb99d094c5a",
   "notes": "Windows 小窗的認讀統一成兩列四個選項；每日必背四組完成後都保留字表及認讀入口。"
 }
