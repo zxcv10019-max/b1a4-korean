@@ -1,7 +1,8 @@
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
-const {pathToFileURL} = require('node:url');
-const {resolve} = require('node:path');
+const fs = require('node:fs');
+const url = 'http://bana-weekly-grammar.test/';
+const html = fs.readFileSync(process.argv[2]||'index.html');
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
@@ -11,10 +12,11 @@ const {resolve} = require('node:path');
     const old={banks:[],days:{123:{grammar:true,keepWordList:['가다'],quietWords:['오다']}},wordDays:{123:{keys:['오다']}}};
     const oldKey='bana_topik_april_17week_v1', grammarKey='bana_topik_weekly_grammar_v1';
     await page.addInitScript(({oldKey,old})=>{if(!localStorage.getItem(oldKey))localStorage.setItem(oldKey,JSON.stringify(old));},{oldKey,old});
-    await page.route(/^https?:/,route=>route.abort());
+    await page.route('**/*',route=>route.request().url()===url
+      ?route.fulfill({body:html,contentType:'text/html; charset=utf-8'}):route.abort());
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
-    await page.goto(pathToFileURL(resolve(process.argv[2]||'index.html')).href);
+    await page.goto(url,{waitUntil:'domcontentloaded'});
     const tp=act=>page.locator('#tpMask [data-tp="'+act+'"]');
     const open=async()=>{await page.locator('#banaTopikBottomNav').click();await page.locator('#tpdgDailyCard').waitFor();};
     await page.addInitScript(k=>{if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify({1:{read:['topic']}}));},grammarKey);
@@ -36,7 +38,11 @@ const {resolve} = require('node:path');
     assert.match(await page.locator('#tpwgFeedback').textContent(),/不正確.*答案：은/);
     await tp('tpwg-next').click();
     assert.equal(await page.locator('#tpwgQuizProgress').textContent(),'第 2 / 5 題');
-    await page.reload();
+    const beforeReload=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),grammarKey);
+    assert.equal(beforeReload[1].active,true);
+    assert.deepEqual(beforeReload[1].answers,['는']);
+    await page.reload({waitUntil:'domcontentloaded'});
+    assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),grammarKey),beforeReload);
     await open();await study();
     assert.match(await tp('tpwg-start').textContent(),/繼續/);
     await tp('tpwg-start').click();
