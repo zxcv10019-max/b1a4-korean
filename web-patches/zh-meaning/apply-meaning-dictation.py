@@ -2,7 +2,15 @@ from pathlib import Path
 import sys
 here=Path(__file__).resolve().parent
 target=Path(sys.argv[1]);s=target.read_text()
+legacy_delegate="  if(!d||muse17WordState(d)!=='dictation')return tdOldGrade(answer);"
+meaning_delegate="  if(!d||muse17WordState(d)!=='dictation')return tdOldGrade.apply(this,arguments);"
 if 'BANA_CHINESE_MEANING_DICTATION_V1' in s:
+ # The earlier retest installer can refresh this wrapper from its canonical source.
+ # Preserve the explicit synonym decision when forwarding recognition to the grader.
+ if s.count(legacy_delegate)==1 and meaning_delegate not in s:
+  target.write_text(s.replace(legacy_delegate,meaning_delegate,1))
+ elif legacy_delegate in s or s.count(meaning_delegate)!=1:
+  raise SystemExit('Unexpected TOPIK recognition grading wrapper')
  raise SystemExit(0)
 def replace(old,new):
  global s
@@ -30,8 +38,7 @@ replace("  if(!result&&muse17WordQuestion?.word!==word.ko)muse17WordQuestion={wo
     return;
   }""")
 replace("function muse17VocabGrade(answer){","function muse17VocabGrade(answer,verifiedSynonym=false){")
-replace("  if(!d||muse17WordState(d)!=='dictation')return tdOldGrade(answer);",
-        "  if(!d||muse17WordState(d)!=='dictation')return tdOldGrade.apply(this,arguments);")
+replace(legacy_delegate,meaning_delegate)
 replace("  if(dictation&&typeof answer!=='string'||!dictation&&!Number.isInteger(answer))return;",
         "  if(typeof answer!=='string'||!answer.trim())return;")
 replace("  const correct=dictation?norm(answer)===norm(word.ko):question.choices[answer]===word.zh;",
