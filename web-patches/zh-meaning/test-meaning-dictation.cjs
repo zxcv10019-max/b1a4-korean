@@ -41,7 +41,9 @@ const lesson={name:'認讀測試',languageFolderId:'test-cn-30',content:Array.fr
  await input.fill('另一種可接受的翻譯');await send.tap();
  assert.match(await form.locator('[role=status]').innerText(),/參考答案/);
  assert.equal((await state()).passesByMode.recognition.length,2);
- await form.getByRole('button',{name:'意思相同，算對'}).tap();
+ const override=form.getByRole('button',{name:'意思相同，算對'});
+ await override.tap();
+ await form.getByRole('status').filter({hasText:/^正確/}).waitFor({timeout:5000});
  assert.equal((await state()).passesByMode.recognition.length,3);
  assert.deepEqual((await state()).passesByMode.dictation,[]);
  await form.locator('input').blur();
