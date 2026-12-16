@@ -25202,19 +25202,45 @@ tpFoxDrawPreview=function(d,words){
 const tpGroupOldMiniWords=miniFoxDraw;
 miniFoxDraw=function(){
   const result=tpGroupOldMiniWords.apply(this,arguments);
-  if(miniRegular())el('tpBody')?.querySelector('.bana-mini-fox-actions')?.prepend(
-    tpGroupButton('默寫這組',()=>miniRender('dictation'),true));
+  if(miniRegular()){
+    const body=el('tpBody'),list=body?.querySelector('#banaMiniFoxRows');
+    const controls=tpGroupNode('div','','bana-mini-fox-actions');
+    controls.append(tpGroupButton('認讀意思',()=>miniRender('recognition')),tpGroupButton('默寫這組',()=>miniRender('dictation'),true));
+    list?.before(controls);
+  }
   return result;
 };
 const tpGroupOldMini=miniRender;
 miniRender=function(view){
   tpGroupSession=null;
+  // BANA_MINI_MEANING_V1
+  if(view==='recognition'&&miniRegular()&&miniRestore){
+    tpGroupOldMini('words');
+    miniView='recognition';
+    el('tpMask').dataset.miniView='recognition';
+    muse17Vocab();
+    if(muse17WordState(muse17Store.wordDays[muse17WordDay])!=='recognition')muse17SwitchWordMode('recognition');
+    muse17Vocab(true);return;
+  }
   if(view!=='dictation'||!miniRegular()||!miniRestore)return tpGroupOldMini.apply(this,arguments);
   tpGroupOldMini('words');
   miniView='dictation';
   const mask=el('tpMask');mask.dataset.miniView='dictation';
   for(const btn of mask.querySelectorAll('[data-mini-view-button]'))btn.setAttribute('aria-pressed',String(btn.dataset.miniViewButton==='dictation'));
   tpGroupChoose(muse17Day(),miniFoxGroup);
+};
+const tpMiniMeaningOldDraw=muse17DrawVocab;
+muse17DrawVocab=function(){
+  const result=tpMiniMeaningOldDraw.apply(this,arguments);
+  if(!miniRestore||miniView!=='recognition')return result;
+  const body=el('tpBody'),title=body?.querySelector(':scope > h3');
+  if(title)title.textContent='看韓文，選中文意思';
+  if(!body?.querySelector('[data-mini-meaning-back]')){
+    const back=tpGroupButton('‹ 回單字組別',()=>miniRender('words'));
+    back.dataset.miniMeaningBack='1';
+    body?.prepend(back);
+  }
+  return result;
 };
 // Weekly TOPIK words use their own studied days, not the Daily Must bank.
 function tpTopikWeeklyRows(){
@@ -30298,6 +30324,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30620,6 +30652,45 @@ window.addEventListener('bana-fox-sync-render',()=>{
 .bwp-check-card .bwp-word-line { flex-wrap: wrap; }
 .bwp-check-score { font-weight: 700; }
 </style>
+<style id="bwpMiniCompact">
+/* BANA_DAILY_MINI_COMPACT_V1 */
+html.bana-mini-study #tpMask[data-mini-view="daily"] .bana-mini-head{padding:7px 10px;background:#fbf7eb;border-color:#e3e4d5}
+html.bana-mini-study #tpMask[data-mini-view="daily"] .bana-mini-head > :is(small,.bana-mini-fox){display:none}
+html.bana-mini-study #tpMask[data-mini-view="daily"] .bana-mini-head > h1{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html.bana-mini-study #tpMask[data-mini-view="daily"] .bana-mini-head nav button{min-height:30px;padding:3px 11px;font-size:12px}
+html.bana-mini-study #tpBody[data-bwp-mini]{padding:7px 8px 12px}
+#tpBody[data-bwp-mini] .bwp-shell{margin:0;padding:6px;border-radius:12px;box-shadow:none}
+#tpBody[data-bwp-mini] .bwp-head{gap:4px;padding-bottom:4px}
+#tpBody[data-bwp-mini] .bwp-head-copy{flex:1 1 130px;min-width:0}
+#tpBody[data-bwp-mini] .bwp-head-copy small{display:none}
+#tpBody[data-bwp-mini] .bwp-head h1{font-size:15px}
+#tpBody[data-bwp-mini] .bwp-sync-status{font-size:10px}
+#tpBody[data-bwp-mini] .bwp-shell button{min-height:30px;height:auto;padding:3px 7px;font-size:12px}
+#tpBody[data-bwp-mini] .bwp-tabs{margin:4px 0;gap:4px}
+#tpBody[data-bwp-mini] .bwp-shell:has(> .bwp-quiz,> .bwp-result[role="status"],> [data-bwp-bubble][data-quiz="true"]) .bwp-tabs{display:none}
+#tpBody[data-bwp-mini] .bwp-shell:has(> [data-bwp-bubble][data-quiz="true"]) > .bwp-required{display:none}
+#tpBody[data-bwp-mini] :is(.bwp-intro,.bwp-required){padding:4px 6px;margin:4px 0;gap:5px}
+#tpBody[data-bwp-mini] .bwp-intro .bwp-art{width:26px;height:26px}
+#tpBody[data-bwp-mini] .bwp-intro p{display:none}
+#tpBody[data-bwp-mini] .bwp-intro h2{font-size:13px}
+#tpBody[data-bwp-mini] .bwp-list{gap:4px;margin:4px 0}
+#tpBody[data-bwp-mini] .bwp-word{padding:0;min-height:38px;box-sizing:border-box;border-radius:12px;border-color:#e5ddcb;background:#f6efdf}
+#tpBody[data-bwp-mini] .bwp-word:nth-child(even){background:#edf0e2;border-color:#e0e6d7}
+#tpBody[data-bwp-mini] .bwp-word-line{display:grid;align-items:stretch;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);gap:0;min-height:36px}
+#tpBody[data-bwp-mini] .bwp-word-line[data-bwp-masked="ko"]{grid-template-columns:minmax(0,1fr)}
+#tpBody[data-bwp-mini] .bwp-word-line[data-bwp-masked="zh"]{grid-template-columns:minmax(0,1fr) 30px}
+#tpBody[data-bwp-mini] .bwp-word-line :is(strong,.bwp-meaning){display:grid;align-content:center;padding:3px 7px;min-width:0;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+#tpBody[data-bwp-mini] .bwp-word-line .bwp-meaning{border-left:1px solid #dbe0ce}
+#tpBody[data-bwp-mini] .bwp-word-line[data-bwp-masked="ko"] .bwp-meaning{border:0}
+#tpBody[data-bwp-mini] .bwp-word-line .bwp-heart{width:28px;height:29px;min-height:29px;margin:auto 0;padding:0;font-size:17px;border:0}
+#tpBody[data-bwp-mini] .bwp-word-line .bwp-redo{grid-column:1/-1;justify-self:start;margin:0 6px 3px}
+#tpBody[data-bwp-mini][data-bwp-examples="false"] .bwp-example{display:none}
+#tpBody[data-bwp-mini] .bwp-example{padding:0 7px 3px}
+#tpBody[data-bwp-mini] .bwp-cover-actions{margin:3px 0;gap:4px}
+#tpBody[data-bwp-mini] :is(.bwp-quiz,.bwp-result){margin:4px 0;padding:6px 8px;gap:4px}
+#tpBody[data-bwp-mini] .bwp-prompt{font-size:16px;margin:4px 0}
+#tpBody[data-bwp-mini] .bwp-quiz input{min-height:34px;margin-bottom:4px;padding:4px 7px}
+</style>
 <script id="bwpScript">
 (() => {
   'use strict';
@@ -30677,7 +30748,8 @@ window.addEventListener('bana-fox-sync-render',()=>{
     },
     leaveMini() {
       if (!miniHost) return;
-      delete miniHost.dataset.bwpMini;
+      bwpMeaningState=null;
+      delete miniHost.dataset.bwpMini;delete miniHost.dataset.bwpExamples;
       miniHost.replaceChildren();
       miniHost = miniBack = null;
     },
@@ -30730,7 +30802,9 @@ window.addEventListener('bana-fox-sync-render',()=>{
       custom[ko]=[ko,card[1].slice(0,100),String(card[2]||'').slice(0,220),String(card[3]||'').slice(0,220)];
     }
     const check15=bwpCheckRun(r.check15,ids,bwpShortSize),check45=bwpCheckCycle(r.check45);
+    const recognition=only(r.recognition).sort();
     return {ids,passed,missed,started,queues,redo:only(r.redo).slice(0,maxRedo),custom,
+      ...(recognition.length?{recognition}:{}),
       ...(check15?{check15}:{}),...(check45?{check45}:{}),at:Number.isSafeInteger(r.at)&&r.at>=0&&r.at<=Date.now()+300000?r.at:0};
   }
   const bwpRank=(a,b)=>b.passed.length-a.passed.length||b.missed.length-a.missed.length||
@@ -30739,6 +30813,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
   function bwpCombine(a,b){
     const newer=b.at>a.at?b:a,other=newer===a?b:a;
     return bwpCleanRow({...newer,passed:[...a.passed,...b.passed],missed:[...a.missed,...b.missed],
+      recognition:[...bwpList(a.recognition),...bwpList(b.recognition)],
       started:a.started.map((x,i)=>x||b.started[i]),redo:[...newer.redo,...other.redo],
       queues:newer.queues.map((q,i)=>[...q,...other.queues[i]]),custom:{...other.custom,...newer.custom},
       check15:bwpCheckMerge(a.check15,b.check15),check45:bwpCheckMergeCycle(a.check45,b.check45)});
@@ -30844,7 +30919,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
   function bwpAuth(){
     const now=bwpUid(),uid=bwpAllowed(now)?now:null;
     if(bwpSyncOwner===uid){bwpQueue(90);return;}
-    bwpCarryDay='';
+    bwpCarryDay='';bwpMeaningState=null;
     bwpGeneration++;bwpSynced=false;feedback=null;view='study';bwpCycleActiveDay='';bubbleView=false;bubbleFeedback=null;
     bwpWatch?.();bwpWatch=null;
     bwpSyncOwner=uid;
@@ -31165,7 +31240,9 @@ window.addEventListener('bana-fox-sync-render',()=>{
     if(ids.length!==bubbleSize)return null;
     const only=a=>[...new Set((Array.isArray(a)?a:[]).filter(w=>ids.includes(w)))];
     const passed=only(row.passed),started=row.started===true||passed.length>0;
-    return {ids,passed,started,queue:started?only([...only(row.queue),...ids]).filter(w=>!passed.includes(w)):[]};
+    const recognition=only(row.recognition).sort();
+    return {ids,passed,started,queue:started?only([...only(row.queue),...ids]).filter(w=>!passed.includes(w)):[],
+      ...(recognition.length?{recognition}:{})};
   }
   function bubblePick(day,exclude=[]){
     const offset=((Math.floor(Date.parse(day+'T00:00:00Z')/86400000)*bubbleSize)%bubbleWords.length+bubbleWords.length)%bubbleWords.length;
@@ -31179,7 +31256,8 @@ window.addEventListener('bana-fox-sync-render',()=>{
       if(!a&&!b)continue;
       if(a&&b&&a.ids.join('|')===b.ids.join('|')){
         const best=a.passed.length>b.passed.length?a:b;
-        out[day]=bubbleClean({...best,passed:[...a.passed,...b.passed],started:a.started||b.started});
+        out[day]=bubbleClean({...best,passed:[...a.passed,...b.passed],started:a.started||b.started,
+          recognition:[...bwpList(a.recognition),...bwpList(b.recognition)]});
       }else out[day]=[a,b].filter(Boolean).sort((x,y)=>y.passed.length-x.passed.length||Number(y.started)-Number(x.started)||x.ids.join('|').localeCompare(y.ids.join('|')))[0];
     }
     return out;
@@ -31192,7 +31270,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     const saved=bubbleClean(data.bubbleDays?.[day]);
     const ids=saved?.ids||bwpDailyBubbleIds(data,day,item.ids);
     if(!saved?.started&&ids.length===bubbleSize){
-      data.bubbleDays={...data.bubbleDays,[day]:{ids,passed:[],started:true,queue:shuffled(ids)}};
+      data.bubbleDays={...data.bubbleDays,[day]:{...saved,ids,passed:[],started:true,queue:shuffled(ids)}};
       save(data);
     }
     bubbleView=true;bubbleFeedback=null;draw(true);bwpQueue(160);
@@ -31205,7 +31283,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     if(ids.length<bubbleSize){shell.append(els('p','','泡泡字表未載入，請重新開啟。'));return;}
     const row=saved||{ids,passed:[],started:false,queue:[]};
     const stage=els('section','bwp-result bwp-check-card');
-    stage.dataset.bwpBubble='true';
+    stage.dataset.bwpBubble='true';stage.dataset.quiz=String(Boolean(bubbleFeedback||row.started&&row.passed.length<bubbleSize));
     const put=next=>{
       const current=load();
       if(bwpLessonDay()!==today)return;
@@ -31217,8 +31295,10 @@ window.addEventListener('bana-fox-sync-render',()=>{
     stage.append(els('h2','',bubbleTitle),els('p','','已背會 '+row.passed.length+'/10'),back);
     if(bubbleFeedback){
       const [word,ok]=bubbleFeedback;
-      stage.append(els('p','',ok?'答對了！':'這個字等一下再考'),els('strong','',word),els('p','',byWord.get(word)[1]),
-        button('繼續 ›',()=>{bubbleFeedback=null;draw(true);},'bwp-primary'));
+      // BANA_BUBBLE_ENTER_NEXT_V1
+      const next=button('繼續 ›',()=>{bubbleFeedback=null;draw(true);},'bwp-primary');
+      next.dataset.bwpBubbleNext='1';window.banaDictationKeyboard.next(next);
+      stage.append(els('p','',ok?'答對了！':'這個字等一下再考'),els('strong','',word),els('p','',byWord.get(word)[1]),next);
     }else if(!row.started||row.passed.length===bubbleSize){
       const list=els('ol','bwp-list'),status=els('span','bwp-audio-status');
       status.setAttribute('role','status');
@@ -31231,24 +31311,25 @@ window.addEventListener('bana-fox-sync-render',()=>{
         list.append(item);
       }
       const start=!row.started?button('開始泡泡默寫',()=>{put({...row,started:true,queue:shuffled(ids)});draw(true);},'bwp-primary'):null;
-      if(start&&bwpCarryDay&&miniHost)stage.append(start);
+      if(miniHost){
+        const controls=els('div','bwp-cover-actions');
+        controls.append(bwpMiniExamplesButton(miniHost),bwpMeaningButton(true,ids));
+        if(start)controls.append(start);
+        stage.firstElementChild.after(controls);
+      }
       stage.append(list,status);
-      if(start&&!(bwpCarryDay&&miniHost))stage.append(start);
+      if(start&&!miniHost)stage.append(start);
     }else{
       const word=row.queue[0];
       const form=els('form','bwp-quiz bwp-check-quiz');
       const label=els('label','bwp-prompt',byWord.get(word)[1]);
       label.htmlFor='bwpBubbleAnswer';
       const input=els('input','bwp-input');input.id='bwpBubbleAnswer';input.autocomplete='off';input.lang='ko';input.required=true;
-      let composing=false;
-      input.addEventListener('compositionstart',()=>{composing=true;});
-      input.addEventListener('compositionend',()=>{composing=false;});
-      input.addEventListener('keydown',event=>{if(event.key==='Enter'&&(composing||event.isComposing||event.repeat||event.keyCode===229))event.preventDefault();});
       const submit=els('button','bwp-primary','送出答案');submit.type='submit';
-      form.append(label,input,submit);
+      form.append(label,input,submit);window.banaDictationKeyboard.bind(form);
       form.addEventListener('submit',event=>{
         event.preventDefault();
-        if(composing||!input.value.trim()||bwpLessonDay()!==today)return;
+        if(!input.value.trim()||bwpLessonDay()!==today)return;
         const latest=bubbleClean(load().bubbleDays?.[today]);
         if(latest?.queue[0]!==word){draw(true);return;}
         const ok=normalize(input.value)===word;
@@ -31258,6 +31339,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
         bubbleFeedback=[word,ok];draw(true);
       });
       stage.append(form);
+      if(miniHost)stage.append(bwpMeaningButton(true,ids));
     }
     shell.append(stage);
   }
@@ -31355,7 +31437,73 @@ window.addEventListener('bana-fox-sync-render',()=>{
     return [data,data.days[day]];
   }
   // BANA_DAILY_WORD_WEEKLY_START
-  let dailyCover='';
+  let dailyCover='',miniExamples=false,bwpMeaningState=null;
+  function bwpMeaningButton(bubble,ids){
+    const [data,core]=model();
+    const selected=bubble?bubbleClean(data.bubbleDays?.[bwpLessonDay()]):core;
+    const n=ids.filter(w=>selected?.recognition?.includes(w)).length;
+    return button('認讀意思 '+n+'/'+ids.length,()=>{
+      const today=bwpLessonDay();
+      bwpMeaningState={day:today,group:core.group,bubble,queue:shuffled(ids),feedback:null};
+      if(bubble&&!selected){
+        data.bubbleDays={...data.bubbleDays,[today]:{ids,passed:[],started:false,queue:[]}};
+        save(data);
+      }
+      draw(true);
+    },'bwp-review');
+  }
+  function bwpMeaningRender(shell,item){
+    const run=bwpMeaningState,data=load();
+    if(!run||run.day!==bwpLessonDay())return;
+    const row=run.bubble?bubbleClean(data.bubbleDays?.[run.day]):data.days[run.day];
+    const ids=run.bubble?(row?.ids||[]):groupWords(item,run.group);
+    const meaning=w=>run.bubble?byWord.get(w)?.[1]:details(item,w)?.[1];
+    const count=ids.filter(w=>row?.recognition?.includes(w)).length;
+    const card=els('section','bwp-result bwp-check-card');
+    card.dataset.bwpMeaning='1';
+    card.append(els('h2','',run.bubble?'泡泡：看韓文，選中文':'第 '+(run.group+1)+' 組：看韓文，選中文'),
+      els('p','','認讀 '+count+'/'+ids.length+'・不算入默寫'),
+      button('‹ 回這組單字',()=>{bwpMeaningState=null; if(!run.bubble)view='study';draw(true);},'bwp-review'));
+    if(run.feedback){
+      const {word,ok}=run.feedback;
+      card.append(els('p','',ok?'正確。':'不正確。'),els('strong','',word),els('p','',meaning(word)),
+        button('下一題 ›',()=>{run.feedback=null;draw(true);},'bwp-primary'));
+    }else{
+      const word=run.queue.find(w=>ids.includes(w)&&!row?.recognition?.includes(w));
+      if(!word)card.append(els('p','','這組認讀完成！'));
+      else{
+        const question=els('strong','bwp-prompt',word);question.lang='ko';card.append(question);
+        const right=meaning(word);
+        const decoys=shuffled([...new Set([...ids.map(meaning),...words.map(w=>w[1])])].filter(x=>x&&x!==right)).slice(0,3);
+        const options=els('div','bwp-cover-actions');options.setAttribute('role','group');options.setAttribute('aria-label','中文意思');
+        for(const zh of shuffled([right,...decoys]))options.append(button(zh,()=>{
+          if(bwpMeaningState!==run||run.day!==bwpLessonDay()||run.feedback)return;
+          const current=load(),saved=run.bubble?bubbleClean(current.bubbleDays?.[run.day]):current.days[run.day];
+          if(!saved?.ids.includes(word))return;
+          const ok=zh===right;
+          if(ok){saved.recognition=[...new Set([...(saved.recognition||[]),word])];
+            if(run.bubble)current.bubbleDays[run.day]=saved;
+            save(current);bwpQueue(100);
+          }
+          run.queue=run.queue.filter(x=>x!==word);if(!ok)run.queue.push(word);
+          run.feedback={word,ok};draw(true);
+        },'bwp-review'));
+        card.append(options);
+      }
+    }
+    shell.append(card);
+  }
+  function bwpMiniExamplesButton(host){
+    const action=button(miniExamples?'收起例句':'看例句',()=>{
+      miniExamples=!miniExamples;
+      host.dataset.bwpExamples=String(miniExamples);
+      action.textContent=miniExamples?'收起例句':'看例句';
+      action.setAttribute('aria-pressed',String(miniExamples));
+    },'bwp-review');
+    action.dataset.bwpExampleToggle='1';
+    action.setAttribute('aria-pressed',String(miniExamples));
+    return action;
+  }
   function dailyCoverButtons(host){
     const filters=els('div','bwp-cover-actions');
     filters.setAttribute('aria-label','遮住單字欄位');
@@ -31537,6 +31685,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
   function draw(moveFocus = false) {
     const host = miniHost || $(pageId);
     if (!host || !miniHost && !host.classList.contains('active')) return;
+    if(miniHost)host.dataset.bwpExamples=String(miniExamples);
     const item = restore(), done = isComplete(item);
     const shell = els('article', 'bwp-shell');
     const head = els('header', 'bwp-head');
@@ -31547,6 +31696,10 @@ window.addEventListener('bana-fox-sync-render',()=>{
     copy.append(els('small', '', '日常韓文手帳 · 不算入 TOPIK'), heading);
     head.append(back, copy, progress(item.passed.length));
     shell.append(head);
+    if(bwpMeaningState&&bwpMeaningState.day!==bwpLessonDay())bwpMeaningState=null;
+    if(miniHost&&bwpMeaningState){
+      bwpMeaningRender(shell,item);host.replaceChildren(shell);summary();return;
+    }
     if(bwpCarryDay){
       shell.append(button('回今天的每日必背',()=>open(origin,'',Boolean(miniHost)),'bwp-review'));
     }else if(miniHost){
@@ -31592,12 +31745,17 @@ window.addEventListener('bana-fox-sync-render',()=>{
     bubbleTab.append(els('b','','泡泡'),els('small','',bubbleCount+'/10'));
     tabs.append(bubbleTab);
     if(bubbleView){
-      shell.append(tabs);if(!bwpCarryDay)shell.append(bwpRequiredPanel(host));
+      shell.append(tabs);if(!bwpCarryDay&&!miniHost)shell.append(bwpRequiredPanel(host));
       bubbleRender(shell);
+      if(!bwpCarryDay&&miniHost)shell.append(bwpRequiredPanel(host));
       const sync=els('small','bwp-sync-status',bwpSyncText());sync.dataset.bwpSync='1';head.append(sync);
       host.replaceChildren(shell);
       summary();
-      if(moveFocus)host.querySelector('#bwpBubbleAnswer')?.focus({preventScroll:true});
+      if(moveFocus){
+        const field=host.querySelector('#bwpBubbleAnswer');
+        if(field)field.focus({preventScroll:true});
+        else window.banaDictationKeyboard.focus(host.querySelector('[data-bwp-bubble-next]'));
+      }
       return;
     }
     if(view==='check15'&&!done) view='study';
@@ -31611,7 +31769,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
         check.dataset.bwpCheckStart='true';
         shell.append(check);
       }
-      if(!bwpCarryDay)shell.append(bwpRequiredPanel(host));
+      if(!bwpCarryDay&&!miniHost)shell.append(bwpRequiredPanel(host));
     }
     if(checks){
       bwpCheckDraw(load(),shell);
@@ -31643,10 +31801,13 @@ window.addEventListener('bana-fox-sync-render',()=>{
         if (translation && dailyCover!=='zh')li.append(els('p', 'bwp-example bwp-translation', translation));
         list.append(li);
       }
-      shell.append(list, audioStatus);
       const start = button(groupDone(item) ? '查看完成紀錄' : (item.started[item.group] ? '繼續第 '+(item.group+1)+' 組默寫' : '默寫第 '+(item.group+1)+' 組'), startQuiz, 'bwp-primary');
       start.dataset.bwp = 'start';
-      shell.append(start);
+      if(miniHost){
+        const actions=shell.querySelector('.bwp-cover-actions');
+        actions?.append(bwpMiniExamplesButton(host),bwpMeaningButton(false,groupWords(item)),start);
+        shell.append(list,audioStatus);
+      }else shell.append(list,audioStatus,start);
     } else if (feedback) {
       const box = els('section', 'bwp-result');
       box.dataset.correct = String(feedback.correct);
@@ -31705,7 +31866,9 @@ window.addEventListener('bana-fox-sync-render',()=>{
         }
       });
       shell.append(form, button('先回去看單字', () => { view = 'study'; draw(true); bwpQueue(100); }, 'bwp-review'));
+      if(miniHost)shell.append(bwpMeaningButton(false,groupWords(item)));
     }
+    if(miniHost&&!bwpCarryDay&&!checks&&view==='study')shell.append(bwpRequiredPanel(host));
     if (!savedLocally) shell.append(els('p', 'bwp-hint', '這個裝置目前無法儲存，重開後可能不會保留進度。'));
     const sync=els('small','bwp-sync-status',bwpSyncText());
     sync.dataset.bwpSync='1';
