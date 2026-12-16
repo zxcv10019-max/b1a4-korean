@@ -329,13 +329,13 @@ function handleReview(what,btn){
         if(uid){reviewSyncState='已儲存在這台，等候同步';reviewPaint();}
         queueReviewSync(100);return true;
       }
-      if(reviewPendingBatch(vocabulary)){
+      if(vocabulary&&reviewPendingBatch(vocabulary)){
         const batch=reviewBatchPanel(vocabulary,true);
         batch.querySelector('[data-om-note-word-batch-status]').textContent='還有貼上的單字未加入，請先加入或取消。';
         return true;
       }
       let vocabDraft;
-      try{vocabDraft=collectReviewVocabEditor(vocabulary);}
+      try{vocabDraft=vocabulary?collectReviewVocabEditor(vocabulary):before.vocabulary;}
       catch(error){
         status.textContent=error?.message==='word'?'每筆先填韓文單字，再儲存。':'每個欄位最多 600 字，請縮短再儲存。';return true;
       }
@@ -345,15 +345,17 @@ function handleReview(what,btn){
       }
       const savedValue=(field,input,snapshot)=>reviewNoteSignature(snapshot)===input.dataset.noteOriginal?
         before[field]:{at,...snapshot};
-      const next=makeReviewNote(savedValue('vocabulary',vocabulary,vocabDraft),savedValue('extra',extra,extraDraft));
+      const next=makeReviewNote(vocabulary?savedValue('vocabulary',vocabulary,vocabDraft):before.vocabulary,savedValue('extra',extra,extraDraft));
       if(current||next.fields.vocabulary.text||next.fields.extra.text)p.notes[String(q)]=next;
       if(!writeReview(uid,packs)){status.textContent='儲存空間不足，原筆記沒改。';return true;}
+      if(vocabulary){
       const openWords=new Set([...vocabulary.querySelectorAll('[data-om-note-vocab-row][open]')]
         .map(row=>reviewNoteFromEditor(row.querySelector('[data-om-note-content="word-'+row.dataset.wordKey+'-ko"]')).text));
-      vocabulary.outerHTML=reviewVocabEditor(next.fields.vocabulary,p.id,q,original);
+      vocabulary.outerHTML=reviewVocabEditor(next.fields.vocabulary,p.id,q,original,'已存單字');
       for(const row of area.querySelectorAll('[data-om-note-vocab-row]')){
         const word=reviewNoteFromEditor(row.querySelector('[data-om-note-content="word-'+row.dataset.wordKey+'-ko"]')).text;
         if(openWords.has(word))row.open=true;
+      }
       }
       extra.innerHTML=reviewNoteHTML(next.fields.extra.text,next.fields.extra.marks);
       extra.dataset.noteOriginal=reviewNoteSignature(next.fields.extra);

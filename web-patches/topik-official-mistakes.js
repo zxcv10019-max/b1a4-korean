@@ -176,8 +176,19 @@ function renderItem(r,key,annotationMap){
   const annotations=annotationMap[key],annotationWords=annotationMap[annotationWordKey(key)];
   const noteFor=part=>renderReviewAnnotation({...r,annotations,annotationWords},key,part);
   const a=r.parsed,which='第 '+r.edition+' 屆｜'+sides[r.side]+' '+r.q+' 題';
-  const choices=[1,2,3,4].filter(i=>r.option?.[i]).map(i=>'<li><span lang="ko">'+answerText(i)+' '+pointCell(r.option,i)+'</span>'+
-    (a?.options?.some(option=>option.n===i)?'':noteFor('choice'+i))+'</li>').join('');
+  // BANA_OFFICIAL_COMPACT_INLINE_NOTES_V1
+  const zhByOption=new Map((Array.isArray(a?.options)?a.options:[]).map(o=>[o.n,o.zh]));
+  const choices=[1,2,3,4].filter(i=>r.option?.[i]||zhByOption.get(i)).map(i=>
+    '<div class="tp-miss-annotated-choice"><p>'+
+    '<b>'+answerText(i)+'</b> '+(r.option?.[i]?'<span lang="ko">'+pointCell(r.option,i)+'</span>':'')+
+    (zhByOption.get(i)?'<span lang="zh-Hant">'+(r.option?.[i]?' · ':'')+esc(zhByOption.get(i))+'</span>':'')+
+    '</p>'+noteFor('choice'+i)+'</div>').join('');
+  const choiceList=choices?'<section class="tp-official-option-zh"><h5>'+
+    (zhByOption.size?'各選項的中文':'選項')+'</h5>'+choices+'</section>':'';
+  const bilingual=Array.isArray(a?.lines)&&a.lines.length?
+    '<section class="tp-official-miss-bilingual"><h5>韓中文逐句對照</h5>'+
+    a.lines.map(line=>'<div><p lang="ko">'+esc(line.ko)+'</p><p lang="zh-Hant">'+esc(line.zh)+'</p></div>').join('')+'</section>':'';
+  const savedVocab=r.note?.vocabulary;
   const busy=pending.has(key);
   const hasContext=r.packed||!!r.context||a?.pasted===true;
   const grade=r.mine===null?'未作答':r.mine===r.right?'答對':'答錯';
@@ -185,9 +196,8 @@ function renderItem(r,key,annotationMap){
     '<summary><b>'+esc(which)+'</b> <span>'+(r.packed?grade+' · ':'')+(r.mine===null?'':'你選 '+answerText(r.mine)+' · ')+(r.verifiedMark?'正解 ':'手填正解 ')+answerText(r.right)+'</span></summary>'+
     (r.attachedPrompt?'<p lang="ko">'+esc(r.attachedPrompt)+'</p>':'')+noteFor('prompt')+
     (r.packed&&r.figure?'<img class="tp-miss-pack-figure" src="'+esc(r.figure)+'" alt="'+esc(r.figureAlt||'本題附圖')+'" loading="lazy">':'')+
-    (r.packed&&r.context?'<details class="tp-miss-korean-original" open><summary>看韓文原題</summary><p class="tp-miss-pack-korean" lang="ko">'+esc(r.context)+'</p>'+
-      (choices?'<ul class="tp-official-miss-choices">'+choices+'</ul>':'')+'</details>':
-      (choices?'<ul class="tp-official-miss-choices">'+choices+'</ul>':'') )+
+    bilingual+choiceList+
+    (r.packed&&r.context?'<details class="tp-miss-korean-original" open><summary>看韓文原題</summary><p class="tp-miss-pack-korean" lang="ko">'+esc(r.context)+'</p></details>':'')+
     (r.packed?'':'<p>'+muse17Link(official(r.edition,r.side),'開啟這屆官網試題 ↗')+
     (r.side==='listen'?' · '+tpTranscriptButton(r.edition):'')+
     (r.side==='read'&&tpOfficialReadingPdf(r.edition,r.q)?' · '+
@@ -202,12 +212,6 @@ function renderItem(r,key,annotationMap){
     '<button type="button" data-om-action="paste-analysis">儲存這份解析</button></details>')+
     '<p role="status" data-om-item-status></p>'+
     (a?'<div class="tp-official-miss-guide"><h5>題目與選項意思</h5><p>'+esc(a.meaning)+'</p>'+
-      (Array.isArray(a.options)&&a.options.length?'<div class="tp-official-option-zh"><h5>各選項的中文</h5>'+
-        a.options.map(o=>'<div class="tp-miss-annotated-choice"><p>'+
-          (r.option?.[o.n]?'<span lang="ko">'+esc(r.option[o.n])+'</span> · ':'')+
-          '<b>'+answerText(o.n)+'</b> '+esc(o.zh)+'</p>'+noteFor('choice'+o.n)+'</div>').join('')+'</div>':'')+
-      (Array.isArray(a.lines)&&a.lines.length?'<section class="tp-official-miss-bilingual"><h5>韓中文逐句對照</h5>'+
-        a.lines.map(line=>'<div><p lang="ko">'+esc(line.ko)+'</p><p lang="zh-Hant">'+esc(line.zh)+'</p></div>').join('')+'</section>':'')+
       (hasContext&&a.why?'<h5>為什麼選這個？</h5><p>'+esc(a.why)+'</p>':'<p class="tp-note">原文／逐字稿不足，先整理看得到的單字和選項，不猜正解理由。</p>')+
       (hasContext&&a.trap?'<h5>你選的哪裡不合？</h5><p>'+esc(a.trap)+'</p>':'')+
       (r.packed&&r.prior?.length?'<details class="tp-miss-pack-meta"><summary>比較之前這題</summary>'+
@@ -215,11 +219,12 @@ function renderItem(r,key,annotationMap){
       (r.packed?'':'<h5>本題單字</h5><dl>'+a.vocab.map((w,i)=>'<div><dt><b lang="ko">'+esc(w.ko)+'</b>'+
         '<button type="button" class="tp-fox-heart" data-om-action="speak" data-index="'+i+'" aria-label="播放單字：'+esc(w.ko)+'">'+tpFoxHeart+'</button></dt>'+
         '<dd>'+esc(w.zh)+(w.example?'<small><span lang="ko">'+esc(w.example)+'</span> '+esc(w.exampleZh)+'</small>':'')+'</dd></div>').join('')+'</dl>')+'</div>':'')+
-    (r.packed?'<div class="tp-miss-pack-note"><b class="tp-miss-note-heading">我的小筆記</b><div class="tp-miss-note-fields">'+
-      reviewVocabEditor(r.note?.vocabulary,r.packId,r.q,a?.vocab||[])+
-      reviewNoteEditor('extra','整題補充','例：我沒注意題目要選「不符合」。',r.note?.extra,r.packId,r.q)+'</div>'+
+    (r.packed?'<details class="tp-miss-pack-note" data-om-note-shelf><summary class="tp-miss-note-heading">整題補充</summary><div class="tp-miss-note-fields">'+
+      reviewNoteEditor('extra','整題補充','例：我沒注意題目要選「不符合」。',r.note?.extra,r.packId,r.q)+
+      (savedVocab?.text?'<details data-om-note-archive><summary>先前儲存的單字</summary>'+
+        reviewVocabEditor(savedVocab,r.packId,r.q,a?.vocab||[],'已存單字')+'</details>':'')+'</div>'+
       '<button type="button" data-om-action="review-note" data-pack="'+esc(r.packId)+'" data-q="'+r.q+'">儲存這題筆記</button>'+
-      '<small role="status" data-om-note-status></small></div>':'')+'</details>';
+      '<small role="status" data-om-note-status></small></details>':'')+'</details>';
 }
 function renderPanel(panel){
   const wasOpen=panel.open,annotations=getAnnotations(),taken=reviewTakenList();
@@ -227,6 +232,8 @@ function renderPanel(panel){
   const openAnnotations=new Set([...panel.querySelectorAll('[data-om-annotation][open]')].map(annotationId));
   const closedOriginals=new Set([...panel.querySelectorAll('.tp-miss-korean-original:not([open])')]
     .map(node=>node.closest('[data-om-key]')?.dataset.omKey));
+  const shelfId=node=>node.closest('[data-om-key]')?.dataset.omKey+'|'+(node.hasAttribute('data-om-note-archive')?'archive':'note');
+  const openShelves=new Set([...panel.querySelectorAll(':is([data-om-note-shelf],[data-om-note-archive])[open]')].map(shelfId));
   const discussed=panel.querySelector('[data-om-taken-all]')?.open;
   const editionOrder=[...new Set([...taken.map(r=>r.edition),...editions])];
   const data=Object.entries(current()).filter(([,r])=>r&&editions.includes(r.edition)&&Object.hasOwn(sides,r.side));
@@ -257,6 +264,7 @@ function renderPanel(panel){
   panel.open=wasOpen;
   for(const node of panel.querySelectorAll('[data-om-annotation]'))if(openAnnotations.has(annotationId(node)))node.open=true;
   for(const node of panel.querySelectorAll('.tp-miss-korean-original'))if(closedOriginals.has(node.closest('[data-om-key]')?.dataset.omKey))node.open=false;
+  for(const node of panel.querySelectorAll('[data-om-note-shelf],[data-om-note-archive]'))if(openShelves.has(shelfId(node)))node.open=true;
   const manual=panel.querySelector('.tp-official-miss-manual');
   if(draft.manual)manual.open=true;
   if(draft.side==='listen')tpTranscriptRefresh(draft.edition);

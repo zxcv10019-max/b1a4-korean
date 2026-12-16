@@ -105,7 +105,7 @@ function renderReviewAnnotation(row,key,part){
   const words=row.annotationWords?.[part]||reviewVocabEmpty();
   const id='annotation-'+key.replace(/[^-a-z0-9]/gi,'-');
   return '<details class="tp-miss-annotation" data-om-annotation="'+part+'" data-annotation-key="'+esc(key)+'">'+
-    '<summary><span aria-hidden="true">✎</span> '+name+'<small data-om-annotation-saved'+(saved.text||words.text?'':' hidden')+'>已記</small></summary>'+
+    '<summary aria-label="'+esc(name)+'"><span aria-hidden="true">✎</span> '+(n?'筆記':name)+'<small data-om-annotation-saved'+(saved.text||words.text?'':' hidden')+'>已記</small></summary>'+
     '<div class="tp-miss-annotation-body">'+reviewNoteEditor(part,name,hint,saved,id,row.q)+
     '<button type="button" data-om-action="review-annotation">儲存這個筆記</button>'+
     '<small role="status" data-om-note-status></small>'+renderAnnotationWords(words,key,row.q,part)+'</div></details>';
