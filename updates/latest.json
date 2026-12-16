@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1140,
-  "version": "2026.12.16.1140",
+  "versionCode": 1141,
+  "version": "2026.12.16.1141",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1140-2026.12.16.1140.zip",
-  "bytes": 15100668,
-  "sha256": "bb18fda4f2b15ed52e2503541b1d2ecfa8e3b5e2346f1d77e9171baaddda5fc0",
-  "notes": "每日必背新卷三天 60 字、週日 150 字，優先納入每日 15 字錯字。保留舊卷，TOPIK 仍為 100 字。"
+  "bundleUrl": "bana-web-1141-2026.12.16.1141.zip",
+  "bytes": 15102923,
+  "sha256": "555ae7e37c5a6c75e8452d4d77a13ec55c1c0f10fc31706e72b26766ea47840e",
+  "notes": "TOPIK I 每週一回官方模考列為必做，聽力及閱讀可分開記分，逾期保留補考。"
 }

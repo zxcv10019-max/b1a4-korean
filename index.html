@@ -4620,6 +4620,27 @@ window.banaTopikOfficialReviewCloud={
     }
   }
 };
+// Weekly official mock scores are independent from dictation and ordinary quizzes.
+window.banaWeeklyOfficialCloud={
+  uid:()=>firebaseAuth.currentUser?.uid||null,
+  async run(uid,active,merge){
+    const allowed=()=>firebaseAuth.currentUser?.uid===uid&&active()&&
+      ['banaSyncOwner','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1'].every(key=>{
+        const owner=localStorage.getItem(key);return !owner||owner===uid;
+      });
+    if(!allowed())throw Error('auth');
+    return firebaseDb.runTransaction(async tx=>{
+      const ref=refs(uid),snap=await tx.get(ref);
+      if(!allowed())throw Error('auth');
+      if(!snap.exists)throw Error('unready');
+      const field='_banaTopikWeeklyOfficialV1',before=snap.data()?.[field]||{};
+      const next=merge(before);
+      if(!allowed())throw Error('auth');
+      if(JSON.stringify(before)!==JSON.stringify(next)) tx.set(ref,{[field]:next},{mergeFields:[field]});
+      return next;
+    });
+  }
+};
 // BANA_WEEKLY_DICTATION_TRANSPORT_START
 // BANA_WEEKLY_DICTATION_CLOUD_V1: independent of older TOPIK and review fields.
 const topikWeeklyDictationField='_banaWeeklyDictationV1';
@@ -20761,13 +20782,30 @@ const officialToday='https://www.topik.go.kr/TWSTDY/TWSTDY0010.do?todayTopik=7';
 function officialAudio(edition){
   return editions.includes(edition)?'https://www.topik.go.kr/asset/exam/exam'+edition+'/mp3/'+edition+'_1.mp3':null;
 }
+// BANA_WEEKLY_OFFICIAL_REQUIRED_V1
 const storage='bana_topik_weekly_past_v1';
+const examOwnerKey=storage+':owner';
+const examUid=()=>window.banaWeeklyOfficialCloud?.uid()||null;
+const examKey=owner=>owner?storage+':account:'+encodeURIComponent(owner):storage;
+function readExam(key){
+  try{const x=JSON.parse(localStorage.getItem(key)||'{}');return x&&Object.getPrototypeOf(x)===Object.prototype?x:{};}catch{return {};}
+}
+function saveExam(owner,map){
+  const key=examKey(owner), value=JSON.stringify(map);
+  if(localStorage.getItem(key)!==value)localStorage.setItem(key,value);
+}
+const examOwners=()=>['banaSyncOwner','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1'].map(k=>localStorage.getItem(k)).filter(Boolean);
+const examCanSync=owner=>!!owner&&examOwners().every(id=>id===owner);
+function ensureExamOwner(owner){
+  if(!examCanSync(owner)||localStorage.getItem(examOwnerKey))return;
+  saveExam(owner,mergeExam(readExam(examKey(owner)),readExam(storage)));
+  localStorage.setItem(examOwnerKey,owner);
+}
 function parsedState(){
-  try{
-    const value=JSON.parse(localStorage.getItem(storage)||'null');
-    if(value && typeof value==='object' && !Array.isArray(value)) return value;
-  }catch{}
-  return {};
+  const owner=examUid();
+  try{ensureExamOwner(owner);}catch{}
+  if(!owner&&(localStorage.getItem(examOwnerKey)||['banaSyncOwner','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1'].some(k=>localStorage.getItem(k))))return {};
+  return readExam(examKey(owner));
 }
 const scoreOkay=value=>Number.isInteger(value)&&value>=0&&value<=100;
 const normalizeScore=value=>scoreOkay(value)?value:null;
@@ -20775,8 +20813,88 @@ const clampWeek=value=>Math.min(17,Math.max(1,Number.parseInt(value,10)||1));
 function getWeek(records,week){
   const row=records[week];
   if(!row||!editions.includes(row.edition))return null;
-  return {edition:row.edition,read:normalizeScore(row.read),listen:normalizeScore(row.listen),saved:Number(row.saved)||0};
+  const ts=value=>Number.isSafeInteger(value)&&value>0&&value<=4102444800000?value:0;
+  const saved=ts(row.saved),read=normalizeScore(row.read),listen=normalizeScore(row.listen);
+  return {edition:row.edition,read,listen,saved,readAt:read===null?0:ts(row.readAt)||saved,listenAt:listen===null?0:ts(row.listenAt)||saved};
 }
+function mergeExam(a,b){
+  const out={};
+  const count=r=>Number(r.read!==null)+Number(r.listen!==null);
+  for(let w=1;w<=17;w++){
+    const x=getWeek(a,w), y=getWeek(b,w);
+    if(!x||!y){if(x||y)out[w]=x||y;continue;}
+    if(x.edition!==y.edition){
+      // Never take a score from a different paper. Prefer the more complete attempt.
+      out[w]=count(x)!==count(y)?count(x)>count(y)?x:y:x.saved!==y.saved?x.saved>y.saved?x:y:x.edition<y.edition?x:y;
+      continue;
+    }
+    const record={edition:x.edition,read:null,listen:null,saved:Math.max(x.saved,y.saved),readAt:0,listenAt:0};
+    for(const sec of ['read','listen']){
+      const key=sec+'At', best=x[sec]===null?y:y[sec]===null?x:x[key]!==y[key]?x[key]>y[key]?x:y:x[sec]>=y[sec]?x:y;
+      record[sec]=best[sec];record[key]=best[key];
+    }
+    out[w]=record;
+  }
+  return out;
+}
+let examTimer=0,examBusy=false,examAgain=false;
+function queueExam(){clearTimeout(examTimer);examTimer=setTimeout(syncExam,450);}
+async function syncExam(){
+  const uid=examUid(),cloud=window.banaWeeklyOfficialCloud;
+  if(!examCanSync(uid)||!cloud||navigator.onLine===false)return;
+  if(examBusy){examAgain=true;return}
+  examBusy=true;
+  try{
+    const result=await cloud.run(uid,()=>examUid()===uid&&examCanSync(uid),prior=>mergeExam(parsedState(),prior||{}));
+    if(examUid()!==uid||!examCanSync(uid))return;
+    const before=parsedState(),merged=mergeExam(before,result||{});
+    saveExam(uid,merged);
+    if(JSON.stringify(before)!==JSON.stringify(merged))refreshExamUI();
+    if(JSON.stringify(merged)!==JSON.stringify(mergeExam({},result||{})))examAgain=true;
+  }catch{}finally{examBusy=false;if(examAgain){examAgain=false;queueExam();}}
+}
+const mandatoryFrom=1; // Current study-plan week at rollout (12/12–12/18).
+function weekFinish(w){return w===17?muse17Exam-1:muse17Period+7*w-1;}
+function examRequirement(day=muse17Day()){
+  if(day<muse17Period||day>muse17Exam)return null;
+  const current=muse17Week(day),records=parsedState();
+  for(let w=mandatoryFrom;w<=current;w++){
+    const row=getWeek(records,w);
+    if(row&&row.read!==null&&row.listen!==null)continue;
+    return {week:w,end:weekFinish(w),state:day>weekFinish(w)?'overdue':w===current&&day===weekFinish(w)?'due':'pending',done:Number(row?.read!=null)+Number(row?.listen!=null)};
+  }
+  return {week:current,end:weekFinish(current),state:'complete',done:2};
+}
+function showExamTask(){
+  const daily=el('tp17Daily'), body=el('tpBody'), task=prepLevel()===1&&screen==='home'?examRequirement():null;
+  let card=el('tpRequiredWeeklyMock');
+  if(!daily||!body||!task){card?.remove();return;}
+  if(!card){
+    card=document.createElement('section');card.id='tpRequiredWeeklyMock';card.className='tp-weekly-past';
+    const title=document.createElement('b');title.textContent='🦊 每週必做｜TOPIK I 模擬考';
+    const detail=document.createElement('p');detail.setAttribute('aria-live','polite');
+    const action=document.createElement('button');action.type='button';action.textContent='查看模考';
+    action.onclick=()=>{
+      const active=examRequirement();if(!active)return;
+      muse17SelectWeek(active.week);
+      tpCleanReveal(el('tpWeeklyPast'));
+    };
+    card.append(title,detail,action);
+  }
+  card.dataset.state=task.state;
+  card.querySelector('p').textContent=task.state==='complete'?'本週已完成 ✓｜聽力與閱讀都已記分':
+    (task.state==='overdue'?'逾期要補考':task.state==='due'?'今天到期':'本週必做')+'｜第 '+task.week+' 週 · '+muse17Date(task.end)+' 截止 · '+task.done+'/2 科';
+  if(daily.previousElementSibling!==card)daily.before(card);
+}
+function refreshExamUI(force=false){
+  const panel=el('tpWeeklyPast');
+  if(force||!panel?.querySelector('form:focus-within'))weeklyPastDraw(true);
+  showExamTask();
+}
+for(const event of ['online','bana-topik-cloud-snapshot'])window.addEventListener(event,queueExam);
+window.addEventListener('bana-topik-cloud-auth',()=>{refreshExamUI(true);queueExam();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){showExamTask();queueExam();}});
+window.addEventListener('pageshow',queueExam);
 function availableSite(edition,section){
   const url=new URL('https://www.topik.go.kr/TWSTDY/TWSTDY0090.do');
   url.searchParams.set('sGrade','1');
@@ -20828,7 +20946,8 @@ function weeklyPastDraw(force=false,message=''){
     panel.setAttribute('aria-labelledby','tpWeeklyPastTitle');
     host.before(panel);
   }
-  if(!force&&panel.dataset.week===String(week))return;
+  if(!force&&panel.dataset.week===String(week)&&panel.dataset.owner===(examUid()||''))return;
+  panel.dataset.owner=examUid()||'';
   panel.dataset.week=String(week);
   const state=parsedState(), existing=getWeek(state,week);
   const row=existing||{edition:suggest(state,week),read:null,listen:null}, older=oldGrade(row.edition);
@@ -20837,10 +20956,12 @@ function weeklyPastDraw(force=false,message=''){
   const isReview=week>editions.length||Boolean(older)||linked.length>0;
   const sum=complete?row.read+row.listen:null;
   const badge=complete?'本週已完成':row.read!==null?'閱讀已完成，聽力待補':row.listen!==null?'聽力已完成，閱讀待補':'本週尚未記分';
+  const required=week>=mandatoryFrom&&week<=muse17Week()&&muse17Day()>=muse17Period;
   const label=isReview?'重做／複習':'未記錄做過';
   const catalogOpen=panel.querySelector('#tpPastCatalog')?.open;
   panel.innerHTML='<div class="tp-weekly-past-head"><h4 id="tpWeeklyPastTitle">每週一回 TOPIK I 歷屆真題</h4>'+
     '<p class="tp-weekly-past-meta">第 '+week+' 週｜'+e(muse17Dates(week))+'｜第 '+row.edition+' 屆 · '+label+'</p></div>'+
+    (required?'<p class="tp-weekly-past-meta">必做 · '+muse17Date(weekFinish(week))+' 截止 · 閱讀、聽力可分開考，兩科記分才完成。</p>':'')+
     '<div id="tpWeeklyPastStatus" aria-live="polite"><b>'+badge+'</b>'+
     (sum===null?'':'<strong class="tp-weekly-past-score"> '+sum+' / 200</strong> · '+qualification(sum))+
     '</div>'+
@@ -20882,7 +21003,7 @@ function weeklyPastDraw(force=false,message=''){
         '<label class="tp-weekly-past-paste" for="'+id+'-paste">或貼上'+conf.label+'官方結果</label>'+
         '<textarea name="'+section+'Paste" id="'+id+'-paste" rows="2" maxlength="1600" autocomplete="off" placeholder="只貼結果區（총 점수 … 점）"></textarea></div>';
     }).join('')+'<button type="submit">儲存本週分數</button></form>'+
-    (older?'<button type="button" id="tpWeeklyPastFillLegacy">帶入這屆原有記分</button>':'')+
+    (older&&!required?'<button type="button" id="tpWeeklyPastFillLegacy">帶入這屆原有記分</button>':'')+
     '<p id="tpWeeklyPastNotice" role="status">'+e(message)+'</p></details>'+
     '<details class="tp-weekly-past-choose"><summary>切換本週試卷</summary>'+
     '<label for="tpWeeklyPastEdition">官方公開屆次</label> <select id="tpWeeklyPastEdition">'+
@@ -20895,11 +21016,14 @@ function weeklyPastDraw(force=false,message=''){
   const savedStatus=el('tpWeeklyPastNotice');
   const scoreForm=el('tpWeeklyPastScoreForm');
   function write(updated,good,errTarget){
-    const next={...parsedState(),[week]:updated};
-    try{localStorage.setItem(storage,JSON.stringify(next));}
+    const owner=examUid(), next=mergeExam(parsedState(),{[week]:updated});
+    if(!owner&&(localStorage.getItem(examOwnerKey)||['banaSyncOwner','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1'].some(k=>localStorage.getItem(k)))){
+      errTarget.textContent='請先登入，再儲存本週成績。';return;
+    }
+    try{saveExam(owner,next);}
     catch{errTarget.textContent='無法儲存資料，請查看裝置的儲存空間。';return;}
     const scroll=el('tpMask')?.querySelector('.tp-dialog'), prior=scroll?.scrollTop;
-    weeklyPastDraw(true,good);
+    weeklyPastDraw(true,good);showExamTask();queueExam();
     window.dispatchEvent(new Event('bana-transcript-evidence'));
     if(scroll)scroll.scrollTop=prior;
   }
@@ -20916,11 +21040,13 @@ function weeklyPastDraw(force=false,message=''){
           savedStatus.textContent=panels[section].label+(score===null?'：找不到有效的官方分數，請確認科目或手動輸入。':'：輸入分數與貼上的結果不同，請確認。');
           return;
         }
+        if(next[section]!==score)next[section+'At']=next.saved;
         next[section]=score;
       }else{
         if(input==='')continue;
         const score=normalizeScore(Number(input));
         if(score===null){savedStatus.textContent='分數須為 0 到 100 的整數。';return}
+        if(next[section]!==score)next[section+'At']=next.saved;
         next[section]=score;
       }
     }
@@ -20948,7 +21074,7 @@ function weeklyPastDraw(force=false,message=''){
     (item.read===null||item.listen===null?'':'｜'+(item.read+item.listen)+' / 200')+'</li>').join('')+'</ul>':'<p>還沒有每週成績。</p>';
 }
 const prevWeeklyPast=muse17DrawDaily;
-muse17DrawDaily=function(...args){const result=prevWeeklyPast.apply(this,args);weeklyPastDraw();return result;};
+muse17DrawDaily=function(...args){const result=prevWeeklyPast.apply(this,args);weeklyPastDraw();showExamTask();return result;};
 })();
 // BANA_TOPIK_WEEKLY_PAST_END
 // BANA_TOPIK_DAILY_GRAMMAR_START
@@ -30106,6 +30232,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-today-sync button{min-height:44px;border:1px solid #d3dfc6;background:#fffdf2;border-radius:10px;padding:5px 10px;color:#37553c}
 #tpMask .tp-today-sync [hidden]{display:none!important}
 #tpMask .tp-today-sync button:disabled{opacity:.55}
+</style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
 <style id="bana-topik-dictation-reread-css">
 #tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
