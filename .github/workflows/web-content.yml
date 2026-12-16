@@ -233,6 +233,9 @@ jobs:
           python3 web-patches/note-phone/apply-revisit-fox.py index.html
           node web-patches/note-phone/test-note-scroll.cjs index.html
           node web-patches/note-phone/test-revisit-fox.cjs index.html
+          python3 web-patches/daily60-wrong/apply-daily60-repeat-wrong.py index.html work/daily60-wrong.html
+          mv work/daily60-wrong.html index.html
+          node web-patches/daily60-wrong/test-daily60-repeat-wrong.cjs index.html
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -247,7 +250,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'TOPIK 的我的文法、讀原筆記可連續滑到下方；舊字回訪答題提示改用原有粉紅小狐狸。筆記、測驗進度和排程不變。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'三天 60 字抽考中，同一個單字在不同輪次累計答錯 3 次，就自動加入小狐狸錯題本。其他抽考與學習進度不變。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'
