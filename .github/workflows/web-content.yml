@@ -134,6 +134,7 @@ jobs:
           python3 web-patches/apply-topik-grammar-new-first.py index.html
           python3 web-patches/apply-topik-grammar-weekly-cadence.py index.html
           python3 web-patches/apply-topik-personal-grammar-daily.py index.html
+          python3 web-patches/apply-bana-course-p0.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -184,6 +185,8 @@ jobs:
           node web-patches/test-topik-grammar-new-first.cjs
           node web-patches/test-topik-grammar-weekly-cadence.cjs
           node web-patches/test-topik-personal-grammar-daily.cjs
+          python3 build-p0-preview.py
+          node web-patches/test-bana-course-p0.cjs index.html
           node web-patches/test-topik-official-five.cjs
           node web-patches/test-topik-course-mobile-keyboard.cjs
           node web-patches/test-topik-biweekly-mistakes.cjs
@@ -218,7 +221,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'每日必做新增「我的文法」，從你自己的文法題庫安排練習；單字與 TOPIK 進度分開。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'P0：文法來源與課別標籤、重複文法合併顯示；保留每份原始筆記。每日任務與同步規則不變。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'
