@@ -21105,14 +21105,46 @@ const tpdgPeriod=(week)=>muse17Period+7*(week-1);
 const tpdgDate=(week,day)=>tpdgPeriod(week)+day;
 const tpdgPreview=(week,day)=>week===1&&day===0&&muse17Day()<muse17Period;
 const tpdgOffset=(week)=>week===muse17Week()?Math.max(0,Math.min(6,muse17Day()-tpdgPeriod(week))):0;
-function tpdgIds(week,day){
+function tpdgLegacyIds(week,day){
   const ids=tpwgCourse.weeks[week-1], [a,b,c,d,f]=ids;
   const bridges=week===1?[]:tpwgCourse.weeks[week-2].filter(id=>!ids.includes(id));
   const first=bridges[0]||a, second=bridges[1]||b;
   return [[a,b],[c,d],[f,first],[a,c],[b,f],[d,second]][day]||[];
 }
+// BANA_TOPIK_GRAMMAR_NEW_FIRST_V1
+const tpdgNewFirstDay=Math.floor(Date.UTC(2026,11,16)/86400000);
+const tpdgLessonOrder=[...new Set(tpwgCourse.weeks.flat())];
+function tpdgIds(week,day){
+  const date=tpdgDate(week,day);
+  if(day>=6||date<tpdgNewFirstDay)return tpdgLegacyIds(week,day);
+  const started=d=>Object.keys(tpdgStore[d]||{}).filter(id=>Object.hasOwn(tpdgBank,id)&&
+    (tpdgStore[d][id]?.read||tpdgStore[d][id]?.records?.some(rows=>Array.isArray(rows)&&rows.length)));
+  const used=new Set(), reserved=new Set();
+  // Don't move lessons that another device already started, even on later dates.
+  for(const raw of Object.keys(tpdgStore)){
+    const d=Number(raw);
+    if(!Number.isInteger(d)||d<muse17Period||d>=muse17Period+119)continue;
+    for(const id of started(d))(d<tpdgNewFirstDay?used:reserved).add(id);
+  }
+  for(let d=muse17Period;d<=date;d++){
+    const w=Math.floor((d-muse17Period)/7)+1,offset=d-tpdgPeriod(w);
+    if(offset>=6)continue;
+    const legacy=tpdgLegacyIds(w,offset);
+    if(d<tpdgNewFirstDay){
+      legacy.forEach(id=>used.add(id));
+      continue;
+    }
+    const order=[...new Set([...legacy,...tpdgLessonOrder])];
+    const keep=started(d);
+    const fresh=tpdgLessonOrder.filter(id=>!used.has(id)&&!reserved.has(id));
+    const assigned=[...keep,...fresh.slice(0,Math.max(0,2-keep.length))].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+    if(d===date)return assigned;
+    assigned.forEach(id=>used.add(id));
+  }
+  return [];
+}
 function tpdgIsReview(week,day,id){
-  if(week>=13)return true;
+  if(week>=13&&tpdgDate(week,day)<tpdgNewFirstDay)return true;
   for(let w=1;w<=week;w++)for(let d=0;d<(w===week?day:6);d++)
     if(tpdgIds(w,d).includes(id))return true;
   return false;
@@ -21244,12 +21276,13 @@ function tpdgNotice(){
   const root=el('tp17Daily'), legacy=el('tpwgDailyCard');
   if(!root||!legacy)return;
   const week=tpdgShownWeek(), day=tpdgOffset(week), review=day===6||(week===17&&week===muse17Week()&&muse17DayType()==='closing');
-  const mastered=tpdgIds(week,day).filter(id=>tpdgMastered(tpdgState(week,day,id))).length;
-  const label=review?'複習本週文法':tpdgPreview(week,day)?'預習第 1 天 · '+muse17Date(tpdgPeriod(1)):'第 '+(day+1)+' 天 · 讀 2 個文法';
+  const ids=tpdgIds(week,day), total=ids.length;
+  const mastered=ids.filter(id=>tpdgMastered(tpdgState(week,day,id))).length;
+  const label=review||!total?'複習本週文法':tpdgPreview(week,day)?'預習第 1 天 · '+muse17Date(tpdgPeriod(1)):'第 '+(day+1)+' 天 · 讀 '+total+' 個文法';
   const hasQuietRead=week===muse17Week()&&museQuietStored().grammar;
   const panel=document.createElement('article');panel.className='tp17-task';panel.id='tpdgDailyCard';
   panel.innerHTML='<header><b>文法</b><span>20 分鐘</span></header><p>'+
-    (review?'複習日不排新文法，可回看本週內容。':'每天 2 個，新練習每個先考 10 題。沒答對的換題再考。已掌握 '+mastered+'/2'+(mastered===2?' · 今日完成':''))+
+    (review?'複習日不排新文法，可回看本週內容。':!total?'題庫已排完，不把舊文法當新課；可回看之前的課程。':'新文法優先，每個先考 10 題。沒答對的換題再考。已掌握 '+mastered+'/'+total+(mastered===total?' · 今日完成':''))+
     '</p>'+(hasQuietRead?'<p>速讀：文法已讀，不計入文法小考。</p>':'')+
     '<div class="tp17-task-actions">'+tpdgButton('tpdg-open',label)+muse17Button('muse17-user-grammar','我的文法')+'</div>';
   legacy.replaceWith(panel);
@@ -21266,7 +21299,7 @@ function tpdgFrame(title,content,focus){
 }
 function tpdgDayNav(){
   return '<div class="tpdg-actions" aria-label="選擇本週練習日">'+Array.from({length:7},(_,i)=>{
-    const completed=i!==6&&tpdgDomain(i).every(p=>tpdgMastered(p.state));
+    const lessons=tpdgDomain(i), completed=i!==6&&lessons.length>0&&lessons.every(p=>tpdgMastered(p.state));
     return '<button type="button" data-tp="tpdg-day" data-id="'+i+'" aria-pressed="'+(i===tpdgDay)+'">'+
       (i===6?'複習日':'第 '+(i+1)+' 天'+(completed?' ✓':''))+'</button>';
   }).join('')+'</div>';
@@ -21278,20 +21311,24 @@ function tpdgArchiveEntry(){
 }
 function tpdgStudy(focus){
   const points=tpdgDomain(),mastered=points.filter(p=>tpdgMastered(p.state)).length;
+  if(tpdgDay!==6&&!points.length){
+    tpdgFrame('今天沒有新文法',tpdgDayNav()+'<p>題庫已排完。可以回看已學的課程，不用把複習當新課。</p>'+tpdgButton('tpdg-day','回看本週文法',{id:6})+tpdgArchiveEntry(),focus);
+    return;
+  }
   if(tpdgDay===6){
     const plans=Array.from({length:6},(_,i)=>{
       const rows=tpdgDomain(i), done=rows.filter(p=>tpdgMastered(p.state)).length;
-      return '<li><b>第 '+(i+1)+' 天 · '+done+'/2</b><p lang="ko">'+e(rows.map(p=>p.lesson.form).join('、'))+
+      return '<li><b>第 '+(i+1)+' 天 · '+done+'/'+rows.length+'</b><p lang="ko">'+e(rows.map(p=>p.lesson.form).join('、'))+
         '</p>'+tpdgButton('tpdg-day','回看第 '+(i+1)+' 天',{id:i})+'</li>';
     }).join('');
     tpdgFrame('本週文法複習',tpdgDayNav()+'<p>複習日不加新文法。從本週還沒掌握的項目開始即可。</p><ul class="tpdg-cards">'+plans+'</ul>'+tpdgArchiveEntry(),focus);
     return;
   }
   const preview=tpdgPreview(tpdgWeek,tpdgDay), today=tpdgDate(tpdgWeek,tpdgDay)===muse17Day();
-  const heading=preview?'先試做 '+muse17Date(tpdgPeriod(1))+' 的 2 個文法':today?'今天的 2 個文法':'第 '+(tpdgDay+1)+' 天的 2 個文法';
+  const heading=preview?'先試做 '+muse17Date(tpdgPeriod(1))+' 的 '+points.length+' 個文法':today?'今天的 '+points.length+' 個文法':'第 '+(tpdgDay+1)+' 天的 '+points.length+' 個文法';
   const completed=preview?'預習已完成':today?'今天文法完成':'這天文法已完成';
   tpdgFrame(heading,tpdgDayNav()+(preview?'<p>試做會保留第 1 天進度。</p>':'')+
-    '<p id="tpdgProgress" role="status">已掌握 '+mastered+'/2'+(mastered===2?'・'+completed:'・新練習先考 10 題，錯題換題再考')+
+    '<p id="tpdgProgress" role="status">已掌握 '+mastered+'/'+points.length+(mastered===points.length?'・'+completed:'・新練習先考 10 題，錯題換題再考')+
   '</p><ol class="tpdg-cards">'+points.map(({id,lesson,state},i)=>{
     const done=tpdgMastered(state), attempted=tpdgAttempts(state), waiting=attempted&&!done&&!tpdgNext(state);
     const status=done?'✓ 已掌握':attempted?'已通過 '+tpdgCount(state)+'/'+tpdgLimit(state):state.read?'已讀，還沒考':'先讀用法和例句';
@@ -30302,6 +30339,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-today-sync button{min-height:44px;border:1px solid #d3dfc6;background:#fffdf2;border-radius:10px;padding:5px 10px;color:#37553c}
 #tpMask .tp-today-sync [hidden]{display:none!important}
 #tpMask .tp-today-sync button:disabled{opacity:.55}
+</style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
 <style id="bana-topik-dictation-reread-css">
 #tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
