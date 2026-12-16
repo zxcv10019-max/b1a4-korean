@@ -185,6 +185,12 @@ function renderItem(r,key,annotationMap){
     '</p>'+noteFor('choice'+i)+'</div>').join('');
   const choiceList=choices?'<section class="tp-official-option-zh"><h5>'+
     (zhByOption.size?'各選項的中文':'選項')+'</h5>'+choices+'</section>':'';
+  // BANA_OFFICIAL_KOREAN_ORIGINAL_FIRST_V1
+  const koreanChoices=[1,2,3,4].filter(i=>r.option?.[i]).map(i=>'<li>'+answerText(i)+' '+pointCell(r.option,i)+'</li>').join('');
+  const koreanOriginal=r.packed&&(r.context||koreanChoices)?
+    '<details class="tp-miss-korean-original" open><summary>看韓文原題</summary>'+
+    (r.context?'<p class="tp-miss-pack-korean" lang="ko">'+esc(r.context)+'</p>':'')+
+    (koreanChoices?'<ul class="tp-official-miss-choices" lang="ko">'+koreanChoices+'</ul>':'')+'</details>':'';
   const bilingual=Array.isArray(a?.lines)&&a.lines.length?
     '<section class="tp-official-miss-bilingual"><h5>韓中文逐句對照</h5>'+
     a.lines.map(line=>'<div><p lang="ko">'+esc(line.ko)+'</p><p lang="zh-Hant">'+esc(line.zh)+'</p></div>').join('')+'</section>':'';
@@ -197,8 +203,7 @@ function renderItem(r,key,annotationMap){
     '<summary><b>'+esc(which)+'</b> <span>'+(r.packed?grade+' · ':'')+(r.mine===null?'':'你選 '+answerText(r.mine)+' · ')+(r.verifiedMark?'正解 ':'手填正解 ')+answerText(r.right)+'</span></summary>'+
     (r.attachedPrompt?'<p lang="ko">'+esc(r.attachedPrompt)+'</p>':'')+noteFor('prompt')+
     (r.packed&&r.figure?'<img class="tp-miss-pack-figure" src="'+esc(r.figure)+'" alt="'+esc(r.figureAlt||'本題附圖')+'" loading="lazy">':'')+
-    bilingual+choiceList+
-    (r.packed&&r.context?'<details class="tp-miss-korean-original" open><summary>看韓文原題</summary><p class="tp-miss-pack-korean" lang="ko">'+esc(r.context)+'</p></details>':'')+
+    koreanOriginal+bilingual+choiceList+
     (r.packed?'':'<p>'+muse17Link(official(r.edition,r.side),'開啟這屆官網試題 ↗')+
     (r.side==='listen'?' · '+tpTranscriptButton(r.edition):'')+
     (r.side==='read'&&tpOfficialReadingPdf(r.edition,r.q)?' · '+

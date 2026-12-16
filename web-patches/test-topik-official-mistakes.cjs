@@ -291,7 +291,19 @@ async function annotationTransport(){
     assert.match(await pkRow.innerText(),/저는 학교에서 공부합니다/);
     assert.match(await pkRow.locator('.tp-official-option-zh').innerText(),/③\s+학교\s*·\s*學校/);
     assert.equal(await pkRow.getByText('本題單字與我的補充',{exact:true}).count(),0);
-    assert.ok(await pkRow.evaluate(row=>Boolean(row.querySelector('.tp-official-miss-bilingual').compareDocumentPosition(row.querySelector('.tp-official-option-zh'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+    const original=pkRow.locator('.tp-miss-korean-original');
+    assert.deepEqual(await original.locator('li').allTextContents(),['① 집','② 친구','③ 학교','④ 공원']);
+    assert.equal(await original.locator('[data-om-annotation]').count(),0);
+    assert.equal(await original.getByText('朋友',{exact:true}).count(),0);
+    assert.ok(await pkRow.evaluate(row=>{
+      const [original,bilingual,translated]=['.tp-miss-korean-original','.tp-official-miss-bilingual','.tp-official-option-zh'].map(i=>row.querySelector(i));
+      const after=(first,second)=>Boolean(first.compareDocumentPosition(second)&Node.DOCUMENT_POSITION_FOLLOWING);
+      return after(original,bilingual)&&after(bilingual,translated);
+    }),'original passage plus Korean options must come before the bilingual sentences and translated choices');
+    await original.locator(':scope > summary').click();
+    assert.equal(await original.locator('li').first().isVisible(),false);
+    assert.equal(await pkRow.locator('.tp-official-option-zh').isVisible(),true);
+    await original.locator(':scope > summary').click();
     assert.equal(await pkRow.locator('.tp-miss-pack-note,[data-om-note-archive]').count(),0,'whole-question legacy editor is removed, not collapsed');
     assert.equal(await pkRow.locator('[data-om-annotation][open]').count(),0);
     const legacyNote=structuredClone(server[sample.id].notes['38']);
