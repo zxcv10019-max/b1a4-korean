@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1152,
-  "version": "2026.12.16.1152",
+  "versionCode": 1153,
+  "version": "2026.12.16.1153",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1152-2026.12.16.1152.zip",
-  "bytes": 15127605,
-  "sha256": "eda7c3fffe917b4d491d736e205a93a9f3a7b16d83b96488bacd0a41a4ed48c8",
-  "notes": "單字認讀改為看韓文默寫中文，支援同義答案；手機 15／60 字抽考鍵盤開著也能按下一題。韓文默寫、學習紀錄與單字節奏不變。"
+  "bundleUrl": "bana-web-1153-2026.12.16.1153.zip",
+  "bytes": 15127906,
+  "sha256": "746fd7ce615e0b3b90478e093da2adafb3d14df16bbf6281742eb4541fcc5116",
+  "notes": "TOPIK 的我的文法、讀原筆記可連續滑到下方；舊字回訪答題提示改用原有粉紅小狐狸。筆記、測驗進度和排程不變。"
 }
