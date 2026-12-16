@@ -216,7 +216,7 @@ function record(ids,passed=[],more={}){
   await checkPhone.locator('.bwp-check-score').filter({hasText:'答對 14 / 15 字'}).waitFor({timeout:10000});
   await source.evaluate(()=>window.banaTopik.setMiniStudy(false));
   await launch(source).filter({hasText:'看今日 15 字抽考結果'}).waitFor();
-  await lesson(source).getByRole('button',{name:'每日必背週日默寫 · 100 字'}).waitFor();
+  await lesson(source).getByRole('button',{name:'每日必背週日默寫 · 150 字'}).waitFor();
   assert.match(await lesson(source).locator('.bwp-head').textContent(),/已背會 30\/40/);
   assert.doesNotMatch(await lesson(source).locator('.bwp-head').textContent(),/今日完成/);
   // Both quiz modes need exactly 6 errors to trigger a fresh complete draw.
@@ -251,24 +251,24 @@ function record(ids,passed=[],more={}){
   assert.equal((await cycle.evaluate(()=>window.banaDailyMustRequiredFocus()))&1,1,'the Android evening gate also sees this due cycle');
   const redo=n=>cycle.getByRole('button',{name:'隨機重抽 '+n+' 字',exact:true});
   await lesson(cycle).locator('[data-bwp-check-cycle]').click();
-  const full45=cycle.getByRole('button',{name:'開始抽考 45 字',exact:true});
+  const full45=cycle.getByRole('button',{name:'開始抽考 60 字',exact:true});
   await full45.click();
-  const first45=await take(45,6);
-  assert.equal(first45.length,45);
+  const first45=await take(60,6);
+  assert.equal(first45.length,60);
   for(const d of dates)assert.ok(first45.includes(threeDays.days[d].missed[0]),'initial cycle prioritizes past misses');
   await cycle.getByRole('button',{name:'返回今日單字',exact:true}).click();
   assert.match(await required45.textContent(),/必做・待重抽/);
   await lesson(cycle).locator('[data-bwp-check-cycle]').click();
-  await redo(45).click();
-  const start45=(await slot()).check45.run;
+  await redo(60).click();
+  const start45=(await slot()).check60.run;
   assert.equal(start45.round,2);assert.equal(start45.answers.length,0);
-  assert.ok(start45.ids.some(x=>!first45.includes(x)),'45 draw changes, not simply reorders');
-  await take(45,5);
-  assert.equal(await redo(45).count(),0,'exactly 5 mistakes passes 45');
-  assert.equal(await cycle.locator('.bwp-check-score').textContent(),'答對 40 / 45 字');
+  assert.ok(start45.ids.some(x=>!first45.includes(x)),'60 draw changes, not simply reorders');
+  await take(60,5);
+  assert.equal(await redo(60).count(),0,'exactly 5 mistakes passes 60');
+  assert.equal(await cycle.locator('.bwp-check-score').textContent(),'答對 55 / 60 字');
   await cycle.getByRole('button',{name:'返回今日單字',exact:true}).click();
-  assert.equal(await required45.getAttribute('data-state'),'complete','five mistakes or fewer satisfies 45');
-  assert.equal((await cycle.evaluate(()=>window.banaDailyMustRequiredFocus()))&1,0,'the Android evening gate no longer sees a due 45 after passing');
+  assert.equal(await required45.getAttribute('data-state'),'complete','five mistakes or fewer satisfies 60');
+  assert.equal((await cycle.evaluate(()=>window.banaDailyMustRequiredFocus()))&1,0,'the Android evening gate no longer sees a due 60 after passing');
   await launch(cycle).click();
   await cycle.getByRole('button',{name:'開始抽考 15 字',exact:true}).click();
   const first15=await take(15,6);
@@ -280,16 +280,16 @@ function record(ids,passed=[],more={}){
   await take(15,5);
   assert.equal(await redo(15).count(),0,'exactly 5 mistakes passes 15');
   assert.equal((await slot()).passed.length,30);
-  assert.equal((await slot()).check45.run.round,2,'separate cycles');
+  assert.equal((await slot()).check60.run.round,2,'separate cycles');
   await cycle.getByRole('button',{name:'返回今日單字',exact:true}).click();
-  await lesson(cycle).getByRole('button',{name:'每日必背週日默寫 · 100 字'}).waitFor();
+  await lesson(cycle).getByRole('button',{name:'每日必背週日默寫 · 150 字'}).waitFor();
 
   const early=await tab({name:'only two study days',legacy:{days:Object.fromEntries(dates.slice(0,2).map(d=>[d,threeDays.days[d]]))},user:'early-owner',known:'early-owner',when:dates[2],mobile:true});
   await open(early);
   assert.equal(await lesson(early).locator('[data-bwp-required="cycle"]').getAttribute('data-state'),'waiting');
   await lesson(early).locator('[data-bwp-check-cycle]').click();
   await early.getByText('已累積 2/3 個完成日，滿 3 天開考。',{exact:true}).waitFor();
-  assert.equal(await early.getByRole('button',{name:'開始抽考 45 字',exact:true}).count(),0);
+  assert.equal(await early.getByRole('button',{name:'開始抽考 60 字',exact:true}).count(),0);
 
   const upstream=html.toString().split('// BANA_DAILY_MUST_CLOUD_START\n')[1].split('// BANA_DAILY_MUST_CLOUD_END')[0];
   const transportProof=await pc.evaluate(async code=>{
@@ -340,6 +340,6 @@ function record(ids,passed=[],more={}){
   assert.equal(transportProof.doc.existingDecision,'keep');
   assert.equal(transportProof.doc._banaWeeklyDictationV1,'untouched');
   assert.deepEqual(errors,[]);
-  console.log('Daily Must: legacy Windows 10/10 migrated safely; live Android pull over untouched mismatched deck; a new answer returns to Windows; owner isolation, 15 unique current-day questions, exact resume across devices, 45 distinct words from three completed days, 5 passes and 6 redraws both sizes, and old-client-proof sync.');
+  console.log('Daily Must: legacy Windows 10/10 migrated safely; live Android pull over untouched mismatched deck; a new answer returns to Windows; owner isolation, 15 unique current-day questions, exact resume across devices, 60 distinct words from three completed days, 5 passes and 6 redraws both sizes, and old-client-proof sync.');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -129,6 +129,7 @@ jobs:
           python3 web-patches/apply-bubble-shown-snapshot.py index.html
           python3 web-patches/apply-mini-meaning-layout.py index.html
           python3 web-patches/apply-daily15-weekly-priority.py index.html
+          python3 web-patches/apply-daily-review-60-150.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -209,7 +210,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'Windows 小窗的認讀統一成兩列四個選項；每日必背四組完成後都保留字表及認讀入口。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'每日必背新卷三天 60 字、週日 150 字，優先納入每日 15 字錯字。保留舊卷，TOPIK 仍為 100 字。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'
