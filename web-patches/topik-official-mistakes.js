@@ -188,7 +188,8 @@ function renderItem(r,key,annotationMap){
   const bilingual=Array.isArray(a?.lines)&&a.lines.length?
     '<section class="tp-official-miss-bilingual"><h5>韓中文逐句對照</h5>'+
     a.lines.map(line=>'<div><p lang="ko">'+esc(line.ko)+'</p><p lang="zh-Hant">'+esc(line.zh)+'</p></div>').join('')+'</section>':'';
-  const savedVocab=r.note?.vocabulary;
+  // BANA_OFFICIAL_NO_WHOLE_QUESTION_MEMO_V1
+  // Keep legacy saved entries in storage; do not render the legacy editor.
   const busy=pending.has(key);
   const hasContext=r.packed||!!r.context||a?.pasted===true;
   const grade=r.mine===null?'未作答':r.mine===r.right?'答對':'答錯';
@@ -219,12 +220,7 @@ function renderItem(r,key,annotationMap){
       (r.packed?'':'<h5>本題單字</h5><dl>'+a.vocab.map((w,i)=>'<div><dt><b lang="ko">'+esc(w.ko)+'</b>'+
         '<button type="button" class="tp-fox-heart" data-om-action="speak" data-index="'+i+'" aria-label="播放單字：'+esc(w.ko)+'">'+tpFoxHeart+'</button></dt>'+
         '<dd>'+esc(w.zh)+(w.example?'<small><span lang="ko">'+esc(w.example)+'</span> '+esc(w.exampleZh)+'</small>':'')+'</dd></div>').join('')+'</dl>')+'</div>':'')+
-    (r.packed?'<details class="tp-miss-pack-note" data-om-note-shelf><summary class="tp-miss-note-heading">整題補充</summary><div class="tp-miss-note-fields">'+
-      reviewNoteEditor('extra','整題補充','例：我沒注意題目要選「不符合」。',r.note?.extra,r.packId,r.q)+
-      (savedVocab?.text?'<details data-om-note-archive><summary>先前儲存的單字</summary>'+
-        reviewVocabEditor(savedVocab,r.packId,r.q,a?.vocab||[],'已存單字')+'</details>':'')+'</div>'+
-      '<button type="button" data-om-action="review-note" data-pack="'+esc(r.packId)+'" data-q="'+r.q+'">儲存這題筆記</button>'+
-      '<small role="status" data-om-note-status></small></details>':'')+'</details>';
+    '</details>';
 }
 function renderPanel(panel){
   const wasOpen=panel.open,annotations=getAnnotations(),taken=reviewTakenList();
@@ -232,8 +228,6 @@ function renderPanel(panel){
   const openAnnotations=new Set([...panel.querySelectorAll('[data-om-annotation][open]')].map(annotationId));
   const closedOriginals=new Set([...panel.querySelectorAll('.tp-miss-korean-original:not([open])')]
     .map(node=>node.closest('[data-om-key]')?.dataset.omKey));
-  const shelfId=node=>node.closest('[data-om-key]')?.dataset.omKey+'|'+(node.hasAttribute('data-om-note-archive')?'archive':'note');
-  const openShelves=new Set([...panel.querySelectorAll(':is([data-om-note-shelf],[data-om-note-archive])[open]')].map(shelfId));
   const discussed=panel.querySelector('[data-om-taken-all]')?.open;
   const editionOrder=[...new Set([...taken.map(r=>r.edition),...editions])];
   const data=Object.entries(current()).filter(([,r])=>r&&editions.includes(r.edition)&&Object.hasOwn(sides,r.side));
@@ -264,7 +258,6 @@ function renderPanel(panel){
   panel.open=wasOpen;
   for(const node of panel.querySelectorAll('[data-om-annotation]'))if(openAnnotations.has(annotationId(node)))node.open=true;
   for(const node of panel.querySelectorAll('.tp-miss-korean-original'))if(closedOriginals.has(node.closest('[data-om-key]')?.dataset.omKey))node.open=false;
-  for(const node of panel.querySelectorAll('[data-om-note-shelf],[data-om-note-archive]'))if(openShelves.has(shelfId(node)))node.open=true;
   const manual=panel.querySelector('.tp-official-miss-manual');
   if(draft.manual)manual.open=true;
   if(draft.side==='listen')tpTranscriptRefresh(draft.edition);
