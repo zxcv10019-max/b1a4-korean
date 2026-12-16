@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1133,
-  "version": "2026.12.15.1133",
+  "versionCode": 1134,
+  "version": "2026.12.16.1134",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1133-2026.12.15.1133.zip",
-  "bytes": 15094044,
-  "sha256": "9c64c0cca11420509c6c5ed16bcdfc5f7dcb47975bb51a18aa7c6554595d54cb",
-  "notes": "TOPIK 文法題增加用法辨別與語境題；官方聽力每回五題；修正站內閱讀交卷同步，手機雙向默寫按鈕不再被鍵盤擋住。"
+  "bundleUrl": "bana-web-1134-2026.12.16.1134.zip",
+  "bytes": 15094184,
+  "sha256": "57bb26ef6756b8d10d45c1ce2208b5f7229dd06d3aa7c8647a5ebf69787a0944",
+  "notes": "Windows 小窗可接續補做昨日的每日必背，包含泡泡默寫；保留當天和昨天的各自進度。"
 }
