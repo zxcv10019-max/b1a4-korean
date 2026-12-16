@@ -2,7 +2,6 @@
 // UI only: read current plan snapshots; do not manufacture completion or persist anything.
 let bfvMove=true, bfvSeen=null, bfvDay=null;
 const bfvAnimal={
- word:'<path d="M3 26l6-8 1-7 7 2 5-7 5 4 8-1 2 6 7 3-3 9-7 8H11z" fill="#9b786d"/><path d="M8 26q11-17 21-8l12 8-6 6q-19 8-27-1z" fill="#efcfa0"/><circle cx="19" cy="25" r="2"/><circle cx="29" cy="25" r="2"/>',
  wrong:'<path d="M28 26q21-7 15-18c-5-9-17-3-11 4 3 3 8 1 7 7l-11 10" fill="#c88859"/><path d="M9 22 8 9q7 0 10 9m8 0q4-7 10-7l-2 12" fill="#ca855a"/><ellipse cx="20" cy="26" rx="15" ry="10" fill="#e3a577"/><ellipse cx="20" cy="29" rx="10" ry="6" fill="#fae9c9"/><circle cx="15" cy="24" r="2"/><circle cx="25" cy="24" r="2"/><path d="M16 34q5-6 10 0l-5 7z" fill="#bc844e"/><path d="M15 34q6-6 12 0z" fill="#886348"/>'
 };
 function bfvIcon(key){
@@ -25,10 +24,8 @@ function bfvGarden(root){
  if(bfvDay!==day){bfvDay=day;bfvSeen=null}
  const previous=bfvSeen;bfvSeen=done;
  root.dataset.bfvMotion=bfvMove?'on':'off';
- const fullArt=grid.querySelector('[data-forest-subject="word"] .tp-daily-forest-icon');
  const wordLabel=grid.querySelector('[data-forest-subject=word] .tp-daily-forest-friend-name');
- if(wordLabel)wordLabel.textContent='刺蝟的單字卡';
- if(fullArt&&!fullArt.querySelector('svg')){fullArt.innerHTML=bfvIcon('word');fullArt.classList.add('bfv-word-art')}
+ if(wordLabel)wordLabel.textContent='小狐狸的單字卡';
  // These rows are display-only unless an existing route is used. No score or gate.
  if(!grid.querySelector('.bfv-dialog-empty')){
   grid.insertAdjacentHTML('beforeend','<article class="tp17-task bfv-dialog-empty" data-forest-subject="dialogue"><header>'+bfvIcon('dialogue')+'<b>對話</b></header><p>尚未納入每日任務</p></article><article class="tp17-task bfv-wrong-task" data-forest-subject="wrong"><header>'+bfvIcon('wrong')+'<b>錯題重做</b></header><div class="tp17-task-actions">'+muse17Button('prep-wrong','開原有錯題本')+'</div></article>');
