@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'), path=require('node:path'),{pathToFileURL}=require('node:url');
-const {chromium}=require('/opt/codex/cua_node/lib/node_modules/playwright');
+const {chromium}=require('playwright');
 const target=pathToFileURL(path.resolve(process.argv[2]||'topik-note-candidate.html')).href;
 const title='（名詞）로/으로', root='#banaGrammarNoteMask[data-tppg-original]';
 // Strip only async language/font wrappers, keeping all original note headings,
@@ -23,7 +23,7 @@ const fixture={
  examples:[{id:'fixture-ex',kr:'연필로 써요.',zh:'用鉛筆寫。'}]
 };
 (async()=>{
- const b=await chromium.launch({executablePath:process.env.CHROME_PATH||path.resolve('../BANA-Forest-20261211-weekly-grammar/browser/chromium'),args:['--no-sandbox']});
+ const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
  try{
  for(const width of process.env.NOTE_VIEWPORT?[Number(process.env.NOTE_VIEWPORT)]:[320,390,1050]){
   const p=await b.newPage({viewport:{width,height:840},hasTouch:width<600,isMobile:width<600,userAgent:width<600?'Mozilla/5.0 (Linux; Android 15; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36':undefined});
