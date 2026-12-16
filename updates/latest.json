@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1148,
-  "version": "2026.12.16.1148",
+  "versionCode": 1149,
+  "version": "2026.12.16.1149",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1148-2026.12.16.1148.zip",
-  "bytes": 15115294,
-  "sha256": "8db1f003a8e62eaae87f9b8fa97bb4f5b7f839f4794ce6586c5b2ef0115a1e68",
-  "notes": "P0：文法來源與課別標籤、重複文法合併顯示；保留每份原始筆記。每日任務與同步規則不變。"
+  "bundleUrl": "bana-web-1149-2026.12.16.1149.zip",
+  "bytes": 15120348,
+  "sha256": "da0595a7fb9f1365552a98c7d9b2fe467795c5a914c58c44bcb0721c141057c1",
+  "notes": "森林手帳 V2：精簡手機版、森林動畫、角色與今日結算；「我的」底部可看目前內容版本。學習規則與紀錄不變。"
 }
