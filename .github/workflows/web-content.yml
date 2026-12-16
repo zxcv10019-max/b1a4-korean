@@ -132,6 +132,7 @@ jobs:
           python3 web-patches/apply-daily-review-60-150.py index.html
           python3 web-patches/apply-weekly-required-mock.py index.html
           python3 web-patches/apply-topik-grammar-new-first.py index.html
+          python3 web-patches/apply-topik-grammar-weekly-cadence.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -180,6 +181,7 @@ jobs:
           node web-patches/test-topik-daily-grammar.cjs
           node web-patches/test-topik-grammar-context.cjs
           node web-patches/test-topik-grammar-new-first.cjs
+          node web-patches/test-topik-grammar-weekly-cadence.cjs
           node web-patches/test-topik-official-five.cjs
           node web-patches/test-topik-course-mobile-keyboard.cjs
           node web-patches/test-topik-biweekly-mistakes.cjs

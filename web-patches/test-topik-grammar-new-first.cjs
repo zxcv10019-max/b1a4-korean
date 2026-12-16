@@ -41,8 +41,8 @@ const done=(n)=>({version:n===10?2:1,read:true,records:Array.from({length:n},()=
   const skill=await second.locator('h4').innerText();
   await p.reload();await open();
   assert.equal(await second.locator('h4').innerText(),skill);
-  await p.getByRole('button',{name:'複習日',exact:true}).click();
-  assert.match(await p.locator('#tpdgTitle').innerText(),/複習/);
+  await p.getByRole('button',{name:'回看本週',exact:true}).click();
+  assert.match(await p.locator('#tpdgTitle').innerText(),/課程回顧/);
   await p.getByRole('button',{name:'回看第 3 天',exact:true}).click();
   assert.match(await cards.nth(0).innerText(),/있어요 \/ 없어요/);
   assert.match(await p.locator('#tpdgProgress').innerText(),/2\/2/);

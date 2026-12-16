@@ -72,7 +72,7 @@ const {resolve}=require('node:path');
     assert.equal(await page.locator('.tpdg-cards li').count(),2);
     assert.match(await page.locator('#tpdgProgress').textContent(),/已掌握 0\/2/);
     await tp('tpdg-day',6).first().click();
-    assert.equal(await page.locator('#tpdgTitle').textContent(),'本週文法複習');
+    assert.equal(await page.locator('#tpdgTitle').textContent(),'本週課程回顧');
     assert.equal(await tp('tpdg-read').count(),0);
     assert.equal(await page.locator('.tpdg-cards li').count(),6);
     assert.equal(await page.locator('.tpdg').evaluate(el=>el.scrollWidth>el.clientWidth+2),false);
