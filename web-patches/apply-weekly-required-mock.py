@@ -24,10 +24,10 @@ function saveExam(owner,map){
   const key=examKey(owner), value=JSON.stringify(map);
   if(localStorage.getItem(key)!==value)localStorage.setItem(key,value);
 }
+const examOwners=()=>['banaSyncOwner','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1'].map(k=>localStorage.getItem(k)).filter(Boolean);
+const examCanSync=owner=>!!owner&&examOwners().every(id=>id===owner);
 function ensureExamOwner(owner){
-  if(!owner||localStorage.getItem(examOwnerKey))return;
-  const known=['banaSyncOwner','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1'].map(k=>localStorage.getItem(k)).filter(Boolean);
-  if(known.some(id=>id!==owner))return;
+  if(!examCanSync(owner)||localStorage.getItem(examOwnerKey))return;
   saveExam(owner,mergeExam(readExam(examKey(owner)),readExam(storage)));
   localStorage.setItem(examOwnerKey,owner);
 }""")
@@ -67,12 +67,12 @@ let examTimer=0,examBusy=false,examAgain=false;
 function queueExam(){clearTimeout(examTimer);examTimer=setTimeout(syncExam,450);}
 async function syncExam(){
   const uid=examUid(),cloud=window.banaWeeklyOfficialCloud;
-  if(!uid||!cloud||navigator.onLine===false)return;
+  if(!examCanSync(uid)||!cloud||navigator.onLine===false)return;
   if(examBusy){examAgain=true;return}
   examBusy=true;
   try{
-    const result=await cloud.run(uid,()=>examUid()===uid,prior=>mergeExam(parsedState(),prior||{}));
-    if(examUid()!==uid)return;
+    const result=await cloud.run(uid,()=>examUid()===uid&&examCanSync(uid),prior=>mergeExam(parsedState(),prior||{}));
+    if(examUid()!==uid||!examCanSync(uid))return;
     const before=parsedState(),merged=mergeExam(before,result||{});
     saveExam(uid,merged);
     if(JSON.stringify(before)!==JSON.stringify(merged))refreshExamUI();
@@ -140,7 +140,10 @@ s=replace(s,'// BANA_WEEKLY_DICTATION_TRANSPORT_START',"""// Weekly official moc
 window.banaWeeklyOfficialCloud={
   uid:()=>firebaseAuth.currentUser?.uid||null,
   async run(uid,active,merge){
-    const allowed=()=>firebaseAuth.currentUser?.uid===uid&&active();
+    const allowed=()=>firebaseAuth.currentUser?.uid===uid&&active()&&
+      ['banaSyncOwner','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1'].every(key=>{
+        const owner=localStorage.getItem(key);return !owner||owner===uid;
+      });
     if(!allowed())throw Error('auth');
     return firebaseDb.runTransaction(async tx=>{
       const ref=refs(uid),snap=await tx.get(ref);

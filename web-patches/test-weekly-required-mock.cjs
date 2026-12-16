@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=require('playwright');
 const html=fs.readFileSync(process.argv[2]||'index.html'),url='http://127.0.0.1:49241/index.html';
-const clock='2026-12-16T20:00:00+08:00', key='bana_topik_weekly_past_v1', data={}, errors=[];
+const clock='2026-12-16T20:00:00+08:00', key='bana_topik_weekly_past_v1', data={}, errors=[], calls=[];
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
  try{
@@ -8,7 +8,7 @@ const clock='2026-12-16T20:00:00+08:00', key='bana_topik_weekly_past_v1', data={
    const p=await browser.newPage({viewport:mobile?{width:390,height:820}:{width:1050,height:800},isMobile:mobile,hasTouch:mobile});
    p.on('pageerror',e=>errors.push(e.message));
    await p.clock.setFixedTime(new Date(clock));
-   await p.exposeFunction('fixtureRead',owner=>data[owner]||{});
+   await p.exposeFunction('fixtureRead',owner=>{calls.push(owner);return data[owner]||{};});
    await p.exposeFunction('fixtureWrite',(owner,map)=>data[owner]=map);
    if(legacy)await p.addInitScript(k=>{if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify({1:{edition:35,read:66,listen:null,saved:Date.parse('2026-12-16T10:00:00+08:00')}}));},key);
    await p.route('**/*',r=>r.request().url()===url?r.fulfill({body:html,contentType:'text/html; charset=utf-8'}):r.fulfill({status:404,body:''}));
@@ -59,6 +59,9 @@ const clock='2026-12-16T20:00:00+08:00', key='bana_topik_weekly_past_v1', data={
   await state(pc,'pending');
   assert.match(await card(pc).innerText(),/0\/2 科/);
   assert.doesNotMatch(await panel(pc).innerText(),/66 \/ 200/);
+  await pc.evaluate(()=>{localStorage.setItem('banaSyncOwner','other-device-owner');window.testOwner='blocked-fixture';window.dispatchEvent(new Event('bana-topik-cloud-auth'));});
+  await new Promise(r=>setTimeout(r,750));
+  assert.equal(calls.includes('blocked-fixture'),false,'an unrelated device owner is never queried');
   assert.deepEqual(errors,[]);
   console.log('Weekly official mock required card, Taipei due and overdue, split official scores incl. zero, no reset, same-account sync, second-account isolation.');
  } finally {await browser.close();}
