@@ -18502,7 +18502,23 @@ html.bana-mini-study #tpMask .bana-mini-fox-groups button[aria-pressed="true"]{b
 #tpMask .tp-miss-taken-hint{color:#6b5a51;font-size:.85em}
 
 #tpMask [data-om-scoped-words]{margin-top:8px;padding-top:7px;border-top:1px solid #eddbd1}
-#tpMask [data-om-scoped-word-status]:not(:empty){display:block;margin-top:4px}</style>
+#tpMask [data-om-scoped-word-status]:not(:empty){display:block;margin-top:4px}
+
+/* Read the options first; editors only take up space when opened. */
+#tpMask .tp-miss-annotated-choice{position:relative;display:block;margin:2px 0;padding:2px 5px}
+#tpMask .tp-miss-annotated-choice>p{min-height:24px;padding-right:72px;display:flex;align-items:center;flex-wrap:wrap;gap:0 4px;margin:0;line-height:1.35}
+#tpMask .tp-miss-annotated-choice>.tp-miss-annotation{margin:0}
+#tpMask .tp-miss-annotated-choice>.tp-miss-annotation>summary{position:absolute;top:2px;right:5px;min-height:23px;padding:0 5px}
+#tpMask .tp-miss-annotation>summary::after{content:"▸";font-size:10px}
+#tpMask .tp-miss-annotation[open]>summary::after{content:"▾"}
+#tpMask .tp-miss-note-heading,#tpMask [data-om-note-archive]>summary{cursor:pointer}
+#tpMask .tp-miss-pack-note>summary{display:list-item;margin:0}
+#tpMask .tp-miss-pack-note[open]>summary{margin-bottom:6px}
+#tpMask .tp-miss-note-fields{grid-template-columns:minmax(0,1fr)}
+#tpMask .tp-miss-vocab-card{margin:2px 0;border-radius:6px}
+#tpMask .tp-official-miss .tp-miss-vocab-card>summary{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.45fr) 3em 24px;min-height:26px;align-items:center;align-content:center;gap:3px;padding:2px 6px;font-size:12px;line-height:1.3}
+#tpMask .tp-official-miss .tp-miss-vocab-card>summary .tp-fox-heart{height:24px;min-height:24px;padding:0 2px;margin:0}
+#tpMask .tp-official-miss .tp-miss-vocab-card>summary small{font-size:10px;line-height:1.2}</style>
 <style id="bana-topik-clean-layout-style">#tpMask #tpBody[data-topik-study-layout="1"] :is(.tp-clean-group,#tp17Sources){min-width:0;box-sizing:border-box}
 #tpMask .tp-clean-group{margin:7px 0;color:#425744}
 #tpMask #tpStudyStandaloneNotebook{margin:8px 0}
@@ -23992,7 +24008,7 @@ function renderReviewAnnotation(row,key,part){
   const words=row.annotationWords?.[part]||reviewVocabEmpty();
   const id='annotation-'+key.replace(/[^-a-z0-9]/gi,'-');
   return '<details class="tp-miss-annotation" data-om-annotation="'+part+'" data-annotation-key="'+esc(key)+'">'+
-    '<summary><span aria-hidden="true">✎</span> '+name+'<small data-om-annotation-saved'+(saved.text||words.text?'':' hidden')+'>已記</small></summary>'+
+    '<summary aria-label="'+esc(name)+'"><span aria-hidden="true">✎</span> '+(n?'筆記':name)+'<small data-om-annotation-saved'+(saved.text||words.text?'':' hidden')+'>已記</small></summary>'+
     '<div class="tp-miss-annotation-body">'+reviewNoteEditor(part,name,hint,saved,id,row.q)+
     '<button type="button" data-om-action="review-annotation">儲存這個筆記</button>'+
     '<small role="status" data-om-note-status></small>'+renderAnnotationWords(words,key,row.q,part)+'</div></details>';
@@ -24328,13 +24344,13 @@ function handleReview(what,btn){
         if(uid){reviewSyncState='已儲存在這台，等候同步';reviewPaint();}
         queueReviewSync(100);return true;
       }
-      if(reviewPendingBatch(vocabulary)){
+      if(vocabulary&&reviewPendingBatch(vocabulary)){
         const batch=reviewBatchPanel(vocabulary,true);
         batch.querySelector('[data-om-note-word-batch-status]').textContent='還有貼上的單字未加入，請先加入或取消。';
         return true;
       }
       let vocabDraft;
-      try{vocabDraft=collectReviewVocabEditor(vocabulary);}
+      try{vocabDraft=vocabulary?collectReviewVocabEditor(vocabulary):before.vocabulary;}
       catch(error){
         status.textContent=error?.message==='word'?'每筆先填韓文單字，再儲存。':'每個欄位最多 600 字，請縮短再儲存。';return true;
       }
@@ -24344,15 +24360,17 @@ function handleReview(what,btn){
       }
       const savedValue=(field,input,snapshot)=>reviewNoteSignature(snapshot)===input.dataset.noteOriginal?
         before[field]:{at,...snapshot};
-      const next=makeReviewNote(savedValue('vocabulary',vocabulary,vocabDraft),savedValue('extra',extra,extraDraft));
+      const next=makeReviewNote(vocabulary?savedValue('vocabulary',vocabulary,vocabDraft):before.vocabulary,savedValue('extra',extra,extraDraft));
       if(current||next.fields.vocabulary.text||next.fields.extra.text)p.notes[String(q)]=next;
       if(!writeReview(uid,packs)){status.textContent='儲存空間不足，原筆記沒改。';return true;}
+      if(vocabulary){
       const openWords=new Set([...vocabulary.querySelectorAll('[data-om-note-vocab-row][open]')]
         .map(row=>reviewNoteFromEditor(row.querySelector('[data-om-note-content="word-'+row.dataset.wordKey+'-ko"]')).text));
-      vocabulary.outerHTML=reviewVocabEditor(next.fields.vocabulary,p.id,q,original);
+      vocabulary.outerHTML=reviewVocabEditor(next.fields.vocabulary,p.id,q,original,'已存單字');
       for(const row of area.querySelectorAll('[data-om-note-vocab-row]')){
         const word=reviewNoteFromEditor(row.querySelector('[data-om-note-content="word-'+row.dataset.wordKey+'-ko"]')).text;
         if(openWords.has(word))row.open=true;
+      }
       }
       extra.innerHTML=reviewNoteHTML(next.fields.extra.text,next.fields.extra.marks);
       extra.dataset.noteOriginal=reviewNoteSignature(next.fields.extra);
@@ -24519,8 +24537,20 @@ function renderItem(r,key,annotationMap){
   const annotations=annotationMap[key],annotationWords=annotationMap[annotationWordKey(key)];
   const noteFor=part=>renderReviewAnnotation({...r,annotations,annotationWords},key,part);
   const a=r.parsed,which='第 '+r.edition+' 屆｜'+sides[r.side]+' '+r.q+' 題';
-  const choices=[1,2,3,4].filter(i=>r.option?.[i]).map(i=>'<li><span lang="ko">'+answerText(i)+' '+pointCell(r.option,i)+'</span>'+
-    (a?.options?.some(option=>option.n===i)?'':noteFor('choice'+i))+'</li>').join('');
+  // BANA_OFFICIAL_COMPACT_INLINE_NOTES_V1
+  const zhByOption=new Map((Array.isArray(a?.options)?a.options:[]).map(o=>[o.n,o.zh]));
+  const choices=[1,2,3,4].filter(i=>r.option?.[i]||zhByOption.get(i)).map(i=>
+    '<div class="tp-miss-annotated-choice"><p>'+
+    '<b>'+answerText(i)+'</b> '+(r.option?.[i]?'<span lang="ko">'+pointCell(r.option,i)+'</span>':'')+
+    (zhByOption.get(i)?'<span lang="zh-Hant">'+(r.option?.[i]?' · ':'')+esc(zhByOption.get(i))+'</span>':'')+
+    '</p>'+noteFor('choice'+i)+'</div>').join('');
+  const choiceList=choices?'<section class="tp-official-option-zh"><h5>'+
+    (zhByOption.size?'各選項的中文':'選項')+'</h5>'+choices+'</section>':'';
+  const bilingual=Array.isArray(a?.lines)&&a.lines.length?
+    '<section class="tp-official-miss-bilingual"><h5>韓中文逐句對照</h5>'+
+    a.lines.map(line=>'<div><p lang="ko">'+esc(line.ko)+'</p><p lang="zh-Hant">'+esc(line.zh)+'</p></div>').join('')+'</section>':'';
+  // BANA_OFFICIAL_NO_WHOLE_QUESTION_MEMO_V1
+  // Keep legacy saved entries in storage; do not render the legacy editor.
   const busy=pending.has(key);
   const hasContext=r.packed||!!r.context||a?.pasted===true;
   const grade=r.mine===null?'未作答':r.mine===r.right?'答對':'答錯';
@@ -24528,9 +24558,8 @@ function renderItem(r,key,annotationMap){
     '<summary><b>'+esc(which)+'</b> <span>'+(r.packed?grade+' · ':'')+(r.mine===null?'':'你選 '+answerText(r.mine)+' · ')+(r.verifiedMark?'正解 ':'手填正解 ')+answerText(r.right)+'</span></summary>'+
     (r.attachedPrompt?'<p lang="ko">'+esc(r.attachedPrompt)+'</p>':'')+noteFor('prompt')+
     (r.packed&&r.figure?'<img class="tp-miss-pack-figure" src="'+esc(r.figure)+'" alt="'+esc(r.figureAlt||'本題附圖')+'" loading="lazy">':'')+
-    (r.packed&&r.context?'<details class="tp-miss-korean-original" open><summary>看韓文原題</summary><p class="tp-miss-pack-korean" lang="ko">'+esc(r.context)+'</p>'+
-      (choices?'<ul class="tp-official-miss-choices">'+choices+'</ul>':'')+'</details>':
-      (choices?'<ul class="tp-official-miss-choices">'+choices+'</ul>':'') )+
+    bilingual+choiceList+
+    (r.packed&&r.context?'<details class="tp-miss-korean-original" open><summary>看韓文原題</summary><p class="tp-miss-pack-korean" lang="ko">'+esc(r.context)+'</p></details>':'')+
     (r.packed?'':'<p>'+muse17Link(official(r.edition,r.side),'開啟這屆官網試題 ↗')+
     (r.side==='listen'?' · '+tpTranscriptButton(r.edition):'')+
     (r.side==='read'&&tpOfficialReadingPdf(r.edition,r.q)?' · '+
@@ -24545,12 +24574,6 @@ function renderItem(r,key,annotationMap){
     '<button type="button" data-om-action="paste-analysis">儲存這份解析</button></details>')+
     '<p role="status" data-om-item-status></p>'+
     (a?'<div class="tp-official-miss-guide"><h5>題目與選項意思</h5><p>'+esc(a.meaning)+'</p>'+
-      (Array.isArray(a.options)&&a.options.length?'<div class="tp-official-option-zh"><h5>各選項的中文</h5>'+
-        a.options.map(o=>'<div class="tp-miss-annotated-choice"><p>'+
-          (r.option?.[o.n]?'<span lang="ko">'+esc(r.option[o.n])+'</span> · ':'')+
-          '<b>'+answerText(o.n)+'</b> '+esc(o.zh)+'</p>'+noteFor('choice'+o.n)+'</div>').join('')+'</div>':'')+
-      (Array.isArray(a.lines)&&a.lines.length?'<section class="tp-official-miss-bilingual"><h5>韓中文逐句對照</h5>'+
-        a.lines.map(line=>'<div><p lang="ko">'+esc(line.ko)+'</p><p lang="zh-Hant">'+esc(line.zh)+'</p></div>').join('')+'</section>':'')+
       (hasContext&&a.why?'<h5>為什麼選這個？</h5><p>'+esc(a.why)+'</p>':'<p class="tp-note">原文／逐字稿不足，先整理看得到的單字和選項，不猜正解理由。</p>')+
       (hasContext&&a.trap?'<h5>你選的哪裡不合？</h5><p>'+esc(a.trap)+'</p>':'')+
       (r.packed&&r.prior?.length?'<details class="tp-miss-pack-meta"><summary>比較之前這題</summary>'+
@@ -24558,11 +24581,7 @@ function renderItem(r,key,annotationMap){
       (r.packed?'':'<h5>本題單字</h5><dl>'+a.vocab.map((w,i)=>'<div><dt><b lang="ko">'+esc(w.ko)+'</b>'+
         '<button type="button" class="tp-fox-heart" data-om-action="speak" data-index="'+i+'" aria-label="播放單字：'+esc(w.ko)+'">'+tpFoxHeart+'</button></dt>'+
         '<dd>'+esc(w.zh)+(w.example?'<small><span lang="ko">'+esc(w.example)+'</span> '+esc(w.exampleZh)+'</small>':'')+'</dd></div>').join('')+'</dl>')+'</div>':'')+
-    (r.packed?'<div class="tp-miss-pack-note"><b class="tp-miss-note-heading">我的小筆記</b><div class="tp-miss-note-fields">'+
-      reviewVocabEditor(r.note?.vocabulary,r.packId,r.q,a?.vocab||[])+
-      reviewNoteEditor('extra','整題補充','例：我沒注意題目要選「不符合」。',r.note?.extra,r.packId,r.q)+'</div>'+
-      '<button type="button" data-om-action="review-note" data-pack="'+esc(r.packId)+'" data-q="'+r.q+'">儲存這題筆記</button>'+
-      '<small role="status" data-om-note-status></small></div>':'')+'</details>';
+    '</details>';
 }
 function renderPanel(panel){
   const wasOpen=panel.open,annotations=getAnnotations(),taken=reviewTakenList();
@@ -30359,6 +30378,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask .tp-today-sync button{min-height:44px;border:1px solid #d3dfc6;background:#fffdf2;border-radius:10px;padding:5px 10px;color:#37553c}
 #tpMask .tp-today-sync [hidden]{display:none!important}
 #tpMask .tp-today-sync button:disabled{opacity:.55}
+</style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
 <style id="bana-topik-dictation-reread-css">
 #tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
