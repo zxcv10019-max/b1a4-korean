@@ -127,6 +127,7 @@ jobs:
           python3 web-patches/apply-topik-focus-history.py index.html
           python3 web-patches/apply-topik-course-mobile-keyboard.py index.html
           python3 web-patches/apply-bubble-shown-snapshot.py index.html
+          python3 web-patches/apply-mini-meaning-layout.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -164,6 +165,7 @@ jobs:
           node web-patches/test-daily-carry-mini.cjs
           node web-patches/test-daily-mini-compact.cjs
           node web-patches/test-mini-meaning.cjs
+          node web-patches/test-mini-meaning-layout.cjs
           node web-patches/test-bubble-shown-snapshot.cjs
           node web-patches/test-bubble-restore.cjs
           node web-patches/test-separate-daily-word-pools.cjs
@@ -205,7 +207,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'泡泡字表看過就會保存，補做不重抽，也可以還原原來的字表；只替換還沒通過的重複字。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'Windows 小窗的認讀統一成兩列四個選項；每日必背四組完成後都保留字表及認讀入口。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'
