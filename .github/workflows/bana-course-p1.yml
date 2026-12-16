@@ -1,0 +1,39 @@
+name: Publish BANA Forest P1 content
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bana-course-p1.yml']
+permissions:
+  contents: write
+concurrency:
+  group: android-content-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage website and Android content from verified 1154
+        run: |
+          python3 .github/bana-course-p1/stage.py .
+          node .github/bana-course-p1/verify.cjs
+          python3 android/make-web-release.py --assets work/course-p1-release/app --output updates --version-code 1155 --version 2026.12.17.1155 --notes 'TOPIK 每日清單與衝刺段、每日五題原創聽力、逐題音檔與交卷解析。單字節奏不變。'
+          python3 - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+          m=json.loads(Path('updates/latest.json').read_text())
+          with zipfile.ZipFile(Path('updates')/m['bundleUrl']) as z:
+              assert z.testzip() is None
+              assert sum(n.endswith('.mp3') for n in z.namelist() if n.startswith('bana-original-listening/'))==510
+              assert b'BANA_P1_ORIGINAL_LISTENING_COURSE_V1' in z.read('index.html')
+          PY
+      - name: Publish website and Android content
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git add index.html bana-original-listening updates/latest.json updates/bana-web-1155-2026.12.17.1155.zip
+          git commit -m 'Publish BANA Forest P1 web and Android content 1155 [skip ci]'
+          git push origin HEAD:main

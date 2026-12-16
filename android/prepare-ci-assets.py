@@ -26,4 +26,10 @@ for url in re.findall(r'''<script\b[^>]*\bsrc=["'](https://[^"']+)''',text):
     target.write_bytes(data)
 spec=spec_from_file_location('entry',ROOT/'update-web-entry.py');entry=module_from_spec(spec);spec.loader.exec_module(entry)
 entry.prepare(source)
+# Keep the already published same-origin P1 listening media in subsequent Android updates.
+if "BANA_P1_ORIGINAL_LISTENING_COURSE_V1" in text:
+    media=REPO/"bana-original-listening"
+    if not (media/"manifest.js").is_file():
+        raise ValueError("P1 listening media is missing")
+    shutil.copytree(media,assets/media.name,dirs_exist_ok=True)
 print('Prepared latest Android entry and offline vendor libraries')
