@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1153,
-  "version": "2026.12.16.1153",
+  "versionCode": 1154,
+  "version": "2026.12.16.1154",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1153-2026.12.16.1153.zip",
-  "bytes": 15127906,
-  "sha256": "746fd7ce615e0b3b90478e093da2adafb3d14df16bbf6281742eb4541fcc5116",
-  "notes": "TOPIK 的我的文法、讀原筆記可連續滑到下方；舊字回訪答題提示改用原有粉紅小狐狸。筆記、測驗進度和排程不變。"
+  "bundleUrl": "bana-web-1154-2026.12.16.1154.zip",
+  "bytes": 15129970,
+  "sha256": "f426908e6ee5c431c31fd6fdf8f218744e9d52c65bcad74f7f031c51ad2a02bc",
+  "notes": "三天 60 字抽考中，同一個單字在不同輪次累計答錯 3 次，就自動加入小狐狸錯題本。其他抽考與學習進度不變。"
 }

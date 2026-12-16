@@ -4680,6 +4680,7 @@ const dailyMustCloudField='_banaDailyMustProgressV1';
 const dailyMustCheck15Field='_banaDailyMustCheck15V1';
 const dailyMustCheckMissesField='_banaDailyMustCheckMissesV1';
 const dailyMustCheck60Field='_banaDailyMustCheck60V1';
+const dailyMustCheck60WrongField='_banaDailyMustCheck60WrongV1';
 const dailyMustBubbleField='_banaDailyMustBubbleV1';
 function bwpCloudCheckSplit(packet){
   const progress={...packet},check={},archive={},cycle60={};
@@ -4725,7 +4726,7 @@ window.banaDailyMustCloud={
     return refs(uid).onSnapshot(snap=>{
       if(firebaseAuth.currentUser?.uid!==uid||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
       const doc=snap.exists?snap.data():null;
-      const value=JSON.stringify([doc?.[dailyMustCloudField],doc?.[dailyMustCheck15Field],doc?.[dailyMustBubbleField],doc?.[dailyMustCheckMissesField],doc?.[dailyMustCheck60Field]]);
+      const value=JSON.stringify([doc?.[dailyMustCloudField],doc?.[dailyMustCheck15Field],doc?.[dailyMustBubbleField],doc?.[dailyMustCheckMissesField],doc?.[dailyMustCheck60Field],doc?.[dailyMustCheck60WrongField]]);
       if(value!==previous){previous=value;changed();}
     },()=>{});
   },
@@ -4739,11 +4740,19 @@ window.banaDailyMustCloud={
       const doc=snap.data();
       const raw=doc?.[dailyMustCloudField],checkRaw=doc?.[dailyMustCheck15Field];
       const [prev,prevCheck,prevBubble,prevArchive,prev60]=await Promise.all([topikReviewUnpack(raw),topikReviewUnpack(checkRaw),topikReviewUnpack(doc?.[dailyMustBubbleField]),topikReviewUnpack(doc?.[dailyMustCheckMissesField]),topikReviewUnpack(doc?.[dailyMustCheck60Field])]);
+      // Protect the existing progress transaction if the separate evidence packet cannot be decoded.
+      const priorWrong=await topikReviewUnpack(doc?.[dailyMustCheck60WrongField]).catch(()=>null);
       const beforeText=JSON.stringify(prev);
-      const next=merge({...bwpCloudCheckAttach(prev,prevCheck,prevArchive,prev60),bubbleDays:prevBubble});
+      const next=merge({...bwpCloudCheckAttach(prev,prevCheck,prevArchive,prev60),bubbleDays:prevBubble,check60Wrong:priorWrong?.rows});
       if(!raw&&!Object.keys(next.days||{}).length)return next;
-      const {bubbleDays={},...ordinary}=next;
+      const {bubbleDays={},check60Wrong=[],...ordinary}=next;
       const [progress,check,archive,cycle60]=bwpCloudCheckSplit(ordinary),write={};
+      if(JSON.stringify(priorWrong?.rows||[])!==JSON.stringify(check60Wrong)||priorWrong===null){
+        const packed=priorWrong&&await topikReviewPack({rows:check60Wrong}).catch(()=>null);
+        if(packed&&packed.length<=96000)write[dailyMustCheck60WrongField]=packed;
+        // Never erase an unreadable packet or block the rest of Daily Must at its size cap.
+        else Object.defineProperty(next,'bwp60WrongPending',{value:true});
+      }
       if(JSON.stringify(prev60)!==JSON.stringify(cycle60)){
         write[dailyMustCheck60Field]=await topikReviewPack(cycle60);
         if(write[dailyMustCheck60Field].length>96000)throw Error('limit');
@@ -5533,6 +5542,25 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 #tpMask #banaGrammarNoteMask[data-tppg-original] :is(.bn-note-back,.bgn-head-actions,.bgn-read-footer,.bana-reader-float,[data-bgn-action=edit],[data-bgn-action=close],[data-bgn-action=favorite]) { display:none!important; }
 #tpMask #banaGrammarNoteMask[data-tppg-original] .bgn-note-section p { white-space:pre-wrap; overflow-wrap:anywhere; }
 </style>
+<style id="BANA_TOPIK_INLINE_NOTE_SCROLL_V1">
+/* The saved reader is reused inline. Do not inherit the standalone
+   reader's overflow and overscroll containment inside another dialog. */
+#tpMask .tp-dialog:has(#tppgSavedNote > [data-tppg-original]) {
+  overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain;
+  touch-action:pan-y; -webkit-overflow-scrolling:touch;
+}
+#tpMask #tppgSavedNote,
+#tpMask #tppgSavedNote > #banaGrammarNoteMask[data-tppg-original],
+#tpMask #tppgSavedNote > #banaGrammarNoteMask[data-tppg-original] > .bgn-reader {
+  overflow:visible!important; overscroll-behavior:auto!important;
+  height:auto!important; max-height:none!important;
+}
+</style>
+<style id="BANA_TOPIK_REVISIT_FOX_V1">
+#tpMask .tp-space-feedback .bfv-icon.bfv-revisit-fox {
+ background:var(--bana-friends) left center/400% 100% no-repeat;
+}
+</style>
 <style id="bana-topik-mode-progress-style">
 #tpMask .tp-fox-mode-progress{
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:3px 0 6px;
@@ -5625,7 +5653,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1153">
+<meta name="bana-content-version" content="1154">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -5669,25 +5697,6 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 #profile #bana-content-version-footer p{margin:0}
 </style>
 <!-- BANA_V2_CONTENT_HEAD_END -->
-<style id="BANA_TOPIK_INLINE_NOTE_SCROLL_V1">
-/* The saved reader is reused inline. Do not inherit the standalone
-   reader's overflow and overscroll containment inside another dialog. */
-#tpMask .tp-dialog:has(#tppgSavedNote > [data-tppg-original]) {
-  overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain;
-  touch-action:pan-y; -webkit-overflow-scrolling:touch;
-}
-#tpMask #tppgSavedNote,
-#tpMask #tppgSavedNote > #banaGrammarNoteMask[data-tppg-original],
-#tpMask #tppgSavedNote > #banaGrammarNoteMask[data-tppg-original] > .bgn-reader {
-  overflow:visible!important; overscroll-behavior:auto!important;
-  height:auto!important; max-height:none!important;
-}
-</style>
-<style id="BANA_TOPIK_REVISIT_FOX_V1">
-#tpMask .tp-space-feedback .bfv-icon.bfv-revisit-fox {
- background:var(--bana-friends) left center/400% 100% no-repeat;
-}
-</style>
 </head>
 <body>
 <div class="app">
@@ -30054,10 +30063,15 @@ window.addEventListener('bana-fox-sync-render',()=>{
     return shuffleCopy([word.definition, ...shuffleCopy(available).slice(0,3)]);
   }
   const mistakeBook = el('foxMistakeBook');
-  const mistakeTypes = {spell:'聽力默寫',translate:'單字翻譯',story:'故事句意'};
+  const mistakeTypes = {spell:'聽力默寫',translate:'單字翻譯',story:'故事句意',daily60:'看中文寫韓文'};
+  function foxAllMistakes(){
+    const all={...mistakes};
+    for(const entry of window.banaDailyWords?.check60WrongEntries?.()||[])all[entry.id]=entry;
+    return all;
+  }
   let reviewId = null, reviewResult = null, showReviewed = false;
   function updateMistakeButton() {
-    const count = Object.values(mistakes).filter(entry => !entry.reviewed).length;
+    const count = Object.values(foxAllMistakes()).filter(entry => !entry.reviewed).length;
     el('foxMistakes').textContent = count ? '錯題本 '+count : '錯題本';
   }
   function putMistake(entry, old = false) {
@@ -30119,7 +30133,11 @@ window.addEventListener('bana-fox-sync-render',()=>{
     scrollToNotebook();
   }
   function gradeReview(entry, correct) {
-    if (correct) { entry.reviewed = true; entry.reviewedAt = Date.now(); persist(); updateMistakeButton(); }
+    if(entry.kind==='daily60'){
+      if(correct&&!window.banaDailyWords?.reviewCheck60Wrong?.(entry.id,entry.answer)){
+        startReview(null);return;
+      }
+    }else if (correct) { entry.reviewed = true; entry.reviewedAt = Date.now(); persist(); updateMistakeButton(); }
     else putMistake(entry);
     window.dispatchEvent(new Event('bana-fox-study-updated'));
     reviewResult = correct;
@@ -30129,7 +30147,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
     const detail = element('div', undefined, 'fox-mistake-detail');
     detail.append(element('p', mistakeTypes[entry.kind] + ' · ' + entry.label, 'fox-dim'));
     if (entry.kind !== 'spell') {
-      const prompt = element('p', entry.prompt, 'fox-kr'); prompt.lang = 'ko'; detail.append(prompt);
+      const prompt = element('p', entry.prompt, 'fox-kr'); prompt.lang = entry.kind==='daily60'?'zh-Hant':'ko'; detail.append(prompt);
     }
     if (reviewResult !== null) {
       const feedback = element('p', reviewResult ? '正確，已移到已複習。' : '不正確。', 'fox-feedback fox-mistake-result');
@@ -30137,7 +30155,7 @@ window.addEventListener('bana-fox-sync-render',()=>{
       feedback.setAttribute('role', 'status');
       detail.append(feedback);
       if (!reviewResult && entry.kind !== 'story') {
-        detail.append(element('p', (entry.kind==='spell'?'正確寫法：':'正確意思：')+entry.answer, 'fox-dim'));
+        detail.append(element('p', (entry.kind==='spell'||entry.kind==='daily60'?'正確寫法：':'正確意思：')+entry.answer, 'fox-dim'));
       }
       if (!reviewResult) detail.append(button('再試一次', () => startReview(entry.id), 'fox-main'));
     } else if (entry.kind !== 'spell' && entry.options?.length >= 2) {
@@ -30146,11 +30164,11 @@ window.addEventListener('bana-fox-sync-render',()=>{
       detail.append(choices);
     } else {
       const form = element('form', undefined, 'fox-answer-form'), input = element('input');
-      const spell = entry.kind==='spell';
+      const spell = entry.kind==='spell', daily60=entry.kind==='daily60';
       input.required = true;
-      input.lang = spell ? 'ko' : 'zh-Hant';
+      input.lang = spell||daily60 ? 'ko' : 'zh-Hant';
       input.autocomplete = 'off'; input.spellcheck = false;
-      input.placeholder = spell ? '輸入聽到的韓文' : '輸入中文翻譯';
+      input.placeholder = spell ? '輸入聽到的韓文' : daily60 ? '輸入這個詞的韓文' : '輸入中文翻譯';
       input.setAttribute('aria-label',input.placeholder);
       const submit = button('送出', null, 'fox-main'); submit.type = 'submit';
       if (spell) {
@@ -30185,8 +30203,9 @@ window.addEventListener('bana-fox-sync-render',()=>{
   function paintMistakeBook() {
     const title = element('h3', '錯題本'); title.id = 'foxMistakeTitle'; title.tabIndex = -1;
     mistakeBook.replaceChildren(title);
-    if (reviewId && mistakes[reviewId]) { paintReview(mistakes[reviewId]); return; }
-    const entries = Object.values(mistakes).sort((a,b) => b.lastWrong-a.lastWrong);
+    const all=foxAllMistakes();
+    if (reviewId && all[reviewId]) { paintReview(all[reviewId]); return; }
+    const entries = Object.values(all).sort((a,b) => b.lastWrong-a.lastWrong);
     const tabs = element('div', undefined, 'fox-mistake-tabs');
     for (const done of [false,true]) {
       const count = entries.filter(entry => entry.reviewed===done).length;
@@ -30202,11 +30221,17 @@ window.addEventListener('bana-fox-sync-render',()=>{
     for (const entry of shown) {
       const row = element('article', undefined, 'fox-mistake-row'), copy = element('div');
       const label = entry.kind==='spell' && !entry.reviewed ? '重聽這個單字' : entry.prompt;
-      copy.append(element('p',label),element('p',mistakeTypes[entry.kind]+' · '+entry.label+' · 答錯 '+entry.times+' 次','fox-dim'));
+      copy.append(element('p',label),element('p',mistakeTypes[entry.kind]+' · '+entry.label+' · 答錯 '+entry.times+(entry.kind==='daily60'?' 次以上':' 次'),'fox-dim'));
       row.append(copy,button(entry.reviewed?'再複習':'重做', () => startReview(entry.id)));
       mistakeBook.append(row);
     }
   }
+  window.addEventListener('bana-daily60-wrong-updated',()=>{
+    updateMistakeButton();
+    if(!mistakeBook.hidden&&(!reviewId||!foxAllMistakes()[reviewId])){
+      reviewId=null;reviewResult=null;paintMistakeBook();
+    }
+  });
   el('foxMistakes').setAttribute('aria-controls','foxMistakeBook');
   el('foxMistakes').setAttribute('aria-expanded','false');
   el('foxMistakes').onclick = () => {
@@ -31513,6 +31538,12 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -31966,6 +31997,8 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     activeDate = bwpLessonDay();
   }
   window.banaDailyWords = {
+    check60WrongEntries:bwp60WrongEntries,
+    reviewCheck60Wrong:bwp60WrongReview,
     refreshPersonalSummary(){summary();},
     previousMastered(day){
       if(day!==date())return [];
@@ -32089,7 +32122,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       const variants=bwpMergeRows([local.days[d],...bwpList(local.dailyMustAlternates?.[d])]);
       if(variants.length)days[d]=variants;
     }
-    return {days,seen:bwpSeen(local),seenDay:Object.keys(days).at(-1)||''};
+    return {days,seen:bwpSeen(local),seenDay:Object.keys(days).at(-1)||'',check60Wrong:bwp60WrongFromData(local)};
   }
   function bwpMergeRemote(remote,local){
     const snapshot=bwpSnapshot(local),old=bwpObj(remote?.days)?remote.days:{};
@@ -32102,7 +32135,8 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     const oldDay=bwpValidDay(String(remote?.seenDay||''))?remote.seenDay:'',newDay=snapshot.seenDay;
     const seen=newDay===oldDay?bwpUnique([...bwpSeen(remote),...snapshot.seen]).slice(0,2400):
       newDay>oldDay?snapshot.seen:bwpSeen(remote);
-    return {days,seen,seenDay:newDay>oldDay?newDay:oldDay,bubbleDays:bubbleMerge(remote?.bubbleDays,local.bubbleDays)};
+    return {days,seen,seenDay:newDay>oldDay?newDay:oldDay,bubbleDays:bubbleMerge(remote?.bubbleDays,local.bubbleDays),
+      check60Wrong:bwp60WrongMerge(snapshot.check60Wrong,bwp60WrongFromData(remote))};
   }
   function bwpMergeLocal(local,remote){
     const m=bwpMergeRemote(remote,local),days={...local.days},dailyMustAlternates={...local.dailyMustAlternates};
@@ -32113,7 +32147,9 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       if(others.length)dailyMustAlternates[d]=others;
       else delete dailyMustAlternates[d];
     }
-    return {...local,days,seen:m.seen,dailyMustAlternates,bubbleDays:{...local.bubbleDays,...m.bubbleDays}};
+    const next={...local,days,seen:m.seen,dailyMustAlternates,bubbleDays:{...local.bubbleDays,...m.bubbleDays}};
+    if(m.check60Wrong.length)next.check60Wrong=m.check60Wrong;else delete next.check60Wrong;
+    return next;
   }
   function bwpRemember(store,data){
     bwpCache.set(store,data);
@@ -32146,7 +32182,9 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   }
   function bwpSave(data){
     bwpSynced=false;
+    bwp60WrongRemember(data);
     bwpRemember(bwpSlot(),data);
+    window.dispatchEvent(new Event(bwp60WrongEvent));
     bwpQueue();
   }
   function bwpHost(){
@@ -32175,6 +32213,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     bwpMigrate(uid);
     if(uid)bwpWatch=window.banaDailyMustCloud?.watch?.(uid,()=>bwpQueue(150));
     if(document.readyState!=='loading')bwpRefresh();
+    window.dispatchEvent(new Event(bwp60WrongEvent));
     bwpQueue(130);
   }
   async function bwpSync(){
@@ -32196,12 +32235,18 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
         const data={...next,days:{...next.days}};
         if(current)data.days[lessonDay]=current;
         if(bubbleView&&bubbleChanged&&local.bubbleDays?.[lessonDay])data.bubbleDays={...data.bubbleDays,[lessonDay]:local.bubbleDays[lessonDay]};
-        if(JSON.stringify(local)!==JSON.stringify(data))bwpRemember(bwpSlot(uid),data);
+        if(JSON.stringify(local)!==JSON.stringify(data)){
+          bwpRemember(bwpSlot(uid),data);
+          window.dispatchEvent(new Event(bwp60WrongEvent));
+        }
         bwpSynced=false;return;
       }
-      if(JSON.stringify(local)!==JSON.stringify(next))bwpRemember(bwpSlot(uid),next);
+      if(JSON.stringify(local)!==JSON.stringify(next)){
+        bwpRemember(bwpSlot(uid),next);
+        window.dispatchEvent(new Event(bwp60WrongEvent));
+      }
       const fullySaved=JSON.stringify(bwpMergeRemote(packet,local))===JSON.stringify(packet);
-      bwpSynced=!!incoming&&fullySaved;
+      bwpSynced=!!incoming&&fullySaved&&!packet.bwp60WrongPending;
       if(!fullySaved)bwpAgain=true;
       if(changed)bwpRefresh();
       else {
@@ -32237,6 +32282,88 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   // BANA_DAILY_REVIEW_60_150_V1
   const bwpShortSize=15,bwpCycleSize=60,bwpLegacyCycleSize=45,bwpRetryAbove=5,bwpCycleStart='2026-12-13';
   let bwpCycleActiveDay='';
+// BANA_DAILY_60_REPEAT_WRONG_V1_START
+  const bwp60WrongLimit=3,bwp60WrongEvent='bana-daily60-wrong-updated';
+  const bwp60WrongStamp=at=>Number.isSafeInteger(at)&&at>=1&&at<=Date.now()+300000;
+  const bwp60WrongDay=day=>{
+    if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<bwpCycleStart||day>date())return false;
+    const time=Date.parse(day+'T00:00:00Z');
+    return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===day;
+  };
+  const bwp60ProofOrder=(a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]-b[1];
+  function bwp60WrongMerge(...lists){
+    const words=new Map();
+    for(const row of lists.flatMap(bwpList)){
+      if(!Array.isArray(row)||!bwpWord(row[0])||typeof row[1]!=='string'||!row[1].trim())continue;
+      const [ko,zh0,proofs,reviewed]=row,zh=zh0.trim().slice(0,100);
+      const valid=bwpList(proofs).filter(p=>Array.isArray(p)&&bwp60WrongDay(p[0])&&
+        Number.isSafeInteger(p[1])&&p[1]>=1&&bwp60WrongStamp(p[2]));
+      if(!valid.length)continue;
+      const incoming=valid.reduce((best,p)=>bwp60ProofOrder(best,p)<0?p:best,valid[0]);
+      const prior=words.get(ko)||{proofs:new Map(),reviewed:0,latest:incoming,zh};
+      const cmp=bwp60ProofOrder(prior.latest,incoming);
+      if(cmp<0||cmp===0&&zh<prior.zh){prior.zh=zh;prior.latest=incoming;}
+      for(const p of valid){
+        const k=p[0]+'#'+p[1], before=prior.proofs.get(k);
+        // Same quiz occurrence across devices is one miss; prefer its earliest proof.
+        if(!before||p[2]<before[2])prior.proofs.set(k,p.slice(0,3));
+      }
+      if(bwp60WrongStamp(reviewed))prior.reviewed=Math.max(prior.reviewed,reviewed);
+      words.set(ko,prior);
+    }
+    return [...words].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([ko,item])=>[
+      ko,item.zh,[...item.proofs.values()].sort(bwp60ProofOrder).slice(-bwp60WrongLimit),item.reviewed
+    ]);
+  }
+  function bwp60WrongFromCycle(cycle,day){
+    if(!cycle||!bwp60WrongDay(day)||cycle.days.at(-1)!==day||cycle.run.ids.length!==bwpCycleSize)return [];
+    const translations=new Map(cycle.rows);
+    return cycle.run.answers.filter(a=>a[1]===false&&translations.has(a[0]))
+      .map(([ko,,at])=>[ko,translations.get(ko),[[day,cycle.run.round,at]],0]);
+  }
+  function bwp60WrongFromData(data){
+    const proof=[];
+    for(const [day,primary] of Object.entries(data?.days||{})){
+      if(!bwp60WrongDay(day))continue;
+      const choices=Array.isArray(primary)?primary:[primary,...bwpList(data.dailyMustAlternates?.[day])];
+      for(const row of choices)
+        proof.push(...bwp60WrongFromCycle(bwpCheckCycle(row?.check60,day,bwpCycleSize),day));
+    }
+    return bwp60WrongMerge(data?.check60Wrong,proof);
+  }
+  function bwp60WrongRemember(data){
+    const rows=bwp60WrongFromData(data);
+    if(rows.length)data.check60Wrong=rows;
+    else delete data.check60Wrong;
+  }
+  const bwp60WrongId=ko=>JSON.stringify(['daily60',bwpSlot(),ko]);
+  function bwp60WrongEntries(){
+    return bwp60WrongFromData(load()).filter(row=>row[2].length>=bwp60WrongLimit)
+      .map(([ko,zh,proofs,reviewedAt])=>{
+        const lastWrong=Math.max(...proofs.map(p=>p[2]));
+        return {id:bwp60WrongId(ko),kind:'daily60',label:'每日必背・三天 60 字抽考',
+          prompt:zh,answer:ko,times:proofs.length,lastWrong,reviewed:reviewedAt>=lastWrong,reviewedAt};
+      });
+  }
+  function bwp60WrongReview(id,ko){
+    if(id!==bwp60WrongId(ko))return false;
+    const data=load();
+    bwp60WrongRemember(data);
+    const row=data.check60Wrong?.find(r=>r[0]===ko&&r[2].length>=bwp60WrongLimit);
+    if(!row)return false;
+    row[3]=Math.max(Date.now(),row[3],...row[2].map(p=>p[2]));
+    save(data);
+    return true;
+  }
+  function bwp60WrongShortcut(data){
+    const active=bwp60WrongFromData(data).filter(([, ,proofs,reviewedAt])=>
+      proofs.length>=bwp60WrongLimit&&reviewedAt<Math.max(...proofs.map(p=>p[2]))).length;
+    const control=button('錯題本'+(active?'・待複習 '+active:''),()=>window.banaOpenFoxMistakesFromHome?.(),'bwp-review');
+    control.dataset.bwpCheck60WrongBook='true';
+    return control;
+  }
+// BANA_DAILY_60_REPEAT_WRONG_V1_END
+
   function bwpCheckAnswers(ids,answers){
     const byId=new Map();
     for(const row of bwpList(answers)){
@@ -32405,6 +32532,8 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     if(now.kind==='check45'){
       bwpCycleActiveDay=now.day;
       const field=now.size===bwpLegacyCycleSize?'check45':'check60';
+      // Preserve the verifiable final round before an otherwise lossy redraw.
+      if(field==='check60')bwp60WrongRemember(data);
       now.row[field]={days:now.days||now.cycle.days,rows:now.pool,run};
     }
     else {
@@ -32627,6 +32756,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       window.banaDictationKeyboard.bind(form);
       stage.append(step,mount);
     }
+    if(size===bwpCycleSize&&bwpCheckFinished(run))stage.append(bwp60WrongShortcut(data));
     stage.append(close);shell.append(stage);
   }
   function bwpCheckAnswer(shown,word,response){
@@ -33342,7 +33472,10 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
         check.dataset.bwpCheckStart='true';
         shell.append(check);
       }
-      if(!bwpCarryDay&&!miniHost)shell.append(bwpRequiredPanel(host));
+      if(!bwpCarryDay&&!miniHost){
+        shell.append(bwpRequiredPanel(host));
+        if(view==='study'||done)shell.append(bwp60WrongShortcut(load()));
+      }
     }
     if(checks){
       bwpCheckDraw(load(),shell);
