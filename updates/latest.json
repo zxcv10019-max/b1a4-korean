@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1154,
-  "version": "2026.12.16.1154",
+  "versionCode": 1155,
+  "version": "2026.12.17.1155",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1154-2026.12.16.1154.zip",
-  "bytes": 15129970,
-  "sha256": "f426908e6ee5c431c31fd6fdf8f218744e9d52c65bcad74f7f031c51ad2a02bc",
-  "notes": "三天 60 字抽考中，同一個單字在不同輪次累計答錯 3 次，就自動加入小狐狸錯題本。其他抽考與學習進度不變。"
+  "bundleUrl": "bana-web-1155-2026.12.17.1155.zip",
+  "bytes": 50449957,
+  "sha256": "467bf1f8e8d199732be1b8ed75cbd7947cd45c5da9df610d8e6bd312ed4dc81f",
+  "notes": "TOPIK 每日清單與衝刺段、每日五題原創聽力、逐題音檔與交卷解析。單字節奏不變。"
 }
