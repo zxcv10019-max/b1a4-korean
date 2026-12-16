@@ -5618,7 +5618,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1149">
+<meta name="bana-content-version" content="1150">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -5640,10 +5640,9 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 #tpMask .bfv-summary dd{margin:0;font-weight:800}
 #tpMask .bfv-icon{display:inline-block;width:32px;height:34px;vertical-align:middle;flex:none}
 #tpMask .bfv-icon svg{width:100%;height:100%}
-#tpMask .bfv-grammar,#tpMask .bfv-dialogue,#tpMask .bfv-read{background:var(--bana-friends) no-repeat left center/400% 100%}
+#tpMask .bfv-grammar,#tpMask .bfv-word,#tpMask .bfv-dialogue,#tpMask .bfv-read{background:var(--bana-friends) no-repeat left center/400% 100%}
 #tpMask .bfv-grammar{background-position:33.3333% center}
 #tpMask .bfv-read{background-position:right center}
-#tpMask .tp-daily-forest-icon.bfv-word-art{background-image:none}
 #tpMask .bfv-dialog-empty p,#tpMask .bfv-wrong-task p{display:block;color:#514a3d;font-size:12px;margin:3px 0}
 #tpMask [data-bfv-react=right]{border-left:3px solid #60814e}
 #tpMask [data-bfv-react=wrong]{border-left:3px solid #a16359}
@@ -5659,8 +5658,6 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
  #tpMask #tp17Daily .tp-daily-forest-cover h4{font-size:17px;line-height:1.2;margin:2px 0}
  #tpMask #tp17Daily .tp-daily-forest-cover p:not(:has(button)){display:none}
 }
-#tpMask .tp-daily-forest-grid .tp-daily-forest-icon.bfv-word-art::before{content:none;background-image:none}
-#tpMask .tp-daily-forest-grid .tp-daily-forest-icon.bfv-word-art .bfv-icon{width:100%;height:100%}
 #profile #bana-content-version-footer{border-top:1px solid #dfcfb7;color:#524638;font-size:13px;margin:5px 0 0;padding:10px 4px;text-align:center}
 #profile #bana-content-version-footer p{margin:0}
 </style>
@@ -25787,7 +25784,6 @@ muse17Review=function(){
 // UI only: read current plan snapshots; do not manufacture completion or persist anything.
 let bfvMove=true, bfvSeen=null, bfvDay=null;
 const bfvAnimal={
- word:'<path d="M3 26l6-8 1-7 7 2 5-7 5 4 8-1 2 6 7 3-3 9-7 8H11z" fill="#9b786d"/><path d="M8 26q11-17 21-8l12 8-6 6q-19 8-27-1z" fill="#efcfa0"/><circle cx="19" cy="25" r="2"/><circle cx="29" cy="25" r="2"/>',
  wrong:'<path d="M28 26q21-7 15-18c-5-9-17-3-11 4 3 3 8 1 7 7l-11 10" fill="#c88859"/><path d="M9 22 8 9q7 0 10 9m8 0q4-7 10-7l-2 12" fill="#ca855a"/><ellipse cx="20" cy="26" rx="15" ry="10" fill="#e3a577"/><ellipse cx="20" cy="29" rx="10" ry="6" fill="#fae9c9"/><circle cx="15" cy="24" r="2"/><circle cx="25" cy="24" r="2"/><path d="M16 34q5-6 10 0l-5 7z" fill="#bc844e"/><path d="M15 34q6-6 12 0z" fill="#886348"/>'
 };
 function bfvIcon(key){
@@ -25810,10 +25806,8 @@ function bfvGarden(root){
  if(bfvDay!==day){bfvDay=day;bfvSeen=null}
  const previous=bfvSeen;bfvSeen=done;
  root.dataset.bfvMotion=bfvMove?'on':'off';
- const fullArt=grid.querySelector('[data-forest-subject="word"] .tp-daily-forest-icon');
  const wordLabel=grid.querySelector('[data-forest-subject=word] .tp-daily-forest-friend-name');
- if(wordLabel)wordLabel.textContent='刺蝟的單字卡';
- if(fullArt&&!fullArt.querySelector('svg')){fullArt.innerHTML=bfvIcon('word');fullArt.classList.add('bfv-word-art')}
+ if(wordLabel)wordLabel.textContent='小狐狸的單字卡';
  // These rows are display-only unless an existing route is used. No score or gate.
  if(!grid.querySelector('.bfv-dialog-empty')){
   grid.insertAdjacentHTML('beforeend','<article class="tp17-task bfv-dialog-empty" data-forest-subject="dialogue"><header>'+bfvIcon('dialogue')+'<b>對話</b></header><p>尚未納入每日任務</p></article><article class="tp17-task bfv-wrong-task" data-forest-subject="wrong"><header>'+bfvIcon('wrong')+'<b>錯題重做</b></header><div class="tp17-task-actions">'+muse17Button('prep-wrong','開原有錯題本')+'</div></article>');
@@ -31279,6 +31273,12 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })();
 
 </script>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
