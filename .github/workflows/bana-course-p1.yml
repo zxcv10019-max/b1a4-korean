@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: android-content-release
+  group: bana-p1-web-android-only
   cancel-in-progress: false
 jobs:
   publish:
@@ -14,11 +14,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Stage website and Android content from verified 1154
+      - name: Stage website and Android content from current pre-P1 release
         run: |
           python3 .github/bana-course-p1/stage.py .
           node .github/bana-course-p1/verify.cjs
-          python3 android/make-web-release.py --assets work/course-p1-release/app --output updates --version-code 1155 --version 2026.12.17.1155 --notes 'TOPIK 每日清單與衝刺段、每日五題原創聽力、逐題音檔與交卷解析。單字節奏不變。'
+          code=$(python3 -c 'import json; print(json.load(open("updates/latest.json"))["versionCode"]+1)')
+          python3 android/make-web-release.py --assets work/course-p1-release/app --output updates --version-code "$code" --version "2026.12.17.$code" --notes 'TOPIK 每日清單與衝刺段、每日五題原創聽力、逐題音檔與交卷解析。單字節奏不變。'
           python3 - <<'PY'
           import json, zipfile
           from pathlib import Path
@@ -34,6 +35,6 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git fetch origin main
           test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
-          git add index.html bana-original-listening updates/latest.json updates/bana-web-1155-2026.12.17.1155.zip
-          git commit -m 'Publish BANA Forest P1 web and Android content 1155 [skip ci]'
+          git add index.html bana-original-listening updates/latest.json "updates/$(python3 -c 'import json; print(json.load(open("updates/latest.json"))["bundleUrl"])')"
+          git commit -m 'Publish BANA Forest P1 web and Android content [skip ci]'
           git push origin HEAD:main

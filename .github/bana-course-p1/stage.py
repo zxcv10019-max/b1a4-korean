@@ -8,13 +8,15 @@ root=Path(sys.argv[1]).resolve()
 out=root/'work/course-p1-release'
 out.mkdir(parents=True,exist_ok=True)
 live=json.loads((root/'updates/latest.json').read_text())
-assert live['versionCode']==1154 and live['sha256']=='f426908e6ee5c431c31fd6fdf8f218744e9d52c65bcad74f7f031c51ad2a02bc'
+assert live['versionCode'] in (1154,1155)
+assert 'BANA_P1_ORIGINAL_LISTENING_COURSE_V1' not in (root/'index.html').read_text()
 android=out/'app'
 android.mkdir(exist_ok=True)
 bundle=root/'updates'/live['bundleUrl']
 assert sha256(bundle.read_bytes()).hexdigest()==live['sha256']
 with ZipFile(bundle) as z:
-    assert z.testzip() is None
+    assert z.testzip() is None and 'index.html' in z.namelist()
+    assert b'BANA_P1_ORIGINAL_LISTENING_COURSE_V1' not in z.read('index.html')
     z.extractall(android)
 paths=sorted((source/'media').glob('part-*'))
 assert [p.name for p in paths]==[f'part-{i:03}' for i in range(48)]

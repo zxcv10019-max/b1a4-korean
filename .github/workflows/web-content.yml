@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: ${{ contains(github.event.head_commit.message || '', 'Correct official TOPIK review before publication') || contains(github.event.head_commit.message || '', 'Keep Bubble in Daily Must before publication') || contains(github.event.head_commit.message || '', 'Publish combined vocabulary update') }}
 jobs:
   publish:
+    if: ${{ !startsWith(github.event.head_commit.message || '', 'Release P1') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
