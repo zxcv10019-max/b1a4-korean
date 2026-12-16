@@ -1,0 +1,43 @@
+/* Isolated, no selectors outside the TOPIK task/feedback components. */
+#tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
+#tpMask .bfv-controls button,#tpMask .bfv-wrong-task button{min-height:44px;min-width:44px;border:1px solid #b7a993;border-radius:10px;background:#fff7e7;color:#473c30;padding:4px 8px}
+#tpMask .bfv-controls button:focus-visible,#tpMask .bfv-wrong-task button:focus-visible{outline:3px solid #674b38;outline-offset:2px}
+#tpMask .bfv-tail{display:grid;gap:6px;margin:7px 0;color:#3d4938}
+#tpMask .bfv-tail>section{padding:8px 10px;border:1px solid #dfcfb7;border-radius:12px;background:#fdf7e9}
+#tpMask .bfv-tail>section.bfv-garden{background:#f0f2e3}
+#tpMask .bfv-tail>section.bfv-summary{background:linear-gradient(135deg,#fcf0d8,#f8e4df)}
+#tpMask .bfv-tail p{font-size:12px;margin:4px 0}
+#tpMask .bfv-plots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+#tpMask .bfv-plot{text-align:center;display:grid;font-size:21px;line-height:1.4;color:#5a5241}
+#tpMask .bfv-plot small{font-size:11px;color:#3c4d38}
+#tpMask .bfv-grown>span{color:#896160}
+#tpMask [data-bfv-motion=on] .bfv-bloom>span{animation:bfv-bloom .38s ease-out both}
+#tpMask .bfv-summary dl{margin:5px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#tpMask .bfv-summary dl>div{padding:5px;background:#fffaf1;border-radius:6px}
+#tpMask .bfv-summary dt{font-size:11px;color:#5e5040}
+#tpMask .bfv-summary dd{margin:0;font-weight:800}
+#tpMask .bfv-icon{display:inline-block;width:32px;height:34px;vertical-align:middle;flex:none}
+#tpMask .bfv-icon svg{width:100%;height:100%}
+#tpMask .bfv-grammar,#tpMask .bfv-dialogue,#tpMask .bfv-read{background:var(--bana-friends) no-repeat left center/400% 100%}
+#tpMask .bfv-grammar{background-position:33.3333% center}
+#tpMask .bfv-read{background-position:right center}
+#tpMask .tp-daily-forest-icon.bfv-word-art{background-image:none}
+#tpMask .bfv-dialog-empty p,#tpMask .bfv-wrong-task p{display:block;color:#514a3d;font-size:12px;margin:3px 0}
+#tpMask [data-bfv-react=right]{border-left:3px solid #60814e}
+#tpMask [data-bfv-react=wrong]{border-left:3px solid #a16359}
+#tpMask [data-bfv-react] .bfv-icon{margin-right:6px}
+#tpMask [data-bfv-motion=on][data-bfv-react=right] .bfv-icon{animation:bfv-bloom .38s ease-out}
+#tpMask [data-bfv-motion=on][data-bfv-react=wrong] .bfv-icon{animation:bfv-nod .35s ease-out}
+@keyframes bfv-bloom{from{transform:translateY(4px) scale(.65);opacity:.35}to{transform:none;opacity:1}}
+@keyframes bfv-nod{50%{transform:rotate(-7deg)}}
+@media(prefers-reduced-motion:reduce){#tpMask .bfv-icon,#tpMask .bfv-plot>span{animation:none!important}}
+@media(max-width:600px){
+ #tpMask #tp17Daily .tp-daily-forest-cover{min-height:0;padding:3px 8px;grid-template-columns:minmax(0,1fr) 38px;margin-bottom:2px}
+ #tpMask #tp17Daily .tp-daily-forest-mascot{width:37px;height:44px}
+ #tpMask #tp17Daily .tp-daily-forest-cover h4{font-size:17px;line-height:1.2;margin:2px 0}
+ #tpMask #tp17Daily .tp-daily-forest-cover p:not(:has(button)){display:none}
+}
+#tpMask .tp-daily-forest-grid .tp-daily-forest-icon.bfv-word-art::before{content:none;background-image:none}
+#tpMask .tp-daily-forest-grid .tp-daily-forest-icon.bfv-word-art .bfv-icon{width:100%;height:100%}
+#profile #bana-content-version-footer{border-top:1px solid #dfcfb7;color:#524638;font-size:13px;margin:5px 0 0;padding:10px 4px;text-align:center}
+#profile #bana-content-version-footer p{margin:0}
