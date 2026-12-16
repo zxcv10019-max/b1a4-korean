@@ -172,8 +172,9 @@ function storageSave(){
   })){message('這台的儲存空間不足；已留住預覽，沒有覆蓋原紀錄。');return;}
   draft.rows=[];draft.manual='';message('錯題已存。補上這題的'+(side==='read'?'閱讀原文和題幹':'聽力逐字稿')+'，就能做中文對照、解析和單字。',true);
 }
-function renderItem(r,key,annotations){
-  const noteFor=part=>renderReviewAnnotation({...r,annotations},key,part);
+function renderItem(r,key,annotationMap){
+  const annotations=annotationMap[key],annotationWords=annotationMap[annotationWordKey(key)];
+  const noteFor=part=>renderReviewAnnotation({...r,annotations,annotationWords},key,part);
   const a=r.parsed,which='第 '+r.edition+' 屆｜'+sides[r.side]+' '+r.q+' 題';
   const choices=[1,2,3,4].filter(i=>r.option?.[i]).map(i=>'<li><span lang="ko">'+answerText(i)+' '+pointCell(r.option,i)+'</span>'+
     (a?.options?.some(option=>option.n===i)?'':noteFor('choice'+i))+'</li>').join('');
@@ -184,7 +185,7 @@ function renderItem(r,key,annotations){
     '<summary><b>'+esc(which)+'</b> <span>'+(r.packed?grade+' · ':'')+(r.mine===null?'':'你選 '+answerText(r.mine)+' · ')+(r.verifiedMark?'正解 ':'手填正解 ')+answerText(r.right)+'</span></summary>'+
     (r.attachedPrompt?'<p lang="ko">'+esc(r.attachedPrompt)+'</p>':'')+noteFor('prompt')+
     (r.packed&&r.figure?'<img class="tp-miss-pack-figure" src="'+esc(r.figure)+'" alt="'+esc(r.figureAlt||'本題附圖')+'" loading="lazy">':'')+
-    (r.packed&&r.context?'<details><summary>看韓文原題</summary><p class="tp-miss-pack-korean" lang="ko">'+esc(r.context)+'</p>'+
+    (r.packed&&r.context?'<details class="tp-miss-korean-original" open><summary>看韓文原題</summary><p class="tp-miss-pack-korean" lang="ko">'+esc(r.context)+'</p>'+
       (choices?'<ul class="tp-official-miss-choices">'+choices+'</ul>':'')+'</details>':
       (choices?'<ul class="tp-official-miss-choices">'+choices+'</ul>':'') )+
     (r.packed?'':'<p>'+muse17Link(official(r.edition,r.side),'開啟這屆官網試題 ↗')+
@@ -222,6 +223,10 @@ function renderItem(r,key,annotations){
 }
 function renderPanel(panel){
   const wasOpen=panel.open,annotations=getAnnotations(),taken=reviewTakenList();
+  const annotationId=node=>node.dataset.annotationKey+'|'+node.dataset.omAnnotation;
+  const openAnnotations=new Set([...panel.querySelectorAll('[data-om-annotation][open]')].map(annotationId));
+  const closedOriginals=new Set([...panel.querySelectorAll('.tp-miss-korean-original:not([open])')]
+    .map(node=>node.closest('[data-om-key]')?.dataset.omKey));
   const discussed=panel.querySelector('[data-om-taken-all]')?.open;
   const editionOrder=[...new Set([...taken.map(r=>r.edition),...editions])];
   const data=Object.entries(current()).filter(([,r])=>r&&editions.includes(r.edition)&&Object.hasOwn(sides,r.side));
@@ -246,10 +251,12 @@ function renderPanel(panel){
     (draft.rows.length?'<div data-om-preview><b>待加入 '+draft.rows.length+' 題</b><p>'+draft.rows.map(r=>'第 '+r.q+' 題 '+answerText(r.mine)+' → '+answerText(r.right)).join('、')+
       '</p><button type="button" data-om-action="save">存進錯題手帳</button></div>':'')+
     '<p id="tpOfficialMissStatus" role="status">'+esc(draft.notice)+'</p>'+
-    (visible.length?'<div>'+visible.map(([key,r])=>renderItem(r,key,annotations[key])).join('')+'</div>':
+    (visible.length?'<div>'+visible.map(([key,r])=>renderItem(r,key,annotations)).join('')+'</div>':
       '<p class="tp-note">這個屆別'+(draft.side?sides[draft.side]:'')+'還沒有存下的錯題。</p>')+
     '<p class="tp-note">錯題和解析先保留在這台；不改官網分數，也不改站內認讀／默寫進度。</p></div>';
   panel.open=wasOpen;
+  for(const node of panel.querySelectorAll('[data-om-annotation]'))if(openAnnotations.has(annotationId(node)))node.open=true;
+  for(const node of panel.querySelectorAll('.tp-miss-korean-original'))if(closedOriginals.has(node.closest('[data-om-key]')?.dataset.omKey))node.open=false;
   const manual=panel.querySelector('.tp-official-miss-manual');
   if(draft.manual)manual.open=true;
   if(draft.side==='listen')tpTranscriptRefresh(draft.edition);

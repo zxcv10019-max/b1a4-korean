@@ -111,13 +111,13 @@ function reviewMergedVocabRows(rows,original){
   });
   return list;
 }
-function reviewVocabEditor(part,pack,q,original=[]){
+function reviewVocabEditor(part,pack,q,original=[],heading='本題單字與我的補充'){
   const {rows,legacy}=readReviewVocabCardList(part);
   const merged=reviewMergedVocabRows(rows,original);
   const projected=renderReviewVocabProjection(rows,legacy);
   return '<div class="tp-miss-vocab-editor" data-om-note-wordlist data-word-pack="'+esc(pack)+'" data-word-q="'+q+
     '" data-word-next="'+merged.length+'" data-note-original="'+esc(reviewNoteSignature(projected))+'">'+
-    '<div class="tp-miss-vocab-head"><b>本題單字與我的補充</b><div class="tp-miss-vocab-actions">'+
+    '<div class="tp-miss-vocab-head"><b>'+esc(heading)+'</b><div class="tp-miss-vocab-actions">'+
     '<button type="button" class="tp-miss-vocab-plus" data-om-note-word-add aria-label="＋ 新增單字" title="新增一筆單字">＋</button>'+
     '<button type="button" data-om-note-word-batch aria-expanded="false">批次新增</button></div></div>'+
     '<div class="tp-miss-vocab-batch" data-om-note-word-batch-box hidden>'+
@@ -262,7 +262,9 @@ document.addEventListener('click',event=>{
   }
   const list=button.closest('[data-om-note-wordlist]'),box=list.querySelector('[data-om-note-word-rows]');
   const note=list.closest('.tp-miss-pack-note');
-  const status=note?.querySelector('[data-om-note-status]');
+  const scoped=list.closest('[data-om-scoped-words]');
+  const status=scoped?.querySelector('[data-om-scoped-word-status]')||note?.querySelector('[data-om-note-status]');
+  const saveHint=scoped?'儲存單字清單':'儲存這題筆記';
   if(button.hasAttribute('data-om-note-word-batch')){
     const panel=list.querySelector('[data-om-note-word-batch-box]');
     reviewBatchPanel(list,panel.hidden);return;
@@ -279,7 +281,7 @@ document.addEventListener('click',event=>{
     try{
       const {added,merged}=reviewStageBatch(list,rows);
       reviewBatchPanel(list,false,{clear:true});
-      if(status)status.textContent='已新增 '+added+' 筆'+(merged?'、合併 '+merged+' 筆':'')+'，記得儲存這題筆記。';
+      if(status)status.textContent='已新增 '+added+' 筆'+(merged?'、合併 '+merged+' 筆':'')+'，記得按「'+saveHint+'」。';
     }catch(error){feedback.textContent=reviewBatchError(error);}
     return;
   }
@@ -294,7 +296,7 @@ document.addEventListener('click',event=>{
     list.querySelector('[data-om-note-word-add]')?.focus();
   }
   list.dataset.noteDirty='1';
-  if(status)status.textContent='改好再按「儲存這題筆記」。';
+  if(status)status.textContent='改好再按「'+saveHint+'」。';
 });
 document.addEventListener('input',event=>{
   if(event.target.matches?.('[data-om-note-word-paste]')){

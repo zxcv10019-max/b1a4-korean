@@ -108,3 +108,6 @@
 #tpMask .tp-miss-taken li>button small{grid-column:1/-1}
 #tpMask .tp-miss-taken h5,#tpMask .tp-miss-taken summary{scroll-margin:6px}
 #tpMask .tp-miss-taken-hint{color:#6b5a51;font-size:.85em}
+
+#tpMask [data-om-scoped-words]{margin-top:8px;padding-top:7px;border-top:1px solid #eddbd1}
+#tpMask [data-om-scoped-word-status]:not(:empty){display:block;margin-top:4px}

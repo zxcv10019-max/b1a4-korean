@@ -261,7 +261,7 @@ function reviewUi(annotations){
         figure:p.figures[String(p.figureRefs[String(x.q)]||x.q)]||x.figure,packId:p.id,note:reviewNoteFields(p.notes[String(x.q)]),
         prior:list.filter(old=>old.id!==p.id&&old.side===p.side&&packSort(p,old)<0).map(old=>{
           const row=old.items.find(q=>q.q===x.q);return row?{date:effectiveMeta(old).date,mine:row.mine,right:row.right}:null;
-        }).filter(Boolean).slice(0,5)},'pack:'+p.id+':'+x.q,annotations['pack:'+p.id+':'+x.q])).join('')+
+        }).filter(Boolean).slice(0,5)},'pack:'+p.id+':'+x.q,annotations)).join('')+
       (filtered.length?'':'<p class="tp-note">這個篩選沒有題目。</p>')+'</div>';
   }
   const fox=document.querySelector('#home [onclick="banaStartHomeWords()"] .bana-learning-icon img')?.getAttribute('src');
@@ -273,6 +273,9 @@ function reviewUi(annotations){
 }
 function handleReview(what,btn){
   if(what==='review-annotation'){saveReviewAnnotation(btn);return true;}
+  if(what==='review-annotation-words'||(what==='review-word-save'&&btn.closest('[data-om-scoped-words]'))){
+    saveAnnotationWords(btn,what==='review-word-save');return true;
+  }
   if(what==='review-meta'||what==='review-note'||what==='review-word-save'){
     const uid=reviewUid(),packs=getReview(uid),p=packs[btn.dataset.pack];
     if(!p)return true;
