@@ -134,6 +134,7 @@ jobs:
           python3 web-patches/apply-topik-grammar-new-first.py index.html
           python3 web-patches/apply-topik-grammar-weekly-cadence.py index.html
           python3 web-patches/apply-topik-personal-grammar-daily.py index.html
+          python3 web-patches/apply-bana-course-p0.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -184,6 +185,8 @@ jobs:
           node web-patches/test-topik-grammar-new-first.cjs
           node web-patches/test-topik-grammar-weekly-cadence.cjs
           node web-patches/test-topik-personal-grammar-daily.cjs
+          python3 build-p0-preview.py
+          node web-patches/test-bana-course-p0.cjs index.html
           node web-patches/test-topik-official-five.cjs
           node web-patches/test-topik-course-mobile-keyboard.cjs
           node web-patches/test-topik-biweekly-mistakes.cjs
