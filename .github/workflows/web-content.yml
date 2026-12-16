@@ -119,7 +119,6 @@ jobs:
           python3 web-patches/apply-daily-carry-mini.py index.html
           python3 web-patches/apply-daily-mini-compact.py index.html
           python3 web-patches/apply-mini-meaning.py index.html
-          python3 web-patches/apply-bubble-shown-snapshot.py index.html
           python3 web-patches/apply-separate-daily-word-pools.py index.html
           python3 web-patches/apply-previous-day-mastered-words.py index.html
           python3 web-patches/apply-daily-redo-priority.py index.html
@@ -127,6 +126,7 @@ jobs:
           python3 web-patches/apply-topik-official-five.py index.html
           python3 web-patches/apply-topik-focus-history.py index.html
           python3 web-patches/apply-topik-course-mobile-keyboard.py index.html
+          python3 web-patches/apply-bubble-shown-snapshot.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
