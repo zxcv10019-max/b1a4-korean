@@ -133,6 +133,7 @@ jobs:
           python3 web-patches/apply-weekly-required-mock.py index.html
           python3 web-patches/apply-topik-grammar-new-first.py index.html
           python3 web-patches/apply-topik-grammar-weekly-cadence.py index.html
+          python3 web-patches/apply-topik-personal-grammar-daily.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -182,6 +183,7 @@ jobs:
           node web-patches/test-topik-grammar-context.cjs
           node web-patches/test-topik-grammar-new-first.cjs
           node web-patches/test-topik-grammar-weekly-cadence.cjs
+          node web-patches/test-topik-personal-grammar-daily.cjs
           node web-patches/test-topik-official-five.cjs
           node web-patches/test-topik-course-mobile-keyboard.cjs
           node web-patches/test-topik-biweekly-mistakes.cjs
@@ -216,7 +218,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'TOPIK I 每週一回官方模考列為必做，聽力及閱讀可分開記分，逾期保留補考。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'每日必做新增「我的文法」，從你自己的文法題庫安排練習；單字與 TOPIK 進度分開。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'
