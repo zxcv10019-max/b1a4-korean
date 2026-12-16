@@ -218,7 +218,9 @@ jobs:
           mv work/visual-v2.html index.html
           node web-patches/visual-v2/test-release.cjs index.html "$code"
           python3 web-patches/apply-topik-original-note.py index.html
-          python3 web-patches/apply-daily-check-keyboard.py index.html
+          if ! grep -q 'BANA_DAILY_CHECK_VISIBLE_KEYBOARD_START' index.html; then
+            python3 web-patches/apply-daily-check-keyboard.py index.html
+          fi
           node web-patches/test-topik-original-note.cjs index.html
           node web-patches/test-daily-check-keyboard.cjs index.html
           python3 web-patches/zh-meaning/apply-meaning-dictation.py index.html

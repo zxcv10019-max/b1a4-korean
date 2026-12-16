@@ -3,14 +3,17 @@ from pathlib import Path
 import sys
 p = Path(sys.argv[1])
 s = p.read_text()
-if 'BANA_TOPIK_PERSONAL_ORIGINAL_NOTE_V1' in s:
-    raise SystemExit(0)
 def swap(before,after):
     global s
+    if s.count(after)==1:
+        return
     if s.count(before)!=1:
         raise RuntimeError(f'Expected one anchor, found {s.count(before)}: {before[:120]}')
     s=s.replace(before,after,1)
+marker='// BANA_TOPIK_PERSONAL_ORIGINAL_NOTE_V1\n'
 start=s.index('function tppgStudy(lesson,day){')
+if s[max(0,start-len(marker)):start]==marker:
+    start-=len(marker)
 end=s.index('function tppgQuiz(){',start)
 s=s[:start]+"""// BANA_TOPIK_PERSONAL_ORIGINAL_NOTE_V1
 function tppgStudy(lesson,day){
@@ -75,5 +78,7 @@ css="""<style id="bana-topik-original-note-style">
 #tpMask #banaGrammarNoteMask[data-tppg-original] .bgn-note-section p { white-space:pre-wrap; overflow-wrap:anywhere; }
 </style>
 """
-k=s.lower().index('</head>')
-p.write_text(s[:k]+css+s[k:])
+if '<style id="bana-topik-original-note-style">' not in s:
+    k=s.lower().index('</head>')
+    s=s[:k]+css+s[k:]
+p.write_text(s)
