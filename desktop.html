@@ -25240,6 +25240,7 @@ muse17DrawVocab=function(){
     back.dataset.miniMeaningBack='1';
     body?.prepend(back);
   }
+  const scroller=body?.closest('.tp-dialog');if(scroller)scroller.scrollTop=0;
   return result;
 };
 // Weekly TOPIK words use their own studied days, not the Daily Must bank.
@@ -30336,6 +30337,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30696,6 +30703,36 @@ html.bana-mini-study #tpBody[data-bwp-mini]{padding:7px 8px 12px}
 #tpBody[data-bwp-mini] :is(.bwp-quiz,.bwp-result){margin:4px 0;padding:6px 8px;gap:4px}
 #tpBody[data-bwp-mini] .bwp-prompt{font-size:16px;margin:4px 0}
 #tpBody[data-bwp-mini] .bwp-quiz input{min-height:34px;margin-bottom:4px;padding:4px 7px}
+</style>
+<style id="banaMiniMeaningCompact">
+/* BANA_MINI_MEANING_LAYOUT_V2 */
+html.bana-mini-study #tpMask:is([data-mini-view="recognition"],:has(#tpBody [data-bwp-meaning])) .bana-mini-head{display:none}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] .bana-mini-head{padding:6px 8px;background:#fbf7eb}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] .bana-mini-head>:is(small,.bana-mini-fox){display:none}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] .bana-mini-head>h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] .bana-mini-head nav{gap:4px}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] .bana-mini-head nav button{padding:2px 8px;min-height:28px;font-size:12px}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody{padding:5px 8px 8px}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody>.tp17-sub{display:none}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody>h3{font-size:14px;line-height:1.25;margin:4px 0}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody>[data-mini-meaning-back]{min-height:27px;height:auto;margin:0;padding:2px 7px;font-size:12px}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody>.tp17-box{padding:6px 7px;margin:4px 0;border:1px solid #e4d5bb;border-radius:12px;background:#fff8f3;box-shadow:none}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody .tp17-box>p{font-size:12px;margin:0 0 4px;line-height:1.3}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody .tp17-box>h3{margin:3px 0 5px;font-size:18px;line-height:1.22;overflow-wrap:anywhere}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody .tp-options,
+#tpBody[data-bwp-mini] [data-bwp-meaning]>.bwp-cover-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:5px;width:100%;margin:0}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody .tp-options button,
+#tpBody[data-bwp-mini] [data-bwp-meaning]>.bwp-cover-actions button{
+ min-width:0;min-height:32px;height:auto;box-sizing:border-box;margin:0;padding:4px 6px;
+ font-size:12px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;text-align:left;
+ border:1px solid #e4d5bb;border-radius:10px;background:#fffaf0;color:#304936;box-shadow:none;
+}
+html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="muse17-vocab-next"]{min-height:31px;padding:3px 8px;font-size:12px}
+#tpBody[data-bwp-mini] [data-bwp-meaning]{justify-items:stretch;gap:4px}
+#tpBody[data-bwp-mini] [data-bwp-meaning]>h2{font-size:14px}
+#tpBody[data-bwp-mini] [data-bwp-meaning]>p{font-size:12px}
+#tpBody[data-bwp-mini] [data-bwp-meaning]>.bwp-review{justify-self:start}
+#tpBody[data-bwp-mini] .bwp-head>[data-bwp-meaning-entry]{min-height:27px;height:auto;white-space:nowrap}
 </style>
 <script id="bwpScript">
 (() => {
@@ -31349,7 +31386,7 @@ html.bana-mini-study #tpBody[data-bwp-mini]{padding:7px 8px 12px}
       const start=!row.started?button('開始泡泡默寫',()=>{put({...row,started:true,queue:shuffled(ids)});draw(true);},'bwp-primary'):null;
       if(miniHost){
         const controls=els('div','bwp-cover-actions');
-        controls.append(bwpMiniExamplesButton(miniHost),bwpMeaningButton(true,ids));
+        controls.append(bwpMiniExamplesButton(miniHost));
         if(start)controls.append(start);
         stage.firstElementChild.after(controls);
       }
@@ -31375,7 +31412,6 @@ html.bana-mini-study #tpBody[data-bwp-mini]{padding:7px 8px 12px}
         bubbleFeedback=[word,ok];draw(true);
       });
       stage.append(form);
-      if(miniHost)stage.append(bwpMeaningButton(true,ids));
     }
     shell.append(stage);
   }
@@ -31543,15 +31579,20 @@ html.bana-mini-study #tpBody[data-bwp-mini]{padding:7px 8px 12px}
     const [data,core]=model();
     const selected=bubble?bubbleClean(data.bubbleDays?.[bwpLessonDay()]):core;
     const n=ids.filter(w=>selected?.recognition?.includes(w)).length;
-    return button('認讀意思 '+n+'/'+ids.length,()=>{
+    const action=button('認讀意思 '+n+'/'+ids.length,()=>{
       const today=bwpLessonDay();
       bwpMeaningState={day:today,group:core.group,bubble,queue:shuffled(ids),feedback:null};
-      if(bubble&&!selected){
-        data.bubbleDays={...data.bubbleDays,[today]:{ids,passed:[],started:false,queue:[]}};
-        save(data);
+      if(bubble){
+        const current=load();
+        if(!bubbleClean(current.bubbleDays?.[today])){
+          current.bubbleDays={...current.bubbleDays,[today]:{ids,passed:[],started:false,queue:[],shownAt:Date.now()}};
+          save(current);
+        }
       }
       draw(true);
     },'bwp-review');
+    action.dataset.bwpMeaningEntry=bubble?'bubble':'core';
+    return action;
   }
   function bwpMeaningRender(shell,item){
     const run=bwpMeaningState,data=load();
@@ -31788,6 +31829,8 @@ html.bana-mini-study #tpBody[data-bwp-mini]{padding:7px 8px 12px}
     if (!host || !miniHost && !host.classList.contains('active')) return;
     if(miniHost)host.dataset.bwpExamples=String(miniExamples);
     const item = restore(), done = isComplete(item);
+    // BANA_MINI_COMPLETED_WORDS_V1: the finished core groups keep their word list like Bubble.
+    if(miniHost&&!bubbleView&&!feedback&&view==='quiz'&&groupDone(item))view='study';
     const shell = els('article', 'bwp-shell');
     const head = els('header', 'bwp-head');
     const heading = els('h1', '', bwpCarryDay?'補做 '+bwpLessonDay().slice(5).replace('-','/')+' 的每日必背':'小狐狸的每日必背');
@@ -31799,7 +31842,14 @@ html.bana-mini-study #tpBody[data-bwp-mini]{padding:7px 8px 12px}
     shell.append(head);
     if(bwpMeaningState&&bwpMeaningState.day!==bwpLessonDay())bwpMeaningState=null;
     if(miniHost&&bwpMeaningState){
-      bwpMeaningRender(shell,item);host.replaceChildren(shell);summary();return;
+      shell.replaceChildren();bwpMeaningRender(shell,item);host.replaceChildren(shell);
+      const scroller=host.closest('.tp-dialog');if(scroller)scroller.scrollTop=0;
+      summary();return;
+    }
+    if(miniHost&&(bubbleView||view!=='check15'&&view!=='check45')){
+      const dateKey=bwpLessonDay(),data=load(),cached=bubbleClean(data.bubbleDays?.[dateKey]);
+      const ids=bubbleView?(cached?.ids||(dateKey===date()?bwpDailyBubbleIds(data,dateKey,item.ids):[])):groupWords(item);
+      if(ids.length)head.append(bwpMeaningButton(bubbleView,ids));
     }
     if(bwpCarryDay){
       shell.append(button('回今天的每日必背',()=>open(origin,'',Boolean(miniHost)),'bwp-review'));
@@ -31907,7 +31957,11 @@ html.bana-mini-study #tpBody[data-bwp-mini]{padding:7px 8px 12px}
       start.dataset.bwp = 'start';
       if(miniHost){
         const actions=shell.querySelector('.bwp-cover-actions');
-        actions?.append(bwpMiniExamplesButton(host),bwpMeaningButton(false,groupWords(item)),start);
+        actions?.append(bwpMiniExamplesButton(host));
+        if(groupDone(item)){
+          const stamp=els('span','bwp-tag','本組默寫 10/10 ✓');
+          stamp.dataset.finished='true';actions?.append(stamp);
+        }else actions?.append(start);
         shell.append(list,audioStatus);
       }else shell.append(list,audioStatus,start);
     } else if (feedback) {
@@ -31917,7 +31971,7 @@ html.bana-mini-study #tpBody[data-bwp-mini]{padding:7px 8px 12px}
       const label = els('h2', '', feedback.correct ? '答對了！' : '這個字等一下再考');
       const answer = els('p', 'bwp-feedback-answer', feedback.word);
       answer.lang = 'ko';
-      const next = button(done ? '看今日結果' : groupDone(item) ? '看本組結果' : '下一題 ›', () => {
+      const next = button(miniHost&&groupDone(item) ? '回這組單字 ›' : done ? '看今日結果' : groupDone(item) ? '看本組結果' : '下一題 ›', () => {
         feedback = null;
         draw(true);
       }, 'bwp-primary');
@@ -31968,7 +32022,6 @@ html.bana-mini-study #tpBody[data-bwp-mini]{padding:7px 8px 12px}
         }
       });
       shell.append(form, button('先回去看單字', () => { view = 'study'; draw(true); bwpQueue(100); }, 'bwp-review'));
-      if(miniHost)shell.append(bwpMeaningButton(false,groupWords(item)));
     }
     if(miniHost&&!bwpCarryDay&&!checks&&view==='study')shell.append(bwpRequiredPanel(host));
     if (!savedLocally) shell.append(els('p', 'bwp-hint', '這個裝置目前無法儲存，重開後可能不會保留進度。'));

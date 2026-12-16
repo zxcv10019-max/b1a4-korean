@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1137,
-  "version": "2026.12.16.1137",
+  "versionCode": 1138,
+  "version": "2026.12.16.1138",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1137-2026.12.16.1137.zip",
-  "bytes": 15098306,
-  "sha256": "aa5c3eff04f7fcd6a6575dbba55c4635b7d2ae15dd5de644a1a9a6e9c5e2125c",
-  "notes": "泡泡字表看過就會保存，補做不重抽，也可以還原原來的字表；只替換還沒通過的重複字。"
+  "bundleUrl": "bana-web-1138-2026.12.16.1138.zip",
+  "bytes": 15099041,
+  "sha256": "f9d3f27d1fc72dea954b88bc3037df67bb686b9a8b1ffcbef02436a1ff102631",
+  "notes": "Windows 小窗的認讀統一成兩列四個選項；每日必背四組完成後都保留字表及認讀入口。"
 }
