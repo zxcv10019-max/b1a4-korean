@@ -65,10 +65,19 @@ const dict=new Map(pairs.map(([ko,zh])=>[zh,ko])),recogn=new Map(pairs);
     assert.deepEqual(retested.sort(),twoWrong.sort());
     await review();await mode('recognition');await start();
     const recogOrder=[];
+    const typed=await p.locator('#bana-chinese-meaning-script').count()>0;
+    const form=p.locator('#tpBody [data-chinese-meaning-form]');
     for(let i=0;i<30;i++){
-      const value=await prompt();assert.ok(recogn.has(value));
+      const value=typed?await form.locator('label').innerText():await prompt();assert.ok(recogn.has(value));
       recogOrder.push(value);
-      await p.getByRole('button',{name:recogn.get(value),exact:true}).click();await next();
+      if(typed){
+        await form.locator('input').fill(recogn.get(value));
+        await form.locator('[type=submit]').click();
+        assert.match(await form.getByRole('status').innerText(),/^正確/);
+        await form.locator('[type=submit]').click();
+      }else{
+        await p.getByRole('button',{name:recogn.get(value),exact:true}).click();await next();
+      }
     }
     assert.equal(new Set(recogOrder).size,30);
     assert.notDeepEqual(recogOrder,pairs.map(x=>x[0]));
