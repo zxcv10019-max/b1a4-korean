@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1151,
-  "version": "2026.12.16.1151",
+  "versionCode": 1152,
+  "version": "2026.12.16.1152",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1151-2026.12.16.1151.zip",
-  "bytes": 15121844,
-  "sha256": "14a29fb7b23f1e52703a7a2c260ae5a04680eee49d48f87890361233f32ea10b",
-  "notes": "我的文法直接顯示原始筆記；今日 15 字與三天 60 字抽考按下一題保留鍵盤焦點。學習節奏與紀錄不變。"
+  "bundleUrl": "bana-web-1152-2026.12.16.1152.zip",
+  "bytes": 15127605,
+  "sha256": "eda7c3fffe917b4d491d736e205a93a9f3a7b16d83b96488bacd0a41a4ed48c8",
+  "notes": "單字認讀改為看韓文默寫中文，支援同義答案；手機 15／60 字抽考鍵盤開著也能按下一題。韓文默寫、學習紀錄與單字節奏不變。"
 }
