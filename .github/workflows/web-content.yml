@@ -172,8 +172,10 @@ jobs:
           node web-patches/test-daily-carryover.cjs
           node web-patches/test-daily-carry-mini.cjs
           node web-patches/test-daily-mini-compact.cjs
-          node web-patches/test-mini-meaning.cjs
-          node web-patches/test-mini-meaning-layout.cjs
+          if ! grep -q 'BANA_CHINESE_MEANING_DICTATION_V1' index.html; then
+            node web-patches/test-mini-meaning.cjs
+            node web-patches/test-mini-meaning-layout.cjs
+          fi
           node web-patches/test-daily15-weekly-priority.cjs
           node web-patches/test-bubble-shown-snapshot.cjs
           node web-patches/test-bubble-restore.cjs
@@ -219,6 +221,12 @@ jobs:
           python3 web-patches/apply-daily-check-keyboard.py index.html
           node web-patches/test-topik-original-note.cjs index.html
           node web-patches/test-daily-check-keyboard.cjs index.html
+          python3 web-patches/zh-meaning/apply-meaning-dictation.py index.html
+          python3 web-patches/keyboard-viewport/apply-check-keyboard-visibility.py index.html work/keyboard-visible.html
+          mv work/keyboard-visible.html index.html
+          node web-patches/zh-meaning/test-meaning-dictation.cjs index.html
+          node web-patches/keyboard-viewport/test-keyboard-visibility.cjs index.html
+          node web-patches/test-daily-check-keyboard.cjs index.html
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -233,7 +241,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'我的文法直接顯示原始筆記；今日 15 字與三天 60 字抽考按下一題保留鍵盤焦點。學習節奏與紀錄不變。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'單字認讀改為看韓文默寫中文，支援同義答案；手機 15／60 字抽考鍵盤開著也能按下一題。韓文默寫、學習紀錄與單字節奏不變。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'

@@ -42,9 +42,17 @@ const answerFor = new Map(pairs.map(([word,meaning])=>[meaning,word]));
         await mode('recognition');
         await button('start').click();
         for(let i=0;i<2;i++){
-          const ko=await prompt();
-          const option=page.locator('#tpBody [data-tp=muse17-vocab-answer]').getByText(new Map(pairs).get(ko),{exact:true});
-          await option.click();await button('next').click();
+          const meaning=page.locator('#tpBody [data-chinese-meaning-form]');
+          if(await meaning.count()){
+            const ko=await meaning.locator('label').textContent();
+            await meaning.locator('input').fill(new Map(pairs).get(ko));
+            await meaning.locator('[type=submit]').click();
+            await meaning.getByRole('button',{name:/下一題/}).click();
+          }else{
+            const ko=await prompt();
+            const option=page.locator('#tpBody [data-tp=muse17-vocab-answer]').getByText(new Map(pairs).get(ko),{exact:true});
+            await option.click();await button('next').click();
+          }
         }
         await mode('dictation');
       }else await button('start').click();

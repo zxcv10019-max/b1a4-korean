@@ -90,8 +90,13 @@ async function personalFlow(browser){
   await p.locator('#tp17DictationForm button').click();
   assert.equal((await p.locator('#tpBody [role="status"]').textContent()).includes(missedWord),true);
   await p.locator('[data-mode="recognition"]').click();
-  assert.equal(await p.locator('#tpBody input[type="text"]').count(),0);
-  assert.equal(await p.locator('[data-tp="muse17-vocab-answer"]').count(),4);
+  if(source.includes('BANA_CHINESE_MEANING_DICTATION_V1')){
+    assert.equal(await p.locator('#tp17ChineseMeaningInput').getAttribute('lang'),'zh-Hant');
+    assert.equal(await p.locator('[data-tp="muse17-vocab-answer"]').count(),0);
+  }else{
+    assert.equal(await p.locator('#tpBody input[type="text"]').count(),0);
+    assert.equal(await p.locator('[data-tp="muse17-vocab-answer"]').count(),4);
+  }
   await p.locator('[data-mode="dictation"]').click();
   assert.equal(await p.locator('#tp17DictationInput').getAttribute('lang'),'ko');
   await p.locator('#tp17DictationInput').fill((await currentKey()).normalize('NFD'));

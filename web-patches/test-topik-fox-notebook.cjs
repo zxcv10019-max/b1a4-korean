@@ -47,7 +47,8 @@ const pairs=[
    });
    assert.ok(sprites.same&&sprites.box>=64,'TOPIK uses precisely the Home header fox crop');
    assert.equal(await book.locator('.tp-fox-story-art,.tp-fox-sticker').count(),0);
-   const counters=()=>book.locator('[data-progress-mode]').allTextContents();
+   const modern=html.includes('BANA_CHINESE_MEANING_DICTATION_V1');
+   const counters=async()=> (await book.locator('[data-progress-mode]').allTextContents()).map(x=>x.replace(/^默寫中文 /,'認讀 '));
    assert.deepEqual(await counters(),['認讀 0/30','默寫 0/30']);
    const tabs=book.getByRole('tablist',{name:'今日單字組別'}).getByRole('tab');
    assert.equal(await tabs.count(),3);
@@ -93,16 +94,17 @@ const pairs=[
    await mode('recognition').click();
    assert.equal(await tabs.nth(2).getAttribute('aria-selected'),'true');
    await start();
-   assert.equal(await page.locator('#tpBody [data-tp="muse17-vocab-answer"]').count(),4);
+   assert.equal(await page.locator('#tpBody [data-tp="muse17-vocab-answer"]').count(),modern?0:4);
    assert.equal(await page.locator('.tp-sticker-quiz-cover').getAttribute('data-sticker-quiz'),'recognition');
-   assert.deepEqual(await page.locator('.tp-sticker-answer-tag').evaluateAll(xs=>xs.map(x=>x.dataset.letter)),['A','B','C','D']);
+   assert.deepEqual(await page.locator('.tp-sticker-answer-tag').evaluateAll(xs=>xs.map(x=>x.dataset.letter)),modern?[]:['A','B','C','D']);
    assert.equal(await page.locator('.tp-sticker-quiz-card').evaluate(x=>x.scrollWidth>x.clientWidth+2),false);
    if(vp.width===390&&process.env.STICKER_QUIZ_PREVIEW)
      await page.locator('#tpMask .tp-dialog').screenshot({path:process.env.STICKER_QUIZ_PREVIEW+'/認讀作答.png'});
 
-   const rec=await page.locator('#tpBody .tp17-box h3').textContent();
+   const rec=await page.locator(modern?'#tpBody .bana-meaning-word':'#tpBody .tp17-box h3').textContent();
    const translations=new Map(pairs),korean=new Map(pairs.map(([ko,zh])=>[zh,ko]));
-   await page.getByRole('button',{name:translations.get(rec),exact:true}).click();
+   if(modern){const f=page.locator('#tpBody [data-chinese-meaning-form]');await f.locator('input').fill(translations.get(rec));await f.locator('[type=submit]').click();}
+   else await page.getByRole('button',{name:translations.get(rec),exact:true}).click();
    assert.deepEqual((await read()).passesByMode,{recognition:[rec],dictation:[]});
    await page.locator('#tpBody [data-tp="muse17-vocab-list"]').click();
    assert.deepEqual(await counters(),['認讀 1/30','默寫 0/30']);

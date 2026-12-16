@@ -109,10 +109,12 @@ assert.throws(()=>core.merge(day,null,null),/missing/);
    await sync(bp);
    await status(bp).getByText(/認讀 2、默寫 0/).waitFor();
    await bp.locator('#tp17Daily [data-tp=muse17-vocab]').click();
-   const prompt=bp.locator('#tpBody .tp17-box h3');
+   const modern=content.includes('BANA_CHINESE_MEANING_DICTATION_V1');
+   const prompt=bp.locator(modern?'#tpBody .bana-meaning-word':'#tpBody .tp17-box h3');
    const pending=await prompt.textContent();
    assert.ok(sourceMap.has(pending));
-   await bp.locator('[data-tp="muse17-vocab-answer"]').getByText(sourceMap.get(pending).zh,{exact:true}).click();
+   if(modern){const f=bp.locator('#tpBody [data-chinese-meaning-form]');await f.locator('input').fill(sourceMap.get(pending).zh);await f.locator('[type=submit]').click();}
+   else await bp.locator('[data-tp="muse17-vocab-answer"]').getByText(sourceMap.get(pending).zh,{exact:true}).click();
    await bp.locator('#tpBody [data-tp=home]').click();
    await sync(bp);
    await status(bp).getByText(/認讀 3、默寫 0/).waitFor();

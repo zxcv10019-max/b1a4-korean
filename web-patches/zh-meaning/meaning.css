@@ -1,0 +1,16 @@
+[data-chinese-meaning-widget] { min-width:0; }
+.bana-meaning-form { margin:8px 0; min-width:0; }
+.bana-meaning-word { display:block; text-align:center; font-weight:800; font-size:1.22em; line-height:1.35; padding:3px 0 8px; color:#344e34; }
+.bana-meaning-line { display:flex; gap:7px; align-items:stretch; min-width:0; }
+.bana-meaning-form input { width:0; min-width:0; flex:1; box-sizing:border-box; padding:8px; min-height:44px; background:#fffdf7; color:#33472e; border:1px solid #b6a384; border-radius:12px; font:inherit; font-size:max(16px,1em); }
+.bana-meaning-form button { min-height:44px; min-width:67px; white-space:nowrap; flex:none; }
+.bana-meaning-status { margin:5px 0 0; line-height:1.35; overflow-wrap:anywhere; }
+.bana-meaning-status:empty { display:none; }
+.bana-meaning-override { margin-top:4px; font-size:.88em; color:#385739; background:#f4efe0; border:1px solid #a4b592; border-radius:8px; padding:4px 10px; }
+.bana-meaning-override[hidden] { display:none; }
+.bana-meaning-form input:focus-visible { outline:2px solid #81614f; outline-offset:2px; }
+@media(max-width:650px) and (pointer:coarse) {
+ [data-chinese-meaning-form][data-meaning-docked] { position:fixed; z-index:24000; box-sizing:border-box; left:0; right:0; bottom:var(--meaning-keyboard-bottom,0px); margin:0; padding:4px 12px 8px; color:#33472e; background:#fff9ed; border:1px solid #d2c5a9; border-radius:13px 13px 0 0; box-shadow:0 -4px 16px #50402325; }
+ [data-chinese-meaning-widget]:has([data-meaning-docked]) { min-height:90px; }
+ [data-meaning-docked] .bana-meaning-status { max-height:3.1em; overflow:auto; }
+}
