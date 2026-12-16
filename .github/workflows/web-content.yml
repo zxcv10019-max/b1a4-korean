@@ -117,6 +117,7 @@ jobs:
           python3 web-patches/apply-topik-station-reading-ten.py index.html
           python3 web-patches/apply-daily-carryover.py index.html
           python3 web-patches/apply-daily-carry-mini.py index.html
+          python3 web-patches/apply-daily-mini-compact.py index.html
           python3 web-patches/apply-separate-daily-word-pools.py index.html
           python3 web-patches/apply-previous-day-mastered-words.py index.html
           python3 web-patches/apply-daily-redo-priority.py index.html
@@ -159,6 +160,7 @@ jobs:
           node web-patches/test-daily-must-sync.cjs
           node web-patches/test-daily-carryover.cjs
           node web-patches/test-daily-carry-mini.cjs
+          node web-patches/test-daily-mini-compact.cjs
           node web-patches/test-separate-daily-word-pools.cjs
           node web-patches/test-previous-day-mastered-words.cjs
           node web-patches/test-required-word-tests.cjs
@@ -198,7 +200,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'Windows 小窗可接續補做昨日的每日必背，包含泡泡默寫；保留當天和昨天的各自進度。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'Windows 小窗的每日必背和泡泡字表採用 TOPIK 同高單字列；默寫按鈕移到字表前，保留個別日期進度。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'
