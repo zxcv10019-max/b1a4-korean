@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1147,
-  "version": "2026.12.16.1147",
+  "versionCode": 1148,
+  "version": "2026.12.16.1148",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1147-2026.12.16.1147.zip",
-  "bytes": 15108256,
-  "sha256": "1a9e0945f1f9f6ad980c8c12c941548a6a1c2551d6a4e55bdb2ecc852a3395a0",
-  "notes": "每日必做新增「我的文法」，從你自己的文法題庫安排練習；單字與 TOPIK 進度分開。"
+  "bundleUrl": "bana-web-1148-2026.12.16.1148.zip",
+  "bytes": 15115294,
+  "sha256": "8db1f003a8e62eaae87f9b8fa97bb4f5b7f839f4794ce6586c5b2ef0115a1e68",
+  "notes": "P0：文法來源與課別標籤、重複文法合併顯示；保留每份原始筆記。每日任務與同步規則不變。"
 }
