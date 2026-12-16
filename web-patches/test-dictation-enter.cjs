@@ -89,13 +89,13 @@ const url='http://127.0.0.1:49738/b1a4-korean/desktop.html';
     await page.evaluate(()=>{
       const host=document.createElement('main');document.body.replaceChildren(host);
       const day=Math.floor(Date.now()/86400000);
-      window.banaWeeklyDictation.open('daily',host,()=>Array.from({length:100},(_,i)=>({ko:'테스트'+i,zh:'問題 '+i,day})),()=>{});
+      window.banaWeeklyDictation.open('daily',host,()=>Array.from({length:150},(_,i)=>({ko:'테스트'+i,zh:'問題 '+i,day})),()=>{});
     });
-    await page.getByRole('button',{name:'開始這回 100 字',exact:true}).click();
+    await page.getByRole('button',{name:'開始這回 150 字',exact:true}).click();
     assert.equal(await focused('#banaWeeklyWordAnswer'),true);
     await page.keyboard.insertText('가나다');
     await hold();
-    assert.match(await page.locator('.bana-weekly-paper').textContent(),/第 2／100 題/);
+    assert.match(await page.locator('.bana-weekly-paper').textContent(),/第 2／150 題/);
     assert.doesNotMatch(await page.locator('.bana-weekly-paper').textContent(),/正確。|不正確。/);
     assert.equal(await focused('#banaWeeklyWordAnswer'),true);
     assert.deepEqual(errors,[]);

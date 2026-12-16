@@ -72,30 +72,31 @@ const sampleDay='2026-12-20T11:00:00+08:00';
     const rows=Array.from({length:210},(_,i)=>({ko:root+String(i),zh:source+' '+i,day:day-Math.floor(i/30),weak:i<11}));
     window.banaWeeklyDictation.open(source,view,()=>rows,()=>{});
   },kind);
-  const records=()=>weekly.evaluate(k=>Object.values(JSON.parse(localStorage.getItem(k))?.guest||{}),weeklyKey);
+  const records=()=>weekly.evaluate(keys=>keys.flatMap(k=>Object.values(JSON.parse(localStorage.getItem(k))?.guest||{})),[weeklyKey,'bana_weekly_daily150_v1']);
   for(const kind of ['daily','topik']){
+    const amount=kind==='daily'?150:100;
     await startWeekly(kind);
-    await weekly.getByRole('button',{name:'開始這回 100 字',exact:true}).click();
+    await weekly.getByRole('button',{name:'開始這回 '+amount+' 字',exact:true}).click();
     const record=(await records()).find(r=>r.kind===kind);
-    assert.equal(record.rows.length,100);
-    assert.equal(new Set(record.rows.map(r=>r[0])).size,100);
-    assert.equal(record.rows.filter(r=>r[0].startsWith(kind==='daily'?'생활':'한국')).length,100);
+    assert.equal(record.rows.length,amount);
+    assert.equal(new Set(record.rows.map(r=>r[0])).size,amount);
+    assert.equal(record.rows.filter(r=>r[0].startsWith(kind==='daily'?'생활':'한국')).length,amount);
     const choices=Object.fromEntries(record.rows.map(([ko,zh])=>[zh,ko]));
-    for(let i=0;i<100;i++){
+    for(let i=0;i<amount;i++){
       if(i===14||i===57){
        await startWeekly(kind);
-       assert.match(await weekly.locator('.bana-weekly-paper').innerText(),new RegExp('第 '+(i+1)+'／100 題'),'weekly resume does not split into groups');
+       assert.match(await weekly.locator('.bana-weekly-paper').innerText(),new RegExp('第 '+(i+1)+'／'+amount+' 題'),'weekly resume does not split into groups');
       }
       if(i===13){await weekly.getByRole('button',{name:'想不起來',exact:true}).click();continue;}
       const zh=await weekly.locator('.bana-weekly-paper h4').innerText();
       await weekly.locator('#banaWeeklyWordAnswer').fill(choices[zh]);
       await weekly.getByRole('button',{name:'下一題',exact:true}).click();
     }
-    assert.doesNotMatch(await weekly.locator('.bana-weekly-paper').innerText(),/99／100/);
+    assert.doesNotMatch(await weekly.locator('.bana-weekly-paper').innerText(),new RegExp((amount-1)+'／'+amount));
     await weekly.getByRole('button',{name:'交卷看成績',exact:true}).click();
-    assert.match(await weekly.locator('.bana-weekly-paper').innerText(),/99／100/);
+    assert.match(await weekly.locator('.bana-weekly-paper').innerText(),new RegExp((amount-1)+'／'+amount));
     const stored=(await records()).find(r=>r.kind===kind);
-    assert.notEqual(stored.submitted,0);assert.equal(Object.keys(stored.answers).length,100);
+    assert.notEqual(stored.submitted,0);assert.equal(Object.keys(stored.answers).length,amount);
   }
   assert.equal((await records()).length,2);
   assert.deepEqual(bad,[]);
@@ -137,6 +138,6 @@ const sampleDay='2026-12-20T11:00:00+08:00';
   await desktop.evaluate(()=>{window.testWeeklyOwner='other-account';window.dispatchEvent(new Event('bana-topik-cloud-auth'));});
   assert.equal(await desktop.getByRole('button',{name:'開始這回 100 字',exact:true}).isVisible(),true);
   await desktop.close();await phone.close();
-  console.log('Daily vocabulary covers and group resume; TOPIK ten-word daily scope; exact separate Sunday 100-word tests; no answers shown early; same-account weekly resume and account isolation.');
+  console.log('Daily vocabulary covers and group resume; TOPIK ten-word daily scope; separate Sunday daily 150-word and TOPIK 100-word tests; no answers shown early; same-account weekly resume and account isolation.');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
