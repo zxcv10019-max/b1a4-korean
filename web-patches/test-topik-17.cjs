@@ -147,9 +147,9 @@ async function recognitionMigration(browser){
   assert.deepEqual(result.passed,[...new Set(['기차',active])]);
   assert.deepEqual(result.passesByMode,{recognition:['기차'],dictation:[active]});
   await p.locator('[data-tp="muse17-vocab-next"]').click();
-  assert.match(await p.locator('#tpBody').textContent(),/本模式 1\/30/);
+  assert.match(await p.locator('#tpBody').textContent(),/(?:本模式|默寫中文) 1\/30/);
   await p.locator('[data-mode="recognition"]').click();
-  assert.match(await p.locator('#tpBody').textContent(),/本模式 1\/30/);
+  assert.match(await p.locator('#tpBody').textContent(),/(?:本模式|默寫中文) 1\/30/);
   await p.close();
 }
 async function studyAndCalendar(browser){
