@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1139,
-  "version": "2026.12.16.1139",
+  "versionCode": 1140,
+  "version": "2026.12.16.1140",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1139-2026.12.16.1139.zip",
-  "bytes": 15099840,
-  "sha256": "9497be72400969b6628a8a24159bd4e8af6d48b465bace9110bdfeb99d094c5a",
-  "notes": "Windows 小窗的認讀統一成兩列四個選項；每日必背四組完成後都保留字表及認讀入口。"
+  "bundleUrl": "bana-web-1140-2026.12.16.1140.zip",
+  "bytes": 15100668,
+  "sha256": "bb18fda4f2b15ed52e2503541b1d2ecfa8e3b5e2346f1d77e9171baaddda5fc0",
+  "notes": "每日必背新卷三天 60 字、週日 150 字，優先納入每日 15 字錯字。保留舊卷，TOPIK 仍為 100 字。"
 }

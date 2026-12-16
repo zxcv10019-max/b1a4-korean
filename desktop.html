@@ -4623,6 +4623,7 @@ window.banaTopikOfficialReviewCloud={
 // BANA_WEEKLY_DICTATION_TRANSPORT_START
 // BANA_WEEKLY_DICTATION_CLOUD_V1: independent of older TOPIK and review fields.
 const topikWeeklyDictationField='_banaWeeklyDictationV1';
+const topikWeekly150Field='_banaWeeklyDaily150V1';
 window.banaWeeklyDictationCloud={
   uid:()=>firebaseAuth.currentUser?.uid||null,
   async run(uid,active,merge){
@@ -4632,14 +4633,18 @@ window.banaWeeklyDictationCloud={
       const ref=refs(uid),snap=await tx.get(ref);
       if(!authorized())throw Error('auth');
       if(!snap.exists)throw Error('unready');
-      const before=await topikReviewUnpack(snap.data()?.[topikWeeklyDictationField]);
-      const next=merge(before);
-      if(JSON.stringify(before)!==JSON.stringify(next)){
-        const value=await topikReviewPack(next);
+      const doc=snap.data(),[before,large]=await Promise.all([topikReviewUnpack(doc?.[topikWeeklyDictationField]),topikReviewUnpack(doc?.[topikWeekly150Field])]);
+      const next=merge({...before,...large}),write={};
+      const packets={[topikWeeklyDictationField]:{},[topikWeekly150Field]:{}};
+      for(const [id,row] of Object.entries(next))packets[row.kind==='daily'&&row.rows.length===150?topikWeekly150Field:topikWeeklyDictationField][id]=row;
+      for(const [field,old] of [[topikWeeklyDictationField,before],[topikWeekly150Field,large]]){
+        if(JSON.stringify(old)===JSON.stringify(packets[field]))continue;
+        const value=await topikReviewPack(packets[field]);
         if(value.length>240000)throw Error('limit');
-        if(!authorized())throw Error('auth');
-        tx.set(ref,{[topikWeeklyDictationField]:value},{merge:true});
+        write[field]=value;
       }
+      if(!authorized())throw Error('auth');
+      if(Object.keys(write).length)tx.set(ref,write,{merge:true});
       if(!authorized())throw Error('auth');
       return next;
     });
@@ -4653,15 +4658,17 @@ const dailyMustCloudField='_banaDailyMustProgressV1';
 // without altering the independently stored daily check results.
 const dailyMustCheck15Field='_banaDailyMustCheck15V1';
 const dailyMustCheckMissesField='_banaDailyMustCheckMissesV1';
+const dailyMustCheck60Field='_banaDailyMustCheck60V1';
 const dailyMustBubbleField='_banaDailyMustBubbleV1';
 function bwpCloudCheckSplit(packet){
-  const progress={...packet},check={},archive={};
-  if(!packet.days||typeof packet.days!=='object')return [progress,check,archive];
+  const progress={...packet},check={},archive={},cycle60={};
+  if(!packet.days||typeof packet.days!=='object')return [progress,check,archive,cycle60];
   progress.days={};
   for(const [day,rows] of Object.entries(packet.days)){
     if(!Array.isArray(rows)){progress.days[day]=rows;continue;}
     progress.days[day]=rows.map(row=>{
-      const {check15,check45,check15Mistakes,...rest}=row||{};
+      const {check15,check45,check60,check15Mistakes,...rest}=row||{};
+      if(check60)(cycle60[day]||=[]).push({ids:rest.ids,check60});
       if(Array.isArray(check15Mistakes)&&check15Mistakes.length)(archive[day]||=[]).push({ids:rest.ids,check15Mistakes});
       if(check15||check45){
         (check[day]||=[]).push({ids:rest.ids,...(check15?{check15}:{}),...(check45?{check45}:{})});
@@ -4669,9 +4676,9 @@ function bwpCloudCheckSplit(packet){
       return rest;
     });
   }
-  return [progress,check,archive];
+  return [progress,check,archive,cycle60];
 }
-function bwpCloudCheckAttach(progress,check,archive){
+function bwpCloudCheckAttach(progress,check,archive,cycle60){
   if(!progress?.days)return progress;
   for(const [day,rows] of Object.entries(progress.days)){
     if(!Array.isArray(rows))continue;
@@ -4681,6 +4688,8 @@ function bwpCloudCheckAttach(progress,check,archive){
       const matched=Array.isArray(check?.[day])?check[day].find(same):null;
       const saved=Array.isArray(archive?.[day])?archive[day].find(same):null;
       if(Array.isArray(saved?.check15Mistakes))row.check15Mistakes=saved.check15Mistakes;
+      const expanded=Array.isArray(cycle60?.[day])?cycle60[day].find(same):null;
+      if(expanded?.check60)row.check60=expanded.check60;
       if(matched?.check15)row.check15=matched.check15;
       if(matched?.check45)row.check45=matched.check45;
     }
@@ -4695,7 +4704,7 @@ window.banaDailyMustCloud={
     return refs(uid).onSnapshot(snap=>{
       if(firebaseAuth.currentUser?.uid!==uid||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
       const doc=snap.exists?snap.data():null;
-      const value=JSON.stringify([doc?.[dailyMustCloudField],doc?.[dailyMustCheck15Field],doc?.[dailyMustBubbleField],doc?.[dailyMustCheckMissesField]]);
+      const value=JSON.stringify([doc?.[dailyMustCloudField],doc?.[dailyMustCheck15Field],doc?.[dailyMustBubbleField],doc?.[dailyMustCheckMissesField],doc?.[dailyMustCheck60Field]]);
       if(value!==previous){previous=value;changed();}
     },()=>{});
   },
@@ -4708,12 +4717,16 @@ window.banaDailyMustCloud={
       if(!snap.exists)throw Error('unready');
       const doc=snap.data();
       const raw=doc?.[dailyMustCloudField],checkRaw=doc?.[dailyMustCheck15Field];
-      const [prev,prevCheck,prevBubble,prevArchive]=await Promise.all([topikReviewUnpack(raw),topikReviewUnpack(checkRaw),topikReviewUnpack(doc?.[dailyMustBubbleField]),topikReviewUnpack(doc?.[dailyMustCheckMissesField])]);
+      const [prev,prevCheck,prevBubble,prevArchive,prev60]=await Promise.all([topikReviewUnpack(raw),topikReviewUnpack(checkRaw),topikReviewUnpack(doc?.[dailyMustBubbleField]),topikReviewUnpack(doc?.[dailyMustCheckMissesField]),topikReviewUnpack(doc?.[dailyMustCheck60Field])]);
       const beforeText=JSON.stringify(prev);
-      const next=merge({...bwpCloudCheckAttach(prev,prevCheck,prevArchive),bubbleDays:prevBubble});
+      const next=merge({...bwpCloudCheckAttach(prev,prevCheck,prevArchive,prev60),bubbleDays:prevBubble});
       if(!raw&&!Object.keys(next.days||{}).length)return next;
       const {bubbleDays={},...ordinary}=next;
-      const [progress,check,archive]=bwpCloudCheckSplit(ordinary),write={};
+      const [progress,check,archive,cycle60]=bwpCloudCheckSplit(ordinary),write={};
+      if(JSON.stringify(prev60)!==JSON.stringify(cycle60)){
+        write[dailyMustCheck60Field]=await topikReviewPack(cycle60);
+        if(write[dailyMustCheck60Field].length>96000)throw Error('limit');
+      }
       if(JSON.stringify(prevArchive)!==JSON.stringify(archive)){
         write[dailyMustCheckMissesField]=await topikReviewPack(archive);
         if(write[dailyMustCheckMissesField].length>96000)throw Error('limit');
@@ -30358,6 +30371,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -30866,12 +30885,12 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       if(!Array.isArray(card)||card[0]!==ko||typeof card[1]!=='string'||!card[1].trim())continue;
       custom[ko]=[ko,card[1].slice(0,100),String(card[2]||'').slice(0,220),String(card[3]||'').slice(0,220)];
     }
-    const check15=bwpCheckRun(r.check15,ids,bwpShortSize),check45=bwpCheckCycle(r.check45);
+    const check15=bwpCheckRun(r.check15,ids,bwpShortSize),check45=bwpCheckCycle(r.check45,undefined,bwpLegacyCycleSize),check60=bwpCheckCycle(r.check60,undefined,bwpCycleSize);
     const check15Mistakes=bwpCheck15MistakesFor({...r,ids,check15});
     const recognition=only(r.recognition).sort();
     return {ids,passed,missed,started,queues,redo:only(r.redo).slice(0,maxRedo),custom,
       ...(recognition.length?{recognition}:{}),
-      ...(check15?{check15}:{}),...(check45?{check45}:{}),...(check15Mistakes.length?{check15Mistakes}:{}),at:Number.isSafeInteger(r.at)&&r.at>=0&&r.at<=Date.now()+300000?r.at:0};
+      ...(check15?{check15}:{}),...(check45?{check45}:{}),...(check60?{check60}:{}),...(check15Mistakes.length?{check15Mistakes}:{}),at:Number.isSafeInteger(r.at)&&r.at>=0&&r.at<=Date.now()+300000?r.at:0};
   }
   const bwpRank=(a,b)=>b.passed.length-a.passed.length||b.missed.length-a.missed.length||
     b.started.filter(Boolean).length-a.started.filter(Boolean).length||b.at-a.at||
@@ -30882,7 +30901,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       recognition:[...bwpList(a.recognition),...bwpList(b.recognition)],
       started:a.started.map((x,i)=>x||b.started[i]),redo:[...newer.redo,...other.redo],
       queues:newer.queues.map((q,i)=>[...q,...other.queues[i]]),custom:{...other.custom,...newer.custom},
-      check15:bwpCheckMerge(a.check15,b.check15),check45:bwpCheckMergeCycle(a.check45,b.check45),
+      check15:bwpCheckMerge(a.check15,b.check15),check45:bwpCheckMergeCycle(a.check45,b.check45),check60:bwpCheckMergeCycle(a.check60,b.check60),
       check15Mistakes:[...bwpCheck15MistakesFor(a),...bwpCheck15MistakesFor(b)]});
   }
   function bwpMergeRows(rows){
@@ -31052,7 +31071,8 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   }
   // BANA_DAILY_MUST_SYNC_END
   // BANA_DAILY_MUST_CHECK15_V1
-  const bwpShortSize=15,bwpCycleSize=45,bwpRetryAbove=5,bwpCycleStart='2026-12-13';
+  // BANA_DAILY_REVIEW_60_150_V1
+  const bwpShortSize=15,bwpCycleSize=60,bwpLegacyCycleSize=45,bwpRetryAbove=5,bwpCycleStart='2026-12-13';
   let bwpCycleActiveDay='';
   function bwpCheckAnswers(ids,answers){
     const byId=new Map();
@@ -31070,7 +31090,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     if(ids.length!==size)return null;
     return {round:raw.round,ids,answers:bwpCheckAnswers(ids,raw.answers)};
   }
-  function bwpCheckCycle(raw,day){
+  function bwpCheckCycle(raw,day,size=bwpCycleSize){
     if(!bwpObj(raw))return null;
     const days=bwpUnique(bwpList(raw.days).filter(x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x))).sort();
     if(days.length!==3||days[0]<bwpCycleStart||day&&days[2]!==day)return null;
@@ -31080,8 +31100,8 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
          keys.has(row[0])||meanings.has(row[1]))continue;
       keys.add(row[0]);meanings.add(row[1]);rows.push([row[0],row[1].slice(0,100)]);
     }
-    if(rows.length<bwpCycleSize)return null;
-    const run=bwpCheckRun(raw.run,[...keys],bwpCycleSize);
+    if(rows.length<size)return null;
+    const run=bwpCheckRun(raw.run,[...keys],size);
     return run?{days,rows,run}:null;
   }
   function bwpCheckMerge(a,b){
@@ -31108,13 +31128,14 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     }
     return items;
   }
-  function bwpCheckSample(keys,day,size,old,weak=[]){
+  function bwpCheckSample(keys,day,size,old,weak=[],must=[]){
     const round=(old?.round||0)+1;
     const key='daily-check/v1:'+day+':'+round+':'+keys.join('|');
     const weakSet=new Set(weak);
     const order=bwpCheckShuffle(keys,key);
-    if(!old)order.sort((a,b)=>Number(weakSet.has(b))-Number(weakSet.has(a)));
-    if(old&&order.length>size&&order.slice(0,size).every(w=>old.ids.includes(w))){
+    const mustSet=new Set(must),rank=w=>(mustSet.has(w)?2:0)+(!old&&weakSet.has(w)?1:0);
+    order.sort((a,b)=>rank(b)-rank(a));
+    if(old&&order.length>size&&order.slice(0,size).every(w=>old.ids.includes(w))&&rank(order[size-1])===rank(order[size])){
       [order[size-1],order[size]]=[order[size],order[size-1]];
     }
     const ids=bwpCheckShuffle(order.slice(0,size),key+':order');
@@ -31125,35 +31146,41 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   const bwpCheckBad=run=>run?.answers.filter(x=>!x[1]).length||0;
   const bwpCheckFinished=run=>!!run&&run.answers.length===run.ids.length;
   const bwpCheckPassed=run=>bwpCheckFinished(run)&&bwpCheckBad(run)<=bwpRetryAbove;
+  function bwpStoredCycle(item,day){
+    return bwpCheckCycle(item?.check60,day,bwpCycleSize)||bwpCheckCycle(item?.check45,day,bwpLegacyCycleSize);
+  }
   function bwpCyclePlan(data){
     const studied=Object.keys(data.days).filter(d=>bwpValidDay(d)&&d>=bwpCycleStart&&isComplete(data.days[d])&&data.days[d].ids.length===limit).sort();
-    const endpoint=studied.findLast(d=>!!bwpCheckCycle(data.days[d].check45,d));
-    const last=endpoint&&bwpCheckCycle(data.days[endpoint].check45,endpoint);
+    const endpoint=studied.findLast(d=>!!bwpStoredCycle(data.days[d],d));
+    const last=endpoint&&bwpStoredCycle(data.days[endpoint],endpoint);
     if(last&&!bwpCheckPassed(last.run))return {day:endpoint,cycle:last,row:data.days[endpoint]};
     const next=studied.filter(d=>!endpoint||d>endpoint).slice(0,3);
     if(next.length<3)return last?{day:endpoint,cycle:last,row:data.days[endpoint],waiting:next.length}:{waiting:next.length};
     return {day:next[2],days:next,row:data.days[next[2]]};
   }
   function bwpCycleRows(data,days){
-    const cached=poolFor(null),snap=new Map(),meanings=new Set(),weak=new Set();
+    const cached=poolFor(null),snap=new Map(),meanings=new Set(),weak=new Set(),daily15=new Set(),found=[];
     for(const day of days){
       const row=data.days[day];
+      for(const ko of bwpCheck15MistakesFor(row))daily15.add(ko);
+      for(const ko of bwpList(row.missed))weak.add(ko);
       for(const ko of row.ids){
-        const card=byWord.get(ko)||row.custom?.[ko]||cached.get(ko);
-        if(!card)continue;
-        if(!snap.has(ko)&&!meanings.has(card[1])){snap.set(ko,[ko,card[1]]);meanings.add(card[1]);}
-        if(row.missed.includes(ko))weak.add(ko);
+        const card=row.custom?.[ko]||byWord.get(ko)||cached.get(ko);
+        if(card)found.push([ko,card[1]]);
       }
     }
-    return {rows:[...snap.values()],weak:[...weak]};
+    found.sort((a,b)=>Number(daily15.has(b[0]))-Number(daily15.has(a[0])));
+    for(const [ko,zh] of found)if(!snap.has(ko)&&!meanings.has(zh)){snap.set(ko,[ko,zh]);meanings.add(zh);}
+    return {rows:[...snap.values()],weak:[...weak],daily15:[...daily15]};
   }
   function bwpRequiredTasks(data=load()){
     const next=bwpCyclePlan(data),run=next.cycle?.run;
     const size=next.days?bwpCycleRows(data,next.days).rows.length:0;
+    const count=run?.ids.length||bwpCycleSize;
     const cycle=(next.days&&size>=bwpCycleSize||run&&!bwpCheckPassed(run))
-      ?{state:'due',label:bwpCheckFinished(run)?'必做・待重抽':run?'必做・'+run.answers.length+'/45':'必做・待測驗'}
-      :run&&bwpCheckPassed(run)?{state:'complete',label:'已通過 ✓'}
-        :{state:'waiting',label:next.days?'可考單字未滿 45 個':(next.waiting??0)+'/3 天'};
+      ?{state:'due',count,label:bwpCheckFinished(run)?'必做・待重抽':run?'必做・'+run.answers.length+'/'+count:'必做・待測驗'}
+      :run&&bwpCheckPassed(run)?{state:'complete',count:bwpCycleSize,label:'已通過 ✓'}
+        :{state:'waiting',count:bwpCycleSize,label:next.days?'可考單字未滿 '+bwpCycleSize+' 個':(next.waiting??0)+'/3 天'};
     const weekly=window.banaWeeklyDictation?.required('daily',dailyWeeklyRows)??{state:'waiting'};
     return {cycle,weekly,pending:cycle.state==='due'||weekly.state==='due'};
   }
@@ -31167,9 +31194,9 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     const panel=els('section','bwp-required');
     panel.setAttribute('aria-label','定期必做測驗');
     panel.append(els('h2','','定期必做測驗'));
-    const first=button('三天 45 字抽考',()=>{bubbleView=false;bubbleFeedback=null;bwpCheckOpen('check45');},'bwp-review');
+    const first=button('三天 '+cycle.count+' 字抽考',()=>{bubbleView=false;bubbleFeedback=null;bwpCheckOpen('check45');},'bwp-review');
     first.dataset.bwpCheckCycle='true';
-    const second=dailyWeeklyButton(host);
+    const second=dailyWeeklyButton(host,weekly);
     for(const [key,control,state,label] of [
       ['cycle',first,cycle.state,cycle.label],
       ['weekly',second,weekly.state,window.banaWeeklyDictation?.requiredLabel(weekly)||'尚未開考']
@@ -31190,12 +31217,12 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   window.addEventListener('bana-topik-cloud-auth',bwpRefreshRequired);
   function bwpCheckContext(data){
     if(view==='check45'){
-      const stored=bwpCycleActiveDay&&bwpCheckCycle(data.days[bwpCycleActiveDay]?.check45,bwpCycleActiveDay);
+      const stored=bwpCycleActiveDay&&bwpStoredCycle(data.days[bwpCycleActiveDay],bwpCycleActiveDay);
       const plan=stored?{day:bwpCycleActiveDay,cycle:stored,row:data.days[bwpCycleActiveDay],
         waiting:bwpCyclePlan(data).waiting}:bwpCyclePlan(data);
       const run=plan.cycle?.run;
       const pool=plan.cycle?.rows??(plan.days?bwpCycleRows(data,plan.days).rows:[]);
-      return {...plan,run,pool,size:bwpCycleSize,kind:view};
+      return {...plan,run,pool,size:run?.ids.length||bwpCycleSize,kind:view};
     }
     const day=date(),row=data.days[day];
     const ready=isComplete(row)&&row.ids.length===limit;
@@ -31210,9 +31237,13 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     if(expected.kind!==now.kind||expected.day!==now.day||
        expected.run?.round!==now.run?.round||now.pool.length<now.size||!now.row||
        now.run&&(!bwpCheckFinished(now.run)||bwpCheckPassed(now.run))){draw(true);return;}
-    const weak=now.kind==='check45'&&!now.run?bwpCycleRows(data,now.days).weak:[];
-    const run=bwpCheckSample(now.pool.map(x=>x[0]),now.day,now.size,now.run,weak);
-    if(now.kind==='check45'){bwpCycleActiveDay=now.day;now.row.check45={days:now.days||now.cycle.days,rows:now.pool,run};}
+    const priority=now.kind==='check45'?bwpCycleRows(data,now.days||now.cycle.days):{weak:[],daily15:[]};
+    const run=bwpCheckSample(now.pool.map(x=>x[0]),now.day,now.size,now.run,priority.weak,priority.daily15);
+    if(now.kind==='check45'){
+      bwpCycleActiveDay=now.day;
+      const field=now.size===bwpLegacyCycleSize?'check45':'check60';
+      now.row[field]={days:now.days||now.cycle.days,rows:now.pool,run};
+    }
     else {
       const archive=bwpCheck15MistakesFor(now.row);
       if(archive.length)now.row.check15Mistakes=archive;
@@ -31223,7 +31254,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   function bwpCheckDraw(data,shell){
     const context=bwpCheckContext(data),{run,pool,size,kind}=context;
     const stage=els('section','bwp-result bwp-check-card');
-    const name=kind==='check15'?'今日 15 字抽考':'三天 45 字抽考';
+    const name=kind==='check15'?'今日 15 字抽考':'三天 '+size+' 字抽考';
     stage.dataset.bwpCheckCard=kind;
     stage.setAttribute('aria-label',name);
     stage.append(art(),els('h2','',name));
@@ -31300,7 +31331,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
        run.ids.find(ko=>!run.answers.some(x=>x[0]===ko))!==word){draw(true);return;}
     const correct=normalize(response)===word;
     run.answers=bwpCheckAnswers(run.ids,[...run.answers,[word,correct,Date.now()]]);
-    if(context.kind==='check45')context.row.check45={...context.cycle,run};
+    if(context.kind==='check45')context.row[context.size===bwpLegacyCycleSize?'check45':'check60']={...context.cycle,run};
     else {
       context.row.check15=run;
       if(!correct){
@@ -31723,8 +31754,8 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     }
     return out;
   }
-  function dailyWeeklyButton(host){
-    return button('每日必背週日默寫 · 100 字',()=>window.banaWeeklyDictation?.open('daily',host,dailyWeeklyRows,()=>draw(true)),'bwp-review');
+  function dailyWeeklyButton(host,weekly){
+    return button('每日必背週日默寫 · '+(weekly?.amount||150)+' 字',()=>window.banaWeeklyDictation?.open('daily',host,dailyWeeklyRows,()=>draw(true)),'bwp-review');
   }
   // BANA_DAILY_WORD_WEEKLY_END
   const groupWords = (item, group = item.group) => item.ids.slice(group * batchSize, (group + 1) * batchSize);
@@ -32151,7 +32182,9 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
 <script id="bana-weekly-dictation-script">// BANA_WEEKLY_SEPARATE_100_DICTATION_V1
 (()=>{
 'use strict';
-const key='bana_weekly_dictation_v1',amount=100,dayMs=86400000;
+const key='bana_weekly_dictation_v1',expandedKey='bana_weekly_daily150_v1',dayMs=86400000;
+const amountFor=kind=>kind==='daily'?150:100;
+const isExpanded=r=>r.kind==='daily'&&r.rows.length===150;
 const kinds={daily:'每日必背',topik:'TOPIK'};
 let active=null,syncTimer=0,syncing=false,syncAgain=false;
 const obj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -32175,8 +32208,8 @@ function cleanMap(raw){
   for(const id of Object.keys(obj(raw)?raw:{}).sort()){
     const r=raw[id];
     if(!idOkay(id)||!obj(r)||!kindOkay(r.kind)||!Number.isInteger(r.sunday)||r.sunday<19500||r.sunday>48000||
-       !timestamp(r.started)||!Array.isArray(r.rows)||r.rows.length!==amount)continue;
-    const rows=r.rows.map(cleanWord);
+       !timestamp(r.started)||!Array.isArray(r.rows)||!(r.rows.length===100||r.kind==='daily'&&r.rows.length===150))continue;
+    const rows=r.rows.map(cleanWord),amount=rows.length;
     if(rows.includes(null)||new Set(rows.map(x=>norm(x[0]))).size!==amount||new Set(rows.map(x=>norm(x[1]))).size!==amount)continue;
     const answers={};
     for(let i=0;i<amount;i++){
@@ -32189,7 +32222,10 @@ function cleanMap(raw){
   return Object.fromEntries(Object.values(valid).sort((a,b)=>b.started-a.started||a.id.localeCompare(b.id)).slice(0,60).map(r=>[r.id,r]));
 }
 function mapOf(owner=uid()){
-  try{const v=JSON.parse(localStorage.getItem(key)||'{}');return cleanMap(v?.[bucket(owner)]);}
+  try{
+    const v=JSON.parse(localStorage.getItem(key)||'{}'),large=JSON.parse(localStorage.getItem(expandedKey)||'{}');
+    return cleanMap({...v?.[bucket(owner)],...large?.[bucket(owner)]});
+  }
   catch{return {};}
 }
 const stable=x=>JSON.stringify(x);
@@ -32210,9 +32246,13 @@ function mergeMaps(a,b){
 }
 function saveMap(owner,value){
   try{
-    const all=JSON.parse(localStorage.getItem(key)||'{}'),next=cleanMap(value);
-    if(stable(all?.[bucket(owner)]||{})===stable(next))return true;
-    localStorage.setItem(key,JSON.stringify({...(obj(all)?all:{}),[bucket(owner)]:next}));
+    const next=cleanMap(value),old=mapOf(owner);
+    if(stable(old)===stable(next))return true;
+    for(const [storage,expanded] of [[key,false],[expandedKey,true]]){
+      const all=JSON.parse(localStorage.getItem(storage)||'{}');
+      const rows=Object.fromEntries(Object.entries(next).filter(([,r])=>isExpanded(r)===expanded));
+      if(stable(all?.[bucket(owner)]||{})!==stable(rows))localStorage.setItem(storage,JSON.stringify({...(obj(all)?all:{}),[bucket(owner)]:rows}));
+    }
     window.banaFlushLocalState?.();
     window.dispatchEvent(new Event('bana-weekly-dictation-updated'));return true;
   }catch{return false;}
@@ -32294,13 +32334,13 @@ function required(kind,readRows,owner=uid()){
   for(let anchor=Math.min(earliest,pending[0]?.sunday??earliest);anchor<=latest;anchor+=7){
     if(completed.has(anchor))continue;
     const started=pending.find(r=>r.sunday===anchor);
-    if(started)return {state:'due',anchor,answered:Object.keys(started.answers).length};
-    if(anchor>=earliest&&getCount(anchor)>=amount)return {state:'due',anchor,answered:0};
+    if(started)return {state:'due',anchor,answered:Object.keys(started.answers).length,amount:started.rows.length};
+    if(anchor>=earliest&&getCount(anchor)>=amountFor(kind))return {state:'due',anchor,answered:0,amount:amountFor(kind)};
   }
   return completed.has(latest)?{state:'complete',anchor:latest}:{state:'waiting',anchor:latest+7};
 }
 function requiredLabel(task){
-  if(task.state==='due')return (task.anchor<sunday()?'待補考':'必做')+(task.answered?' '+task.answered+'/100':'');
+  if(task.state==='due')return (task.anchor<sunday()?'待補考':'必做')+(task.answered?' '+task.answered+'/'+task.amount:'');
   if(task.state==='complete')return '已交卷 ✓';
   return '尚未開考';
 }
@@ -32325,10 +32365,10 @@ function transact(view,f,notice){
 }
 function render(view,focus=false){
   if(active!==view||uid()!==view.owner||!view.host.isConnected)return;
-  const r=current(view);
+  const r=current(view),amount=r?.rows.length||amountFor(view.kind);
   const page=node('section',null,'bana-weekly-dictation');
-  const heading=node('h3',kinds[view.kind]+'｜週日 100 字默寫');heading.tabIndex=-1;
-  const note=node('p',date(view.sunday)+' 週日回合 · 100 字一次考，不分組');
+  const heading=node('h3',kinds[view.kind]+'｜週日 '+amount+' 字默寫');heading.tabIndex=-1;
+  const note=node('p',date(view.sunday)+' 週日回合 · '+amount+' 字一次考，不分組');
   const requiredTask=required(view.kind,view.readRows,view.owner);
   if(requiredTask.state==='due'&&requiredTask.anchor===view.sunday)note.textContent+=' · '+requiredLabel(requiredTask);
   const back=btn('‹ 返回',()=>{if(active!==view)return;active=null;view.back();});
@@ -32338,8 +32378,8 @@ function render(view,focus=false){
   if(!r){
     const list=candidates(view.kind,view.sunday,view.readRows,view.owner);
     res.append(node('p',view.kind==='daily'?'優先抽每日 15 字抽考答錯的字，再補本週和以前背過的每日必背；不混用 TOPIK。':'優先用這一週練過的字和錯字；不足時補以前練過的字，不混用另一個詞庫。'));
-    if(list.length<amount)res.append(node('p','目前累積 '+list.length+' 個可考單字；滿 100 個才開考。'));
-    else res.append(btn('開始這回 100 字',()=>transact(view,old=>{
+    if(list.length<amount)res.append(node('p','目前累積 '+list.length+' 個可考單字；滿 '+amount+' 個才開考。'));
+    else res.append(btn('開始這回 '+amount+' 字',()=>transact(view,old=>{
       if(old)return old;
       const at=Date.now(),id=String(at)+'-'+[...crypto.getRandomValues(new Uint8Array(6))].map(x=>x.toString(16).padStart(2,'0')).join('');
       return {id,kind:view.kind,sunday:view.sunday,rows:shuffle(candidates(view.kind,view.sunday,view.readRows,view.owner).slice(0,amount)),started:at,answers:{},submitted:0};
@@ -32348,7 +32388,7 @@ function render(view,focus=false){
     if(old)res.append(btn(old.submitted?'看上回成績':'繼續上回未交卷',()=>{view.id=old.id;view.sunday=old.sunday;render(view,true);}));
   }else if(r.submitted){
     const bad=r.rows.map(([ko,zh],i)=>({ko,zh,i,value:r.answers[i]?.value||''})).filter(x=>norm(x.ko)!==norm(x.value));
-    res.append(node('h4','本回成績：'+(amount-bad.length)+'／100'),node('p',bad.length?'答錯或沒寫出來：'+bad.length+' 字。':'這回全部答對。'));
+    res.append(node('h4','本回成績：'+(amount-bad.length)+'／'+amount),node('p',bad.length?'答錯或沒寫出來：'+bad.length+' 字。':'這回全部答對。'));
     if(bad.length){
       const list=node('ol');
       for(const word of bad)list.append(node('li',(word.i+1)+'. '+word.zh+'｜正解 '+word.ko+'｜你的答案：'+(word.value||'未寫出')));
@@ -32357,10 +32397,10 @@ function render(view,focus=false){
   }else{
     const pos=r.rows.findIndex((_,i)=>!r.answers[i]);
     if(pos<0){
-      res.append(node('h4','100 字已作答'),btn('交卷看成績',()=>transact(view,old=>
+      res.append(node('h4',amount+' 字已作答'),btn('交卷看成績',()=>transact(view,old=>
         old?.id===r.id&&Object.keys(old.answers).length===amount?{...old,submitted:Date.now()}:null,status),'primary'));
     }else{
-      res.append(node('p','第 '+(pos+1)+'／100 題 · 交卷後才顯示正解'),node('h4',r.rows[pos][1]));
+      res.append(node('p','第 '+(pos+1)+'／'+amount+' 題 · 交卷後才顯示正解'),node('h4',r.rows[pos][1]));
       const form=node('form');form.noValidate=true;
       const label=node('label','看中文，寫出韓文');label.htmlFor='banaWeeklyWordAnswer';
       const input=node('input');input.id='banaWeeklyWordAnswer';input.lang='ko';input.maxLength=120;input.spellcheck=false;input.autocomplete='off';
