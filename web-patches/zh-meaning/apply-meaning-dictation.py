@@ -4,20 +4,16 @@ here=Path(__file__).resolve().parent
 target=Path(sys.argv[1]);s=target.read_text()
 legacy_delegate="  if(!d||muse17WordState(d)!=='dictation')return tdOldGrade(answer);"
 meaning_delegate="  if(!d||muse17WordState(d)!=='dictation')return tdOldGrade.apply(this,arguments);"
-if 'BANA_CHINESE_MEANING_DICTATION_V1' in s:
- # The earlier retest installer can refresh this wrapper from its canonical source.
- # Preserve the explicit synonym decision when forwarding recognition to the grader.
- if s.count(legacy_delegate)==1 and meaning_delegate not in s:
-  target.write_text(s.replace(legacy_delegate,meaning_delegate,1))
- elif legacy_delegate in s or s.count(meaning_delegate)!=1:
-  raise SystemExit('Unexpected TOPIK recognition grading wrapper')
- raise SystemExit(0)
+installed='BANA_CHINESE_MEANING_DICTATION_V1' in s
 def replace(old,new):
  global s
- if s.count(old)!=1:raise SystemExit(f'Need one anchor: {old[:110]} ({s.count(old)})')
- s=s.replace(old,new,1)
+ if s.count(old)==1:
+  s=s.replace(old,new,1)
+ elif old in s or not installed or new not in s:
+  raise SystemExit(f'Need one legacy or installed anchor: {old[:110]} ({s.count(old)}/{s.count(new)})')
 start='<script id="bana-topik-script">(function(){'
-replace(start,'<style id="bana-chinese-meaning-style">\n'+(here/'meaning.css').read_text()+'\n</style>\n<script id="bana-chinese-meaning-script">\n// BANA_CHINESE_MEANING_DICTATION_V1\n'+(here/'meaning.js').read_text()+'\n</script>\n'+start)
+if not installed:
+ replace(start,'<style id="bana-chinese-meaning-style">\n'+(here/'meaning.css').read_text()+'\n</style>\n<script id="bana-chinese-meaning-script">\n// BANA_CHINESE_MEANING_DICTATION_V1\n'+(here/'meaning.js').read_text()+'\n</script>\n'+start)
 for old,new in [('認讀意思','默寫中文'),('看韓文，選中文意思','看韓文，寫中文意思'),('看韓文，選意思','看韓文，寫中文意思'),('默寫韓文\':\'選中文意思','默寫韓文\':\'默寫中文')]:
  s=s.replace(old,new)
 replace("  if(!result&&muse17WordQuestion?.word!==word.ko)muse17WordQuestion={word:word.ko,choices:dictation?[]:muse17WordChoices(word,pool)};",
