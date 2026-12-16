@@ -18,7 +18,7 @@ with ZipFile(bundle) as z:
     assert z.testzip() is None and 'index.html' in z.namelist()
     assert b'BANA_P1_ORIGINAL_LISTENING_COURSE_V1' not in z.read('index.html')
     z.extractall(android)
-paths=sorted((source/'media').glob('part-*'))
+paths=sorted((root/'web-patches/course-p1/media').glob('part-*'))
 assert [p.name for p in paths]==[f'part-{i:03}' for i in range(48)]
 packed=b''.join(p.read_bytes() for p in paths)
 assert sha256(packed).hexdigest()=='58b487040c4b56e1df366f6936b80509f9c063c182dc326d188845a04209edc1'

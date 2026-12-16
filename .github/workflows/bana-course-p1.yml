@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Stage website and Android content from current pre-P1 release
+      - name: Stage website and Android content and verify the complete listening media archive
         run: |
           python3 .github/bana-course-p1/stage.py .
           node .github/bana-course-p1/verify.cjs
