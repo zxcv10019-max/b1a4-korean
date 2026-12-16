@@ -229,6 +229,10 @@ jobs:
           node web-patches/zh-meaning/test-meaning-dictation.cjs index.html
           node web-patches/keyboard-viewport/test-keyboard-visibility.cjs index.html
           node web-patches/test-daily-check-keyboard.cjs index.html
+          python3 web-patches/note-phone/apply-note-scroll.py index.html
+          python3 web-patches/note-phone/apply-revisit-fox.py index.html
+          node web-patches/note-phone/test-note-scroll.cjs index.html
+          node web-patches/note-phone/test-revisit-fox.cjs index.html
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -243,7 +247,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'單字認讀改為看韓文默寫中文，支援同義答案；手機 15／60 字抽考鍵盤開著也能按下一題。韓文默寫、學習紀錄與單字節奏不變。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'TOPIK 的我的文法、讀原筆記可連續滑到下方；舊字回訪答題提示改用原有粉紅小狐狸。筆記、測驗進度和排程不變。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'
