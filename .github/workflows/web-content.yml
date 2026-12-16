@@ -215,6 +215,10 @@ jobs:
           python3 web-patches/visual-v2/apply.py index.html work/visual-v2.html --content-version "$code"
           mv work/visual-v2.html index.html
           node web-patches/visual-v2/test-release.cjs index.html "$code"
+          python3 web-patches/apply-topik-original-note.py index.html
+          python3 web-patches/apply-daily-check-keyboard.py index.html
+          node web-patches/test-topik-original-note.cjs index.html
+          node web-patches/test-daily-check-keyboard.cjs index.html
       - name: Prepare offline content
         run: python3 android/prepare-ci-assets.py
       - name: Prepare lightweight desktop entry
@@ -229,7 +233,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'森林手帳 V2：精簡手機版、森林動畫、角色與今日結算；「我的」底部可看目前內容版本。學習規則與紀錄不變。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'我的文法直接顯示原始筆記；今日 15 字與三天 60 字抽考按下一題保留鍵盤焦點。學習節奏與紀錄不變。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'
