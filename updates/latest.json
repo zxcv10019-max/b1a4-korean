@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1134,
-  "version": "2026.12.16.1134",
+  "versionCode": 1135,
+  "version": "2026.12.16.1135",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1134-2026.12.16.1134.zip",
-  "bytes": 15094184,
-  "sha256": "57bb26ef6756b8d10d45c1ce2208b5f7229dd06d3aa7c8647a5ebf69787a0944",
+  "bundleUrl": "bana-web-1135-2026.12.16.1135.zip",
+  "bytes": 15094391,
+  "sha256": "ea98d04fb211af0eb5e4d1aa52d9c7a724a9d6899240815195f372ada1f9ac43",
   "notes": "Windows 小窗可接續補做昨日的每日必背，包含泡泡默寫；保留當天和昨天的各自進度。"
 }

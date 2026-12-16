@@ -30292,6 +30292,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
 #tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
 #tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
 </style>
+<style id="bana-topik-dictation-reread-css">
+#tpMask [data-dictation-reread]{background:#fff8f3;border:1px solid #efd8d0}
+#tpMask [data-dictation-reread] small{display:block;color:#834e55;font-weight:750}
+#tpMask [data-dictation-reread] h4{margin:4px 0 6px;color:#603f43}
+#tpMask [data-dictation-reread] .tp17-words li{background:#fffdf9;border:1px solid #f4e3da}
+</style>
 <style id="bana-mobile-compact-style">
 /* Pocket density applies to phones, never the Home screen or Windows. */
 @media (max-width:650px) and (pointer:coarse){
@@ -31178,6 +31184,19 @@ window.addEventListener('bana-fox-sync-render',()=>{
     }
     return out;
   }
+  // BANA_DAILY_CARRY_MINI_DICTATION_V2
+  function bwpOpenMiniBubbleDictation(day){
+    bwpCarryDay=day;
+    currentView();
+    const [data,item]=model();
+    const saved=bubbleClean(data.bubbleDays?.[day]);
+    const ids=saved?.ids||bwpDailyBubbleIds(data,day,item.ids);
+    if(!saved?.started&&ids.length===bubbleSize){
+      data.bubbleDays={...data.bubbleDays,[day]:{ids,passed:[],started:true,queue:shuffled(ids)}};
+      save(data);
+    }
+    bubbleView=true;bubbleFeedback=null;draw(true);bwpQueue(160);
+  }
   function bubbleRender(shell){
     const today=bwpLessonDay(),[data,core]=model();
     if(bubbleDate!==today){bubbleDate=today;bubbleFeedback=null;}
@@ -31194,7 +31213,8 @@ window.addEventListener('bana-fox-sync-render',()=>{
       save(current);
     };
     const back=button('返回每日必背 30 字',()=>{bubbleView=false;bubbleFeedback=null;currentView();draw(true);bwpQueue(100);},'bwp-review');
-    stage.append(els('h2','','泡泡用語・10 字'),els('p','','已背會 '+row.passed.length+'/10'),back);
+    const bubbleTitle=bwpCarryDay&&miniHost?'補做 '+today.slice(5).replace('-','/')+' 的泡泡默寫':'泡泡用語・10 字';
+    stage.append(els('h2','',bubbleTitle),els('p','','已背會 '+row.passed.length+'/10'),back);
     if(bubbleFeedback){
       const [word,ok]=bubbleFeedback;
       stage.append(els('p','',ok?'答對了！':'這個字等一下再考'),els('strong','',word),els('p','',byWord.get(word)[1]),
@@ -31210,8 +31230,10 @@ window.addEventListener('bana-fox-sync-render',()=>{
         item.append(line,els('p','bwp-example',kr),els('p','bwp-example bwp-translation',translation));
         list.append(item);
       }
+      const start=!row.started?button('開始泡泡默寫',()=>{put({...row,started:true,queue:shuffled(ids)});draw(true);},'bwp-primary'):null;
+      if(start&&bwpCarryDay&&miniHost)stage.append(start);
       stage.append(list,status);
-      if(!row.started)stage.append(button('開始泡泡默寫',()=>{put({...row,started:true,queue:shuffled(ids)});draw(true);},'bwp-primary'));
+      if(start&&!(bwpCarryDay&&miniHost))stage.append(start);
     }else{
       const word=row.queue[0];
       const form=els('form','bwp-quiz bwp-check-quiz');
@@ -31535,6 +31557,12 @@ window.addEventListener('bana-fox-sync-render',()=>{
         const action=button(label,()=>open(origin,day,true),'bwp-review');
         action.dataset.bwpMiniCarry=day;
         shell.append(action);
+        if(bubble<bubbleSize){
+          const start=button((day===date(-1)?'補昨天':'補 '+day.slice(5).replace('-','/'))+'的泡泡默寫・剩 '+(bubbleSize-bubble)+' 字',
+            ()=>bwpOpenMiniBubbleDictation(day),'bwp-primary bwp-check-start');
+          start.dataset.bwpMiniBubbleCarry=day;
+          shell.append(start);
+        }
       }
     }
     const tabs = els('nav', 'bwp-tabs');
