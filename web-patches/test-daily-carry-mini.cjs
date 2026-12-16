@@ -14,7 +14,7 @@ const bubble='오랜만 괜찮다 다행이다 귀엽다 장난 웃기다 농담
   await p.clock.setFixedTime(new Date(now+'T09:35:00+08:00'));
   await p.addInitScript(({key,prev,words,bubble,fresh})=>localStorage.setItem(key,JSON.stringify({
    days:{[prev]:{ids:words,passed:words,missed:[],redo:[],queues:[[],[],[]],started:[true,true,true],group:0,custom:{}}},
-   bubbleDays:fresh?{}:{[prev]:{ids:bubble,passed:bubble.slice(0,9),started:true,queue:bubble.slice(9)}}
+   bubbleDays:fresh?{[prev]:{ids:bubble,passed:[],started:false,queue:[],shownAt:Date.parse(prev+'T15:00:00+08:00')}}:{[prev]:{ids:bubble,passed:bubble.slice(0,9),started:true,queue:bubble.slice(9)}}
   })),{key,prev,words,bubble,fresh});
   await p.route('**/*',r=>r.request().url()===url?r.fulfill({body:html,contentType:'text/html; charset=utf-8'}):r.abort());
   await p.goto(url,{waitUntil:'domcontentloaded'});
