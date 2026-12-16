@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1145,
-  "version": "2026.12.16.1145",
+  "versionCode": 1146,
+  "version": "2026.12.16.1146",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1145-2026.12.16.1145.zip",
-  "bytes": 15105248,
-  "sha256": "65d72b188baeb47826d14a2384e26ffb4aab1167e2e27323cabf80177ead4310",
+  "bundleUrl": "bana-web-1146-2026.12.16.1146.zip",
+  "bytes": 15105335,
+  "sha256": "a6b2df4d3766db56133147ee99d39780afd1416df82d830d270b190c59894969",
   "notes": "TOPIK I 每週一回官方模考列為必做，聽力及閱讀可分開記分，逾期保留補考。"
 }
