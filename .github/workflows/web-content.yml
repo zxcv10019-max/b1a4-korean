@@ -130,6 +130,7 @@ jobs:
           python3 web-patches/apply-mini-meaning-layout.py index.html
           python3 web-patches/apply-daily15-weekly-priority.py index.html
           python3 web-patches/apply-daily-review-60-150.py index.html
+          python3 web-patches/apply-weekly-required-mock.py index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -157,6 +158,7 @@ jobs:
           node web-patches/test-topik-dictation-retest.cjs
           node web-patches/test-topik-weekly-grammar.cjs
           node web-patches/test-topik-weekly-past-exam.cjs
+          node web-patches/test-weekly-required-mock.cjs
           node web-patches/test-topik-official-links.cjs
           node web-patches/test-topik-official-mistakes.cjs
           node web-patches/test-topik-reading-review-entry.cjs
@@ -210,7 +212,7 @@ jobs:
           release=import_module('make-web-release')
           latest=json.loads(Path('updates/latest.json').read_text())
           code=latest['versionCode']+1
-          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'每日必背新卷三天 60 字、週日 150 字，優先納入每日 15 字錯字。保留舊卷，TOPIK 仍為 100 字。')
+          release.create_release('android/app/src/main/assets','updates',code,'2026.12.16.'+str(code),'TOPIK I 每週一回官方模考列為必做，聽力及閱讀可分開記分，逾期保留補考。')
           PY
       - name: Publish website and app update
         if: github.ref == 'refs/heads/main'
