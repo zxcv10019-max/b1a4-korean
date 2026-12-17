@@ -25,14 +25,14 @@ const server=http.createServer((req,res)=>{
    const first=man.questions[0].audio.src;
    const raw=await fetch('bana-original-listening/'+first);
    const asset=await raw.arrayBuffer();
-   return {catalog:man.questions.length,mime:raw.headers.get('content-type'),bytes:asset.byteLength,footer:!!document.getElementById('bana-content-version')};
+   return {catalog:man.questions.length,mime:raw.headers.get('content-type'),bytes:asset.byteLength,version:(await (await fetch('updates/latest.json')).json()).versionCode};
   });
-  assert.equal(results.catalog,510);assert.equal(results.mime,'audio/mpeg');assert(results.bytes>1000&&results.footer);
+  assert.equal(results.catalog,510);assert.equal(results.mime,'audio/mpeg');assert(results.bytes>1000);assert.equal(results.version,m.versionCode);
   assert.equal(await page.evaluate(()=>window.banaTopik.setMiniStudy(true)),true);
   await page.setViewportSize({width:460,height:700});
-  await page.waitForFunction(()=>document.documentElement.classList.contains('bana-mini-study')||document.body.classList.contains('bana-mini-study'));
+  await page.waitForFunction(()=>document.querySelector('.bana-mini-study')!==null);
   await page.evaluate(()=>window.banaTopik.setMiniStudy(false));
-  await page.waitForFunction(()=>!document.documentElement.classList.contains('bana-mini-study')&&!document.body.classList.contains('bana-mini-study'));
+  await page.waitForFunction(()=>document.querySelector('.bana-mini-study')===null);
   assert.equal(await page.evaluate(()=>!!window.banaCourseP1),true);
   console.log('Windows web entry + mini/complete switching + listening asset:',m.versionCode,results);
  }finally{await browser.close();server.close()}
