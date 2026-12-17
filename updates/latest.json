@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1169,
-  "version": "2026.12.17.1169",
+  "versionCode": 1170,
+  "version": "2026.12.17.1170",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1169-2026.12.17.1169.zip",
-  "bytes": 52825138,
-  "sha256": "8d5788d448faa5a40c45605c4a28b55e0e3ad99b2343e9a0eb66d940dd6d683a",
-  "notes": "首頁與備考森林分開，六科與 TOPIK 工具只從森林進入；進度不變。"
+  "bundleUrl": "bana-web-1170-2026.12.17.1170.zip",
+  "bytes": 52825835,
+  "sha256": "1920d53d3b53c176485c389a7e859ae7b0ea81b45628de09ac33f927270781a5",
+  "notes": "練習聽力預載音檔，播放卡住可重播並保留答案；移除狐狸耳機。"
 }

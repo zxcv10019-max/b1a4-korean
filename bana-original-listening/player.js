@@ -21,7 +21,9 @@
     if(typeof onSubmit!=='function')throw Error('listening-result-store-required');
     const wrapper=document.createElement('bana-original-listening');
     const shadow=wrapper.attachShadow({mode:'open'});
-    const media=document.createElement('audio');media.preload='metadata';
+    const makeMedia=()=>{const a=document.createElement('audio');a.preload='metadata';return a;};
+    let media=makeMedia();
+    const warm=new Map();
     let at=0,busy=false,attempted=false,dead=false,didPlay=false,saving=false,done=null,serial=0,notice='',switchConfirm=false,pendingGrant=null;
     let mode=modes.includes(config.mode)?config.mode:'practice';
     const save=config.saved, same=save&&Array.isArray(save.questionIds)&&JSON.stringify(save.questionIds)===JSON.stringify(ids)&&modes.includes(save.mode);
@@ -49,6 +51,7 @@
       }
     });
     const fox=shadow.getElementById('mascot');
+    fox.querySelector('.phones')?.remove();
     const putFace=state=>{fox.dataset.state=state;fox.querySelector('.feeling').textContent=state==='wrong'?'♡':'✦';};
     const noAnim=()=>{wrapper.dataset.motion=motion?'on':'off';const b=header.querySelector('[data-act=motion]');b.textContent=motion?'動畫：開':'動畫：關';b.setAttribute('aria-pressed',String(motion));};
     const proof=()=>({questionIds:[...ids],mode,at,answers:{...answers},plays:{...plays},heard:{...heard},reserved:{...reserved}});
@@ -58,7 +61,26 @@
       return allowed;
     }
     const noteDraft=()=>{if(!owned())return;try{Promise.resolve(onDraft?.(proof())).catch(()=>{});}catch{}};
-    function stop(){serial++;pendingGrant=null;claims.clear();media.pause(); media.removeAttribute('src');media.load();busy=false;didPlay=false;attempted=false;putFace('idle');}
+    let stallWatch=null;
+    function clearStall(){if(stallWatch!==null)clearInterval(stallWatch);stallWatch=null;}
+    function cancelPracticePlayback(){
+      if(mode!=='practice'||!busy||!owned())return;
+      stop();notice='播放已停止，可以重播本題；已選的答案保留。';render();
+    }
+    const audioSrc=q=>assets+mediaPath(q.audio.src,'audio');
+    function clearAudio(a){a.onplaying=a.onended=a.onerror=null;a.pause();a.removeAttribute('src');a.load();}
+    function pruneWarm(keep=[]){for(const [id,a] of warm)if(!keep.includes(id)){clearAudio(a);warm.delete(id);}}
+    function preparePractice(){
+      const permitted=mode==='practice'&&!done&&owned();
+      const current=questions[at], nextQuestion=questions[at+1];
+      const targets=permitted?[current,...(nextQuestion&&isIndex(answers[current.id])?[nextQuestion]:[])]:[];
+      pruneWarm(targets.map(q=>q.id));
+      for(const q of targets){
+        if(media.getAttribute('src')===audioSrc(q)||warm.has(q.id))continue;
+        const a=makeMedia();a.preload='auto';warm.set(q.id,a);a.src=audioSrc(q);
+      }
+    }
+    function stop(){clearStall();serial++;pendingGrant=null;claims.clear();clearAudio(media);busy=false;didPlay=false;attempted=false;putFace('idle');}
     function tree(q,i){return '<span class="tree '+(i===at&&!done?'current ':'')+(heard[q.id]&&isIndex(answers[q.id])?'answered':'')+'">'+art.tree+'</span>';}
     function options(q){
       return q.options.map((o,i)=>{
@@ -87,6 +109,7 @@
     }
     function render(){
       if(dead)return;
+      preparePractice();
       if(fox.parentElement!==header)header.prepend(fox);
       const q=questions[at], image=q.type==='images';
       root.dataset.stage=done?'results':'question';
@@ -96,12 +119,12 @@
       const unavailable=mode==='exam'&&(plays[q.id]>0||reserved[q.id])&&!claims.has(q.id)&&!heard[q.id];
       const lock=mode==='exam'&&(heard[q.id]||unavailable),retrySame=mode==='exam'&&claims.has(q.id)&&!heard[q.id];
       const canAdvance=isIndex(answers[q.id])&&heard[q.id]&&!busy&&!saving;
-      const label=busy?'播放中…':unavailable?'本題已開播':lock?'已播放':retrySame?'繼續本題':plays[q.id]?'重播本題':'播放本題';
+      const label=busy?(didPlay?'播放中…':'準備音檔中…'):unavailable?'本題已開播':lock?'已播放':retrySame?'繼續本題':plays[q.id]?'重播本題':'播放本題';
       root.innerHTML='<div class=heading><strong>每日聽力 · 5 題</strong><span class=tag>第 '+(at+1)+' / 5 題</span></div><div class=switch>'+
         modes.map(m=>'<button type=button data-mode='+m+(m===mode?' class=on':'')+(modeLocked?' disabled':'')+' aria-pressed='+String(m===mode)+'>'+(m==='exam'?'正式模式':'練習模式')+'</button>').join('')+
         '</div><div class=dots aria-hidden=true>'+questions.map(tree).join('')+'</div><h2 class=prompt lang=ko><span id=pictureFoxSlot aria-hidden=true></span>'+escape(q.promptKo)+'</h2>'+
         '<div class=player><button type=button class=primary data-act=play'+(busy||lock?' disabled':'')+'>'+art.leaf+label+
-        '</button><span><b>已播放 '+plays[q.id]+' 次</b><span class=sub>'+(mode==='exam'?'只播本題 · 本模式限一次':'只播本題 · 可重播')+'</span></span></div>'+
+        '</button><span><b>已播放 '+plays[q.id]+' 次</b><span class=sub>'+(mode==='exam'?'只播本題 · 本模式限一次':'只播本題 · 可重播')+'</span></span>'+(busy&&mode==='practice'?'<button type=button data-act=stop>停止播放</button>':'')+'</div>'+
         '<fieldset aria-label="本題選項"'+(image?' class=pictureGrid':'')+'>'+options(q)+'</fieldset><p class="hint stage-message" data-idle="'+String(!notice&&!unavailable)+'" role=status>'+escape(notice||(unavailable?'正式模式的這段播放在另一個畫面開始，不能重播。':'聽完並選好答案，就能繼續。'))+'</p>'+
         (unavailable&&typeof onSwitchToPractice==='function'?(switchConfirm?'<div class="result"><p>改用練習後，本回不再算正式模式。已選答案和已聽完的題目都會保留。</p><button type=button class=primary data-act=switch-confirm'+(saving?' disabled':'')+'>確認切換</button> <button type=button data-act=switch-cancel'+(saving?' disabled':'')+'>先不要</button></div>':'<button type=button data-act=switch>放棄正式模式・改用練習</button>'):'')+
         '<div class=row><button type=button data-act=previous'+(at===0||busy||saving?' disabled':'')+'>上一題</button><button type=button class=primary data-act=next'+(canAdvance?'':' disabled')+'>'+(saving?'儲存中…':at===4?'交卷批改':'下一題')+'</button></div>'+
@@ -127,7 +150,13 @@
       catch{if(active()){busy=false;putFace('idle');notice='這題暫時無法開始播放，請確認登入和連線後再試。';render();}return;}
       if(!active())return;
       if(mode==='exam'&&!claims.has(q.id)){claims.add(q.id);reserved[q.id]=true;noteDraft();}
-      if (!counted||!media.getAttribute('src'))media.src=assets+mediaPath(q.audio.src,'audio');
+      const src=audioSrc(q);
+      if(requestMode==='practice'){
+        const prepared=warm.get(q.id);
+        if(prepared){clearAudio(media);media=prepared;warm.delete(q.id);}
+        if(media.getAttribute('src')!==src||media.error)media.src=src;
+        else if(media.ended||media.currentTime>0)media.currentTime=0;
+      }else if(!counted||!media.getAttribute('src'))media.src=src;
       media.onplaying=()=>{
         if(!active())return;
         if(pendingGrant===grantKey)pendingGrant=null;
@@ -137,15 +166,26 @@
       };
       media.onended=()=>{
         if(!active()||!didPlay)return;
-        heard[q.id]=true; putFace('idle');busy=false;attempted=false;noteDraft();render();
+        clearStall();heard[q.id]=true; putFace('idle');busy=false;attempted=false;noteDraft();render();
       };
       const fail=(error)=>{
         if(!active()||!busy)return;
-        busy=false;putFace('idle');
+        clearStall();busy=false;putFace('idle');
         notice=error?.name==='NotAllowedError'&&!didPlay?'已準備好，再點一下播放':'這一題暫時沒播完，請再試一次。沒有算作完成。';
         render();
       };
       media.onerror=fail;
+      if(requestMode==='practice'){
+        let position=media.currentTime,lastProgress=performance.now();
+        stallWatch=setInterval(()=>{
+          if(!active()||!busy){clearStall();return;}
+          if(Math.abs(media.currentTime-position)>.02){position=media.currentTime;lastProgress=performance.now();return;}
+          if(performance.now()-lastProgress<8000)return;
+          stop();
+          notice='音檔卡住了，可以重播這題；已選的答案保留。';
+          render();
+        },500);
+      }
       // Cached grants and existing exam resumption must reach play() without another await.
       try{media.play().catch(fail);}catch(error){fail(error);}
       render();
@@ -175,6 +215,7 @@
       const a=b.dataset.act;
       if(a==='motion'){motion=!motion;try{localStorage.setItem('banaOriginalListeningMotionV1',motion?'on':'off');}catch{}noAnim();}
       if(a==='play')void play();
+      if(a==='stop')cancelPracticePlayback();
       if(a==='switch'){switchConfirm=true;render();}
       if(a==='switch-cancel'){switchConfirm=false;render();}
       if(a==='switch-confirm')void switchToPractice();
@@ -187,7 +228,7 @@
     shadow.addEventListener('change',event=>{
       const input=event.target;if(!input.matches('input[name=choice]')||saving||done||!owned())return;
       const selected=Number(input.value);if(!isIndex(selected))return;
-      answers[questions[at].id]=selected;noteDraft();
+      answers[questions[at].id]=selected;noteDraft();preparePractice();
       const button=shadow.querySelector('[data-act=next]');button.disabled=!heard[questions[at].id]||busy;
       for(const b of shadow.querySelectorAll('[data-mode]'))b.disabled=true;
       if(heard[questions[at].id])shadow.querySelectorAll('.tree')[at]?.classList.add('answered','grown');
@@ -195,7 +236,7 @@
     shadow.addEventListener('toggle',evt=>{const row=evt.target;if(done&&row.open&&row.dataset.answerResult)putFace(row.dataset.answerResult);},true);
     host.replaceChildren(wrapper);
     noAnim();render();
-    return Object.freeze({destroy(){dead=true;stop();wrapper.remove();},getDraft:proof});
+    return Object.freeze({destroy(){dead=true;stop();pruneWarm();wrapper.remove();},getDraft:proof});
   }
   window.BanaOriginalListeningView=Object.freeze({mount});
 })();
