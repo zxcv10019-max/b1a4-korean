@@ -65,7 +65,9 @@ function inject(file){
     try{
       await p.goto(base+file,{waitUntil:'load',timeout:35000});
       const draft=await p.evaluate(s=>olFixture1165(s),scenario);
-      const panel=p.locator('#banaCourseP1Home'),card=panel.locator('.bfs-task[data-kind=listen]');
+      const forestTab=p.locator('.bottom-nav button[data-tab="forest"]');
+      if(width<500)await forestTab.tap();else await forestTab.click();
+      const panel=p.locator('#forest.active > #banaCourseP1Home'),card=panel.locator('.bfs-task[data-kind=listen]');
       if(width<500)await card.tap({timeout:8000});else await card.click({timeout:8000});
       if(scenario==='ok'){
         const player=p.locator('#tpBody bana-original-listening');
