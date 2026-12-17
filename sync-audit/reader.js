@@ -47,8 +47,20 @@ function mount(target,{currentUid,expectedProjectId}={}){
    if(Object.values(p.recordCounts).some(n=>n>0))
     node('p','已辨識筆數：雲端 '+p.recordCounts.cloud+'、網站 '+p.recordCounts.web+'、Windows '+p.recordCounts.windows+'、Android '+p.recordCounts.android,section);
    if(p.unmeasuredFields)node('p','尚未跨裝置對齊的欄位：'+p.unmeasuredFields,section);
+   const per=Array.isArray(p.distinctFields)?p.distinctFields:[];
+   if(per.length) {
+    const details=node('details','',section);details.open=true;node('summary','逐欄位核對（網站未涵蓋不視為空）',details);
+    for(const f of per)node('p',f.knownField+'：同 ID 同內容 '+f.sameIdSame+'；同 ID 不同內容 '+f.sameIdDifferent+'；僅裝置可見 '+f.notInCloudSnapshot+'；僅雲端可見 '+f.cloudOnlyObserved+'；比對證據不足 '+f.insufficientComparison+'；無法辨識／重複 ID 列 '+f.unkeyedRows,details);
+   }
    const list=node('ul','',section);
    for(const [key,value] of Object.entries(p.holdsAndComparisons))if(value)node('li',(statuses[key]||'先保留待確認')+'：'+value,list);
+  }
+  if(summary.shards)node('p','雲端備份本機分片試讀：'+summary.shards.count+' 筆；最大 '+summary.shards.max+' bytes；ID、校驗值與全欄位一致。只在本機記憶體試讀，未寫入或讀回 Firestore 新版。',result);
+  for(const [device,receipt] of Object.entries(summary.daily60||{})){
+   const label=types.find(x=>x[0]===device)?.[1]||device;
+   node('p',label+'｜60 字：'+receipt.state+(receipt.rows?.length?'':'，備份內未能確認通過紀錄。'),result);
+   for(const row of receipt.rows||[])for(const out of row.out)
+    node('p',row.day+'｜'+out.where+'紀錄：'+out.state+(out.days?'（學習日 '+out.days+'，'+out.answered+'/60 題，錯 '+out.wrong+' 題）':''),result);
   }
   node('p','三份檔案沒有共同編輯基準的證明。核對結果不能拿來直接合併或覆蓋任何資料。',result);
  }
@@ -96,6 +108,8 @@ function mount(target,{currentUid,expectedProjectId}={}){
    if(!still())throw error('owner-changed');
    stage='count';named=null;
    const aggregate=g.BanaReconciliation.auditCounts({uid:who,cloudArchive:captures.web,windowsArchive:captures.windows,androidArchive:captures.android,checked});
+   aggregate.daily60=Object.fromEntries(Object.entries(captures).map(([role,archive])=>[role,g.BanaReconciliation.daily60Local(archive,who)]));
+   aggregate.shards=await g.BanaReconciliation.localShardReadback(captures.web,who);
    if(!still())throw error('owner-changed');
    show(aggregate);status.textContent='三份備份都已本機試讀，沒有切換或寫入正式資料。';
   }catch(e){
@@ -122,3 +136,4 @@ function mount(target,{currentUid,expectedProjectId}={}){
 }
 g.BanaReconciliationReader=Object.freeze({mount});
 })(globalThis);
+

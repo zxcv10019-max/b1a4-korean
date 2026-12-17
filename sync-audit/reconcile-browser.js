@@ -96,6 +96,7 @@ function inspect(field,value){
   if(map.has(id)){dupes.add(id);continue;}
   map.set(id,digestOf(row));
  }
+ for(const id of dupes)map.delete(id);
  return {view:dupes.size||unknown?'identity-hold':'mapped',records:map,count:value.length,unknown,duplicateIds:dupes.size,duplicateRows:value.length-unknown-map.size,hash:digestOf(value)};
 }
 const noView=()=>({view:'not-observed',records:new Map(),count:null});
@@ -220,10 +221,21 @@ function reconcile({uid,originalRaw,devices,commonBase=null,auditSalt=crypto.get
   }
   // Detect an order-only edit too. Row equality does not imply equal folder/notes order.
   const orderReview=allMapped&&dv.some(v=>v.records.size===cv.records.size&&[...v.records].every(([id,h])=>cv.records.get(id)===h)&&v.hash!==cv.hash);
+  const observed={sameIdSame:0,sameIdDifferent:0,notInCloudSnapshot:0,cloudOnlyObserved:0,insufficientComparison:0,unkeyedRows:0};
+  const pair=[cv,...dv.slice(1)];
+  for(const id of ids){
+   const hits=pair.map(v=>v.records.get(id)??null), checked=hits.filter(x=>x!==null);
+   if(new Set(checked).size>1)observed.sameIdDifferent++;
+   else if(checked.length>=2)observed.sameIdSame++;
+   if(hits[0]===null&&cv.view==='mapped'&&checked.length)observed.notInCloudSnapshot++;
+   else if(hits[0]!==null&&hits[1]===null&&hits[2]===null&&pair.slice(1).every(v=>v.view==='mapped'))observed.cloudOnlyObserved++;
+   if(checked.length<2||pair.some(v=>v.view!=='mapped'))observed.insufficientComparison++;
+  }
+  observed.unkeyedRows=pair.reduce((n,v)=>n+(v.unknown||0)+(v.duplicateRows||0),0);
   const isolated=[cv,...dv].some(v=>v.view!=='mapped'||v.unknown||v.duplicateIds);
   const l=lane(route.get(field));
   const item={name:field,cloudPresent:Object.hasOwn(original.fields,field),cloud:addView(cv,fp),devices:Object.fromEntries(ds.map((d,i)=>[d.label,addView(dv[i],fp)])),unionCount:ids.size,
-   counts,entries,fieldHold:isolated?'identity-or-coverage-hold':orderReview?'order-only-review':null,
+   counts,entries,observed,fieldHold:isolated?'identity-or-coverage-hold':orderReview?'order-only-review':null,
    changedSinceDeviceCapture:ds.filter(d=>shadowDiff(field,d,original)).map(d=>d.label)};
   l.fields.push(item);
   for(const [k,n] of Object.entries(counts))tally(l.statusCounts,k,n);
@@ -284,10 +296,57 @@ function auditCounts({uid,cloudArchive,windowsArchive,androidArchive,checked}){
    recordCounts:{cloud:p.fields.reduce((sum,f)=>sum+(f.cloud?.count||0),0),
     ...Object.fromEntries(['web','windows','android'].map(role=>[role,p.fields.reduce((sum,f)=>sum+(f.devices?.[role]?.count||0),0)]))},
    unmeasuredFields:p.fields.filter(f=>!f.devices||Object.values(f.devices).some(v=>v.coverage!=='mapped')).length,
+   distinctFields:p.fields.filter(f=>f.observed).map(f=>({knownField:f.name, ...f.observed})),
    holdsAndComparisons:p.statusCounts
   }]))};
 }
-globalThis.BanaReconciliation=Object.freeze({auditCounts});
+function daily60Local(a,uid){
+ const key='bana_daily_word_pocket_v1:'+uid;
+ const raw=a.local.entries.find(entry=>entry[0]===key)?.[1];
+ if(!raw)return {state:'未涵蓋帳號進度'};
+ try{
+  const state=JSON.parse(raw);
+  if(!plain(state.days))throw Error();
+  const rows=[];
+  for(const [day,r] of Object.entries(state.days).sort(([a],[b])=>a.localeCompare(b))){
+   if(!/^20\d{2}-\d{2}-\d{2}$/.test(day))continue;
+   const out=[];
+   for(const [where,variant] of [r,...(Array.isArray(state.dailyMustAlternates?.[day])?state.dailyMustAlternates[day]:[])].entries()){
+    const cycle=variant?.check60;if(!cycle)continue;
+    const run=cycle.run, ids=run?.ids;
+    if(!Array.isArray(cycle.days)||new Set(cycle.days).size!==3||cycle.days.at(-1)!==day||!cycle.days.every(d=>/^20\d{2}-\d{2}-\d{2}$/.test(d)&&d>='2026-12-13')||
+       !Array.isArray(ids)||ids.length!==60||new Set(ids).size!==60||!ids.every(w=>typeof w==='string')||!Array.isArray(run.answers)||!Number.isSafeInteger(run.round)||run.round<1){
+      out.push({where:where?'備選':'主要',state:'格式待核對'});continue;
+    }
+    const definitions=new Map();
+    for(const row of Array.isArray(cycle.rows)?cycle.rows.slice(0,90):[]){
+     if(Array.isArray(row)&&typeof row[0]==='string'&&typeof row[1]==='string'&&row[1].trim()&&!definitions.has(row[0])&&![...definitions.values()].includes(row[1]))definitions.set(row[0],row[1]);
+    }
+    if(ids.some(x=>!definitions.has(x))){out.push({where:where?'備選':'主要',state:'題目資料不完整'});continue;}
+    const answers=new Map();
+    for(const row of run.answers){
+     if(!Array.isArray(row)||!ids.includes(row[0])||typeof row[1]!=='boolean'||!Number.isSafeInteger(row[2])||row[2]<1||row[2]>Date.now()+300000)continue;
+     const pre=answers.get(row[0]);if(!pre||row[2]<pre[2]||row[2]===pre[2]&&!row[1])answers.set(row[0],row);
+    }
+    const wrong=[...answers.values()].filter(row=>!row[1]).length;
+    out.push({where:where?'備選':'主要',state:answers.size<60?'未答完':wrong>5?'超過五錯':'通過',answered:answers.size,wrong,days:cycle.days.join('／')});
+   }
+   if(out.length)rows.push({day,out});
+  }
+  return {state:'已讀帳號進度',rows:rows.slice(-7)};
+ }catch{return {state:'格式待核對'};}
+}
+async function localShardReadback(archive,uid,plan=globalThis.BanaShardPlan){
+ const source=getDoc(archive.cloud.rawDocumentText,uid).fields;
+ const expected=await plan.build(uid,source), mem=new Map();
+ for(const d of expected.docs){fail(!mem.has(d.path)&&d.bytes<=270336,'shard-id-or-size');
+  mem.set(d.path,structuredClone(d.data));}
+ const actual=await plan.verify(expected,async path=>mem.get(path));
+ fail(mem.size===expected.docs.length&&plan.canonical(actual)===plan.canonical(source),'shard-readback-differs');
+ return {count:mem.size,max:Math.max(...expected.docs.map(d=>d.bytes)),same:true};
+}
+globalThis.BanaReconciliation=Object.freeze({auditCounts,daily60Local,localShardReadback});
 
 
 })();
+
