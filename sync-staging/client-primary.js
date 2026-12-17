@@ -1,6 +1,7 @@
 /* One-time first-device hydration. Local quarantine is separate from V1 and encrypted user archives. */
 (function(g){'use strict';
 const SIDES=new Set(('bana_daily_word_pocket_v1 bana_topik_i_mock_v1 bana_topik_april_17week_v1 bana_topik_daily_grammar_v1 banaTopikPracticeChecksV1 banaTopikPracticeKeepLocalWordsV1 banaTopikPracticeLocalResetV1 bana_topik_reset_day_undo_v1 bana_topik_weekly_past_v1 bana_weekly_dictation_v1 bana_weekly_daily150_v1 bana_topik_official_packs_v1 bana_topik_official_annotations_v1 bana_topik_official_mistakes_v1 bana_course_p1_plan_v1').split(' '));
+const BUCKETS=new Set(['bana_topik_official_packs_v1','bana_topik_official_annotations_v1','bana_weekly_dictation_v1','bana_weekly_daily150_v1']);
 const OWNERS=['banaSyncOwner','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1','banaDailyMustLegacyOwnerV1','banaFoxProgressOwnerV1','bana_topik_weekly_past_v1:owner'];
 const marker=uid=>'banaSyncV2Primary:'+uid, journal=uid=>'banaSyncV2Journal:'+uid, ID=/^[a-zA-Z0-9_-]{1,128}$/;
 const err=code=>Object.assign(Error(code),{code});
@@ -14,6 +15,26 @@ const sanitizedKeys=(storage,uid,main)=>{
  return {keys,side};
 };
 const capture=(storage,keys)=>Object.fromEntries(keys.map(k=>[k,storage.getItem(k)]));
+function partition(storage,keys,side,uid){
+ const raw=capture(storage,keys), replacements=Object.create(null), account='account:'+uid;
+ for(const k of side){
+  if(!BUCKETS.has(k)){replacements[k]=null;continue;}
+  const source=raw[k];
+  let map;
+  try{map=JSON.parse(source);}catch{map=null;}
+  if(!map||Object.getPrototypeOf(map)!==Object.prototype||!Object.hasOwn(map,account)){
+   // Unclaimed/opaque local values are not cloud input; keep in place.
+   delete raw[k];continue;
+  }
+  const foreign=Object.entries(map).filter(([key])=>key!==account);
+  if(foreign.length){
+   // Do not put other account or guest payloads in this account's quarantine.
+   raw[k]=JSON.stringify({[account]:map[account]});
+   replacements[k]=JSON.stringify(Object.fromEntries(foreign));
+  }else replacements[k]=null;
+ }
+ return {raw,replacements};
+}
 function atomicLocal(storage,pairs,check){
  const keys=Object.keys(pairs),original=capture(storage,keys);
  const store=(k,v)=>v===null?storage.removeItem(k):storage.setItem(k,v);
@@ -53,10 +74,11 @@ async function stash(indexedDB,uid,raw,canonical){
 async function install({uid,storage,indexedDB,canonical,mainKeys,fields,remoteSignature,check}){
  if(!ID.test(uid)||!check()||OWNERS.some(k=>{const x=storage.getItem(k);return x&&x!==uid;}))throw err('v2-owner-marker-hold');
  if(storage.getItem(marker(uid))==='verified')return {initialized:false};
- const {keys,side}=sanitizedKeys(storage,uid,mainKeys),raw=capture(storage,keys);
+ const {keys,side}=sanitizedKeys(storage,uid,mainKeys),{raw,replacements}=partition(storage,keys,side,uid);
  await stash(indexedDB,uid,raw,canonical);
- if(!check()||canonical(capture(storage,sanitizedKeys(storage,uid,mainKeys).keys))!==canonical(raw))throw err('v2-local-changed-during-archive');
- const pairs=Object.fromEntries(side.map(k=>[k,null]));
+ const current=sanitizedKeys(storage,uid,mainKeys),latest=partition(storage,current.keys,current.side,uid);
+ if(!check()||canonical(latest.raw)!==canonical(raw))throw err('v2-local-changed-during-archive');
+ const pairs=latest.replacements;
  // Suppress V1 unscoped daily re-import and record initial same-UID base.
  Object.assign(pairs, fields, {banaSyncOwner:uid,banaDailyMustLegacyOwnerV1:uid,[journal(uid)]:JSON.stringify({base:remoteSignature,pending:false}),[marker(uid)]:'verified'});
  atomicLocal(storage,pairs,check);
