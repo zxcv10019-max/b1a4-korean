@@ -1,0 +1,11 @@
+#home>#banaCourseP1Home:has(>.bfs-scene)::after{display:none!important}
+.bfs-grid .bfs-full-mascot{width:clamp(37px,39%,61px);height:auto;aspect-ratio:1;flex:none;display:block;pointer-events:none;background-image:url("bana-forest-sprites-v1.png");background-size:300% 200%;background-repeat:no-repeat;background-position:var(--bfs-sprite-x) var(--bfs-sprite-y)}
+.bfs-grid .bfs-task > span:first-child{min-width:0}
+.bfs-grid .bfs-task[data-kind=word]{--bfs-sprite-x:0%;--bfs-sprite-y:0%}
+.bfs-grid .bfs-task[data-kind=grammar]{--bfs-sprite-x:50%;--bfs-sprite-y:0%}
+.bfs-grid .bfs-task[data-kind=dialogue]{--bfs-sprite-x:100%;--bfs-sprite-y:0%}
+.bfs-grid .bfs-task[data-kind=listen]{--bfs-sprite-x:0%;--bfs-sprite-y:100%}
+.bfs-grid .bfs-task[data-kind=read]{--bfs-sprite-x:50%;--bfs-sprite-y:100%}
+.bfs-grid .bfs-task[data-kind=redo]{--bfs-sprite-x:100%;--bfs-sprite-y:100%}
+
+#home:has(>#banaCourseP1Home .bfs-week)>#banaTopikToday{display:none!important}
