@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1166,
-  "version": "2026.12.17.1166",
+  "versionCode": 1167,
+  "version": "2026.12.17.1167",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1166-2026.12.17.1166.zip",
-  "bytes": 50557017,
-  "sha256": "8e40c9b54bc1322795b85403e07ba04601016e340f4f5256efa637efe720c46c",
-  "notes": "聽力有舊連線時可選在這台繼續，保留已同步作答、音檔播放紀錄和題目順序。"
+  "bundleUrl": "bana-web-1167-2026.12.17.1167.zip",
+  "bytes": 52824759,
+  "sha256": "d7cc90ab08761e13bf2e2bd946a4a9b488e2816c6d2af2949901d5887c1a3fb5",
+  "notes": "首頁唯一入口小狐狸的備考森林，新增本週進度收合與六科完整角色；原功能、紀錄與同步不變。"
 }

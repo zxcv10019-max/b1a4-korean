@@ -6359,7 +6359,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1166">
+<meta name="bana-content-version" content="1167">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -6494,7 +6494,42 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 .bfs-unified .bfs-options{text-align:left;margin:4px 0 0}
 
 </style>
-</head>
+<style id="bana-one-forest">
+[id="banaCourseP1Station"],#tpMask #tp17Daily .tp-daily-forest-cover,#tpMask #tp17Daily .tp17-task,
+#tpMask #tp17Daily .tp-daily-forest-guide,#tpMask #tp17Daily .bfv-controls,#tpMask #tp17Daily .bfv-tail,
+#tpMask #tp17Daily .tp-daily-forest-grid,#tpMask #tpStudySchedule .tp17-week-summary,
+#tpMask #tpStudySchedule .tp17-nav,#tpMask #tpStudySchedule .tp17-sub,#tpMask #tpStudySchedule .tp17-kicker,#tpMask #tp17Whole{display:none!important}
+.bfs-week{margin:5px 0 8px;padding:0;background:#f0f4e5;color:#374831;border:1px solid #bdcaaa;border-radius:16px;overflow:hidden}
+.bfs-week summary{min-height:50px;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:9px;align-items:center;padding:5px 10px;cursor:pointer;list-style:none}
+.bfs-week summary::-webkit-details-marker{display:none}
+.bfs-week summary::after{content:'⌄';color:#536748;font-weight:700}
+.bfs-week[open] summary::after{content:'⌃'}
+.bfs-week summary img{width:36px;height:36px;object-fit:contain}
+.bfs-week summary small,.bfs-week summary strong{display:block}
+.bfs-week article{padding:3px 12px 12px;border-top:1px solid #d0dac0}
+.bfs-week article p{margin:7px 0}
+.bfs-week .bfw-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
+.bfs-week .bfw-meta>div{padding:7px 9px;background:#fffdf4;border:1px solid #d5dfc8;border-radius:10px}
+.bfs-week .bfw-meta small,.bfs-week .bfw-meta b{display:block}
+.bfs-week .bfw-checks{margin:8px 0 0;padding-inline-start:1.35em}
+.bfs-week .bfw-checks li{padding:3px 0}
+.bfs-week .bfw-meter{width:100%;height:8px;accent-color:#668542}
+.bfs-week .bfw-outline{border-top:1px solid #d0dac0;margin-top:9px;padding-top:4px}
+.bfs-week .bfw-outline summary{padding:0;min-height:43px;display:flex;justify-content:space-between}
+.bfs-week .bfw-outline ol{padding-inline-start:1.4em}
+</style>
+<style id="bana-complete-mascots">#home>#banaCourseP1Home:has(>.bfs-scene)::after{display:none!important}
+.bfs-grid .bfs-full-mascot{width:clamp(37px,39%,61px);height:auto;aspect-ratio:1;flex:none;display:block;pointer-events:none;background-image:url("bana-forest-sprites-v1.png");background-size:300% 200%;background-repeat:no-repeat;background-position:var(--bfs-sprite-x) var(--bfs-sprite-y)}
+.bfs-grid .bfs-task > span:first-child{min-width:0}
+.bfs-grid .bfs-task[data-kind=word]{--bfs-sprite-x:0%;--bfs-sprite-y:0%}
+.bfs-grid .bfs-task[data-kind=grammar]{--bfs-sprite-x:50%;--bfs-sprite-y:0%}
+.bfs-grid .bfs-task[data-kind=dialogue]{--bfs-sprite-x:100%;--bfs-sprite-y:0%}
+.bfs-grid .bfs-task[data-kind=listen]{--bfs-sprite-x:0%;--bfs-sprite-y:100%}
+.bfs-grid .bfs-task[data-kind=read]{--bfs-sprite-x:50%;--bfs-sprite-y:100%}
+.bfs-grid .bfs-task[data-kind=redo]{--bfs-sprite-x:100%;--bfs-sprite-y:100%}
+
+#home:has(>#banaCourseP1Home .bfs-week)>#banaTopikToday{display:none!important}
+</style></head>
 <body>
 <div class="app">
   <main class="main">
@@ -19721,7 +19756,7 @@ function start(mode,wrongIds){
  if(state.attempt&&!confirm('已有未完成的測驗。開始新測驗會取代這份作答，是否繼續？'))return;
  const section=question(ids[0]).section;state.attempt={id:'tp_'+Date.now()+'-'+Math.random().toString(36).slice(2,10),mode,ids,answers:{},flags:[],pos:0,section,started:Date.now(),deadline:Date.now()+(mode==='muse17-listen'?15:mode==='muse17-read'?10:mode.startsWith('prep-')?10:mode==='full'?(section==='listen'?40:60):mode==='read'?60:section==='listen'?8:12)*60000};persist();screen='exam';drawExam();clearInterval(timer);timer=setInterval(tick,1000)
 }
-function shell(){if(el('tpMask'))return;oldOverflow=document.body.style.overflow;document.body.style.overflow='hidden';const mask=document.createElement('div');mask.id='tpMask';mask.innerHTML='<div class="tp-dialog" role="dialog" aria-modal="true" aria-labelledby="tpTitle"><header class="tp-head"><div><small>BANA FOREST · TOPIK I / II</small><h2 id="tpTitle">小狐狸的備考森林</h2></div><button type="button" data-tp="close" aria-label="關閉 TOPIK">關閉 ×</button></header><div id="tpBody"></div></div>';document.body.appendChild(mask);mask.addEventListener('click',action);mask.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();close(true)}if(ev.key==='Tab'){const nodes=[...mask.querySelectorAll('button,a,input,select')].filter(x=>!x.disabled&&x.offsetParent!==null);if(!nodes.length)return;if(ev.shiftKey&&document.activeElement===nodes[0]){ev.preventDefault();nodes.at(-1).focus()}else if(!ev.shiftKey&&document.activeElement===nodes.at(-1)){ev.preventDefault();nodes[0].focus()}}});mask.querySelector('button').focus()}
+function shell(){if(el('tpMask'))return;oldOverflow=document.body.style.overflow;document.body.style.overflow='hidden';const mask=document.createElement('div');mask.id='tpMask';mask.innerHTML='<div class="tp-dialog" role="dialog" aria-modal="true" aria-labelledby="tpTitle"><header class="tp-head"><div><small>BANA FOREST · TOPIK I / II</small><h2 id="tpTitle">TOPIK 題庫與紀錄</h2></div><button type="button" data-tp="close" aria-label="關閉 TOPIK">關閉 ×</button></header><div id="tpBody"></div></div>';document.body.appendChild(mask);mask.addEventListener('click',action);mask.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();close(true)}if(ev.key==='Tab'){const nodes=[...mask.querySelectorAll('button,a,input,select')].filter(x=>!x.disabled&&x.offsetParent!==null);if(!nodes.length)return;if(ev.shiftKey&&document.activeElement===nodes[0]){ev.preventDefault();nodes.at(-1).focus()}else if(!ev.shiftKey&&document.activeElement===nodes.at(-1)){ev.preventDefault();nodes[0].focus()}}});mask.querySelector('button').focus()}
 function open(){shell();screen='home';home();if(state.attempt){clearInterval(timer);timer=setInterval(tick,1000);tick()}}
 function close(ask=true){if(ask&&state.attempt&&!confirm('作答已儲存，離開後計時仍會繼續。確定離開？'))return;window.banaTopikPlayer.stopWithin(el('tpMask'));window.speechSynthesis?.cancel();persist();el('tpMask')?.remove();document.body.style.overflow=oldOverflow;clearInterval(timer);el('tpLaunch')?.focus()}
 function home(){window.banaTopikPlayer.stopWithin(el('tpBody'));window.speechSynthesis?.cancel();screen='home';const b=el('tpBody');if(!b)return;const pack=courseHome();
@@ -26649,6 +26684,12 @@ prepRouteStart=function(act,btn){
 };
 
 window.banaCourseP1Topik=Object.freeze({
+  forestWeek(day){
+    const n=muse17Week(day), start=muse17Period+(n-1)*7;
+    return {n,start,end:Math.min(start+6,muse17Exam-1),exam:muse17Exam,
+       count:muse17Weeks.length,topic:muse17Weeks[n-1].title,
+       outline:muse17Weeks.map((w,i)=>({dates:muse17Dates(i+1),topic:w.title}))};
+  },
   originalVocab(day){
     const current=new Set(),prior=new Set(),week=muse17Week(day);
     for(const [key,row] of Object.entries(muse17Store.wordDays||{})){
@@ -26826,7 +26867,7 @@ function tpCleanGuide(){
   const pocket=tpCleanMake('tpStudyPocket','', '',false);
   const official=tpCleanMake('tpStudyOfficial','官方真題','每週一回、官網每日 5 題、公開歷屆題');
   const records=tpCleanMake('tpStudyRecords','成績與紀錄');
-  const schedule=tpCleanMake('tpStudySchedule','週課表與隔週複習');
+  const schedule=tpCleanMake('tpStudySchedule','週考與隔週複習');
   const more=tpCleanMake('tpStudyMore','更多','同步、考期、規格與舊課程');
   let previous=daily;
   for(const part of [stand,mock,pocket,more]){
@@ -26841,8 +26882,8 @@ function tpCleanGuide(){
 
   if(pocket.firstElementChild!==pocketHeading)pocket.prepend(pocketHeading);
   const pocketCaption=pocketHeading.querySelector(':scope > p');
-  if(pocketCaption&&pocketCaption.textContent!=='找官方真題、看成績，或回顧課表。')
-    pocketCaption.textContent='找官方真題、看成績，或回顧課表。';
+  if(pocketCaption&&pocketCaption.textContent!=='找官方真題、看成績，或練週考。')
+    pocketCaption.textContent='找官方真題、看成績，或練週考。';
   const tools=tpCleanBody(pocket);
   tpCleanPlace(official,tools);tpCleanPlace(records,tools);tpCleanPlace(schedule,tools);
   tpCleanPlace(el('tp17Sources'),tools);
@@ -36204,6 +36245,32 @@ function forestDecorateDetails(panel,p,list,check){
   if(panel.dataset.bfsExpanded&&forestShowDetails(panel,panel.dataset.bfsExpanded)){}
 }
 
+// BANA_ONE_FOREST_1167: visual composition reads existing calendar and check-in proofs.
+function forestWeekFold(panel,p){
+  const w=topik.forestWeek?.(p.day);
+  if(!w)return null;
+  const date=day=>stamp(day).slice(5).split('-').map(x=>Number(x)).join('/');
+  const d=load(),goal=6,done=Array.from({length:w.end-w.start+1},(_,i)=>w.start+i).filter(day=>day<=p.day&&courseStamped(d,day)).length;
+  const box=node('details');box.className='bfs-week';box.open=panel.dataset.forestWeekOpen==='1';
+  box.ontoggle=()=>{if(box.isConnected)panel.dataset.forestWeekOpen=box.open?'1':'0';};
+  const sum=node('summary'), heading=node('span');
+  heading.append(node('strong','本週進度'),node('small','第 '+w.n+'／'+w.count+' 週 · '+date(w.start)+'–'+date(w.end)));
+  sum.append(forestScenePicture('award','bfs-utility-friend'),heading);box.append(sum);
+  const body=node('article'), focus=node('p');focus.append(node('b','本週重點：'),document.createTextNode(w.topic));
+  const meta=node('div');meta.className='bfw-meta';
+  for(const [label,value] of [['本週截止',date(w.end)],['TOPIK 考試日',stamp(w.exam)]]){
+    const cell=node('div');cell.append(node('small',label),node('b',value));meta.append(cell);
+  }
+  const progress=node('progress');progress.className='bfw-meter';progress.max=goal;progress.value=done;progress.setAttribute('aria-label','本週已完成學習天數');
+  const list=node('ul');list.className='bfw-checks';
+  for(const txt of ['第 1 週｜基準卷：已有起步分數就不用重做','1 月底｜12 題聽讀複測','2 月底｜半回限時模考','3 月｜每週模考與訂正'])list.append(node('li',txt));
+  const outline=node('details');outline.className='bfw-outline';outline.append(node('summary','查看 17 週路線'));
+  const weeks=node('ol');
+  for(const x of w.outline)weeks.append(node('li',x.dates+'｜'+x.topic));
+  outline.append(weeks);
+  body.append(focus,node('p','本週完成 '+done+'／'+goal+' 天'),progress,meta,node('strong','備考檢查點'),list,outline);
+  box.append(body);return box;
+}
 function forestSceneDraw(panel,p){
   const old=panel.querySelector(':scope > .bfs-scene');
   if(!p.active||p.review){old?.remove();return;}
@@ -36244,7 +36311,8 @@ function forestSceneDraw(panel,p){
     card.dataset.done=String(isDone);card.dataset.locked=String(k==='redo'&&!p.e.available?.[k]);
     card.setAttribute('aria-label',names[k]+'，'+status);
     const label=node('span');label.append(node('strong',names[k]),node('small',status));
-    card.append(label,forestScenePicture(k,'bfs-mascot'));
+    const friend=node('span');friend.className='bfs-full-mascot';friend.setAttribute('aria-hidden','true');
+    card.append(label,friend);
     card.addEventListener('click',()=>forestUseCard(panel,k,p));
     grid.append(card);
   }
@@ -36275,6 +36343,7 @@ function forestSceneDraw(panel,p){
   message.append(node('strong',counted?'✦ 今日完成！':'今日森林徽章'),node('small',counted?'森林徽章已點亮':'完成今日清單後點亮'));
   badge.append(forestScenePicture('award','bfs-medal'),message,node('span','✦ ✿ ✦'));
   scene.append(badge);
+  const weekly=forestWeekFold(panel,p);if(weekly)scene.append(weekly);
   if(old)old.replaceWith(scene);else panel.insertBefore(scene,panel.firstElementChild?.nextSibling||null);
 }
 
@@ -36287,7 +36356,7 @@ function renderPanel(panel,p){
     return;
   }
   panel.replaceChildren();
-  const header=node('header');header.append(node('h3','今日學習清單'),node('p',stamp(p.day)+'・'+(p.review?'第 7 天：複習與補進度':'每日核心 60 分鐘')));
+  const header=node('header');header.append(node('h3','小狐狸的備考森林'),node('p',stamp(p.day)+'・'+(p.review?'第 7 天：複習與補進度':'每日核心 60 分鐘')));
   panel.append(header);
   if(owner()){const status=node('small',p1SyncNotice||'同步候選版・完成狀態以實際作答為準。');status.dataset.courseP1Sync='1';panel.append(status);}
   if(p.e.lesson.conflict)panel.append(node('p','這天在兩台裝置安排了不同教材；保留原紀錄，先不把兩份內容算在一起。'));
@@ -36319,6 +36388,7 @@ function renderPanel(panel,p){
   panel.append(redo);
   if(p.review){
     panel.append(node('p','今天不排新單字、新文法或新對話。把未完成的項目補好，或到原有題庫溫習。'));
+    const weekly=forestWeekFold(panel,p);if(weekly)panel.append(weekly);
     return;
   }
   const list=node('ol');
@@ -36367,7 +36437,7 @@ function render(){
   if(!ready()){
     for(const [host,id] of [[home,'banaCourseP1Home'],[station,'banaCourseP1Station']]){
       if(host){let panel=by(id);if(!panel){panel=node('section');panel.id=id;panel.className='card panel';host.prepend(panel);}
-        panel.replaceChildren(node('h3','今日學習清單'),node('p','這部裝置的帳號資料正在確認。先不讀取或沿用上一個帳號的每日清單。'));}
+        panel.replaceChildren(node('h3','小狐狸的備考森林'),node('p','這部裝置的帳號資料正在確認。先不讀取或沿用上一個帳號的每日清單。'));}
     }
     return;
   }
