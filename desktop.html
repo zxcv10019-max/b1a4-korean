@@ -6359,7 +6359,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1168">
+<meta name="bana-content-version" content="1169">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -6440,12 +6440,12 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 @keyframes bfs-flower{from{scale:.74;opacity:.7}65%{scale:1.12}to{scale:1;opacity:1}}
 @media(prefers-reduced-motion:reduce){.bfs-scene *{animation:none!important;scroll-behavior:auto!important}}
 @media(max-width:345px){.bfs-mascot{width:38px}.bfs-award>span:last-child{display:none}.bfs-award{grid-template-columns:46px 1fr}}
-#home>#banaCourseP1Home:has(>.bfs-scene){grid-column:1/-1;min-width:0;justify-self:stretch}
+#forest>#banaCourseP1Home:has(>.bfs-scene){grid-column:1/-1;min-width:0;justify-self:stretch}
 #banaCourseP1Home .bfs-scene,#banaCourseP1Station .bfs-scene{grid-template-columns:minmax(0,1fr)}
 #banaCourseP1Home .bfs-scene :is(button,small,strong),#banaCourseP1Station .bfs-scene :is(button,small,strong){font-family:system-ui,"Noto Sans TC",sans-serif}
 .bfs-grid .bfs-mascot{width:clamp(44px,46%,75px)}
-#home>#banaCourseP1Home:has(>.bfs-scene){padding:12px!important}
-#home>#banaCourseP1Home:has(>.bfs-scene)::before{display:none!important}
+#forest>#banaCourseP1Home:has(>.bfs-scene){padding:12px!important}
+#forest>#banaCourseP1Home:has(>.bfs-scene)::before{display:none!important}
 #banaCourseP1Home:has(>.bfs-scene)>header>h3,#banaCourseP1Station:has(>.bfs-scene)>header>h3{margin:0 0 3px}
 #banaCourseP1Home:has(>.bfs-scene)>header>p,#banaCourseP1Station:has(>.bfs-scene)>header>p{margin:0}
 .bfs-title,.bfs-grid,.bfs-sprints,.bfs-award{min-width:0}
@@ -6518,7 +6518,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 .bfs-week .bfw-outline summary{padding:0;min-height:43px;display:flex;justify-content:space-between}
 .bfs-week .bfw-outline ol{padding-inline-start:1.4em}
 </style>
-<style id="bana-complete-mascots">#home>#banaCourseP1Home:has(>.bfs-scene)::after{display:none!important}
+<style id="bana-complete-mascots">#forest>#banaCourseP1Home:has(>.bfs-scene)::after{display:none!important}
 .bfs-grid .bfs-full-mascot{width:clamp(37px,39%,61px);height:auto;aspect-ratio:1;flex:none;display:block;pointer-events:none;background-image:url("bana-forest-sprites-v1.png");background-size:300% 200%;background-repeat:no-repeat;background-position:var(--bfs-sprite-x) var(--bfs-sprite-y)}
 .bfs-grid .bfs-task > span:first-child{min-width:0}
 .bfs-grid .bfs-task[data-kind=word]{--bfs-sprite-x:0%;--bfs-sprite-y:0%}
@@ -6528,8 +6528,8 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 .bfs-grid .bfs-task[data-kind=read]{--bfs-sprite-x:50%;--bfs-sprite-y:100%}
 .bfs-grid .bfs-task[data-kind=redo]{--bfs-sprite-x:100%;--bfs-sprite-y:100%}
 
-#home:has(>#banaCourseP1Home .bfs-week)>#banaTopikToday{display:none!important}
-</style><style id="bana-forest-bottom-nav">#banaCourseP1Home{scroll-margin-top:12px}.bfs-options{display:flex;flex-wrap:wrap;gap:6px}</style></head>
+#home>#banaTopikToday{display:none!important}
+</style><style id="bana-forest-bottom-nav">#banaCourseP1Home{scroll-margin-top:12px}#forest{min-width:0;width:100%}body:has(#forest.active) .main>.hero{display:none!important}.bfs-options{display:flex;flex-wrap:wrap;gap:6px}</style></head>
 <body>
 <div class="app">
   <main class="main">
@@ -6579,6 +6579,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
         <button data-page="match" onclick="goPage('match')">⌘ 配對</button>
         <button data-page="listen" onclick="goPage('listen')">🔊 聽力</button>
       </div>
+      <section id="forest" class="page" aria-label="小狐狸的備考森林"></section>
       <section id="home" class="page active">
 
         <div class="home-summary-row"><div class="home-summary-greeting"><div class="card panel" style="margin-bottom:16px;text-align:center;">
@@ -7462,7 +7463,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
     <button data-tab="home" class="active" onclick="goBottomTab('home')"><span class="bn-ico"><img class="bana-nav-icon-image" src="assets/desktop-media/36ba7a610295591ffafcece6.png" alt="" aria-hidden="true" /></span>首頁</button>
     <button data-tab="libraryHub" onclick="goBottomTab('libraryHub')"><span class="bn-ico"><img class="bana-nav-icon-image" src="assets/desktop-media/bf28a41a12c8d0d7e27563fc.png" alt="" aria-hidden="true" /></span>題庫</button>
     <button data-tab="pinned" onclick="openPinnedShortcut()"><span class="bn-ico" id="pinnedNavIcon"><img class="bana-nav-icon-image" src="assets/desktop-media/0618af6c7944fc2007b9491f.png" alt="" aria-hidden="true" /></span><span id="pinnedNavLabel">捷徑</span></button>
-    <button type="button" data-tab="forest" id="banaTopikBottomNav" aria-controls="banaCourseP1Home"><span class="bn-ico"><img class="bana-nav-icon-image" data-fox-handdrawn alt="" aria-hidden="true" /></span>備考森林</button>
+    <button type="button" data-tab="forest" id="banaTopikBottomNav" aria-controls="forest"><span class="bn-ico"><img class="bana-nav-icon-image" data-fox-handdrawn alt="" aria-hidden="true" /></span>備考森林</button>
     <button data-tab="profile" onclick="goBottomTab('profile')"><span class="bn-ico"><img class="bana-nav-icon-image" src="assets/desktop-media/0618af6c7944fc2007b9491f.png" alt="" aria-hidden="true" /></span>我的</button>
   </nav>
 </div>
@@ -10058,7 +10059,7 @@ function norm(v) { return String(v||"").trim().toLowerCase().replace(/[，。！
 function today() { return new Date().toISOString().slice(0,10).replaceAll("-","/"); }
 
 const BOTTOM_TAB_MAP = {
-  home:"home",
+  home:"home", forest:"forest",
   libraryHub:"libraryHub", library:"libraryHub", grammar:"libraryHub",
   readingHub:"libraryHub", reading:"libraryHub", lyrics:"libraryHub", sentence:"libraryHub", dialogue:"libraryHub",
   practiceHub:"practiceHub", flash:"practiceHub", test:"practiceHub", match:"practiceHub", listen:"practiceHub",
@@ -21380,7 +21381,7 @@ window.banaTopik.close = close;
 window.addEventListener('pagehide',()=>{tpSplitPark();});
 // BANA_TOPIK_SPLIT_PRACTICE_END
 // BANA_TOPIK_BOTTOM_NAV_START
-// BANA_FOREST_BOTTOM_NAV_1168: one home section; no duplicated task or storage state.
+// BANA_FOREST_SEPARATE_TAB_1169: one independent page; same task and storage state.
 const tpBottomNav=el('banaTopikBottomNav');
 let tpForestToolsReturn=null;
 const closeBeforeForestTools=close;
@@ -21404,11 +21405,7 @@ window.banaOpenForestTopikTools=function(control){
 };
 tpBottomNav?.addEventListener('click',()=>{
  if(el('tpMask'))return;
- goBottomTab('home');
- document.querySelectorAll('.bottom-nav button[aria-current]').forEach(b=>{
-  b.removeAttribute('aria-current');b.classList.remove('active');
- });
- tpBottomNav.classList.add('active');tpBottomNav.setAttribute('aria-current','location');
+ goBottomTab('forest');
  requestAnimationFrame(()=>{
   const panel=el('banaCourseP1Home'), head=panel?.querySelector('h3');
   if(head){head.tabIndex=-1;head.focus({preventScroll:true});}
@@ -36447,7 +36444,7 @@ function renderPanel(panel,p){
   forestDecorateDetails(panel,p,list,check);
 }
 function render(){
-  const home=by('home'), station=by('topik17Plan');
+  const home=by('forest'), station=by('topik17Plan');
   if(!home)return;
   if(!ready()){
     for(const [host,id] of [[home,'banaCourseP1Home'],[station,'banaCourseP1Station']]){
@@ -36679,9 +36676,10 @@ document.addEventListener('click',event=>{
   const panel=by('tpMask')?by('banaCourseP1Station'):by('banaCourseP1Home');
   panel?.scrollIntoView({block:'start'});
 },true);
-const home=by('home');
-if(home)new MutationObserver(()=>{if(home.classList.contains('active')){inventory=null;render();}})
-  .observe(home,{attributes:true,attributeFilter:['class']});
+for(const host of [by('home'),by('forest')]){
+  if(host)new MutationObserver(()=>{if(host.classList.contains('active')){inventory=null;render();}})
+    .observe(host,{attributes:true,attributeFilter:['class']});
+}
 render();
 })();
 

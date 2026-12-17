@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1168,
-  "version": "2026.12.17.1168",
+  "versionCode": 1169,
+  "version": "2026.12.17.1169",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1168-2026.12.17.1168.zip",
-  "bytes": 52825110,
-  "sha256": "2d09642637dccc5c52ba99e7b40af1bef4f652110f3cb8d8ffe96f323347b994",
-  "notes": "底欄備考森林直達首頁任務區；TOPIK 工具保留模考、題庫和紀錄。"
+  "bundleUrl": "bana-web-1169-2026.12.17.1169.zip",
+  "bytes": 52825138,
+  "sha256": "8d5788d448faa5a40c45605c4a28b55e0e3ad99b2343e9a0eb66d940dd6d683a",
+  "notes": "首頁與備考森林分開，六科與 TOPIK 工具只從森林進入；進度不變。"
 }
