@@ -1,0 +1,48 @@
+name: Correct website 1155 labels
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/website-1155-labels.yml']
+permissions:
+  contents: write
+jobs:
+  update-website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update only the website entry
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('index.html')
+          src=p.read_text()
+          release=json.loads(Path('updates/latest.json').read_text())
+          assert release['versionCode']==1155
+          assert 'BANA_P1_ORIGINAL_LISTENING_COURSE_V1' in src
+          pairs=[
+          ('<meta name="bana-content-version" content="1154">','<meta name="bana-content-version" content="1155">'),
+          ("先開啟新版每日清單。讀書原始資料和舊紀錄不變。","首次啟用後會顯示核心六項與衝刺三項。要做站內逐題聽力，請從這份清單的 TOPIK 聽力進入；原有題庫及紀錄不變。"),
+          ("btn('開始試用每日清單','activate'","btn('啟用每日清單','activate'"),
+          ("if(!p.coreDone){panel.append(node('p','完成今日實際可做的核心項目後，才會開啟聽寫、限時閱讀和弱點清零。'));return panel;}","if(!p.coreDone){const tasks=node('ul');for(const label of ['聽力聽寫','閱讀限時','弱點清零'])tasks.append(node('li',label+'（尚未解鎖）'));panel.append(node('p','完成今日可做的核心項目後解鎖。'),tasks);return panel;}"),
+          ("e.grammarPlan.title+'・本日既有測驗", "(e.grammarPlan.title||e.grammarPlan.name||'今日文法')+'・本日既有測驗"),
+          ("p.state[kind]?'再練一回':'開始／繼續作答'","p.state[kind]?'再練一回':kind==='listen'&&olNewDay(load(),p.day)?'開始／繼續站內聽力 5 題':'開始／繼續作答'"),
+          ("entry.textContent='官方聽力 · 5 題'","entry.textContent='歷屆聽力 · 需另開題本'"),
+          ]
+          for old,new in pairs:
+              assert src.count(old)==1,(old,src.count(old))
+              src=src.replace(old,new,1)
+          p.write_text(src)
+          PY
+          test "$(git diff --name-only)" = index.html
+          git diff --check
+      - name: Publish corrected website entry
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git add index.html
+          git commit -m 'Show 1155 and distinguish built-in listening on the website [skip ci]'
+          git push origin HEAD:main
