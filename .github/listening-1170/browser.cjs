@@ -5,9 +5,15 @@ const base='http://127.0.0.1:8897/';
  try{
  for(const sub of ['','.listening-test-mobile/']){
   const page=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(8000);
   const assets=base+sub+'bana-original-listening/';
-  await page.route(base+'fixture',r=>r.fulfill({contentType:'text/html',body:'<main id="panel"></main><script src="'+assets+'player-art.js"></script><script src="'+assets+'player.js"></script>'}));
-  await page.route('**/*.mp3',r=>r.fulfill({status:204}));
+  await page.route(base+'fixture',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:'<main id="panel"></main><script src="'+assets+'player-art.js"></script><script src="'+assets+'player.js"></script>'}));
+  // Decode a valid short audio resource, but deliberately suppress the real play/ended events in this fixture.
+  const wave=Buffer.alloc(3244);
+  wave.write('RIFF');wave.writeUInt32LE(3236,4);wave.write('WAVEfmt ',8);wave.writeUInt32LE(16,16);
+  wave.writeUInt16LE(1,20);wave.writeUInt16LE(1,22);wave.writeUInt32LE(16000,24);wave.writeUInt32LE(32000,28);
+  wave.writeUInt16LE(2,32);wave.writeUInt16LE(16,34);wave.write('data',36);wave.writeUInt32LE(3200,40);
+  await page.route('**/*.mp3',r=>r.fulfill({contentType:'audio/wav',body:wave}));
   await page.goto(base+'fixture');
   await page.evaluate(({assets})=>{
    let clock=0;

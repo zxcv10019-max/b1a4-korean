@@ -19,7 +19,7 @@ jobs:
           set -euo pipefail
           node .github/listening-1170/unit.cjs
           python3 .github/listening-1170/build.py .
-      - name: Verify retry in site and Android bundle, plus existing forest routes
+      - name: Verify UTF-8 playback, recovery and existing routes
         run: |
           set -euo pipefail
           mkdir -p .forest-test-mobile
