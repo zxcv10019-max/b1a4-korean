@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1160,
-  "version": "2026.12.17.1160",
+  "versionCode": 1161,
+  "version": "2026.12.17.1161",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1160-2026.12.17.1160.zip",
-  "bytes": 50475308,
-  "sha256": "d1af5fc982eac5e338270475836939cedd591feca9c4f3018dacedeb3e0c1d36",
-  "notes": "韓文默寫鍵盤不收合；中文完全正確直跳下一題、不顯示參考答案。既有單字紀錄不變。"
+  "bundleUrl": "bana-web-1161-2026.12.17.1161.zip",
+  "bytes": 50553710,
+  "sha256": "13bf95cd4fae67fc4cbcba70ad3f6dfa7dfa954d99eb0470db2d47ac279c5f3d",
+  "notes": "學習清單森林手帳視覺版：白天核心、森林小路、夜色衝刺與今日徽章。學習紀錄、同步與任務規則不變。"
 }
