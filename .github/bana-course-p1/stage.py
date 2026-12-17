@@ -58,7 +58,14 @@ for html in (root/'index.html',android/'index.html'):
         ('apply-course-p1-completion.py',[source/'p1-sprint-full-listening-resilient.js']),
         ('apply-native-history-render.py',[]),('apply-p1-original-listening.py',[])]:
         subprocess.run([sys.executable,str(source/name),str(html),*map(str,extra)],check=True)
+    # Stamp the content that this job just assembled, never the latest online
+    # manifest at view time. The workflow packages this same next version.
+    release_code=live['versionCode']+1
     text=html.read_text()
+    pattern=r'(<meta name="bana-content-version" content=")[1-9][0-9]{0,8}(">)'
+    text,n=re.subn(pattern,lambda m:f'{m[1]}{release_code}{m[2]}',text)
+    assert n==1,('version stamp',html,n)
+    html.write_text(text)
     for marker in ('BANA_COURSE_P0_V1','BANA_FOREST_VISUAL_V2_START','BANA_CHINESE_MEANING_DICTATION_V1','BANA_DAILY_CHECK_VISIBLE_KEYBOARD_START','BANA_TOPIK_INLINE_NOTE_SCROLL_V1','BANA_TOPIK_REVISIT_FOX_V1','BANA_DAILY_60_REPEAT_WRONG_V1_START','BANA_P1_ORIGINAL_LISTENING_COURSE_V1'):
         assert marker in text,marker
 print('Validated both entry points, all 510 original audio hashes, and 340 images')
