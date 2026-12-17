@@ -1,0 +1,39 @@
+name: Publish BANA unified forest checklist 1162
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/forest-1162.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and package three checklist entries
+        run: python3 .github/forest-1162/build.py .
+      - name: Test mobile and desktop checklist controls and dynamic progress and direct entry
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/listening-test" --no-audit --no-fund playwright@1.55.0
+          python3 -m http.server 8897 --bind 127.0.0.1 >"$RUNNER_TEMP/listening-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          export NODE_PATH="$RUNNER_TEMP/listening-test/node_modules"
+          export CHROME_PATH="$(command -v google-chrome)"
+          node .github/forest-1162/smoke.cjs
+      - name: Publish one verified content commit
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1162-2026.12.17.1162.zip
+          git diff --cached --name-only
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git commit -m 'Publish verified BANA unified forest checklist 1162'
+          git push origin HEAD:main
