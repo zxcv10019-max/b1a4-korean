@@ -4336,6 +4336,462 @@ class FoxSync{
 root.BanaFoxCompletedSync={normalize,merge,same,fromSession,FoxSync,maxIds};
 if(typeof module!=='undefined')module.exports=root.BanaFoxCompletedSync;
 })(typeof window!=='undefined'?window:globalThis);
+</script>
+<script id="bana-sync-v2-shards-client">
+/* Read-only migration planner. No network, Firebase, storage or activation side effects. */
+(function(root){
+'use strict';
+const PART=262144, HEADER=8192, CAP=PART+HEADER, MAX_PARTS=256;
+const enc=new TextEncoder(), dec=new TextDecoder('utf-8',{fatal:true});
+const routes={
+ 'folders':'folders groups categories collapsedGroups collapsedCategories subfolders collapsedSubfolders',
+ 'grammar':'grammarPoints grammarCategories',
+ 'one-on-one':'oneOnOne',
+ 'materials':'sentenceEntries dialogues dialogueCategories lyricsSongs novels novelChapters voiceSpeed',
+ 'study-records':'stats masteryData wrongBookData graduationData folderPracticeStats flashSeenData activityLog favorites',
+ 'topik-current':'_banaTopikTodayWordsV1 _banaTopikPracticeV1 _banaTopikCompactV2',
+ 'topik-review':'_banaTopikOfficialReviewV1 _banaTopikOfficialAnnotationsV1',
+ 'topik-history':'_banaTopikWordHistoryV1',
+ 'topik-course':'_banaCourseP1V1',
+ 'weekly':'_banaTopikWeeklyOfficialV1 _banaWeeklyDictationV1 _banaWeeklyDaily150V1',
+ 'daily-must':'_banaDailyMustProgressV1 _banaDailyMustCheck15V1 _banaDailyMustCheckMissesV1 _banaDailyMustCheck60V1 _banaDailyMustCheck60WrongV1 _banaDailyMustBubbleV1',
+ 'workbook':'_banaFoxPassedWordsV1'
+};
+const groups=new Map(Object.entries(routes).flatMap(([group,names])=>names.split(' ').map(name=>[name,group])));
+const plain=v=>v&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);
+const tag=v=>/^[a-f0-9]{64}$/.test(v||'');
+const utf=s=>enc.encode(s).length;
+function need(yes,msg){if(!yes)throw Object.assign(Error(msg),{banaCode:['document budget exceeded','too many chunks'].includes(msg)?'SHARD_CAP':'SHARD_INVALID'});}
+function canonical(o){
+ if(Object.is(o,-0))return '-0';
+ if(o===null||typeof o==='boolean'||typeof o==='string'||typeof o==='number'&&Number.isFinite(o))return JSON.stringify(o);
+ if(Array.isArray(o))return '['+o.map(canonical).join(',')+']';
+ need(plain(o),'unrepresentable source value');
+ return '{'+Object.keys(o).sort().map(k=>JSON.stringify(k)+':'+canonical(o[k])).join(',')+'}';
+}
+const digest=async b=>Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',b)), x=>x.toString(16).padStart(2,'0')).join('');
+function size(path,data){
+ const value=v=>typeof v==='string'?utf(v)+1:typeof v==='number'&&Number.isSafeInteger(v)?8:v instanceof Uint8Array?v.byteLength:(()=>{throw Error('unexpected stored type');})();
+ return 48+path.split('/').reduce((n,s)=>n+utf(s)+1,0)+Object.entries(data).reduce((n,[k,v])=>n+utf(k)+1+value(v),0);
+}
+// Transport from the original REST response is typed JSON. Never coerce Firestore numbers,
+// timestamps, references or bytes to app-native values during the lossless migration.
+async function build(uid,fields){
+ need(typeof uid==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(uid),'invalid UID');
+ need(plain(fields)&&Object.keys(fields).length>0,'missing typed source fields');
+ for(const v of Object.values(fields))need(plain(v)&&Object.keys(v).length===1,'non-typed source field');
+ const original=canonical(fields), revision=await digest(enc.encode(original));
+ const base='banaSyncV2/'+uid+'/versions/'+revision;
+ const lanes=Object.create(null);
+ for(const [key,v] of Object.entries(fields)) (lanes[groups.get(key)||'legacy-extra']??=Object.create(null))[key]=v;
+ const docs=[], add=(path,data,limit)=>{const bytes=size(path,data);need(bytes<=limit,'document budget exceeded');docs.push({path,data,bytes,limit});};
+ const manifests=[];
+ for(const lane of Object.keys(lanes).sort()){
+  const bytes=enc.encode(canonical(lanes[lane])), parts=Math.ceil(bytes.length/PART);
+  need(parts<=MAX_PARTS,'too many chunks');const checksum=await digest(bytes);
+  const data={parts, byteLength:bytes.length,checksum,fieldCount:Object.keys(lanes[lane]).length};
+  const lp=base+'/lanes/'+lane;add(lp,data,HEADER);manifests.push(lane);
+  for(let i=0;i<parts;i++){
+   const payload=bytes.slice(i*PART,(i+1)*PART), hash=await digest(payload);
+   add(lp+'/chunks/'+String(i).padStart(6,'0'),{payload,hash},CAP);
+  }
+ }
+ add(base,{lanes:manifests.join(','),checksum:revision,fieldCount:Object.keys(fields).length,schema:2},HEADER);
+ return {base,revision,docs};
+}
+async function verify(plan,read){
+ need(typeof plan?.base==='string'&&tag(plan.revision)&&plan.base.endsWith('/versions/'+plan.revision),'invalid version pointer');
+ const index=await read(plan.base);
+ need(index?.schema===2&&index.checksum===plan.revision&&typeof index.lanes==='string'&&Number.isSafeInteger(index.fieldCount)&&index.fieldCount>0&&size(plan.base,index)<=HEADER,'missing revision index');
+ const lanes=index.lanes.split(','), allowed=new Set([...Object.keys(routes),'legacy-extra']);
+ need(lanes.every(l=>allowed.has(l))&&new Set(lanes).size===lanes.length,'invalid lane index');
+ const restored=Object.create(null);
+ for(const lane of lanes){
+  const lp=plan.base+'/lanes/'+lane,m=await read(lp);
+  need(m&&Number.isSafeInteger(m.parts)&&m.parts>0&&m.parts<=MAX_PARTS&&Number.isSafeInteger(m.byteLength)&&m.byteLength>0&&Math.ceil(m.byteLength/PART)===m.parts&&tag(m.checksum),'invalid lane manifest');
+  const expected=plan.docs?.find(x=>x.path===lp)?.data;
+  need((!plan.docs||expected&&canonical(expected)===canonical(m))&&size(lp,m)<=HEADER,'manifest differs');
+  const joined=new Uint8Array(m.byteLength);
+  for(let i=0;i<m.parts;i++){
+   const p=lp+'/chunks/'+String(i).padStart(6,'0'), val=await read(p);
+   need(val?.payload instanceof Uint8Array&&Object.keys(val).length===2&&tag(val.hash)&&val.payload.length===Math.min(PART,m.byteLength-i*PART)&&size(p,val)<=CAP&&await digest(val.payload)===val.hash,'shard missing, oversized or damaged');
+   joined.set(val.payload,i*PART);
+  }
+  need(await digest(joined)===m.checksum,'lane checksum mismatch');
+  const values=JSON.parse(dec.decode(joined));
+  need(plain(values)&&Object.keys(values).length===m.fieldCount,'lane field count mismatch');
+  for(const [k,v] of Object.entries(values)){
+   need((groups.get(k)||'legacy-extra')===lane&&!Object.hasOwn(restored,k),'duplicate or misrouted key');
+   restored[k]=v;
+  }
+ }
+ need(Object.keys(restored).length===index.fieldCount&&size(plan.base,index)<=HEADER&&await digest(enc.encode(canonical(restored)))===plan.revision,'source checksum mismatch');
+ return restored;
+}
+root.BanaShardPlan=Object.freeze({build,verify,canonical,size,PART,HEADER,CAP});
+})(globalThis);
+
+
+// Staging-only prototypes. The caller must supply authentication, Firestore Rules transport and an explicit migration gate. No production access by importing.
+(function(g){'use strict';
+function adaptor(P){
+ const id=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(s), hash=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
+ const requireOk=(x,m)=>{if(!x)throw Error(m)};
+ const prefix=uid=>{requireOk(id(uid),'invalid UID');return 'banaSyncV2/'+uid;};
+ const path=(uid,n,h)=>prefix(uid)+'/lanes/'+n+'/revisions/'+h;
+ const rootPath=(uid,h)=>prefix(uid)+'/versions/'+h;
+ async function plan(uid,fields,prior={}){
+  const old=await P.build(uid,fields);
+  const docs=[], index=old.docs.find(d=>d.path===old.base).data, laneRevisions=Object.create(null);
+  for(const lane of index.lanes.split(',')){
+   const oldLane=old.base+'/lanes/'+lane, d=old.docs.find(item=>item.path===oldLane), h=d.data.checksum, newLane=path(uid,lane,h);
+   laneRevisions[lane]=h;
+   if(prior[lane]===h)continue;
+   for(const shard of old.docs.filter(item=>item.path.startsWith(oldLane+'/chunks/'))){
+    const p=newLane+shard.path.slice(oldLane.length), bytes=P.size(p,shard.data);
+    requireOk(bytes<=P.CAP,'shard oversize');
+    docs.push({path:p,data:shard.data,bytes});
+   }
+   docs.push({path:newLane,data:d.data,bytes:d.bytes});
+  }
+  const record={schema:2,checksum:old.revision,fieldCount:index.fieldCount,laneRevisions};
+  return {revision:old.revision,rootPath:rootPath(uid,old.revision),doc:record,docs};
+ }
+ async function verify(read,uid,rev){
+  requireOk(hash(rev),'invalid revision');
+  const base=rootPath(uid,rev), root=await read(base);
+  requireOk(root?.schema===2&&root?.checksum===rev&&root.laneRevisions&&Number.isSafeInteger(root.fieldCount),'invalid root');
+  const names=Object.keys(root.laneRevisions).sort();
+  requireOk(names.every(n=>/^[a-z][a-z0-9-]{0,40}$/.test(n)&&hash(root.laneRevisions[n])),'invalid lane reference');
+  return P.verify({revision:rev,base},async p=>{
+   if(p===base)return {schema:2,checksum:rev,fieldCount:root.fieldCount,lanes:names.join(',')};
+   const tail=p.slice((base+'/lanes/').length),name=tail.split('/')[0],dst=path(uid,name,root.laneRevisions[name])+tail.slice(name.length);
+   const doc=await read(dst);
+   if(tail===name)requireOk(doc?.checksum===root.laneRevisions[name],'wrong sealed lane');
+   else if(doc)requireOk(P.size(dst,doc)<=P.CAP,'shard exceeds byte budget');
+   return doc;
+  });
+ }
+ return Object.freeze({plan,verify});
+}
+g.BanaLanePlan=adaptor(g.BanaShardPlan);
+})(globalThis);
+(function(g){'use strict';
+const HASH=/^[a-f0-9]{64}$/;
+function buildStore({uid,driver,lanePlan,canonical}){
+ const good=x=>typeof x==='string'&&HASH.test(x);
+ function requireOk(x,code){if(!x)throw Object.assign(Error(code),{code});}
+ function check(){requireOk(typeof uid==='string'&&uid&&driver.uid()===uid,'owner-changed');}
+ const pointer='banaSyncV2/'+uid+'/pointers/active';
+ const base='banaSyncV2/'+uid+'/versions/';
+ const read=async p=>{check();const x=await driver.read(p,'server');check();return x;};
+ function compare(a,b){
+  if(!a||!b)return a===b;
+  if(Object.keys(a).length!==Object.keys(b).length)return false;
+  return Object.keys(a).every(k=>Object.hasOwn(b,k)&&(a[k] instanceof Uint8Array?
+   b[k] instanceof Uint8Array&&a[k].length===b[k].length&&a[k].every((v,i)=>v===b[k][i]):canonical(a[k])===canonical(b[k])));
+ }
+ async function readAt(revision){
+  check();requireOk(good(revision),'invalid-revision');
+  const fields=await lanePlan.verify(read,uid,revision);check();return fields;
+ }
+ async function hydrate(p){
+  if(!p)return null;
+  requireOk(p.schema===2&&good(p.revision)&&good(p.base),'active-pointer-invalid');
+  return {revision:p.revision,fields:await readAt(p.revision)};
+ }
+ async function stage(fields,prior){
+  check();const p=await lanePlan.plan(uid,fields,prior);
+  await driver.createMissing(p.docs,compare);check();
+  await driver.createMissing([{path:p.rootPath,data:p.doc}],compare);check();
+  const restored=await readAt(p.revision);
+  requireOk(canonical(restored)===canonical(fields),'server-readback-diff');
+  return p;
+ }
+ async function active(){return hydrate(await read(pointer));}
+ function watch(onData,onError){
+  check();let generation=0,closed=false;
+  const detach=driver.watch(pointer,(doc,meta)=>{
+   if(closed||meta?.cache||meta?.pending)return;
+   const n=++generation;
+   hydrate(doc).then(v=>{if(!closed&&n===generation){check();onData(v);}})
+    .catch(e=>{if(!closed&&n===generation)onError(e);});
+  },e=>{if(!closed)onError(e);});
+  return ()=>{closed=true;++generation;detach();};
+ }
+ async function save(expected,fields){
+  check(); requireOk(good(expected),'expected-revision-invalid');
+  const seen=await read(pointer);
+  requireOk(seen?.schema===2&&good(seen.base)&&good(seen.revision),'not-active');
+  if(seen.revision!==expected)return {kind:'conflict-retained',active:seen.revision};
+  const index=await read(base+expected);
+  requireOk(index?.schema===2&&index?.checksum===expected&&index.laneRevisions,'prior-index-invalid');
+  const next=await stage(fields,index.laneRevisions);
+  return driver.transaction(async tx=>{
+   check();const head=await tx.read(pointer);check();
+   requireOk(head?.schema===2&&good(head.base)&&good(head.revision),'not-active');
+   if(head.revision===next.revision)return {kind:'already-saved',revision:next.revision};
+   if(head.revision!==expected)return {kind:'conflict-retained',active:head.revision};
+   tx.put(pointer,{schema:2,revision:next.revision,base:head.base});
+   return {kind:'saved',revision:next.revision};
+  });
+ }
+ return Object.freeze({readAt,stage,active,watch,save});
+}
+g.BanaContentStore=Object.freeze({buildStore});
+})(globalThis);
+
+/* Staging integration candidate; no Firebase contact until a method is explicitly invoked. */
+(function(g){'use strict';
+function makeFirebaseDriver(fb,{uid:expected,projectId='b1a4-cc0af'}){
+ const must=(x,msg)=>{if(!x)throw Error(msg)};
+ must(fb?.app?.().options?.projectId===projectId,'different-project');
+ const auth=fb.auth(),db=fb.firestore(), uid=()=>auth.currentUser?.uid||null;
+ const base='banaSyncV2/'+expected+'/', pointer=base+'pointers/active';
+ function guard(){must(uid()===expected&&/^[A-Za-z0-9_-]{1,128}$/.test(expected),'owner-changed');}
+ function ref(p){guard();must(typeof p==='string'&&p.startsWith(base)&&!p.includes('//'),'outside-owner-scope');return db.doc(p);}
+ const enc=v=>Object.fromEntries(Object.entries(v).map(([k,w])=>[k,w instanceof Uint8Array?fb.firestore.Blob.fromUint8Array(w):w]));
+ const dec=s=>!s.exists?null:Object.fromEntries(Object.entries(s.data()).map(([k,w])=>[k,w instanceof fb.firestore.Blob?w.toUint8Array():w]));
+ async function read(p){const s=await ref(p).get({source:'server'});guard();return dec(s);}
+ function watch(p,next,onError){
+  must(p===pointer,'watch-path');
+  return ref(p).onSnapshot({includeMetadataChanges:true},s=>{
+   if(uid()!==expected)return;
+   next(dec(s),{cache:s.metadata.fromCache,pending:s.metadata.hasPendingWrites});
+  },onError);
+ }
+ async function createMissing(docs,equal){
+  for(let i=0;i<docs.length;i+=5){
+   const batch=docs.slice(i,i+5);
+   must(batch.every(d=>d.path!==pointer),'stage-cannot-activate');
+   await db.runTransaction(async tx=>{
+    const refs=batch.map(d=>ref(d.path)), results=await Promise.all(refs.map(r=>tx.get(r)));
+    guard();
+    results.forEach((s,j)=>{const existing=dec(s);if(existing)must(equal(existing,batch[j].data),'immutable-shard-diff');else tx.set(refs[j],enc(batch[j].data));});
+   });
+   guard();
+  }
+ }
+ function transaction(work){
+  return db.runTransaction(async tx=>{
+   guard();let observed=false, exists=false;
+   return work({
+    async read(p){must(p===pointer,'unexpected-transaction-read');const s=await tx.get(ref(p));guard();observed=true;exists=s.exists;return dec(s);},
+    put(p,value){guard();must(p===pointer&&observed&&exists,'initial-pointer-admin-only');tx.update(ref(p),enc(value));}
+   });
+  });
+ }
+ return Object.freeze({uid,read,watch,createMissing,transaction});
+}
+g.BanaFirebaseShardDriver=Object.freeze({makeFirebaseDriver});
+})(globalThis);
+/* Production candidate: UID-scoped logical document atop server-verified immutable lanes. */
+(function(g){'use strict';
+const DELETE=Symbol('V2 delete'), ID=/^[A-Za-z0-9_-]{1,128}$/;
+const own=(o,k)=>Object.hasOwn(o||{},k),plain=x=>x&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
+const error=code=>Object.assign(Error(code),{code});
+const ok=(v,code)=>{if(!v)throw error(code);};
+function encode(x){
+ if(x===null)return {nullValue:null};
+ if(typeof x==='string')return {stringValue:x};
+ if(typeof x==='boolean')return {booleanValue:x};
+ if(Number.isSafeInteger(x)&&!Object.is(x,-0))return {integerValue:String(x)};
+ if(typeof x==='number'&&Number.isFinite(x))return {doubleValue:x};
+ if(Array.isArray(x))return {arrayValue:{values:x.map(encode)}};
+ if(plain(x))return {mapValue:{fields:Object.fromEntries(Object.entries(x).map(([k,v])=>[k,encode(v)]))}};
+ throw error('v2-unsupported-local-value');
+}
+function decodeField(v){
+ ok(plain(v)&&Object.keys(v).length===1,'v2-invalid-typed-field');
+ if(own(v,'nullValue'))return null;
+ for(const k of ['stringValue','booleanValue','doubleValue'])if(own(v,k))return v[k];
+ if(own(v,'integerValue')){const n=Number(v.integerValue);return Number.isSafeInteger(n)?n:v.integerValue;}
+ if(own(v,'arrayValue'))return (v.arrayValue?.values||[]).map(decodeField);
+ if(own(v,'mapValue'))return decode(v.mapValue?.fields||{});
+ // Unknown opaque typed values stay exact in the transported map; native
+ // consumers do not see a coerced representation. No writes to them.
+ return undefined;
+}
+function opaque(v){
+ if(!v||typeof v!=='object')return true;
+ if(own(v,'arrayValue'))return (v.arrayValue?.values||[]).some(opaque);
+ if(own(v,'mapValue'))return Object.values(v.mapValue?.fields||{}).some(opaque);
+ return !['nullValue','stringValue','booleanValue','integerValue','doubleValue'].some(k=>own(v,k));
+}
+function decode(map){
+ return Object.fromEntries(Object.entries(map).flatMap(([key,wire])=>{
+  const value=decodeField(wire);return value===undefined?[]:[[key,value]];
+ }));
+}
+function logical({uid,currentUid,store,canonical}){
+ ok(ID.test(uid||'')&&typeof currentUid==='function'&&store,'v2-owner');
+ let live=true,ready=false,tail=Promise.resolve();
+ const closed=new Set();
+ function check(requireReady=true){ok(live&&currentUid()===uid,'v2-owner-changed');if(requireReady)ok(ready,'v2-primary-not-ready');}
+ const snap=p=>Object.freeze({exists:!!p,metadata:Object.freeze({fromCache:false,hasPendingWrites:false}),data:()=>p?decode(p.fields):undefined,revision:p?.revision||null});
+ async function primary(){check(false);const p=await store.active();check(false);ok(p,'v2-pointer-not-active');return p;}
+ async function initialize(apply){
+  check(false);ok(!ready,'v2-already-ready');
+  // If active changes during a local import, verify/apply the new generation
+  // before enabling any pending writer.
+  for(let i=0;i<4;i++){
+   const first=await primary();
+   await apply(snap(first),first.fields);check(false);
+   const after=await primary();
+   if(first.revision===after.revision){ready=true;return snap(after);}
+  }
+  throw error('v2-primary-keeps-changing');
+ }
+ function refs(target){
+  ok(target===uid,'v2-owner-changed');
+  return Object.freeze({uid:target,
+   async get(){check();const p=await primary();check();return snap(p);},
+   onSnapshot(opts,next,fail){
+    if(typeof opts==='function'){fail=next;next=opts;}
+    check();const close=store.watch(p=>{
+     try{check();ok(p,'v2-pointer-not-active');next(snap(p));}catch(e){fail?.(e);}
+    },fail);
+    closed.add(close);return ()=>{closed.delete(close);close();};
+   }
+  });
+ }
+ function transaction(work){
+  const run=async()=>{
+   check();
+   for(let i=0;i<5;i++){
+    const p=await primary();check();
+    const changes=new Map();let read=false;
+    const checkRef=r=>ok(r?.uid===uid,'v2-owner-changed');
+    const result=await work(Object.freeze({
+     async get(ref){check();checkRef(ref);read=true;return snap(p);},
+     set(ref,data,opts){
+      check();checkRef(ref);ok(read&&plain(data)&&(opts?.merge===true||Array.isArray(opts?.mergeFields)),'v2-merge-required');
+      for(const k of (opts.mergeFields||Object.keys(data))){ok(own(data,k)&&typeof k==='string'&&!k.includes('.'),'v2-patch-field-invalid');changes.set(k,data[k]);}
+     }
+    }));
+    check();
+    if(!changes.size)return result;
+    const next=Object.fromEntries(Object.entries(p.fields));
+    for(const [k,v] of changes){
+     if(v===DELETE){delete next[k];continue;}
+     // An app projection is returned as fresh plain values. Do not replace
+     // unchanged original persisted types (e.g. integer versus double).
+     const previous=own(next,k)?decodeField(next[k]):undefined;
+     if(previous!==undefined&&canonical(previous)===canonical(v))continue;
+     if(own(next,k)&&opaque(next[k]))throw error('v2-opaque-source-field-protected');
+     Object.defineProperty(next,k,{value:encode(v),writable:true,enumerable:true,configurable:true});
+    }
+    if(canonical(next)===canonical(p.fields))return result;
+    const saved=await store.save(p.revision,next);check();
+    if(saved.kind==='saved'||saved.kind==='already-saved')return result;
+    if(saved.kind!=='conflict-retained')throw error('v2-write-not-acknowledged');
+   }
+   throw error('v2-retry-budget');
+  };
+  const task=tail.then(run);tail=task.catch(()=>{});return task;
+ }
+ function close(){live=false;ready=false;for(const cb of closed)cb();closed.clear();}
+ return Object.freeze({initialize,refs,transaction,close,ready:()=>live&&ready&&currentUid()===uid});
+}
+function firebaseAdapter(fb,uid,projectId){
+ const P=g.BanaShardPlan,W=g.BanaLanePlan,S=g.BanaContentStore,D=g.BanaFirebaseShardDriver;
+ ok(P&&W&&S&&D,'v2-components-missing');
+ const driver=D.makeFirebaseDriver(fb,{uid,projectId});
+ const store=S.buildStore({uid,driver,lanePlan:W,canonical:P.canonical});
+ return logical({uid,currentUid:driver.uid,store,canonical:P.canonical});
+}
+g.BanaV2Logical=Object.freeze({firebaseAdapter,logical,encode,decode,DELETE});
+})(globalThis);
+
+/* One-time first-device hydration. Local quarantine is separate from V1 and encrypted user archives. */
+(function(g){'use strict';
+const SIDES=new Set(('bana_daily_word_pocket_v1 bana_topik_i_mock_v1 bana_topik_april_17week_v1 bana_topik_daily_grammar_v1 banaTopikPracticeChecksV1 banaTopikPracticeKeepLocalWordsV1 banaTopikPracticeLocalResetV1 bana_topik_reset_day_undo_v1 bana_topik_weekly_past_v1 bana_weekly_dictation_v1 bana_weekly_daily150_v1 bana_topik_official_packs_v1 bana_topik_official_annotations_v1 bana_topik_official_mistakes_v1 bana_course_p1_plan_v1').split(' '));
+const BUCKETS=new Set(['bana_topik_official_packs_v1','bana_topik_official_annotations_v1','bana_weekly_dictation_v1','bana_weekly_daily150_v1']);
+const OWNERS=['banaSyncOwner','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1','banaDailyMustLegacyOwnerV1','banaFoxProgressOwnerV1','bana_topik_weekly_past_v1:owner'];
+const marker=uid=>'banaSyncV2Primary:'+uid, journal=uid=>'banaSyncV2Journal:'+uid, ID=/^[a-zA-Z0-9_-]{1,128}$/;
+const err=code=>Object.assign(Error(code),{code});
+const sanitizedKeys=(storage,uid,main)=>{
+ if(!ID.test(uid)||!Array.isArray(main))throw err('v2-owner');
+ const suffix=':'+uid, legacyJournal='banaSyncJournal'+suffix, fox='banaFoxPassedWordsV1'+suffix, present=Array.from({length:storage.length},(_,i)=>storage.key(i));
+ const owns=k=>SIDES.has(k)||[...SIDES].some(n=>k===n+suffix||k===n+':account'+suffix)||k===fox||k==='bana_daily_word_pocket_v1'+suffix+':migrated'||
+  ['banaTopikTodayBackupV1','banaTopikPriorCloudV1'].some(n=>k.startsWith(n+suffix+':')&&/^\d{4}-\d{2}-\d{2}$/.test(k.slice(n.length+suffix.length+1)));
+ const side=present.filter(k=>k&&owns(k)).sort();
+ const keys=[...new Set([...main,...side,...OWNERS,legacyJournal])].sort();
+ return {keys,side};
+};
+const capture=(storage,keys)=>Object.fromEntries(keys.map(k=>[k,storage.getItem(k)]));
+function partition(storage,keys,side,uid){
+ const raw=capture(storage,keys), replacements=Object.create(null), account='account:'+uid;
+ for(const k of side){
+  if(!BUCKETS.has(k)){replacements[k]=null;continue;}
+  const source=raw[k];
+  let map;
+  try{map=JSON.parse(source);}catch{map=null;}
+  if(!map||Object.getPrototypeOf(map)!==Object.prototype||!Object.hasOwn(map,account)){
+   // Unclaimed/opaque local values are not cloud input; keep in place.
+   delete raw[k];continue;
+  }
+  const foreign=Object.entries(map).filter(([key])=>key!==account);
+  if(foreign.length){
+   // Do not put other account or guest payloads in this account's quarantine.
+   raw[k]=JSON.stringify({[account]:map[account]});
+   replacements[k]=JSON.stringify(Object.fromEntries(foreign));
+  }else replacements[k]=null;
+ }
+ return {raw,replacements};
+}
+function atomicLocal(storage,pairs,check){
+ const keys=Object.keys(pairs),original=capture(storage,keys);
+ const store=(k,v)=>v===null?storage.removeItem(k):storage.setItem(k,v);
+ if(!check())throw err('v2-account-changed-before-apply');
+ try{
+  for(const k of keys)store(k,pairs[k]);
+  if(!check()||keys.some(k=>storage.getItem(k)!==pairs[k]))throw err('v2-local-readback-mismatch');
+ }catch(cause){
+  // Roll back partial local writes. Even if storage denies rollback, the whole
+  // original raw snapshot was verified before the first mutation.
+  for(const k of keys){try{store(k,original[k]);}catch{}}
+  throw cause;
+ }
+}
+async function stash(indexedDB,uid,raw,canonical){
+ const bytes=new TextEncoder().encode(canonical(raw));
+ const checksum=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ const key='before-v2:'+uid+':'+checksum, db=await new Promise((resolve,reject)=>{
+  const r=indexedDB.open('BanaForestV2LocalQuarantine',1);
+  r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('snapshots'))r.result.createObjectStore('snapshots');};
+  r.onerror=r.onblocked=()=>reject(err('v2-quarantine-unavailable'));r.onsuccess=()=>resolve(r.result);
+ });
+ try{
+  await new Promise((resolve,reject)=>{
+   const txn=db.transaction('snapshots','readwrite'), store=txn.objectStore('snapshots'), old=store.get(key);
+   old.onsuccess=()=>{if(!old.result)store.add({schema:2,uid,checksum,raw},key);};
+   txn.oncomplete=resolve;txn.onabort=txn.onerror=()=>reject(err('v2-quarantine-write-failed'));
+  });
+  const saved=await new Promise((resolve,reject)=>{
+   const req=db.transaction('snapshots','readonly').objectStore('snapshots').get(key);
+   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(err('v2-quarantine-read-failed'));
+  });
+  if(saved?.uid!==uid||saved.checksum!==checksum||canonical(saved.raw)!==canonical(raw))throw err('v2-quarantine-readback-mismatch');
+  return {key,checksum};
+ }finally{db.close();}
+}
+async function install({uid,storage,indexedDB,canonical,mainKeys,fields,remoteSignature,check}){
+ if(!ID.test(uid)||!check()||OWNERS.some(k=>{const x=storage.getItem(k);return x&&x!==uid;}))throw err('v2-owner-marker-hold');
+ if(storage.getItem(marker(uid))==='verified')return {initialized:false};
+ const {keys,side}=sanitizedKeys(storage,uid,mainKeys),{raw,replacements}=partition(storage,keys,side,uid);
+ await stash(indexedDB,uid,raw,canonical);
+ const current=sanitizedKeys(storage,uid,mainKeys),latest=partition(storage,current.keys,current.side,uid);
+ if(!check()||canonical(latest.raw)!==canonical(raw))throw err('v2-local-changed-during-archive');
+ const pairs=latest.replacements;
+ // Suppress V1 unscoped daily re-import and record initial same-UID base.
+ Object.assign(pairs, fields, {banaSyncOwner:uid,banaDailyMustLegacyOwnerV1:uid,[journal(uid)]:JSON.stringify({base:remoteSignature,pending:false}),[marker(uid)]:'verified'});
+ atomicLocal(storage,pairs,check);
+ return {initialized:true};
+}
+g.BanaV2Primary=Object.freeze({install,marker,journal});
+})(globalThis);
+
 </script><script>(function(){'use strict';
 const $=id=>document.getElementById(id),defaults={folders:[],groups:[],categories:[],stats:{practice:0},collapsedGroups:[],collapsedCategories:[],subfolders:[],collapsedSubfolders:[],masteryData:{},wrongBookData:{},graduationData:{},folderPracticeStats:{},flashSeenData:{},voiceSpeed:.65,activityLog:{},lyricsSongs:[],favorites:{sentences:[],words:[],grammar:[],songs:[]},grammarPoints:[],grammarCategories:[],sentenceEntries:[],novels:[],novelChapters:[],dialogues:[],dialogueCategories:[],oneOnOne:{vocab:[],sentences:[],grammar:[],sessions:[]}};
 const storageKeys={"folders":"b1a4_green_study_empty_v3","groups":"b1a4_groups_v1","categories":"b1a4_categories_v1","stats":"b1a4_green_study_stats_v3","collapsedGroups":"b1a4_collapsed_groups","collapsedCategories":"b1a4_collapsed_categories","subfolders":"b1a4_subfolders_v1","collapsedSubfolders":"b1a4_collapsed_subfolders","masteryData":"b1a4MasteryData","wrongBookData":"b1a4WrongBookData","graduationData":"b1a4GraduationData","folderPracticeStats":"b1a4FolderPracticeStats","flashSeenData":"b1a4FlashSeenData","voiceSpeed":"b1a4VoiceSpeed","activityLog":"b1a4ActivityLog","lyricsSongs":"b1a4LyricsSongs","favorites":"b1a4Favorites","grammarPoints":"b1a4GrammarPoints","grammarCategories":"b1a4GrammarCategories","sentenceEntries":"b1a4SentenceEntries","novels":"b1a4Novels","novelChapters":"b1a4NovelChapters","dialogues":"b1a4Dialogues","dialogueCategories":"b1a4DialogueCategories","oneOnOne":"bana_oneOnOne_v1"};
@@ -4344,11 +4800,12 @@ function refreshViews(){for(const render of [renderFolders,renderDashboard,rende
 async function recoverSnapshot(data,uid){await BanaSyncStorage.backup(uid,data,Object.values(storageKeys));localStorage.removeItem('banaSyncRecovery');const button=document.querySelector('#banaSyncPanel [data-recovery]');if(button)button.hidden=false;window.banaFlushLocalState?.()}
 async function applySnapshot(data){const snapshot=JSON.parse(JSON.stringify(data)),before=JSON.parse(JSON.stringify(getCloudPayload())),pairs={};for(const[field,key]of Object.entries(storageKeys))pairs[key]=JSON.stringify(snapshot[field]);isLoadingCloud=true;try{BanaSyncStorage.replace(pairs);assignModels(snapshot);refreshViews();window.banaFlushLocalState?.()}catch(error){assignModels(before);refreshViews();throw error}finally{isLoadingCloud=false}}
 async function exportRecovery(){try{const record=await BanaSyncStorage.readBackup(engine?.uid||localStorage.getItem('banaSyncOwner')||'');if(!record)throw Error('目前沒有覆蓋前備份');const blob=new Blob([JSON.stringify({...record.payload,updatedAt:record.at},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='BANAForest-覆蓋前備份-'+record.at.slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(error){alert(error.message)}}
+let v2=null,v2AppReady=false,v2Starting=null,v2Epoch=0,syncV2Now=()=>engine?.sync();
 let engine,installDone=false,nativePending=false,uiState={kind:'local',text:'尚未登入'},appConfig=null;
 function readJSON(key,fallback){try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch(e){return fallback}}
 function panel(){if($('banaSyncPanel'))return $('banaSyncPanel');const profile=$('profile');if(!profile)return;const section=document.createElement('section');section.id='banaSyncPanel';section.className='bana-sync-panel';section.innerHTML='<small>BANA Forest · 跨裝置連動</small><h3>讓學習紀錄一起長大</h3><small id="banaSyncAccount"></small><p id="banaSyncText" role="status" aria-live="polite"></p><div class="bana-sync-buttons"><button type="button" data-login>使用 Google 登入</button><button type="button" data-sync>立即同步</button><button type="button" data-fox-sync>同步狐狸單字進度</button><button type="button" data-logout>登出</button><button type="button" data-config>匯入 Google 設定</button><button type="button" data-recovery hidden>下載覆蓋前備份</button></div><p id="banaFoxSyncStatus" role="status" aria-live="polite">只同步已背完的單字，不同步故事、答題內容或未完成的練習。</p><div id="banaSyncConflict" hidden><p>本機與雲端有不同資料。請先匯出備份，再選擇要使用的版本；系統不會自行合併或覆蓋。</p><small id="banaSyncCounts"></small><div class="bana-sync-buttons"><button type="button" data-cloud>使用雲端資料</button><button type="button" data-local>保留本機並上傳</button><button type="button" data-backup>先匯出本機備份</button></div></div>';
-section.querySelector('[data-login]').onclick=()=>loginWithGoogle();section.querySelector('[data-sync]').onclick=()=>engine?.sync();section.querySelector('[data-fox-sync]').onclick=()=>window.dispatchEvent(new Event('bana-fox-sync-now'));section.querySelector('[data-logout]').onclick=()=>logoutAccount();section.querySelector('[data-config]').onclick=()=>window.BanaAndroid?.importGoogleConfig();section.querySelector('[data-cloud]').onclick=()=>{if(confirm('使用雲端資料取代目前本機內容？建議先匯出備份。'))engine.useRemote()};section.querySelector('[data-local]').onclick=()=>{if(confirm('將目前本機內容上傳並取代已顯示的雲端版本？建議先匯出備份。'))engine.useLocal()};section.querySelector('[data-backup]').onclick=()=>exportFullBackup();section.querySelector('[data-recovery]').onclick=exportRecovery;profile.prepend(section);const legacy=$('syncStatus')?.closest('.card');if(legacy)legacy.hidden=true;return section}
-function paint(){const p=panel();if(!p)return;p.dataset.state=uiState.kind;$('banaSyncText').textContent=uiState.text;$('banaSyncAccount').textContent=cloudUser?.email?'已登入：'+cloudUser.email:'';const logged=!!engine?.uid;p.querySelector('[data-login]').hidden=logged;p.querySelector('[data-logout]').hidden=!logged;p.querySelector('[data-sync]').disabled=!logged||uiState.kind==='loading';p.querySelector('[data-fox-sync]').disabled=!logged;p.querySelector('[data-config]').hidden=!window.BanaAndroid;$('banaSyncConflict').hidden=!engine?.conflict;for(const selector of ['[data-cloud]','[data-local]'])p.querySelector(selector).disabled=uiState.kind==='loading';if(!logged)p.querySelector('[data-recovery]').hidden=true;
+section.querySelector('[data-login]').onclick=()=>loginWithGoogle();section.querySelector('[data-sync]').onclick=()=>syncV2Now();section.querySelector('[data-fox-sync]').onclick=()=>window.dispatchEvent(new Event('bana-fox-sync-now'));section.querySelector('[data-logout]').onclick=()=>logoutAccount();section.querySelector('[data-config]').onclick=()=>window.BanaAndroid?.importGoogleConfig();section.querySelector('[data-cloud]').onclick=()=>{if(confirm('使用雲端資料取代目前本機內容？建議先匯出備份。'))engine.useRemote()};section.querySelector('[data-local]').onclick=()=>{if(confirm('將目前本機內容上傳並取代已顯示的雲端版本？建議先匯出備份。'))engine.useLocal()};section.querySelector('[data-backup]').onclick=()=>exportFullBackup();section.querySelector('[data-recovery]').onclick=exportRecovery;profile.prepend(section);const legacy=$('syncStatus')?.closest('.card');if(legacy)legacy.hidden=true;return section}
+function paint(){const p=panel();if(!p)return;p.dataset.state=uiState.kind;$('banaSyncText').textContent=uiState.text;$('banaSyncAccount').textContent=cloudUser?.email?'已登入：'+cloudUser.email:'';const logged=!!cloudUser;p.querySelector('[data-login]').hidden=logged;p.querySelector('[data-logout]').hidden=!logged;p.querySelector('[data-sync]').disabled=!logged||uiState.kind==='loading';p.querySelector('[data-fox-sync]').disabled=!logged;p.querySelector('[data-config]').hidden=!window.BanaAndroid;$('banaSyncConflict').hidden=!engine?.conflict;for(const selector of ['[data-cloud]','[data-local]'])p.querySelector(selector).disabled=uiState.kind==='loading';if(!logged)p.querySelector('[data-recovery]').hidden=true;
 const badge={local:'本機模式',loading:'同步中',synced:'已同步',pending:'待同步',offline:'等待連線',conflict:'選擇版本',error:'同步失敗'}[uiState.kind];if(typeof updateSyncUI==='function')updateSyncUI(uiState.text,badge,logged);const login=$('loginBtn');if(login)login.hidden=logged;
 if(window.BanaAndroid&&!logged&&!appConfig?.ready){$('banaSyncText').textContent='尚未設定 App 的 Google 登入。請先在 Firebase 登記此 App，再匯入 google-services.json。資料仍保留在這台手機。'}}
 function status(kind,text){uiState={kind,text};paint();if(engine?.conflict){$('banaSyncCounts').textContent='本機：'+contentCount(engine.local())+' ／ 雲端：'+(engine.conflict.remote?contentCount(engine.conflict.remote):'尚無資料')}}
@@ -4359,12 +4816,85 @@ window.__banaGoogleResult=async function(token,error){if(!nativePending)return;n
 window.banaSyncInstall=function(){if(installDone)return;installDone=true;
 try{if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);firebaseAuth=firebase.auth();firebaseDb=firebase.firestore();cloudReady=true;
 if(window.BanaAndroid){try{appConfig=JSON.parse(BanaAndroid.googleConfig())}catch(e){appConfig={ready:false}}}
-const refs=uid=>firebaseDb.collection(CLOUD_COLLECTION).doc(uid);
+const v2Uid=()=>v2AppReady&&v2?.ready()?firebaseAuth.currentUser?.uid||null:null;
+const refs=uid=>{if(v2Uid()!==uid)throw Error('v2-primary-not-ready');return v2.refs(uid);};
+const v2Transaction=work=>{if(!v2Uid())return Promise.reject(Error('v2-primary-not-ready'));return v2.transaction(work);};
+syncV2Now=async function(){
+ if(v2Uid())return engine?.sync();
+ if(cloudUser&&cloudUser.uid===firebaseAuth.currentUser?.uid)return connectV2(cloudUser);
+ return engine?.sync();
+};
+async function connectV2(user){
+ const uid=user.uid;
+ if(v2Starting?.uid===uid)return v2Starting.promise;
+ const epoch=++v2Epoch, same=()=>v2Epoch===epoch&&firebaseAuth.currentUser?.uid===uid;
+ v2AppReady=false;v2?.close();v2=null;
+ const record={uid,promise:null};v2Starting=record;
+ record.promise=(async ()=>{
+  try{
+   status('loading','正在確認同一個 Google 帳號的雲端進度…');
+   if(document.readyState==='loading')await new Promise(done=>document.addEventListener('DOMContentLoaded',done,{once:true}));
+   if(!same())return;
+   v2=BanaV2Logical.firebaseAdapter(firebase,uid,firebaseConfig.projectId);
+   let installed=false;
+   const primary=await v2.initialize(async primary=>{
+    if(!same())throw Error('v2-owner-changed');
+    const first=localStorage.getItem(BanaV2Primary.marker(uid))!=='verified';
+    if(!first)return;
+    if(!canApply())throw Error('v2-edit-in-progress');
+    const normalized=engine.normalized(primary.data());
+    const fields=Object.fromEntries(Object.entries(storageKeys).map(([field,key])=>[key,JSON.stringify(normalized[field])]));
+    let outcome;
+    // App startup can write one local default while the first IDB backup is
+    // pending. Verify the newest local snapshot as well, never bypass the guard.
+    for(let attempt=0;attempt<4;attempt++){
+     try{
+      outcome=await BanaV2Primary.install({
+        uid,storage:localStorage,indexedDB,canonical:BanaShardPlan.canonical,mainKeys:Object.values(storageKeys),
+        fields,remoteSignature:engine.signature(primary.data()),check:()=>same()&&canApply()
+      });
+      break;
+     }catch(e){
+      if(e.code!=='v2-local-changed-during-archive'||attempt===3||!same()||!canApply())throw e;
+      await new Promise(done=>setTimeout(done,150));
+     }
+    }
+    if(outcome.initialized){installed=true;assignModels(normalized);window.banaFlushLocalState?.();}
+   });
+   if(!same())return;
+   if(installed){
+    // Replay no old 1156 in-memory reducer, timer or draft after cutover.
+    // Firebase retains the existing login across this reload.
+    status('loading','雲端資料已讀取，正在重新載入練習本…');
+    location.reload();
+    return;
+   }
+   v2AppReady=true;
+   // Watch installed after primary read. No upload until every core transport
+   // callback is scoped to this authenticated UID and the old journal is ignored.
+   try{foxProgress.begin(uid,localStorage.getItem('banaSyncOwner'));}catch(error){foxProgress.status('狐狸本機進度仍保留，稍後重試。');}
+   observeFox(uid,primary);
+   window.dispatchEvent(new Event('bana-topik-cloud-auth'));
+   await engine.connect(uid);
+  }catch(e){
+   if(!same())return;
+   v2AppReady=false;v2?.close();v2=null;
+   status('pending',e.code==='v2-pointer-not-active'?'雲端同步尚未啟用；本機資料未上傳，稍後會再確認。':
+    e.code==='v2-owner-marker-hold'?'這台曾使用另一個帳號，原資料保留，未套用雲端。':
+    e.message==='v2-edit-in-progress'?'先完成正在編輯的內容，再按「立即同步」。':'尚未完成雲端核對；這台的資料保留，未標記為已同步。');
+  }finally{if(v2Starting===record)v2Starting=null;}
+ })();
+ return record.promise;
+}
+window.banaSyncV2Readback=async()=>{
+ const uid=v2Uid();if(!uid)return {serverVerified:false};
+ const snap=await refs(uid).get();return {serverVerified:snap.exists,revision:snap.revision};
+};
 // Shared with the app's existing authenticated, uid-scoped document.
 // Use a single field and no whole-document writes or automatic upload.
 const topikTodayField='_banaTopikTodayWordsV1';
 window.banaTopikTodayCloud={
-  uid:()=>firebaseAuth.currentUser?.uid||null,
+  uid:v2Uid,
   async read(uid,day){
     if(this.uid()!==uid)throw Error('auth');
     const snap=await refs(uid).get({source:'server'});
@@ -4386,7 +4916,7 @@ window.banaTopikTodayCloud={
       });
       return api.current(next.words,day);
     }
-    return firebaseDb.runTransaction(async tx=>{
+    return v2Transaction(async tx=>{
       if(this.uid()!==uid||!active())throw Error('changed');
       const ref=refs(uid),snap=await tx.get(ref);
       if(this.uid()!==uid||!active())throw Error('changed');
@@ -4481,7 +5011,7 @@ async function topikWriteState(tx,ref,doc,before,next,preferPacking,active,repla
     if(keeper!==null)patch[topikWordArchiveField]=keeper;
   }
   if(!Object.keys(patch).length)return;
-  const pack=topikCanPack()&&(doc[topikPackedField]||preferPacking||topikFirestoreSize({...doc,...patch})>=topikSoftSize);
+  const pack=topikCanPack()&&(doc[topikPackedField]||preferPacking||topikFirestoreSize(patch)>=topikSoftSize);
   if(!active())throw Error('auth');
   if(!pack){
     if(doc[topikPackedField])throw Error('format');
@@ -4494,7 +5024,7 @@ async function topikWriteState(tx,ref,doc,before,next,preferPacking,active,repla
   const update={[topikPackedField]:encoded};
   if(patch[topikWordArchiveField]!==undefined)update[topikWordArchiveField]=patch[topikWordArchiveField];
   if(replaceLegacy)for(const field of [topikPracticeField,topikTodayField]){
-    if(doc[field]!=null)update[field]=firebase.firestore.FieldValue.delete();
+    if(doc[field]!=null)update[field]=BanaV2Logical.DELETE;
   }
   tx.set(ref,update,{merge:true});
 }
@@ -4511,11 +5041,11 @@ async function topikObservePractice(uid,snap){
   }
 }
 window.banaTopikPracticeCloud={
-  uid:()=>firebaseAuth.currentUser?.uid||null,
+  uid:v2Uid,
   async run(uid,active,reduce){
     const authorized=()=>firebaseAuth.currentUser?.uid===uid&&active();
     let legacyPresent=false;
-    const perform=(preferPacking,replaceLegacy=false)=>firebaseDb.runTransaction(async tx=>{
+    const perform=(preferPacking,replaceLegacy=false)=>v2Transaction(async tx=>{
       if(!authorized())throw Error('auth');
       const ref=refs(uid),snap=await tx.get(ref);
       if(!authorized())throw Error('auth');
@@ -4575,11 +5105,11 @@ async function topikReviewPack(map){
   return btoa(binary);
 }
 window.banaTopikOfficialReviewCloud={
-  uid:()=>firebaseAuth.currentUser?.uid||null,
+  uid:v2Uid,
   async run(uid,active,merge,mergeAnnotations){
     const authorized=()=>firebaseAuth.currentUser?.uid===uid&&active();
     let legacyPresent=false;
-    const perform=compactLegacy=>firebaseDb.runTransaction(async tx=>{
+    const perform=compactLegacy=>v2Transaction(async tx=>{
         if(!authorized())throw Error('auth');
         const ref=refs(uid),snap=await tx.get(ref);
         if(!authorized())throw Error('auth');
@@ -4601,7 +5131,7 @@ window.banaTopikOfficialReviewCloud={
             // The account's other backup data is never touched.
             patch[topikPackedField]=await topikPack(await topikReadState(doc));
             for(const field of [topikPracticeField,topikTodayField]){
-              if(doc[field]!=null)patch[field]=firebase.firestore.FieldValue.delete();
+              if(doc[field]!=null)patch[field]=BanaV2Logical.DELETE;
             }
           }
           if(!authorized())throw Error('auth');
@@ -4623,7 +5153,7 @@ window.banaTopikOfficialReviewCloud={
 // Independent versioned field in the same authenticated account document.
 // Older backup and TOPIK versions write only their own fields with merge.
 window.banaCourseP1Cloud={
-  uid:()=>firebaseAuth.currentUser?.uid||null,
+  uid:v2Uid,
   eligible(uid){
     const actual=firebaseAuth.currentUser?.uid;
     return !!uid&&actual===uid&&localStorage.getItem('banaSyncOwner')===uid&&
@@ -4641,7 +5171,7 @@ window.banaCourseP1Cloud={
   async run(uid,active,reduce){
     const allowed=()=>this.eligible(uid)&&active();
     if(!allowed())throw Error('p1-auth');
-    return firebaseDb.runTransaction(async tx=>{
+    return v2Transaction(async tx=>{
       if(!allowed())throw Error('p1-auth');
       const ref=refs(uid),snap=await tx.get(ref);
       if(!allowed())throw Error('p1-auth');
@@ -4649,7 +5179,7 @@ window.banaCourseP1Cloud={
       const field='_banaCourseP1V1',doc=snap.data(),before=doc?.[field]??null,next=reduce(before);
       if(!allowed())throw Error('p1-auth');
       if(next!==before){
-        if(typeof next!=='string'||topikFirestoreSize({...doc,[field]:next})>1000000)throw Error('p1-limit');
+        if(typeof next!=='string'||topikFirestoreSize({[field]:next})>1000000)throw Error('p1-limit');
         tx.set(ref,{[field]:next},{mergeFields:[field]});
       }
       return next;
@@ -4659,14 +5189,14 @@ window.banaCourseP1Cloud={
 
 // Weekly official mock scores are independent from dictation and ordinary quizzes.
 window.banaWeeklyOfficialCloud={
-  uid:()=>firebaseAuth.currentUser?.uid||null,
+  uid:v2Uid,
   async run(uid,active,merge){
     const allowed=()=>firebaseAuth.currentUser?.uid===uid&&active()&&
       ['banaSyncOwner','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1'].every(key=>{
         const owner=localStorage.getItem(key);return !owner||owner===uid;
       });
     if(!allowed())throw Error('auth');
-    return firebaseDb.runTransaction(async tx=>{
+    return v2Transaction(async tx=>{
       const ref=refs(uid),snap=await tx.get(ref);
       if(!allowed())throw Error('auth');
       if(!snap.exists)throw Error('unready');
@@ -4683,11 +5213,11 @@ window.banaWeeklyOfficialCloud={
 const topikWeeklyDictationField='_banaWeeklyDictationV1';
 const topikWeekly150Field='_banaWeeklyDaily150V1';
 window.banaWeeklyDictationCloud={
-  uid:()=>firebaseAuth.currentUser?.uid||null,
+  uid:v2Uid,
   async run(uid,active,merge){
     const authorized=()=>firebaseAuth.currentUser?.uid===uid&&active();
     if(!authorized())throw Error('auth');
-    return firebaseDb.runTransaction(async tx=>{
+    return v2Transaction(async tx=>{
       const ref=refs(uid),snap=await tx.get(ref);
       if(!authorized())throw Error('auth');
       if(!snap.exists)throw Error('unready');
@@ -4756,7 +5286,7 @@ function bwpCloudCheckAttach(progress,check,archive,cycle60){
   return progress;
 }
 window.banaDailyMustCloud={
-  uid:()=>firebaseAuth.currentUser?.uid||null,
+  uid:v2Uid,
   watch(uid,changed){
     if(firebaseAuth.currentUser?.uid!==uid)return ()=>{};
     let previous;
@@ -4770,7 +5300,7 @@ window.banaDailyMustCloud={
   async run(uid,active,merge){
     const allowed=()=>firebaseAuth.currentUser?.uid===uid&&active();
     if(!allowed())throw Error('auth');
-    return firebaseDb.runTransaction(async tx=>{
+    return v2Transaction(async tx=>{
       const ref=refs(uid),snap=await tx.get(ref);
       if(!allowed())throw Error('auth');
       if(!snap.exists)throw Error('unready');
@@ -4845,11 +5375,11 @@ async function topikWordArchiveCarry(doc,priorWord,nextWord){
   return JSON.stringify(merged)===JSON.stringify(old)?null:topikWordArchiveEncode(merged);
 }
 window.banaTopikWordHistoryCloud={
-  uid:()=>firebaseAuth.currentUser?.uid||null,
+  uid:v2Uid,
   async run(uid,today,active,local){
     const allowed=()=>this.uid()===uid&&active();
     let legacyPresent=false;
-    const run=compact=>firebaseDb.runTransaction(async tx=>{
+    const run=compact=>v2Transaction(async tx=>{
       if(!allowed())throw Error('auth');
       const ref=refs(uid),snap=await tx.get(ref);
       if(!allowed())throw Error('auth');
@@ -4866,7 +5396,7 @@ window.banaTopikWordHistoryCloud={
       legacyPresent=doc[topikPracticeField]!=null||doc[topikTodayField]!=null;
       if(compact){
         patch[topikPackedField]=await topikPack(await topikReadState(doc));
-        for(const key of [topikPracticeField,topikTodayField])if(doc[key]!=null)patch[key]=firebase.firestore.FieldValue.delete();
+        for(const key of [topikPracticeField,topikTodayField])if(doc[key]!=null)patch[key]=BanaV2Logical.DELETE;
       }
       if(!allowed())throw Error('auth');
       tx.set(ref,patch,{merge:true});
@@ -4897,7 +5427,7 @@ const foxProgress=new BanaFoxCompletedSync.FoxSync({
   changed:()=>{
     try{renderFolders();renderDashboard();window.dispatchEvent(new Event('bana-fox-sync-render'));}catch(error){console.warn('狐狸進度畫面未更新',error);}
   },
-  write:(uid,local,active)=>firebaseDb.runTransaction(async tx=>{
+  write:(uid,local,active)=>v2Transaction(async tx=>{
     if(!active()||firebaseAuth.currentUser?.uid!==uid)throw Error('帳號已變更');
     const ref=refs(uid),snap=await tx.get(ref);
     if(!active()||firebaseAuth.currentUser?.uid!==uid)throw Error('帳號已變更');
@@ -4928,7 +5458,7 @@ function syncFoxExplicit(){
   refs(uid).get({source:'server'}).then(snap=>observeFox(uid,snap)).catch(()=>foxProgress.status('目前無法連網，練習本仍保留。'));
 }
 
-engine=new BanaSyncCore.SyncEngine({defaults,payload:()=>getCloudPayload(),status,read:uid=>readJSON('banaSyncJournal:'+uid,null),store:(uid,data)=>{try{localStorage.setItem('banaSyncJournal:'+uid,JSON.stringify(data))}catch(e){throw Error('本機儲存空間不足，請先匯出備份')}},owner:()=>localStorage.getItem('banaSyncOwner'),setOwner:uid=>{
+engine=new BanaSyncCore.SyncEngine({defaults,payload:()=>getCloudPayload(),status,read:uid=>readJSON(BanaV2Primary.journal(uid),null),store:(uid,data)=>{try{localStorage.setItem(BanaV2Primary.journal(uid),JSON.stringify(data))}catch(e){throw Error('本機儲存空間不足，請先匯出備份')}},owner:()=>localStorage.getItem('banaSyncOwner'),setOwner:uid=>{
   const previous=localStorage.getItem('banaSyncOwner');
   localStorage.setItem('banaSyncOwner',uid);
   if(previous!==uid)window.dispatchEvent(new Event('bana-course-p1-owner-ready'));
@@ -4937,13 +5467,19 @@ recover:recoverSnapshot,apply:applySnapshot,canApply,
 conflict:(local,remote)=>{paint();$('banaSyncCounts').textContent='本機：'+contentCount(local)+' ／ 雲端：'+(remote?contentCount(remote):'尚無資料')},
 watch:(uid,ok,fail)=>refs(uid).onSnapshot({includeMetadataChanges:true},snap=>{topikObservePractice(uid,snap);observeFox(uid,snap);ok(snap.exists?snap.data():null,{cache:snap.metadata.fromCache,pending:snap.metadata.hasPendingWrites})},fail),
 fetch:async uid=>{const snap=await refs(uid).get({source:'server'});return snap.exists?snap.data():null},
-push:async(uid,payload,expected,active)=>firebaseDb.runTransaction(async tx=>{const ref=refs(uid),snap=await tx.get(ref),remote=snap.exists?snap.data():null;if(!active())throw Error('帳號已變更');if(engine.signature(remote)!==expected){const e=Error('資料版本已更新');e.code='conflict';e.remote=remote;throw e}const data={...payload,updatedAt:new Date().toISOString(),_banaSyncRevision:Number(remote?._banaSyncRevision||0)+1};tx.set(ref,data,{merge:true});return data})});
+push:async(uid,payload,expected,active)=>v2Transaction(async tx=>{const ref=refs(uid),snap=await tx.get(ref),remote=snap.exists?snap.data():null;if(!active())throw Error('帳號已變更');if(engine.signature(remote)!==expected){const e=Error('資料版本已更新');e.code='conflict';e.remote=remote;throw e}const data={...payload,updatedAt:new Date().toISOString(),_banaSyncRevision:Number(remote?._banaSyncRevision||0)+1};tx.set(ref,data,{merge:true});return data})});
 window.banaSync=engine;
 const tracked=new Set(['b1a4_green_study_empty_v3','b1a4_groups_v1','b1a4_categories_v1','b1a4_green_study_stats_v3','b1a4_collapsed_groups','b1a4_collapsed_categories','b1a4_subfolders_v1','b1a4_collapsed_subfolders','b1a4MasteryData','b1a4WrongBookData','b1a4GraduationData','b1a4FolderPracticeStats','b1a4FlashSeenData','b1a4VoiceSpeed','b1a4ActivityLog','b1a4LyricsSongs','b1a4Favorites','b1a4GrammarPoints','b1a4GrammarCategories','b1a4SentenceEntries','b1a4Novels','b1a4NovelChapters','b1a4Dialogues','b1a4DialogueCategories','bana_oneOnOne_v1']);let changedQueued=false;const priorSet=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){priorSet.call(this,key,value);if(this===localStorage&&tracked.has(String(key))&&!isLoadingCloud&&!engine.applyBusy&&!changedQueued){changedQueued=true;queueMicrotask(()=>{changedQueued=false;if(!isLoadingCloud&&!engine.applyBusy)engine.localChange()})}};
-scheduleCloudSave=function(){if(isLoadingCloud||engine.applyBusy)return;localStorage.setItem('b1a4LastLocalChangeAt',new Date().toISOString());engine.localChange()};uploadCloudNow=()=>engine.sync();loadCloudData=()=>engine.sync();
+scheduleCloudSave=function(){if(isLoadingCloud||engine.applyBusy)return;localStorage.setItem('b1a4LastLocalChangeAt',new Date().toISOString());engine.localChange()};uploadCloudNow=()=>syncV2Now();loadCloudData=()=>syncV2Now();
 const originalLogin=loginWithGoogle;loginWithGoogle=async function(){if(!window.BanaAndroid)return originalLogin();if(nativePending)return;if(!appConfig?.ready){BanaAndroid.importGoogleConfig();return}nativePending=true;status('loading','請在手機的 Google 帳號選擇器登入…');try{BanaAndroid.signInGoogle()}catch(e){nativePending=false;status('error','無法開啟 Google 登入，請更新 App。')}};
-firebaseAuth.onAuthStateChanged(user=>{try{foxProgress.begin(user?.uid||null,localStorage.getItem('banaSyncOwner'));}catch(error){foxProgress.status('無法載入狐狸同步設定；練習本仍保留。');}cloudUser=user||null;cloudDocRef=user?refs(user.uid):null;window.dispatchEvent(new Event('bana-topik-cloud-auth'));engine.connect(user?.uid||null).catch(()=>status('error','初始化同步失敗，請先匯出備份再重試。'))});
-window.addEventListener('online',()=>engine.sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden&&engine.uid)engine.sync()});document.addEventListener('input',e=>{const mask=e.target.closest?.('[role="dialog"],.hero-modal-mask,.modal-mask,.overlay');if(mask)mask.dataset.banaSyncDirty='1'},true);setTimeout(paint,0);
+firebaseAuth.onAuthStateChanged(user=>{
+ cloudUser=user||null;cloudDocRef=null;
+ if(user){connectV2(user);return;}
+ ++v2Epoch;v2Starting=null;v2AppReady=false;v2?.close();v2=null;
+ try{foxProgress.begin(null,localStorage.getItem('banaSyncOwner'));}catch{}
+ window.dispatchEvent(new Event('bana-topik-cloud-auth'));engine.connect(null).catch(()=>{});
+});
+window.addEventListener('online',()=>syncV2Now());document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cloudUser)syncV2Now()});document.addEventListener('input',e=>{const mask=e.target.closest?.('[role="dialog"],.hero-modal-mask,.modal-mask,.overlay');if(mask)mask.dataset.banaSyncDirty='1'},true);setTimeout(paint,0);
 }catch(e){cloudReady=false;status('error','無法初始化雲端服務；本機資料保留。')}};
 })();
 </script>
@@ -5694,7 +6230,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1156">
+<meta name="bana-content-version" content="1157">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -33279,8 +33815,16 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   function bwpDailyDistinctKey(value){return String(value||'').normalize('NFC').replace(/\s+/gu,'').toLowerCase();}
   function bwpPreviousMustMastered(data,day){
     if(day<'2026-12-15')return [];
-    const yesterday=new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
-    return [...(data.days?.[yesterday]?.passed||[]),...(bubbleClean(data.bubbleDays?.[yesterday])?.passed||[])];
+    // BANA_DAILY_MASTERED_HISTORY_V1: only changes decisions for future draws.
+    const mastered=[];
+    for(const d of new Set([...Object.keys(data.days||{}),...Object.keys(data.dailyMustAlternates||{})])){
+      if(!bwpValidDay(d)||d>=day)continue;
+      for(const item of [data.days?.[d],...(Array.isArray(data.dailyMustAlternates?.[d])?data.dailyMustAlternates[d]:[])])mastered.push(...bwpList(item?.passed));
+    }
+    for(const [d,row] of Object.entries(data.bubbleDays||{})){
+      if(bwpValidDay(d)&&d<day)mastered.push(...bwpList(bubbleClean(row)?.passed));
+    }
+    return [...new Set(mastered)];
   }
   function bwpAlreadyMastered(data,day){
     return [...bwpPreviousMustMastered(data,day),...(window.banaPreviousTopikMastered?.(day)||[])];
@@ -33377,11 +33921,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       redo.forEach(add);
       const own = [...pool.textbook.keys()].filter(allowed);
       for (const word of own) if (!seen.has(word)) add(word);
-      if (own.length >= limit) {
-        const yesterday = new Set(previous?.ids || []);
-        for (const word of own) if (!yesterday.has(word)) add(word);
-        for (const word of own) add(word);
-      }
+      // Prefer all eligible unseen words before repeating an unmastered word.
       for (const word of ordered) if (!seen.has(word)) add(word);
       if (ids.length < limit) {
         // Start a new round only after assigning the last unseen words.

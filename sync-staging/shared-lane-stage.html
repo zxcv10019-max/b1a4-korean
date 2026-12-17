@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://firestore.googleapis.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com; base-uri 'none'; form-action 'none'">
+<title>BANA Forest｜雲端分片驗收</title>
+<style>body{box-sizing:border-box;background:#f8f3e8;color:#283724;font:16px/1.65 system-ui;margin:auto;max-width:700px;padding:1rem}main{background:#fffdf8;border:1px solid #d5dfc8;border-radius:20px;padding:1.2rem}button{min-height:44px;border:1px solid #607c51;border-radius:12px;background:#edf3e7;color:#263c27;padding:.5rem .8rem;margin:.3rem;font:inherit}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<script defer src="../assets/desktop-vendor/firebase-app-compat.js"></script>
+<script defer src="../assets/desktop-vendor/firebase-auth-compat.js"></script>
+<script defer src="../assets/desktop-vendor/firebase-firestore-compat.js"></script>
+<script defer src="../sync-recovery/recovery-config.js"></script>
+<script defer src="../sync-audit/shard-plan.js"></script>
+<script defer src="./shared-lane-prototype.js"></script>
+<script defer src="./shared-lane-firebase-driver.js"></script>
+<script defer src="./shared-lane-migration-source.js"></script>
+<script defer src="./shared-lane-stage-page.js"></script>
+</head><body><main><h1>🦊 雲端分片驗收</h1><p>只使用現在的雲端原件，不讀本機備份，不改每日清單。這裡不會啟用新版，也不會寫入舊備份。</p>
+<p id="stage-state" role="status" aria-live="polite">正在確認原帳號…</p>
+<button type="button" id="stage-start" disabled>建立未啟用分片並讀回</button><button type="button" id="stage-recheck" disabled>確認雲端原件與分片仍對得上</button>
+<pre id="stage-result" aria-label="不含學習原文的驗收結果"></pre>
+</main></body></html>

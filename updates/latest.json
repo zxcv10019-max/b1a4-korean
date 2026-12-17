@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1156,
-  "version": "2026.12.17.1156",
+  "versionCode": 1157,
+  "version": "2026.12.17.1157",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1156-2026.12.17.1156.zip",
-  "bytes": 50459830,
-  "sha256": "a1142e1efb9a58de2038e09caa8e583612ae22ddbd1c9fce8e0d7036fa6d8908",
-  "notes": "網站、Windows、Android 對齊內容 1156；保留本機資料，新增本機加密備份與試讀。不切換正式同步。"
+  "bundleUrl": "bana-web-1157-2026.12.17.1157.zip",
+  "bytes": 50420762,
+  "sha256": "fc347aa6191d860b4774d9d00d2ab70f62c6fff180f49c0efa69cc6339483c0d",
+  "notes": "三端分片同步與每日必背去重。保留舊雲端備份；不自動啟用每日清單。"
 }
