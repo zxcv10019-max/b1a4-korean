@@ -1,0 +1,44 @@
+name: Publish BANA listening recovery 1170
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/listening-1170.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build website and Android content update
+        run: |
+          set -euo pipefail
+          node .github/listening-1170/unit.cjs
+          python3 .github/listening-1170/build.py .
+      - name: Verify retry in site and Android bundle, plus existing forest routes
+        run: |
+          set -euo pipefail
+          mkdir -p .forest-test-mobile
+          cp .listening-test-mobile/index.html .forest-test-mobile/
+          cp bana-forest-sprites-v1.png .forest-test-mobile/
+          npm install --prefix "$RUNNER_TEMP/listening-test" --no-audit --no-fund playwright@1.55.0
+          python3 -m http.server 8897 --bind 127.0.0.1 >"$RUNNER_TEMP/listening-http.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          export NODE_PATH="$RUNNER_TEMP/listening-test/node_modules" CHROME_PATH="$(command -v google-chrome)"
+          node .github/listening-1170/browser.cjs
+          node .github/forest-1169/listen.cjs
+      - name: Publish tested content
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html bana-original-listening/player.js updates/latest.json updates/bana-web-1170-2026.12.17.1170.zip
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git commit -m 'Publish verified BANA listening recovery 1170'
+          git push origin HEAD:main
