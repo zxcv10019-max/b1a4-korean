@@ -6359,7 +6359,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1163">
+<meta name="bana-content-version" content="1164">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -36016,16 +36016,17 @@ const node=(tag,label)=>{const el=document.createElement(tag);if(label!==undefin
 function btn(label,action,fn,disabled=false){
   const b=node('button',label);b.type='button';b.dataset.courseP1Action=action;b.disabled=disabled;b.onclick=fn;return b;
 }
+// BANA_FOREST_DIRECT_TASKS_1164: allow opening a task without marking overdue work complete.
 function launch(task,day){
   if(!ready())return;
   const p=model(),today=day===p.day;
   const isCarry=p.carry.some(x=>x.day===day&&x.task===task);
-  if(!p.active||today&&p.review||!today&&!isCarry||today&&p.blocked)return;
+  if(!p.active||today&&p.review||!today&&!isCarry)return;
   let ok=true;
   if(task==='listen'){
     if(!olNewDay(load(),day)){issue='這天的站內聽力尚未載入。請重新開啟本頁，舊作答不變。';render();return;}
     if(topik.originalBlocked()){issue='先繼續手邊未交卷的 TOPIK 測驗，不會覆蓋原本的作答。';render();return;}
-    if(!olEngine().plan(load().start,day)){issue='這天沒有排原創聽力。';render();return;}
+    if(!olEngine()?.plan(load().start,day)){issue='這天沒有排原創聽力。';render();return;}
     void olOpen(day);return;
   }
   if(task==='read')ok=topik.testOpen(day,task);
@@ -36046,7 +36047,7 @@ function showNotes(detail,kind,p){
   if(kind==='grammar'&&p.e.lesson.grammar?.sourceId&&!p.e.grammarPlan)
     detail.append(btn('讀這個文法點（不計達標）','grammar-note',()=>{
       window.banaTopik?.close?.(false);window.banaOpenGrammarNote?.(p.e.lesson.grammar.sourceId);
-    },p.blocked||p.review));
+    },p.review));
   // BANA_FOREST_DIALOGUE_ROUTE_1163: viewing a lesson is not course completion.
   if(kind==='dialogue'){
     const target=p.e.lesson.dialogs.find(x=>dialogues.some(d=>d.id===x.id));
@@ -36092,6 +36093,7 @@ function forestTaskStatus(k,p){
   if(k==='listen')return '5 題';
   if(k==='read')return '10 題';
   if(k==='grammar')return '今日練習';
+  if(k==='redo'&&p.e.localDue)return p.e.localDue+' 字到期';
   return '待練習';
 }
 function forestShowDetails(panel,k){
@@ -36108,7 +36110,8 @@ function forestUseCard(panel,k,p){
   const row=panel.querySelector('[data-course-p1-item="'+k+'"]');
   const fallback=k==='redo'?['redo','p3-redo','srs'].map(a=>due?.querySelector('[data-course-p1-action="'+a+'"]:enabled')).find(Boolean):null;
   const action= fallback||row?.querySelector('[data-course-p1-action="'+forestDefaultActions[k]+'"]:enabled');
-  if(action){action.click();return;}
+  const reference=k==='grammar'?row?.querySelector('[data-course-p1-action=grammar-note]:enabled'):null;
+  if(action||reference){(action||reference).click();return;}
   forestShowDetails(panel,k);
 }
 function forestDecorateDetails(panel,p,list,check){
@@ -36120,7 +36123,7 @@ function forestDecorateDetails(panel,p,list,check){
   list.className='bfs-detail-actions';
   for(const li of list.children){
     li.hidden=true;
-    if(li.querySelector('button:disabled'))li.prepend(node('p',forestLockReason(p)));
+
   }
   list.before(drawer);drawer.append(close,list);
   const options=node('div');options.className='bfs-options';
@@ -36192,7 +36195,7 @@ function forestSceneDraw(panel,p){
     trail.append(plot);
     const card=node('button');card.type='button';card.className='bfs-task';card.dataset.kind=k;
     const status=forestTaskStatus(k,p);
-    card.dataset.done=String(isDone);card.dataset.locked=String(!!p.blocked&&k!=='redo'&&p.e.available?.[k]===true);
+    card.dataset.done=String(isDone);card.dataset.locked=String(k==='redo'&&!p.e.available?.[k]);
     card.setAttribute('aria-label',names[k]+'，'+status);
     const label=node('span');label.append(node('strong',names[k]),node('small',status));
     card.append(label,forestScenePicture(k,'bfs-mascot'));
@@ -36249,7 +36252,7 @@ function renderPanel(panel,p){
   if(p.carry.length){
     const carry=node('section');carry.dataset.courseP1Carry='1';
     const title=node('h4',p.carry.some(x=>x.day===p.day-1)?'補昨天的':'補先前未完成的');
-    carry.append(title,node('p','先補下列項目，再開始今天的新內容。單字只接續原本那份，不補發另一份新字。'));
+    carry.append(title,node('p','可先開今天的練習。下列項目補完前不能打卡；補單字只接續原本那份。'));
     const list=node('ul');
     for(const x of p.carry){
       const li=node('li');actionRow(li,x.task,x.day,short(x.day)+'・'+taskName[x.task]);list.append(li);
@@ -36257,7 +36260,8 @@ function renderPanel(panel,p){
     carry.append(list);panel.append(carry);
   }
   const redo=node('section');redo.dataset.courseP1Due='1';
-  redo.append(node('h4','先做錯題與到期複習'));
+  redo.append(node('h4','錯題與到期複習'));
+  if(p.blocked)redo.append(node('p','可先做其他科，未完成的補進度和到期複習仍須做完才能打卡。'));
   const total=p.e.localDue;
   redo.append(node('p',total?'TOPIK 舊字到期 '+total+' 字。':'TOPIK 舊字沒有到期待複習。'));
   if(total)redo.append(btn('做到期 TOPIK 舊字','srs',()=>topik.wrongOpen()));
@@ -36287,12 +36291,12 @@ function renderPanel(panel,p){
     li.dataset.eligible=String(e.available?.[kind]===true);
     li.append(node('b',(p.state[kind]?'✓ ':'')+labels[kind]+'・'+(mins?mins+' 分':'含在上述')),node('p',notes[kind]));
     if(kind==='word'){
-      actionRow(li,'topik-word',p.day,'TOPIK 30 字',p.blocked);
-      actionRow(li,'daily-word',p.day,'每日必背測驗',p.blocked);
-      if(e.lesson.wordItems.length)actionRow(li,'textbook',p.day,'考第 '+e.lesson.lesson+' 課單字',p.blocked);
+      actionRow(li,'topik-word',p.day,'TOPIK 30 字');
+      actionRow(li,'daily-word',p.day,'每日必背測驗');
+      if(e.lesson.wordItems.length)actionRow(li,'textbook',p.day,'考第 '+e.lesson.lesson+' 課單字');
     }
-    if(kind==='grammar'&&e.grammarPlan)actionRow(li,kind,p.day,'做今日既有文法測驗',p.blocked);
-    if(kind==='listen'||kind==='read')actionRow(li,kind,p.day,kind==='listen'?(p.state[kind]?'查看這回聽力':'開始／繼續站內聽力 5 題'):(p.state[kind]?'再練一回':'開始／繼續作答'),p.blocked);
+    if(kind==='grammar'&&e.grammarPlan)actionRow(li,kind,p.day,'做今日既有文法測驗');
+    if(kind==='listen'||kind==='read')actionRow(li,kind,p.day,kind==='listen'?(p.state[kind]?'查看這回聽力':'開始／繼續站內聽力 5 題'):(p.state[kind]?'再練一回':'開始／繼續作答'));
     showNotes(li,kind,p);
     list.append(li);
   }
@@ -36506,10 +36510,10 @@ window.addEventListener('bana-course-p1-owner-ready',()=>{
 // BANA_DAILY_LISTENING_ENTRY_1159
 function openDailyListening(){
   const p=ready()?model():null;
-  if(p?.active&&!p.blocked&&!p.review){launch('listen',p.day);return true;}
+  if(p?.active&&!p.review){launch('listen',p.day);return true;}
   window.banaTopik?.open?.();
   issue=!p?'正在確認登入的帳號與紀錄。':!p.active?'先啟用今日學習清單，再開始站內聽力。':
-    p.review?'今天只排複習和補進度。':'先完成上方補進度與到期題，再開始今天的聽力。';
+    '今天只排複習和補進度。';
   render();
   (by('banaCourseP1Station')||by('banaCourseP1Home'))?.scrollIntoView({block:'start'});
   return true;
@@ -36527,7 +36531,7 @@ window.addEventListener('focus',()=>{inventory=null;p1SyncQueue(0);render();});
 window.addEventListener('bana-fox-study-updated',render);
 window.addEventListener('bana-weekly-dictation-updated',render);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){inventory=null;render();}});
-// These original buttons remain visible for the existing route but cannot bypass the daily carry gate.
+// Keep the scheduled review-only day on both the original and the checklist routes.
 document.addEventListener('click',event=>{
   const control=event.target.closest('#tp17Daily [data-tp], #banaTopikToday [data-prep-home]');
   if(!control)return;
@@ -36536,9 +36540,9 @@ document.addEventListener('click',event=>{
   if(action==='muse17-listen'){event.preventDefault();event.stopImmediatePropagation();openDailyListening();return;}
   if(!ready())return;
   const p=model();
-  if(!p.active||!p.blocked&&!p.review)return;
+  if(!p.active||!p.review)return;
   event.preventDefault();event.stopImmediatePropagation();
-  issue=p.review?'今天只安排複習與補進度。':'先完成每日清單上方的補進度與到期題。';render();
+  issue='今天只安排複習與補進度。';render();
   const panel=by('tpMask')?by('banaCourseP1Station'):by('banaCourseP1Home');
   panel?.scrollIntoView({block:'start'});
 },true);

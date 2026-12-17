@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1163,
-  "version": "2026.12.17.1163",
+  "versionCode": 1164,
+  "version": "2026.12.17.1164",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1163-2026.12.17.1163.zip",
-  "bytes": 50555954,
-  "sha256": "ba9fabc95da576dbfeaaca07dcd0bca93261f98c3e965807bbee138ff64d72da",
-  "notes": "今日清單的對話卡直達當課閱讀，不計打卡；既有到期複習、學習紀錄和同步不變。"
+  "bundleUrl": "bana-web-1164-2026.12.17.1164.zip",
+  "bytes": 50555999,
+  "sha256": "d18398117574cdb4d3e61251679eafe809628be89f77665d2a90b285ae505df3",
+  "notes": "今日清單六科卡片直達練習；到期複習仍列入打卡與衝刺解鎖。同步、字體與學習紀錄不變。"
 }
