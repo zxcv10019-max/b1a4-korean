@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1161,
-  "version": "2026.12.17.1161",
+  "versionCode": 1162,
+  "version": "2026.12.17.1162",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1161-2026.12.17.1161.zip",
-  "bytes": 50553710,
-  "sha256": "13bf95cd4fae67fc4cbcba70ad3f6dfa7dfa954d99eb0470db2d47ac279c5f3d",
-  "notes": "學習清單森林手帳視覺版：白天核心、森林小路、夜色衝刺與今日徽章。學習紀錄、同步與任務規則不變。"
+  "bundleUrl": "bana-web-1162-2026.12.17.1162.zip",
+  "bytes": 50555731,
+  "sha256": "54848065164aba48f5114fa03cb33a466702e6575ee9604e5095808094b7d6f6",
+  "notes": "六科角色卡直達練習、顯示即時進度與到期字數，移除重複清單。學習紀錄、同步與任務規則不變。"
 }
