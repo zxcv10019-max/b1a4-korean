@@ -1,0 +1,33 @@
+--- a/index.html
++++ b/index.html
+@@ -33279,8 +33279,15 @@
+   function bwpDailyDistinctKey(value){return String(value||'').normalize('NFC').replace(/\s+/gu,'').toLowerCase();}
+   function bwpPreviousMustMastered(data,day){
+     if(day<'2026-12-15')return [];
+-    const yesterday=new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+-    return [...(data.days?.[yesterday]?.passed||[]),...(bubbleClean(data.bubbleDays?.[yesterday])?.passed||[])];
++    const mastered=[];
++    for(const [d,row] of Object.entries(data.days||{})){
++      if(!bwpValidDay(d)||d>=day)continue;
++      for(const item of [row,...bwpList(data.dailyMustAlternates?.[d])])mastered.push(...bwpList(item?.passed));
++    }
++    for(const [d,row] of Object.entries(data.bubbleDays||{})){
++      if(bwpValidDay(d)&&d<day)mastered.push(...(bubbleClean(row)?.passed||[]));
++    }
++    return [...new Set(mastered)];
+   }
+   function bwpAlreadyMastered(data,day){
+     return [...bwpPreviousMustMastered(data,day),...(window.banaPreviousTopikMastered?.(day)||[])];
+@@ -33377,11 +33384,7 @@
+       redo.forEach(add);
+       const own = [...pool.textbook.keys()].filter(allowed);
+       for (const word of own) if (!seen.has(word)) add(word);
+-      if (own.length >= limit) {
+-        const yesterday = new Set(previous?.ids || []);
+-        for (const word of own) if (!yesterday.has(word)) add(word);
+-        for (const word of own) add(word);
+-      }
++      // Exhaust unseen textbook, everyday and built-in words before any eligible old word.
+       for (const word of ordered) if (!seen.has(word)) add(word);
+       if (ids.length < limit) {
+         // Start a new round only after assigning the last unseen words.
