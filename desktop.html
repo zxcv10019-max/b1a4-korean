@@ -6359,7 +6359,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1164">
+<meta name="bana-content-version" content="1165">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -26660,10 +26660,13 @@ window.banaCourseP1Topik=Object.freeze({
   },
   originalBlocked:()=>Boolean(state.attempt),
   originalMount(config){
-    if(state.attempt)return null;
-    if(!el('tpMask'))open();
+    // Independent daily listening does not replace the original attempt or its deadline.
+    if(!window.BanaOriginalListeningView)return null;
+    if(!el('tpMask'))shell();
     const host=el('tpBody');
-    if(!host||!window.BanaOriginalListeningView)return null;
+    if(!host)return null;
+    clearInterval(timer);
+    timer=null;
     window.banaTopikPlayer.stopWithin(host);
     screen='course-p1-original-listening';
     el('tpMask')?.querySelector('.tp-dialog')?.scrollTo(0,0);
@@ -35759,6 +35762,27 @@ function courseCheckIn(){
  */
 let olCatalog=null, olManifest=null, olPlayer=null, olMounting=false;
 const olLeaseMillis=15*60*1000, olAssets='bana-original-listening/';
+// BANA_LISTENING_ENTRY_VISIBLE_1165: no silent return when opening from a role card.
+let olEntryText='';
+function olEntryStatus(message){
+  olEntryText=message;
+  for(const el of document.querySelectorAll('[data-bana-ol-entry]')){
+    el.hidden=!message;
+    el.textContent=message;
+  }
+}
+function olEntryError(err){
+  const code=String(err?.code||''), tag=String(err?.message||'');
+  if(tag==='ol-other-device')return '今天的聽力在另一台裝置開著。先在那台退出聽力，再點這張卡。';
+  if(tag==='ol-assignment-conflict')return '這一天有不同的聽力作答版本，沒有覆蓋任何一份。';
+  if(tag==='ol-content-unavailable')return '找不到這一天可用的 5 題，原有作答保留。';
+  if(tag==='ol-offline'||code.endsWith('unavailable'))return '目前連不上同步。請確認網路後再點聽力卡，原有作答保留。';
+  if(tag==='ol-owner'||tag==='p1-auth'||tag==='p1-unready'||tag==='v2-primary-not-ready'||tag==='v2-owner-changed')
+    return '還沒讀到目前帳號的同步資料。等同步完成後再點聽力卡，原有作答保留。';
+  if(code.endsWith('permission-denied'))return '雲端沒有允許載入這組題。原有作答仍保留。';
+  if(tag==='p1-limit'||err?.banaCode==='SHARD_CAP')return '同步資料達容量上限，這次沒有覆蓋任何作答。';
+  return '聽力暫時開不了。再點一次可重試，原有作答保留。';
+}
 function olEngine(){
   const manifest=window.BanaOriginalListeningManifest;
   if(olManifest!==manifest){
@@ -35846,9 +35870,17 @@ function olClose(){
 window.addEventListener('pagehide',olClose);
 window.addEventListener('DOMContentLoaded',()=>{if(olDailyConfigured())render();},{once:true});
 async function olOpen(day){
-  if(!ready()||!olDailyConfigured()||olMounting||olPlayer)return false;
+  if(olMounting)return false;
+  if(olPlayer&&!topik.originalVisible())olClose();
+  if(olPlayer){document.querySelector('#tpBody bana-original-listening')?.scrollIntoView({block:'start'});return true;}
+  if(!ready()){olEntryStatus(olEntryError(Error('ol-owner')));return false;}
+  if(!olDailyConfigured()){olEntryStatus('聽力題庫尚未載入，請重新開啟 App 後再試。');return false;}
   const bank=olEngine(),d=load(),slot=bank.plan(d.start,day),initial=olDayRow(d,day);
-  if(!slot||!olNewDay(d,day)||day>now()||day<now()&&!initial)return false;
+  if(!slot||!olNewDay(d,day)||day>now()||day<now()&&!initial){
+    olEntryStatus('這一天沒有可開啟的站內聽力。原有紀錄保留。');return false;
+  }
+  olEntryStatus('正在開啟聽力…');
+  const slow=setTimeout(()=>olEntryStatus('還在確認雲端的聽力進度，請稍等。'),8000);
   const uid=owner(),epoch=p1Epoch,cloud=window.banaCourseP1Cloud,hints=olVocabHints(d,day),id=olToken();
   const alive=()=>ready()&&owner()===uid&&(!uid||p1Live(uid,epoch,cloud));
   async function update(reducer,allowUnmounted=false){
@@ -35976,15 +36008,14 @@ async function olOpen(day){
     if(!session.view)throw Error('ol-mount');
     session.observer=new MutationObserver(()=>{if(!alive()||!topik.originalVisible())olClose();});
     session.observer.observe(document.body,{childList:true,subtree:true});
+    olEntryStatus('');
     return true;
   }catch(err){
     if(olPlayer?.id===id)olClose();
     else if(alive())void release();
-    issue=err?.message==='ol-other-device'?'這組正在另一台裝置作答。先在那台退出，或稍後再繼續。':
-      err?.message==='ol-offline'?'連線後才能繼續原創聽力；原有紀錄不變。':
-      '原創聽力目前無法開啟，沒有覆寫原有進度。';
-    render();return true;
-  }finally{olMounting=false;}
+    if(owner()===uid)olEntryStatus(olEntryError(err));
+    return false;
+  }finally{olMounting=false;clearTimeout(slow);}
 }
 
 const statuses=e=>({word:e.wordDone,grammar:e.grammar,dialogue:e.dialogue,listen:!!e.listen,read:!!e.read,redo:e.redo});
@@ -36024,9 +36055,6 @@ function launch(task,day){
   if(!p.active||today&&p.review||!today&&!isCarry)return;
   let ok=true;
   if(task==='listen'){
-    if(!olNewDay(load(),day)){issue='這天的站內聽力尚未載入。請重新開啟本頁，舊作答不變。';render();return;}
-    if(topik.originalBlocked()){issue='先繼續手邊未交卷的 TOPIK 測驗，不會覆蓋原本的作答。';render();return;}
-    if(!olEngine()?.plan(load().start,day)){issue='這天沒有排原創聽力。';render();return;}
     void olOpen(day);return;
   }
   if(task==='read')ok=topik.testOpen(day,task);
@@ -36202,7 +36230,9 @@ function forestSceneDraw(panel,p){
     card.addEventListener('click',()=>forestUseCard(panel,k,p));
     grid.append(card);
   }
-  day.append(trail,grid);scene.append(day);
+  const listenMsg=node('p',olEntryText);listenMsg.dataset.banaOlEntry='1';
+  listenMsg.hidden=!olEntryText;listenMsg.setAttribute('role','status');
+  day.append(trail,grid,listenMsg);scene.append(day);
   const night=node('section');night.className='bfs-night';night.append(forestScenePicture('night','bfs-landscape'));
   const nt=node('div');nt.className='bfs-night-title';
   nt.append(node('strong','☾ 夜色衝刺'),node('small',p.coreDone?'已開放':'完成核心後開放'));night.append(nt);
@@ -36445,7 +36475,7 @@ function p1Live(uid,epoch,cloud){
   return uid&&p1Epoch===epoch&&owner()===uid&&cloud.uid()===uid&&ready();
 }
 function p1SyncAuth(){
-  if(p1Account!==owner())olClose();
+  if(p1Account!==owner()){olClose();olEntryStatus('');}
   p1Account=owner();p1Epoch++;p1SyncedFingerprint=null;p1SyncNotice='';p1WatcherSetup=false;
   p1Unsubscribe?.();p1Unsubscribe=null;clearTimeout(p1Timer);p1Timer=0;p1SyncQueue(0);
 }
