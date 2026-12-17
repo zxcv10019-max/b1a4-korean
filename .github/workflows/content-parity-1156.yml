@@ -1,0 +1,46 @@
+name: Align verified BANA content to 1156
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/content-parity-1156.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  align:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify three renderers from pinned existing site
+        run: |
+          set -euo pipefail
+          node --check .github/bana-parity-1156/device-backup-codec.js
+          node --check .github/bana-parity-1156/device-backup-ui.js
+          python3 .github/bana-parity-1156/build-parity-1156.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/bana-1156"
+      - name: Publish website, Windows and Android content as one commit
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/bana-1156"
+          cp "$out/index.html" index.html
+          cp "$out/desktop.html" desktop.html
+          cp -r "$out/assets/desktop-media" "$out/assets/desktop-vendor" assets/
+          cp "$out/ota/updates/latest.json" updates/latest.json
+          cp "$out/ota/updates/bana-web-1156-2026.12.17.1156.zip" updates/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html assets/desktop-media assets/desktop-vendor updates/latest.json updates/bana-web-1156-2026.12.17.1156.zip
+          git diff --cached --name-only | tee "$RUNNER_TEMP/staged.txt"
+          python3 - "$RUNNER_TEMP/staged.txt" <<'PY'
+          from pathlib import Path
+          import sys
+          names=set(Path(sys.argv[1]).read_text().splitlines())
+          required={'index.html','desktop.html','updates/latest.json','updates/bana-web-1156-2026.12.17.1156.zip'}
+          assert required <= names and all(p in required or p.startswith(('assets/desktop-media/','assets/desktop-vendor/')) for p in names)
+          PY
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git commit -m 'Align BANA website, Windows and Android content at 1156 with local-only backup [skip ci]'
+          git push origin HEAD:main
