@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as td:
         assert 'BANA_SHARED_DICTATION_1160' in src and 'name="bana-content-version" content="1166"' in src
         assert 'BANA_DAILY_LISTENING_ENTRY_1159' in src and 'BANA_FOREST_UNIFIED_CHECKLIST' in src
         assert '歷屆聽力 · 需另開題本' not in src
-        assert 'function olOpen(day)' in src and 'onSubmit:async payload' in src
+        assert 'function olOpen(day,handoff=null)' in src and 'BANA_LISTENING_HANDOFF_1166' in src and 'onSubmit:async payload' in src
     types={'response','images','place','topic','conversation-detail','announcement-detail'}
     for base in (root/'bana-original-listening',d/'mobile/bana-original-listening'):
         raw=(base/'manifest.js').read_text(encoding='utf-8').strip()
