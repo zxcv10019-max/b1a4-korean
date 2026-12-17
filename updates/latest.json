@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1158,
-  "version": "2026.12.17.1158",
+  "versionCode": 1159,
+  "version": "2026.12.17.1159",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1158-2026.12.17.1158.zip",
-  "bytes": 50474938,
-  "sha256": "b7f206ab31e32b0c95445853454758c4d45588c055cbfdaa3d37dc4d0742f4e5",
-  "notes": "TOPIK 單字先讀回同帳號進度；已學字不占新字名額。同步比對以最新雲端資料為準。每日清單維持原設定。"
+  "bundleUrl": "bana-web-1159-2026.12.17.1159.zip",
+  "bytes": 50475145,
+  "sha256": "a692809a801a2386669004126699cfa5decea0968b7b6c627a097a732eb74e9f",
+  "notes": "TOPIK 聽力入口統一為站內五題；官方題本只供週模考。單字和舊作答不變。"
 }
