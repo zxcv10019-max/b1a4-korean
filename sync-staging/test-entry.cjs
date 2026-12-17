@@ -37,6 +37,7 @@ function mockSDK({docs,uid,owner,secret,kind,active}){
   localStorage.setItem('bana_daily_word_pocket_v1:'+uid,json({days:{'2026-12-16':{secret}}}));
   localStorage.setItem('banaTopikPracticeLocalResetV1',json({stale:'must not replay'}));
   localStorage.setItem('bana_legacy_exact_keep','opaque unrelated');
+  localStorage.setItem('bana_topik_official_packs_v1',json({['account:'+uid]:{current:'current bucket'},'account:syntheticOther':{other:'foreign bucket'},guest:{guest:'guest bucket'}}));
  }
  function decode(v){return Object.fromEntries(Object.entries(v||{}).map(([k,x])=>[k,x?.bytes?new FBBlob(x.bytes):x]));}
  function encode(v){return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,x instanceof FBBlob?{bytes:x.data}:x]));}
@@ -103,11 +104,15 @@ function mockSDK({docs,uid,owner,secret,kind,active}){
      archiveMatches:all.some(x=>x.raw['bana_daily_word_pocket_v1:'+uid]?.includes(s)),
      pending:JSON.parse(localStorage.getItem('banaSyncJournal:'+uid)).pending,
      marker:localStorage.getItem('banaSyncV2Primary:'+uid),unrelated:localStorage.getItem('bana_legacy_exact_keep'),
+     foreignPreserved:JSON.parse(localStorage.getItem('bana_topik_official_packs_v1'))['account:syntheticOther']?.other==='foreign bucket',
+     guestPreserved:JSON.parse(localStorage.getItem('bana_topik_official_packs_v1')).guest?.guest==='guest bucket',
+     noForeignQuarantined:!JSON.stringify(all).includes('foreign bucket')&&!JSON.stringify(all).includes('guest bucket'),
+     ownQuarantined:all.some(x=>x.raw.bana_topik_official_packs_v1?.includes('current bucket')),
      noStaleReset:!localStorage.getItem('banaTopikPracticeLocalResetV1'),oldQueueSynced:__fixtureStats().writes.some(w=>w==='ERR-legacy-collection')};
    },{uid,s:syntheticSecret});
    assert.equal(first.probe.serverVerified,true);assert.equal(first.probe.revision,seed);
    assert(first.saved>=1&&first.saved<=4);assert.equal(first.archiveMatches,true);assert.equal(first.pending,true);
-   assert.equal(first.marker,'verified');assert.equal(first.unrelated,'opaque unrelated');assert.equal(first.noStaleReset,true);assert.equal(first.oldQueueSynced,false);
+   assert.equal(first.marker,'verified');assert.equal(first.unrelated,'opaque unrelated');assert.equal(first.noStaleReset,true);assert(first.foreignPreserved&&first.guestPreserved&&first.noForeignQuarantined&&first.ownQuarantined);assert.equal(first.oldQueueSynced,false);
    const result=await page.evaluate(async uid=>{
     let observed=await window.banaWeeklyOfficialCloud.run(uid,()=>true,prev=>({...prev,logicalProbe:'new fixture bookkeeping marker'}));
     const second=await window.banaSyncV2Readback(),w=__fixtureStats().writes;
