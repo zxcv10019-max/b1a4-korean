@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1162,
-  "version": "2026.12.17.1162",
+  "versionCode": 1163,
+  "version": "2026.12.17.1163",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1162-2026.12.17.1162.zip",
-  "bytes": 50555731,
-  "sha256": "54848065164aba48f5114fa03cb33a466702e6575ee9604e5095808094b7d6f6",
-  "notes": "六科角色卡直達練習、顯示即時進度與到期字數，移除重複清單。學習紀錄、同步與任務規則不變。"
+  "bundleUrl": "bana-web-1163-2026.12.17.1163.zip",
+  "bytes": 50555954,
+  "sha256": "ba9fabc95da576dbfeaaca07dcd0bca93261f98c3e965807bbee138ff64d72da",
+  "notes": "今日清單的對話卡直達當課閱讀，不計打卡；既有到期複習、學習紀錄和同步不變。"
 }
