@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer"><title>BANA Forest｜切換前備份</title>
+<style>
+body{font:16px/1.65 system-ui,sans-serif;background:#fbf8f1;color:#263429;margin:0}
+main{width:min(100% - 32px, 40rem);margin:2rem auto}
+section{background:white;border:1px solid #b8c6aa;padding:1rem;border-radius:1rem}
+label{display:block;margin-block:1rem}.bana-sync-panel p{overflow-wrap:anywhere}
+input{display:block;font:inherit;box-sizing:border-box;max-width:100%;min-height:44px}
+button,a{font:inherit;margin:.25rem .5rem .25rem 0;padding:8px 12px;min-height:44px}
+button{color:white;background:#36563b;border:0;border-radius:.5rem;cursor:pointer}
+button:disabled{background:#63736a}a{color:#244831}h1{font-size:1.45rem}
+</style>
+<main><h1>🦊 切換前備份</h1><p id="recovery-login" role="status">正在確認網站登入…</p><div id="recovery-root" hidden></div></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js" defer></script>
+<script src="./recovery-config.js" defer></script><script src="./backup.js" defer></script><script src="./shard-plan.js" defer></script>
+<script src="./recovery-panel.js" defer></script><script src="./recovery-host.js" defer></script>
+</html>
