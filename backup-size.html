@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>小狐狸的備份容量診斷</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf4ea;color:#34372f;font:16px/1.55 system-ui,sans-serif}main{max-width:680px;margin:24px auto;padding:0 16px}.card{background:#fffdf9;border:1px solid #d8cfc2;border-radius:20px;padding:18px;margin:12px 0}a{color:#31563a}button{min-height:44px;border:1px solid #2c5438;background:#315c3e;color:white;padding:8px 15px;font:inherit;border-radius:10px;margin:4px}button:disabled{opacity:.6}button:focus-visible,a:focus-visible{outline:3px solid #91592f;outline-offset:2px}h1{font-size:1.45rem;margin:4px 0}h2{font-size:1.12rem}li,td,th{overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{border-bottom:1px solid #ded8cd;text-align:left;padding:7px 4px}td:not(:first-child),th:not(:first-child){text-align:right}.num{font-weight:700}p{margin:8px 0}</style>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script defer src="./backup-size.js"></script>
+</head>
+<body><main>
+<a href="./">‹ 回 BANA Forest</a>
+<section class="card">
+<h1>🦊 備份容量診斷</h1>
+<p>沿用 BANA Forest 的登入。點一下才會從伺服器讀取你的一筆備份，不寫入、不下載、不顯示備份內容。</p>
+<button type="button" id="measure" disabled>量測備份大小</button>
+<p id="status" role="status">正在確認登入…</p>
+</section>
+<section class="card" id="result" hidden>
+<h2>正式備份文件</h2>
+<p>總大小：<strong id="total"></strong> bytes</p>
+<p>距 1,048,576 bytes 上限：<strong id="remaining"></strong></p>
+<p>文件路徑及固定開銷：<span id="overhead"></span> bytes</p>
+<button id="copy" type="button" disabled>複製容量報告</button>
+<p id="copy-status" role="status"></p>
+<table><caption>欄位大小（bytes，不含內容）</caption><thead><tr><th scope="col">欄位</th><th scope="col">名稱</th><th scope="col">值</th><th scope="col">合計</th></tr></thead><tbody id="fields"></tbody></table>
+<p>依 <a href="https://firebase.google.com/docs/firestore/storage-size" referrerpolicy="no-referrer">Firestore 官方計算公式</a>，從伺服器回傳的完整欄位與型別計算。這是文件大小，不是 JSON 下載大小，也不包括索引或其他文件。內嵌地圖含 32 bytes 結構開銷；陣列加總各元素。</p>
+</section></main></body></html>
