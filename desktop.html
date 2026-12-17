@@ -4620,6 +4620,43 @@ window.banaTopikOfficialReviewCloud={
     }
   }
 };
+// Independent versioned field in the same authenticated account document.
+// Older backup and TOPIK versions write only their own fields with merge.
+window.banaCourseP1Cloud={
+  uid:()=>firebaseAuth.currentUser?.uid||null,
+  eligible(uid){
+    const actual=firebaseAuth.currentUser?.uid;
+    return !!uid&&actual===uid&&localStorage.getItem('banaSyncOwner')===uid&&
+      ['banaTopikPracticeOwnerV1','banaTopikTodayOwnerV1'].every(k=>{
+        const owner=localStorage.getItem(k);return !owner||owner===uid;
+      });
+  },
+  watch(uid,active,receive){
+    if(!this.eligible(uid)||!active())return ()=>{};
+    return refs(uid).onSnapshot({includeMetadataChanges:true},snap=>{
+      if(!this.eligible(uid)||!active()||snap.metadata.fromCache||snap.metadata.hasPendingWrites||!snap.exists)return;
+      receive(snap.data()?._banaCourseP1V1??null);
+    },()=>{});
+  },
+  async run(uid,active,reduce){
+    const allowed=()=>this.eligible(uid)&&active();
+    if(!allowed())throw Error('p1-auth');
+    return firebaseDb.runTransaction(async tx=>{
+      if(!allowed())throw Error('p1-auth');
+      const ref=refs(uid),snap=await tx.get(ref);
+      if(!allowed())throw Error('p1-auth');
+      if(!snap.exists)throw Error('p1-unready');
+      const field='_banaCourseP1V1',doc=snap.data(),before=doc?.[field]??null,next=reduce(before);
+      if(!allowed())throw Error('p1-auth');
+      if(next!==before){
+        if(typeof next!=='string'||topikFirestoreSize({...doc,[field]:next})>1000000)throw Error('p1-limit');
+        tx.set(ref,{[field]:next},{mergeFields:[field]});
+      }
+      return next;
+    });
+  }
+};
+
 // Weekly official mock scores are independent from dictation and ordinary quizzes.
 window.banaWeeklyOfficialCloud={
   uid:()=>firebaseAuth.currentUser?.uid||null,
@@ -4891,7 +4928,11 @@ function syncFoxExplicit(){
   refs(uid).get({source:'server'}).then(snap=>observeFox(uid,snap)).catch(()=>foxProgress.status('目前無法連網，練習本仍保留。'));
 }
 
-engine=new BanaSyncCore.SyncEngine({defaults,payload:()=>getCloudPayload(),status,read:uid=>readJSON('banaSyncJournal:'+uid,null),store:(uid,data)=>{try{localStorage.setItem('banaSyncJournal:'+uid,JSON.stringify(data))}catch(e){throw Error('本機儲存空間不足，請先匯出備份')}},owner:()=>localStorage.getItem('banaSyncOwner'),setOwner:uid=>localStorage.setItem('banaSyncOwner',uid),online:()=>navigator.onLine,
+engine=new BanaSyncCore.SyncEngine({defaults,payload:()=>getCloudPayload(),status,read:uid=>readJSON('banaSyncJournal:'+uid,null),store:(uid,data)=>{try{localStorage.setItem('banaSyncJournal:'+uid,JSON.stringify(data))}catch(e){throw Error('本機儲存空間不足，請先匯出備份')}},owner:()=>localStorage.getItem('banaSyncOwner'),setOwner:uid=>{
+  const previous=localStorage.getItem('banaSyncOwner');
+  localStorage.setItem('banaSyncOwner',uid);
+  if(previous!==uid)window.dispatchEvent(new Event('bana-course-p1-owner-ready'));
+},online:()=>navigator.onLine,
 recover:recoverSnapshot,apply:applySnapshot,canApply,
 conflict:(local,remote)=>{paint();$('banaSyncCounts').textContent='本機：'+contentCount(local)+' ／ 雲端：'+(remote?contentCount(remote):'尚無資料')},
 watch:(uid,ok,fail)=>refs(uid).onSnapshot({includeMetadataChanges:true},snap=>{topikObservePractice(uid,snap);observeFox(uid,snap);ok(snap.exists?snap.data():null,{cache:snap.metadata.fromCache,pending:snap.metadata.hasPendingWrites})},fail),
@@ -19530,6 +19571,8 @@ function muse17MockLinks(edition){
   return edition?muse17Link(muse17Past(edition,'listen'),'第 '+edition+' 屆聽力')+' · '+muse17Link(muse17Past(edition,'read'),'第 '+edition+' 屆閱讀'):muse17Link(muse17OfficialHub,'挑一份還沒做過的官方卷');
 }
 function muse17TaskBox(title,minutes,info,actions,piece){
+  // New checklist credit only comes from a fully answered, graded station attempt.
+  if(piece==='listen'||piece==='read')piece='';
   const done=piece&&muse17Store.days[muse17Day()]?.[piece];
   return '<article class="tp17-task"><header><b>'+e(title)+'</b><span>'+minutes+' 分鐘</span></header><p>'+info+'</p><div class="tp17-task-actions">'+actions+'</div>'+
     (piece?'<label><input type="checkbox" data-muse17-check="'+piece+'" '+(done?'checked':'')+'>已完成今天'+e(title)+'</label>':'')+'</article>';
@@ -19633,7 +19676,7 @@ function muse17Practice(section){
 function muse17RecordAttempt(result){
   if(result.ids.length&&answerCount(result)===result.ids.length){
     const name=result.mode==='muse17-listen'?'listen':result.mode==='muse17-read'?'read':null;
-    if(name)muse17Mark(name,true);
+    if(name)muse17Mark(name,true,Number.isInteger(result.courseP1Day)?result.courseP1Day:muse17Day());
   }
 }
 const originalMuse17Bind=prepBindHome;
@@ -23212,6 +23255,8 @@ function tpAutoApply(saved,submitted){
     if(!tpResetTransaction(writes))throw Error('storage');
     const personalBefore=!!muse17Store.days?.[current.day]?.personalGrammar;
     state=nextState;muse17Store=nextMuse;tpdgStore=nextGrammar;tpwgStore=nextWeekly;prepPlan=nextPrep;
+    // BANA_P1_AFTER_NATIVE_HISTORY_V1
+    queueMicrotask(()=>window.banaCourseP1?.render());
     if(personalBefore!==!!muse17Store.days?.[current.day]?.personalGrammar){
       window.banaDailyWords?.refreshPersonalSummary?.();
       const task=el('banaDailyWordsPage')?.querySelector('[data-bwp-personal-grammar]');
@@ -25468,21 +25513,21 @@ const tpFiveMirror=n=>'https://topiknepal.com/past-papers/topik-1-'+n+
   ({83:'rd',91:'st',102:'nd'}[n]||'th');
 let tpFiveOffset=0,tpFiveForSplit=false,tpFiveLocalUrl='',tpFiveStarted=0;
 function tpFiveReleaseLocal(){if(tpFiveLocalUrl)URL.revokeObjectURL(tpFiveLocalUrl);tpFiveLocalUrl='';}
-function tpFiveRender(focus=true){
+function tpFiveRender(focus=true, courseP1Day=null){
   const body=el('tpBody');
   if(!body)return;
   el('tpFiveAudio')?.pause();tpFiveReleaseLocal();
   window.banaTopikPlayer.stopWithin(body);
   screen='muse17-official-five';
   tpFiveStarted=Date.now();
-  const day=muse17Day(), {edition,first,from,to}=tpFiveSlot(day,tpFiveOffset), last=first+4;
+  const day=courseP1Day??muse17Day(), {edition,first,from,to}=tpFiveSlot(day,tpFiveOffset), last=first+4;
   const origin=muse17Past(edition,'listen'), mirror=tpFiveMirror(edition);
   const mirrorStream='https://topiknepal.com/storage/papers/'+mirror.split('/').pop()+'-listening.mp3';
   const officialAudio='https://www.topik.go.kr/asset/exam/exam'+edition+'/mp3/'+edition+'_1.mp3';
   const options=Array.from({length:5},(_,i)=>{
     const no=first+i;
     return '<fieldset style="border:0;padding:4px 0"><legend>第 '+no+' 題</legend>'+
-      ['①','②','③','④'].map((label,index)=>'<label style="display:inline-block;padding:0 8px"><input type="radio" name="tpFiveQ'+no+'" value="'+index+'" required> '+label+'</label>').join('')+'</fieldset>';
+      ['①','②','③','④'].map((label,index)=>'<label style="display:inline-block;padding:0 8px"><input type="radio" name="tpFiveQ'+no+'" value="'+index+'"'+(courseP1Day===null?' required':'')+'> '+label+'</label>').join('')+'</fieldset>';
   }).join('');
   body.innerHTML='<section class="tpdg" aria-labelledby="tpFiveTitle"><nav>'+muse17Button('tp-five-back','‹ 回備考頁')+
     '</nav><header><small>🎧 TOPIK I · 官方歷屆真題</small><h3 id="tpFiveTitle" tabindex="-1">官方聽力 · 一回 5 題</h3></header>'+
@@ -25515,19 +25560,28 @@ function tpFiveRender(focus=true){
     audio.load();
   });
 
+  if(courseP1Day!==null)window.banaCourseP1.attachListeningForm(el('tpFiveForm'),day,edition,first);
   el('tpFiveForm').addEventListener('submit',ev=>{
+    if(courseP1Day!==null&&(!window.banaCourseP1.ready()||ev.currentTarget.dataset.courseP1Owner!==(window.banaCourseP1.owner()||''))){
+      ev.preventDefault();return;
+    }
     ev.preventDefault();
     if(state.attempt){el('tpFiveStatus').textContent='你還有另一份測驗，請先完成那一份。';return;}
     const form=new FormData(ev.currentTarget), ids=tpFiveIds({edition,first}), answers={};
     for(const [i,id] of ids.entries()){
       const value=form.get('tpFiveQ'+(first+i));
+      if(value===null&&courseP1Day!==null)continue;
       if(!/^[0-3]$/.test(value??'')){el('tpFiveStatus').textContent='請先答完 5 題。';return;}
       answers[id]=Number(value);
     }
+    if(!Object.keys(answers).length){el('tpFiveStatus').textContent='請至少實際答一題再交卷。';return;}
+    if(courseP1Day!==null&&Object.keys(answers).length<ids.length&&
+       !confirm('還有未作答的題目。確定交卷？未答題依實際成績列入錯題。'))return;
+    if(courseP1Day!==null)window.banaCourseP1.clearListeningDraft(courseP1Day,edition,first);
     audio.pause();tpFiveReleaseLocal();
     const now=Date.now(), id='tp_'+now+'-official-five-'+Math.random().toString(36).slice(2,8);
     if(tpFiveForSplit)tpSplitState().done.listen=id;
-    state.attempt={id,mode:'muse17-listen',ids,answers,flags:[],pos:4,section:'listen',started:tpFiveStarted||now,deadline:now+60000};
+    state.attempt={id,mode:'muse17-listen',ids,answers,flags:[],pos:4,section:'listen',started:tpFiveStarted||now,deadline:now+60000,...(courseP1Day===null?{}:{courseP1Day,courseP1Owner:window.banaCourseP1.owner()})};
     finish();
   });
   if(focus)el('tpFiveTitle')?.focus({preventScroll:true});
@@ -25557,7 +25611,10 @@ drawResult=function(result){
 };
 const tpFivePriorRoute=prepRouteStart;
 prepRouteStart=function(act){
-  if(act==='tp-five-next'){tpFiveOffset=(tpFiveOffset+1)%(tpFivePlans.length);tpFiveRender();return true;}
+  if(act==='tp-five-next'){
+    const courseDay=el('tpFiveForm')?.hasAttribute('data-course-p1-day')?Number(el('tpFiveForm').dataset.courseP1Day):null;
+    tpFiveOffset=(tpFiveOffset+1)%(tpFivePlans.length);tpFiveRender(true,courseDay);return true;
+  }
   if(act==='tp-five-back'){el('tpFiveAudio')?.pause();tpFiveReleaseLocal();home();return true;}
   return tpFivePriorRoute.apply(this,arguments);
 };
@@ -25594,6 +25651,248 @@ tpSplitHome=function(){
   return r;
 };
 // BANA_TOPIK_OFFICIAL_FIVE_END
+const courseP1GenuineResult=(r,section)=>{
+  if(!r||r.mode!=='muse17-'+section||!Number.isFinite(r.finished)||
+    !Number.isFinite(r.started)||r.started>r.finished||!Array.isArray(r.ids))return false;
+  const bank=section==='listen'?tpFiveQuestions:tpStationReadingRowsV2;
+  const count=section==='listen'?5:10;
+  return r.ids.length===count&&new Set(r.ids).size===count&&
+    (section!=='listen'||tpFivePlans.some(plan=>JSON.stringify(tpFiveIds(plan))===JSON.stringify(r.ids)))&&
+    r.ids.every(id=>bank.has(id)&&(r.answers?.[id]===undefined||Number.isInteger(r.answers[id])&&r.answers[id]>=0&&r.answers[id]<4))&&
+    r.ids.some(id=>Number.isInteger(r.answers?.[id]))&&
+    r.score?.total===count&&Number.isInteger(r.score.correct)&&r.score.correct>=0&&r.score.correct<=count;
+};
+function courseP1WasReset(r,day){
+  const resets=tpAutoCutoffs();
+  return r.started<Math.max(resets[day]||0,resets[prepDay(r.started)]||0,resets[prepDay(r.finished)]||0);
+}
+// P1 bridge stays in the official TOPIK closure; all scoring is the existing grading engine.
+/* BANA_COURSE_P1_COMPLETION_V1: genuine existing station grades and scoped retries. */
+window.banaP1SprintReading=[...tpStationReadingBankV2.map(({q})=>q),...DATA.questions.filter(q=>q.section==='read')].map(q=>({id:q.id,question:q.prompt,stimulus:q.stimulus,options:q.options,
+  answerIndex:q.answer,source:'站內 TOPIK 閱讀'}));
+function courseP1Grammar(day,preferred){
+  if(!Number.isInteger(day)||day<muse17Period||day>muse17Day()||day>=muse17Exam)return null;
+  const week=muse17Week(day),offset=day-tpdgPeriod(week);
+  const ids=tpdgIds(week,offset),exact=preferred?.startsWith('alias:')?preferred.slice(6):null;
+  const id=ids.includes(exact)?exact:ids[0];
+  const lesson=tpwgCourse.lessons[id];
+  return lesson?{id,week,offset,title:lesson.title,complete:tpdgMastered(tpdgState(week,offset,id))}:null;
+}
+let courseP1GrammarFocus=null;
+const courseP1DomainBefore=tpdgDomain;
+tpdgDomain=function(day=tpdgDay){
+  const rows=courseP1DomainBefore(day),focus=courseP1GrammarFocus;
+  return focus&&day===focus.offset&&tpdgWeek===focus.week?rows.filter(r=>r.id===focus.id):rows;
+};
+function courseP1GrammarOpen(day,preferred){
+  const g=courseP1Grammar(day,preferred);
+  if(!g)return false;
+  if(!el('tpMask'))open();
+  courseP1GrammarFocus=g;tpdgWeek=g.week;tpdgDay=g.offset;tpdgPoint=0;tpdgStudy();
+  return true;
+}
+function courseP1ResultDay(result,section){
+  const uid=window.banaCourseP1?.owner(), local=result.courseP1Owner===uid?result.courseP1Day:null;
+  const joined=uid?window.banaCourseP1?.claimDay(result,section):null;
+  if(joined==='!')return null;
+  const day=joined??local??(uid?null:prepDay(result.finished));
+  return Number.isSafeInteger(day)&&!courseP1WasReset(result,day)?day:null;
+}
+function courseP1RetryRows(first,last){
+  const rows=window.banaCourseP1?.originalRetryRows?.(first,last)||[];
+  for(const r of state.history){
+    const section=r.mode==='muse17-listen'?'listen':r.mode==='muse17-read'?'read':null;
+    if(!section||!courseP1GenuineResult(r,section)||r.score.correct*5>=r.score.total*4)continue;
+    const day=courseP1ResultDay(r,section);
+    if(day===null||day<first||day>last)continue;
+    for(const id of r.ids){
+      const q=question(id);
+      if(!q||r.answers[id]===q.answer)continue;
+      rows.push({id,resultId:r.id,day,section,question:q.prompt,stimulus:q.stimulus||'',
+        options:q.options,answerIndex:q.answer,unanswered:r.answers[id]===undefined,source:section==='listen'?'官方 TOPIK 原卷':'站內 TOPIK 閱讀'});
+    }
+  }
+  return rows.sort((a,b)=>a.day-b.day||a.id.localeCompare(b.id)||a.resultId.localeCompare(b.resultId));
+}
+function courseP1RetryOpen(){
+  if(!el('tpMask'))open();
+  courseP1RetryDraw();
+}
+function courseP1RetryDraw(notice=''){
+  const host=el('tpBody'),pending=window.banaCourseP1?.retryPending()||[],row=pending[0];
+  if(!host)return;
+  window.banaTopikPlayer.stopWithin(host);
+  screen='course-p1-retry';
+  let audio='';
+  if(row?.original){
+    const path=window.BanaOriginalListeningEngine?.pathOK(row.original.audio.src,'mp3|ogg|wav')?row.original.audio.src:'';
+    audio=path?'<button type="button" id="courseP1RetryListen">▶ 播放本題</button>'+
+      '<audio preload="metadata" id="courseP1RetryAudio" src="bana-original-listening/'+e(path)+'"></audio>':'';
+  }else if(row?.section==='listen'){
+    const plan=tpFivePlans.find(p=>tpFiveIds(p).includes(row.id));
+    if(plan){
+      const origin=muse17Past(plan.edition,'listen'),mirror=tpFiveMirror(plan.edition);
+      const stream='https://topiknepal.com/storage/papers/'+mirror.split('/').pop()+'-listening.mp3';
+      audio='<p>聽本組原卷錄音，只重答這一題。'+muse17Link(origin,'開題本')+' · '+muse17Link(mirror+'/audio','備用音檔')+'</p>'+
+        '<audio controls preload="none" id="courseP1RetryAudio" style="width:100%" src="'+e(stream+'#t='+plan.from+','+plan.to)+'"></audio>';
+    }
+  }
+  host.innerHTML='<section class="tp17-box" data-course-p1-retry><button type="button" data-tp="course-p1-retry-back">‹ 回每日清單</button>'+
+    '<h3>重做聽力／閱讀錯題</h3><p role="status">'+e(notice)+'</p>'+
+    (!row?'<p>原本列入重做的題都已答對。</p>':'<p>還有 '+pending.length+' 題・'+(row.unanswered?'之前未作答':'之前答錯')+
+      '</p><p lang="ko">'+e(row.stimulus)+'</p><h4>'+e(row.question)+'</h4>'+audio+
+      '<div class="tp-options">'+row.options.map((x,i)=>{
+        const pic=row.original?.options[i]?.visual;
+        const src=pic?.src||pic?.path||'';
+        const art=row.original?.type==='images'&&window.BanaOriginalListeningEngine?.pathOK(src,'svg|png|webp')?
+          '<img style="width:72px;height:auto" src="bana-original-listening/'+e(src)+'" alt="'+e(pic.altKo||x)+'">':e(x);
+        return '<button type="button" data-course-p1-retry-answer="'+i+'"'+(row.original?' disabled':'')+'>'+art+'</button>';
+      }).join('')+'</div>')+
+    '</section>';
+  const startedScope=window.banaCourseP1?.owner();
+  let originalHeard=false;
+  const clip=host.querySelector('#courseP1RetryAudio'),playBtn=host.querySelector('#courseP1RetryListen');
+  if(row?.original&&clip&&playBtn){
+    const status=host.querySelector('[role=status]');
+    const active=()=>clip.isConnected&&startedScope===window.banaCourseP1?.owner()&&window.banaCourseP1?.ready();
+    playBtn.onclick=()=>{if(active())void clip.play().catch(()=>{if(active())status.textContent='這一題暫時播不了，請再試一次。';});};
+    clip.addEventListener('ended',()=>{if(active()){originalHeard=true;status.textContent='聽完了，請選答案。';
+      for(const b of host.querySelectorAll('[data-course-p1-retry-answer]'))b.disabled=false;}});
+  }
+  for(const button of host.querySelectorAll('[data-course-p1-retry-answer]'))button.addEventListener('click',()=>{
+    if(startedScope!==window.banaCourseP1?.owner()||!window.banaCourseP1?.ready())return;
+    const picked=Number(button.dataset.courseP1RetryAnswer);
+    if(row.original&&!originalHeard)return;
+    if(picked!==row.answerIndex){button.disabled=true;host.querySelector('[role=status]').textContent='還沒答對，這題仍留在清單。';return;}
+    if(window.banaCourseP1.retryVerified(row.id,row.resultId,picked))courseP1RetryDraw('答對了，已從重做待辦移除。原成績不變。');
+  });
+}
+const courseP1CompletionRoute=prepRouteStart;
+prepRouteStart=function(act,btn){
+  if(act==='course-p1-retry-back'){home();return true;}
+  if(['home','close','tpdg-day','tpdg-back','tpdg-open'].includes(act))courseP1GrammarFocus=null;
+  return courseP1CompletionRoute.apply(this,arguments);
+};
+
+window.banaCourseP1Topik=Object.freeze({
+  originalVocab(day){
+    const current=new Set(),prior=new Set(),week=muse17Week(day);
+    for(const [key,row] of Object.entries(muse17Store.wordDays||{})){
+      const date=Number(key);if(!Number.isSafeInteger(date)||date>day)continue;
+      if(muse17Week(date)===week)for(const term of Array.isArray(row.keys)?row.keys:[])current.add(term);
+      if(date<day)for(const term of Array.isArray(row.passesByMode?.dictation)?row.passesByMode.dictation:[])prior.add(term);
+    }
+    return {current:[...current],prior:[...prior]};
+  },
+  originalBlocked:()=>Boolean(state.attempt),
+  originalMount(config){
+    if(state.attempt)return null;
+    if(!el('tpMask'))open();
+    const host=el('tpBody');
+    if(!host||!window.BanaOriginalListeningView)return null;
+    window.banaTopikPlayer.stopWithin(host);
+    screen='course-p1-original-listening';
+    el('tpMask')?.querySelector('.tp-dialog')?.scrollTo(0,0);
+    return window.BanaOriginalListeningView.mount(host,config);
+  },
+  originalVisible:()=>screen==='course-p1-original-listening'&&!!el('tpBody')?.querySelector('bana-original-listening'),
+  originalExit:()=>home(),
+  officialWeeklyOpen:()=>el('tpRequiredWeeklyMock')?.querySelector('button')?.click(),
+  grammarStatus:courseP1Grammar,grammarOpen:courseP1GrammarOpen,retryRows:courseP1RetryRows,retryOpen:courseP1RetryOpen,
+  reviewCount:day=>Object.values(muse17Store.srsReviewDays?.[day]||{}).filter(x=>typeof x==='boolean').length,
+  wordStatus(day){
+    const record=muse17Store.wordDays?.[day], words=tdWords(record,muse17WordPool(day));
+    const progress=muse17ModeProgress(record,words);
+    return {assigned:!!record?.keys?.length,done:progress.dictation>=muse17Goal,total:progress.total,passed:progress.dictation};
+  },
+  testStatus(day,section){
+    const result=state.history.find(r=>{
+      if(!courseP1GenuineResult(r,section))return false;
+      const uid=window.banaCourseP1?.owner();
+      const localDay=Number.isInteger(r.courseP1Day)&&r.courseP1Owner===uid?r.courseP1Day:null;
+      const joined=uid?window.banaCourseP1?.claimDay(r,section):null;
+      // A same-ID collision or a stale/reset result may never claim today's work by fallback.
+      const actual=joined==='!'?null:joined??localDay??(uid?null:prepDay(r.finished));
+      return actual===day&&!courseP1WasReset(r,day);
+    });
+    return result?{correct:result.score.correct,total:result.score.total}:null;
+  },
+  proofs(uid){
+    if(!uid||window.banaCourseP1?.owner()!==uid)return [];
+    return state.history.flatMap(r=>{
+      const section=r.mode==='muse17-listen'?'listen':r.mode==='muse17-read'?'read':null;
+      if(!section||r.courseP1Owner!==uid||!Number.isInteger(r.courseP1Day)||
+         !courseP1GenuineResult(r,section)||courseP1WasReset(r,r.courseP1Day))return [];
+      return [{r,section,day:r.courseP1Day}];
+    });
+  },
+  dueWords(){return tpSpaceList().length;},
+  accountChanged(){
+    if(el('tpMask')&&state.attempt?.mode==='muse17-read'&&Number.isInteger(state.attempt.courseP1Day)&&
+       state.attempt.courseP1Owner!==window.banaCourseP1.owner())close(false);
+  },
+  wrongOpen(){
+    if(!el('tpMask'))open();
+    prepRouteStart('tp-space-open',{dataset:{}});
+  },
+  wordOpen(day){
+    if(!el('tpMask'))open();
+    if(day===muse17Day()&&!muse17Store.wordDays?.[day]?.keys?.length){muse17Vocab();return true;}
+    if(!muse17Store.wordDays?.[day]?.keys?.length)return false;
+    muse17WordDay=day;muse17WordQuestion=muse17WordFeedback=null;tdPreview=true;muse17DrawVocab();
+    el('tpMask')?.querySelector('.tp-dialog')?.scrollTo(0,0);
+    return true;
+  },
+  testOpen(day,section){
+    if(!el('tpMask'))open();
+    if(state.attempt){
+      if(section==='read'&&state.attempt.mode==='muse17-read'&&
+         (state.attempt.courseP1Owner??null)===window.banaCourseP1.owner()&&
+         (state.attempt.courseP1Day??prepDay(state.attempt.started))===day){
+        tpStationReadResume();return true;
+      }
+      return false;
+    }
+    if(section==='listen'){
+      tpFiveForSplit=false;tpFiveOffset=0;tpFiveRender(true,day);return true;
+    }
+    muse17Practice('read');
+    if(state.attempt?.mode!=='muse17-read')return false;
+    state.attempt.courseP1Day=day;state.attempt.courseP1Owner=window.banaCourseP1.owner();persist();
+    return true;
+  },
+  refresh(){window.banaCourseP1?.render();}
+});
+const courseP1PriorRoute=prepRouteStart;
+prepRouteStart=function(act,btn){
+  if(act==='muse17-vocab-start'&&muse17WordDay<muse17Day()&&screen==='muse17-vocab'){
+    const entry=muse17Store.wordDays?.[muse17WordDay];
+    if(entry?.keys?.length){
+      const prev=entry.quiz;entry.quiz=true;
+      if(muse17Write()){tdPreview=false;muse17DrawVocab();tdFocus();}
+      else entry.quiz=prev;
+      return true;
+    }
+  }
+  return courseP1PriorRoute.apply(this,arguments);
+};
+const courseP1PriorFinish=finish;
+finish=function(){
+  const value=courseP1PriorFinish.apply(this,arguments);
+  window.banaCourseP1?.rememberProof();
+  window.banaCourseP1?.render();
+  return value;
+};
+const courseP1PriorDaily=muse17DrawDaily;
+muse17DrawDaily=function(){
+  const value=courseP1PriorDaily.apply(this,arguments);
+  for(const side of ['listen','read']){
+    const badge=el('tp17Daily')?.querySelector('[data-forest-subject="'+side+'"] .tp-daily-forest-chip');
+    if(badge&&window.banaCourseP1Topik.testStatus(muse17Day(),side))badge.textContent='今天已完成';
+  }
+  window.banaCourseP1?.render();
+  return value;
+};
 // BANA_TOPIK_CLEAN_LAYOUT_START
 // BANA_TOPIK_STUDY_LAYOUT_V1. Reuse the live controls rather than cloning
 // their forms or creating a second copy of the learner's data.
@@ -26008,7 +26307,8 @@ function bfvGarden(root){
  const mistakes=window.banaFoxTodayStats?.(day);
  const wrong=Number(mistakes?.mistakes)||0,pending=Number(mistakes?.pending)||0;
  const wordDone=Boolean(words&&learned>=words);
- const done={word:wordDone,grammar:ids.length>0&&mastered===ids.length,listen:!!flags.listen,read:!!flags.read,wrong:wrong>0&&pending===0};
+ const p1Forest=window.banaCourseP1?.forest?.();
+ const done=p1Forest?.state||{word:wordDone,grammar:ids.length>0&&mastered===ids.length,listen:!!flags.listen,read:!!flags.read,wrong:wrong>0&&pending===0};
  if(bfvDay!==day){bfvDay=day;bfvSeen=null}
  const previous=bfvSeen;bfvSeen=done;
  root.dataset.bfvMotion=bfvMove?'on':'off';
@@ -26030,10 +26330,10 @@ function bfvGarden(root){
  const motion=controls.querySelector('button');motion.textContent=bfvMove?'動畫：開啟':'動畫：關閉';motion.setAttribute('aria-pressed',String(bfvMove));
  let tail=root.querySelector('.bfv-tail');
  if(!tail){tail=document.createElement('div');tail.className='bfv-tail';grid.after(tail);}
- const streak=typeof computeCurrentStreak==='function'?computeCurrentStreak():0;
+ const streak=p1Forest?.streak??(typeof computeCurrentStreak==='function'?computeCurrentStreak():0);
  const stage=streak>=14?'開花':streak>=7?'小樹':streak>=3?'長葉':streak>0?'發芽':'種子';
  const sprite=(k,ready,bloom)=>'<span class="bfv-plot'+(ready?' bfv-grown':'')+(bloom?' bfv-bloom':'')+'"><span aria-hidden="true">'+(ready?(k==='word'||k==='wrong'?'✿':'🌳'):'◌')+'</span><small>'+({word:'單字',grammar:'文法',dialogue:'對話',listen:'聽力',read:'閱讀',wrong:'錯題'})[k]+(ready?' ✓':'')+'</small></span>';
- tail.innerHTML='<section class="bfv-sprint"><b>衝刺段預留</b><p>聽力聽寫・閱讀限時・弱點清零（尚未開放，不計進度）</p></section>'+
+ tail.innerHTML=(p1Forest?'':'<section class="bfv-sprint"><b>衝刺段預留</b><p>聽力聽寫・閱讀限時・弱點清零（尚未開放，不計進度）</p></section>')+
   '<section class="bfv-garden"><b>今天的森林</b><div class="bfv-plots">'+['word','grammar','dialogue','listen','read','wrong'].map(k=>sprite(k,done[k],previous&&!previous[k]&&done[k])).join('')+'</div><p>連續 '+streak+' 天 · '+stage+' <span aria-hidden="true">'+({種子:'◌',發芽:'🌱',長葉:'🌿',小樹:'🌳',開花:'🌸'})[stage]+'</span></p></section>'+
   '<section class="bfv-summary"><b>小狐狸的今日結算</b><p>'+(Object.values(done).some(Boolean)?'今天的森林有新花和新樹了。':'完成現有練習，就能看到森林成長。')+'</p><dl><div><dt>今日 TOPIK 新單字（已排入）</dt><dd>'+(words===null?'尚無資料':words+' 字 · 默寫通過 '+learned+' 字')+'</dd></div><div><dt>今日文法掌握</dt><dd>'+(ids.length?mastered+'／'+ids.length+' 項':'尚無資料')+'</dd></div><div><dt>預估分數</dt><dd>尚無資料</dd></div><div><dt>距離 180 分</dt><dd>尚無資料</dd></div></dl></section>';
 }
@@ -31997,9 +32297,35 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     activeDate = bwpLessonDay();
   }
   window.banaDailyWords = {
+    // P1 observes only the existing required scored daily run.
+    courseP1Status(day){
+      const item=bwpValidDay(day)?load().days[day]:null;
+      const assigned=item?.ids?.length===limit;
+      const core=assigned&&isComplete(item);
+      const run=core?bwpCheckRun(item.check15,item.ids,bwpShortSize):null;
+      return {assigned,core,passed:run?.answers?.length||0,done:!!run&&bwpCheckPassed(run)};
+    },
+    courseP1Open(day){
+      if(!bwpValidDay(day)||day>date()||day!==date()&&!this.courseP1Status(day).assigned)return false;
+      open('home',day);
+      if(this.courseP1Status(day).core){bubbleView=false;bwpCheckOpen('check15');}
+      return true;
+    },
     check60WrongEntries:bwp60WrongEntries,
     reviewCheck60Wrong:bwp60WrongReview,
     refreshPersonalSummary(){summary();},
+    courseListeningWordHints(iso){
+      if(!bwpValidDay(iso)||iso>date())return {current:[],prior:[]};
+      const d=load(),current=new Set(),prior=new Set(),today=Date.parse(iso+'T00:00:00Z')/86400000;
+      const begin=today-(((today+3)%7+7)%7);
+      for(const [key,row] of Object.entries(d.days||{})){
+        if(!bwpValidDay(key)||key>iso)continue;
+        const day=Date.parse(key+'T00:00:00Z')/86400000;
+        if(day>=begin)for(const t of Array.isArray(row.ids)?row.ids:[])current.add(t);
+        if(key<iso)for(const t of Array.isArray(row.passed)?row.passed:[])prior.add(t);
+      }
+      return {current:[...current],prior:[...prior]};
+    },
     previousMastered(day){
       if(day!==date())return [];
       return bwpPreviousMustMastered(load(),day);
@@ -32514,7 +32840,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       const pool=plan.cycle?.rows??(plan.days?bwpCycleRows(data,plan.days).rows:[]);
       return {...plan,run,pool,size:run?.ids.length||bwpCycleSize,kind:view};
     }
-    const day=date(),row=data.days[day];
+    const day=bwpLessonDay(),row=data.days[day];
     const ready=isComplete(row)&&row.ids.length===limit;
     return {day,row,run:ready?bwpCheckRun(row.check15,row.ids,bwpShortSize):null,
       pool:ready?row.ids.map(ko=>[ko,details(row,ko)[1]]):[],size:bwpShortSize,kind:'check15'};
@@ -33910,5 +34236,1250 @@ window.banaWeeklyDictation={required,requiredLabel,
 #tpMask [data-station-reading-ten] .tp-stimulus,#tpMask [data-review-guide^="readStation"] .tp-guide-translation{white-space:pre-line;overflow-wrap:anywhere}
 #tpMask .tp-station-option-why{display:block;margin-top:3px;color:inherit;opacity:.85}
 </style>
+<script id="bana-course-p1-sync-wire">
+/* BANA_COURSE_P1_SYNC_WIRE_V1: independent authenticated sidecar. */
+(function(root){
+'use strict';
+const MAX=96000, MIN=19000, MAXDAY=50000;
+const obj=x=>x&&!Array.isArray(x)&&Object.prototype.toString.call(x)==='[object Object]'?x:{};
+const day=x=>Number.isSafeInteger(x)&&x>=MIN&&x<=MAXDAY;
+const numKey=x=>/^[1-9]\d{0,2}$/.test(x);
+const dayKey=x=>/^\d{5}$/.test(x)&&day(Number(x));
+const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const examId=x=>/^tp_\d{10,13}(?:-[a-z0-9]{1,20}){0,3}$/.test(x);
+const tidy=(x,check,project)=>Object.fromEntries(Object.keys(obj(x)).sort().filter(check).flatMap(k=>{
+  const v=project(x[k],k);
+  return v==null?[]:[[k,v]];
+}));
+const empty=()=>({v:1,start:null,days:{},grades:{},refs:{}});
+const clock=v=>Number.isSafeInteger(v)&&v>1500000000000&&v<8640000000000000;
+const compactRetries=r=>tidy(r,hash,x=>clock(x)?x:null);
+const compactStamps=r=>tidy(r,dayKey,x=>clock(x)?x:null);
+const sprintIds=values=>Array.isArray(values)&&values.length<=40&&values.every(x=>typeof x==='string'&&/^[a-zA-Z0-9:_-]{1,100}$/.test(x))?values.slice():null;
+function compactSprintRow(z,key){
+  const r=obj(z),ids=sprintIds(r.ids);
+  if(!ids||!ids.length||new Set(ids).size!==ids.length||r.total!==ids.length||!Number.isInteger(r.correct)||
+     r.correct<0||r.correct>r.total||!clock(r.finishedAt)||(key==='reading'&&r.timed!==true))return null;
+  return {ids,correct:r.correct,total:r.total,finishedAt:r.finishedAt,...(key==='reading'?{timed:true}:{})};
+}
+const sprintKeys=['dictation','reading','weak'];
+const compactSprints=map=>tidy(map,dayKey,rows=>{
+  const packet=tidy(rows,key=>sprintKeys.includes(key),compactSprintRow);
+  return Object.keys(packet).length?packet:null;
+});
+const chooseProof=(a,b)=>a.correct!==b.correct?(a.correct>b.correct?a:b):
+  a.finishedAt!==b.finishedAt?(a.finishedAt<b.finishedAt?a:b):JSON.stringify(a)<=JSON.stringify(b)?a:b;
+
+/* BANA_P1_ORIGINAL_LISTENING_WIRE_V1
+ * Optional R6 sidecar field, appended only when nonempty. No private note text,
+ * audio, translations, vocabulary, or raw audio events are synced.
+ */
+const olID=x=>typeof x==='string'&&/^bana-original-listen-[a-z0-9-]{1,59}$/.test(x);
+const olToken=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
+const olExact=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function olCompactRow(v){
+  if(v==='!')return v;
+  if(!Array.isArray(v)||v.length!==10)return null;
+  const [ids,rev,created,lease,mode,answers,plays,finished,heard,reserved]=v;
+  if(!Array.isArray(ids)||ids.length!==5||new Set(ids).size!==5||!ids.every(olID)||
+     !Number.isInteger(rev)||rev<1||rev>1000000||!clock(created)||
+     !(mode===null||mode==='practice'||mode==='exam')||
+     (lease!==null&&(!Array.isArray(lease)||lease.length!==2||!olToken(lease[0])||!clock(lease[1])||lease[1]<created))||
+     !Array.isArray(answers)||answers.length!==5||!answers.every(a=>a===null||Number.isInteger(a)&&0<=a&&a<=3)||
+     !Array.isArray(plays)||plays.length!==5||!plays.every(n=>Number.isInteger(n)&&n>=0&&n<=(mode==='exam'?1:99))||
+     !Number.isSafeInteger(heard)||heard<0||heard>31||!Number.isSafeInteger(reserved)||reserved<0||reserved>31||
+     (mode===null&&plays.some(Boolean))||(mode!=='exam'&&reserved!==0)||
+     plays.some((n,i)=>(heard&(1<<i))&&!n||mode==='exam'&&n&&!(reserved&(1<<i)))||
+     (finished!==null&&(!clock(finished)||finished<created||lease!==null||!mode||answers.includes(null)||plays.includes(0)||heard!==31)))return null;
+  return [ids.slice(),rev,created,lease===null?null:lease.slice(),mode,answers.slice(),plays.slice(),finished,heard,reserved];
+}
+const olCompact=(r,start)=>tidy(r,k=>dayKey(k)&&+k>=start,olCompactRow);
+function olJoinRow(a,b){
+  if(a==='!'||b==='!')return '!';
+  if(!olExact(a[0],b[0])||a[2]!==b[2])return '!';
+  if(a[7]!==null&&b[7]===null)return a;
+  if(b[7]!==null&&a[7]===null)return b;
+  if(a[7]!==null&&b[7]!==null)return olExact(a,b)?a:'!';
+  if(a[1]!==b[1])return a[1]>b[1]?a:b;
+  return olExact(a,b)?a:'!';
+}
+
+function normalized(raw){
+  const r=obj(raw);
+  const start=day(r.start)?r.start:null;
+  if(start===null)return empty();
+  const days=tidy(r.days,k=>dayKey(k)&&+k>=start,v=>{
+    if(v==='!')return v;
+    if(!Array.isArray(v)||v.length!==2||!Number.isSafeInteger(v[0])||!numKey(String(v[0]))||
+      !(v[1]===null||hash(v[1])))return null;
+    return [v[0],v[1]];
+  });
+  const grades=tidy(r.grades,numKey,v=>{
+    const grades=tidy(v,hash,flag=>flag==='correct'||flag==='miss'?flag:null);
+    return Object.keys(grades).length?grades:null;
+  });
+  const refs=tidy(r.refs,examId,v=>{
+    if(v==='!')return v;
+    if(!Array.isArray(v)||v.length!==3||!day(v[0])||v[0]<start||
+       !['listen','read'].includes(v[1])||!hash(v[2]))return null;
+    return [v[0],v[1],v[2]];
+  });
+  const retries=compactRetries(r.retries),sprints=compactSprints(r.sprints),stamps=compactStamps(r.stamps),checkins=compactStamps(r.checkins);
+  const ol=olCompact(r.ol,start);
+  return {v:1,start,days,grades,refs,...(Object.keys(ol).length?{ol}:{}),...(Object.keys(retries).length?{retries}:{}),
+    ...(Object.keys(sprints).length?{sprints}:{}),...(Object.keys(stamps).length?{stamps}:{}),...(Object.keys(checkins).length?{checkins}:{})};
+}
+function decode(raw){
+  if(raw==null)return empty();
+  if(typeof raw!=='string'||!raw.length||new TextEncoder().encode(raw).length>MAX)throw Error('p1-limit');
+  let value;
+  try{value=JSON.parse(raw);}catch{throw Error('p1-format');}
+  if(value?.v!==1)throw Error('p1-version');
+  // Refuse suspect malformed packets rather than silently dropping their records.
+  const canonical=normalized(value);
+  if(JSON.stringify(canonical)!==raw)throw Error('p1-format');
+  return canonical;
+}
+function encode(r){
+  const value=JSON.stringify(normalized(r));
+  if(new TextEncoder().encode(value).length>MAX)throw Error('p1-limit');
+  return value;
+}
+function merge(a,b){
+  const x=normalized(a),y=normalized(b);
+  const join=(p,q,reduce)=>tidy({...p,...q},()=>true,(_,k)=>{
+    if(!Object.hasOwn(p,k)||!Object.hasOwn(q,k))return p[k]??q[k];
+    return reduce(p[k],q[k]);
+  });
+  const equalOrConflict=(p,q)=>JSON.stringify(p)===JSON.stringify(q)?p:'!';
+  return normalized({start:x.start===null?y.start:y.start===null?x.start:Math.min(x.start,y.start),
+    days:join(x.days,y.days,equalOrConflict),
+    grades:join(x.grades,y.grades,(p,q)=>join(p,q,(j,k)=>j==='correct'||k==='correct'?'correct':'miss')),
+    refs:join(x.refs,y.refs,equalOrConflict),ol:join(x.ol||{},y.ol||{},olJoinRow),retries:join(x.retries||{},y.retries||{},Math.max),
+    sprints:join(x.sprints||{},y.sprints||{},(j,k)=>join(j,k,chooseProof)),
+    stamps:join(x.stamps||{},y.stamps||{},Math.max),checkins:join(x.checkins||{},y.checkins||{},Math.min)});
+}
+const api=Object.freeze({empty,encode,decode,merge,normalized,hash,examId});
+root.BanaCourseP1SyncWire=api;
+if(typeof module!=='undefined')module.exports=api;
+})(typeof window==='undefined'?globalThis:window);
+</script>
+<script id="bana-course-p1-sprint">
+(()=>{'use strict';
+const D=[{"id":"official83-q1-utterance","edition":"83 屆第 1 題","file":"83rd","from":150.8,"to":153.1,"sha":"4c7fb3826d0a619cd67e359da65e3e91e3fefd0d0b74208c88b21f02ff5e59df"},{"id":"official91-q2-utterance","edition":"91 屆第 2 題","file":"91st","from":188.36,"to":192.64,"sha":"35245c37ca4b0837113a31becb8927f6e0e7e280801ef2944d56d2368a74c51e"},{"id":"official96-q1-utterance","edition":"96 屆第 1 題","file":"96th","from":155.24,"to":158.5,"sha":"fda28c112ed799fc25d348f85a8006e4a7b3c4877419a46adb6b2ab6c1aff2c6"},{"id":"official102-q1-utterance","edition":"102 屆第 1 題","file":"102nd","from":152.77,"to":155.55,"sha":"372c1d7f522a422a1b7c1b7cd369c6b0d9eca71935a81619a134996ae76b00db"},{"id":"official83-q2-utterance","edition":"83 屆第 2 題","file":"83rd","from":178.5,"to":181.65,"sha":"2581600ebcc83ec723d06c7402107fb23fc721a39c8b7b53891fba900f81f078"},{"id":"official91-q3-utterance","edition":"91 屆第 3 題","file":"91st","from":221.45,"to":226.35,"sha":"5c47729c44a9f0e7d8a0a7dd29f0bb962f9926ee3f608032126e2ab953841a2c"},{"id":"official96-q2-utterance","edition":"96 屆第 2 題","file":"96th","from":188.6,"to":192.4,"sha":"200bbfcf0fcd19922500c0971a8cb98e243185ff9f9045eae22bd80e2ec25492"},{"id":"official102-q2-utterance","edition":"102 屆第 2 題","file":"102nd","from":184.75,"to":187.95,"sha":"9626ca6369b7f7df3cc3b86ab0db4b9cf0bad6c902754b5636058f903c332b69"},{"id":"official83-q3-utterance","edition":"83 屆第 3 題","file":"83rd","from":207.7,"to":212.65,"sha":"e5d41e4ef5082c7d309f6e68b230c8f6582c6eb9c788682ef2f99f6683c9381a"},{"id":"official91-q4-utterance","edition":"91 屆第 4 題","file":"91st","from":255.55,"to":260.9,"sha":"3e3c5e4f1724ae7b7e9da94cb939da539aa289269ccbf5ca11c4b0dd23365ae0"},{"id":"official96-q3-utterance","edition":"96 屆第 3 題","file":"96th","from":223.42,"to":227.45,"sha":"b6de73cc5bac5fa6fe5f5fac5916fe6d1e8af6aed0d82278b1847f333318f703"},{"id":"official102-q3-utterance","edition":"102 屆第 3 題","file":"102nd","from":217.7,"to":221.65,"sha":"266d44e120913711a33a94c7cccd95da0e4753d105fb21dd566192ee7478d7a3"},{"id":"official83-q4-utterance","edition":"83 屆第 4 題","file":"83rd","from":241.75,"to":246.6,"sha":"e6a65a3cf7fec1ad54423a598a70b37135858da68b6bb618186af5f102f8d38d"},{"id":"official91-q6-utterance","edition":"91 屆第 6 題","file":"91st","from":357.45,"to":365.95,"sha":"93501f908d9a4e680ef68a52c0188d04c765aed20be4473b8490d9fc3d8fc76b"},{"id":"official96-q4-utterance","edition":"96 屆第 4 題","file":"96th","from":258.47,"to":262.7,"sha":"2fb36a0e6e086a12f20e1e3ae5dac549f31ac383e16ba278b7d066958ecccac6"},{"id":"official102-q4-utterance","edition":"102 屆第 4 題","file":"102nd","from":251.93,"to":255.95,"sha":"656852be55df472b64b7efba0455ea68244928d4a600631c4ee1142aa6e2ca85"}];
+const secondsPerQuestion=75;
+const norm=s=>String(s).normalize('NFC').replace(/[\s\p{P}]/gu,'');
+const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(norm(value))))).map(x=>x.toString(16).padStart(2,'0')).join('');
+const validRow=r=>r&&typeof r.id==='string'&&r.id.length<=140&&typeof r.question==='string'&&r.question.trim()&&Array.isArray(r.options)&&r.options.length>=2&&r.options.length<=5&&r.options.every(o=>typeof o==='string'&&o.trim())&&Number.isInteger(r.answerIndex)&&r.answerIndex>=0&&r.answerIndex<r.options.length;
+const dedup=rows=>[...new Map((Array.isArray(rows)?rows:[]).filter(validRow).map(r=>[r.id,r])).values()];
+const read=day=>{
+ const bank=dedup(window.banaP1SprintReading);
+ if(bank.length<5)return [];
+ const i=Date.parse(day+'T00:00:00Z')/86400000;
+ if(!Number.isFinite(i))return [];
+ const start=((i*3)%bank.length+bank.length)%bank.length;
+ return Array.from({length:Math.min(16,bank.length)},(_,j)=>bank[(start+j)%bank.length]);
+};
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+function status({day,eligible,weakRows,priorProof}){
+ const p=priorProof?.day===day?priorProof:{}, r=read(day), w=dedup(weakRows), avail={dictation:Boolean(globalThis.crypto?.subtle&&document.createElement("audio").canPlayType("audio/mpeg")),reading:r.length>=5,weak:w.length>0};
+ const same=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
+ const valid=(proof,rows,min)=>Number.isSafeInteger(proof?.finishedAt)&&proof.finishedAt>0&&proof.finishedAt<=8640000000000000&&
+   new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(proof.finishedAt))===day&&
+   same(proof.ids,rows.map(q=>q.id))&&proof.total===rows.length&&Number.isInteger(proof.correct)&&proof.correct>=min&&proof.correct<=proof.total;
+ const dictation=valid(p.dictation,D,D.length);
+ const reading=avail.reading&&p.reading?.timed===true&&valid(p.reading,r,0);
+ const weak=avail.weak&&valid(p.weak,w,w.length);
+ return {eligible:Boolean(eligible),dictation,reading,weak,complete:Boolean(eligible&&dictation&&(!avail.reading||reading)&&(!avail.weak||weak)),available:avail};
+}
+const mounts=new WeakMap();
+function render(host,cfg){
+ if(!host?.replaceChildren)return;
+ mounts.get(host)?.();
+ let timer,lost=false;const urls=new Set();
+ const stop=()=>{clearInterval(timer);host.querySelectorAll('audio').forEach(a=>a.pause());urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();};
+ const release=()=>{stop();lost=true;};mounts.set(host,release);
+ const node=(tag,content)=>{const d=document.createElement(tag);if(content!==undefined)d.textContent=content;return d};
+ const b=(label,fn)=>{const d=node('button',label);d.type='button';d.className='tpdgButton';d.onclick=fn;return d;};
+ const note=(text)=>node('p',text);
+ let proof=cfg.priorProof?.day===cfg.day?{...cfg.priorProof}:{day:cfg.day};
+ const reading=read(cfg.day), weak=dedup(cfg.weakRows);
+ const clean=()=>{stop();host.replaceChildren();};
+ const head=title=>{clean();host.append(node('h3',title),b('‹ 衝刺總覽',home));};
+ const save=(key,value)=>{
+   if(lost||cfg.day!==today())return false;
+   proof={...proof,[key]:value};
+   cfg.onProof?.({...proof});
+   return true;
+ };
+ function home(){
+   clean();
+   const s=status({...cfg,priorProof:proof});
+   host.append(node('h3','🔥 衝刺挑戰'),b('‹ 回每日計畫',()=>{release();cfg.onBack?.();}));
+   if(!s.eligible){host.append(note('完成今日六項核心任務後才開放。'));return;}
+   const cards=[['dictation','聽寫 · 16 題',doDictate],['reading','閱讀限時 · '+(reading.length||5)+' 題',()=>doChoices('reading',reading)],['weak','弱點清零',()=>doChoices('weak',weak)]];
+   for(const [id,label,open] of cards){
+     const btn=b(label+(s[id]?' · 已完成':''),open);btn.disabled=!s.available[id];
+     host.append(btn);
+     if(!s.available[id])host.append(note(id==='weak'?'目前沒有具備可重考題目的弱點，不會補造題。':id==='dictation'?'此瀏覽器不支援 MP3 或無法安全批改聽寫。':'這版沒有可用的閱讀題庫。'));
+   }
+ }
+ function doDictate(){
+   head('聽寫 · 16 題');
+   host.append(note('建議留 20 分鐘。聽寫 16 段原卷錄音，全部正確才完成。批改忽略空格和標點，不忽略錯字。'));
+   const form=node('form'), message=node('p'), heard=new Set(), localFiles=new Map(), localLoaders=new Map();message.setAttribute('role','status');
+   D.forEach((q,i)=>{
+     const row=node('div'), input=node('input');input.required=true;input.lang='ko';input.maxLength=70;input.name='dict'+i;input.autocomplete='off';input.setAttribute('aria-label','第 '+(i+1)+' 題');
+     const clip=(parts)=>parts+'#t='+q.from+','+q.to;
+     const remote='https://topiknepal.com/storage/papers/topik-1-'+q.file+'-listening.mp3';
+     const audio=node('audio');audio.controls=true;audio.preload='none';audio.src=clip(remote);audio.style.maxWidth='100%';
+     audio.onloadedmetadata=audio.onplay=()=>{if(audio.currentTime<q.from-.15||audio.currentTime>=q.to)audio.currentTime=q.from;};
+     audio.ontimeupdate=()=>{if(audio.currentTime>=q.to-.12)audio.pause();};
+     const hint=node('small');hint.setAttribute('role','status');
+     audio.onerror=()=>{hint.textContent='音檔目前無法播放，聽寫未完成';};
+     const checkHeard=()=>{
+       let heardSeconds=0;
+       for(let j=0;j<audio.played.length;j++){
+         heardSeconds+=Math.max(0,Math.min(q.to,audio.played.end(j))-Math.max(q.from,audio.played.start(j)));
+       }
+       if(heardSeconds>=(q.to-q.from)*.72){
+         heard.add(q.id);
+         hint.textContent='這一段已播放，可重聽。';
+       }
+     };
+     audio.addEventListener('pause',checkHeard);
+     audio.addEventListener('timeupdate',checkHeard);
+     const tryAgain=b('重試原音檔',()=>{
+       audio.pause();hint.textContent='正在重試原音檔…';audio.src=clip(remote);audio.load();
+       audio.play().catch(e=>{if(e.name!=='AbortError')hint.textContent='音檔目前無法播放，聽寫未完成';});
+     });
+     const link=node('a','開原音檔');link.href='https://topiknepal.com/past-papers/topik-1-'+q.file+'/audio';link.target='_blank';link.rel='noopener noreferrer';
+     const file=node('input');file.type='file';file.accept='.mp3,audio/mpeg';file.setAttribute('aria-label','選擇同屆本機音檔');
+     const useLocal=url=>{
+       audio.pause();audio.src=clip(url);
+       hint.textContent='已為這一屆套用本機原卷。請點播放。';
+       audio.load();
+     };
+     const group=localLoaders.get(q.file)||[];group.push(useLocal);localLoaders.set(q.file,group);
+     file.onchange=()=>{
+       if(!file.files?.[0])return;
+       const older=localFiles.get(q.file);
+       const url=URL.createObjectURL(file.files[0]);urls.add(url);localFiles.set(q.file,url);
+       for(const setLocal of group)setLocal(url);
+       if(older){URL.revokeObjectURL(older);urls.delete(older);}
+     };
+     audio.addEventListener('play',()=>host.querySelectorAll('audio').forEach(a=>{if(a!==audio)a.pause()}));
+     row.append(note('第 '+(i+1)+' 題｜'+q.edition),audio,input,tryAgain,link,file,hint);form.append(row);
+   });
+   const submit=node('button','批改聽寫');submit.type='submit';form.append(submit,message);
+   form.onsubmit=async ev=>{
+     ev.preventDefault();if(submit.disabled)return;
+     if(heard.size!==D.length){
+       message.textContent='仍有 '+(D.length-heard.size)+' 段尚未聽完，聽寫未完成。可重試原音檔；每屆本機 MP3 只需要選一次。';
+       return;
+     }
+     submit.disabled=true;const answers=new FormData(form);
+     let checks;
+     try{checks=await Promise.all(D.map(async(q,i)=>await hash(answers.get('dict'+i))===q.sha));}
+     catch{message.textContent='此裝置無法批改。請以支援的瀏覽器開啟。';return;}
+     finally{submit.disabled=false;}
+     if(lost||!form.isConnected)return;
+     const correct=checks.filter(Boolean).length;
+     if(correct!==D.length){
+       message.textContent=correct+'/'+D.length+'，請重聽第 '+checks.map((ok,i)=>ok?null:i+1).filter(Boolean).join('、')+' 題。';
+       return;
+     }
+     if(save('dictation',{ids:D.map(q=>q.id),correct,total:D.length,finishedAt:Date.now()})){home();host.append(note('聽寫 '+correct+'/'+D.length+'。'));}
+     else message.textContent='這份練習已跨日，請回今日計畫重新開始。';
+   };
+   host.append(form);
+ }
+ function doChoices(key, rows){
+   if(!rows.length)return;
+   const timed=key==='reading', full=rows.length===16, limit=rows.length*secondsPerQuestion;
+   head(timed?'閱讀限時 · '+rows.length+' 題':'弱點清零');
+   if(timed)host.append(note((full?'衝刺目標是 40 題／50 分鐘，本回 16 題／20 分鐘。':'題庫較少，本回為短版：'+rows.length+' 題／'+Math.floor(limit/60)+' 分 '+limit%60+' 秒。')+'這是站內 TOPIK 題型練習，不是官方成績。'));
+   const start=b(timed?'開始計時':'開始重做',()=>{start.remove();run();});
+   host.append(start);
+   function run(){
+     const deadline=Date.now()+limit*1000, badge=node('p');badge.setAttribute('role','timer');badge.setAttribute('aria-label','閱讀剩餘時間');badge.style.cssText='position:sticky;top:0;background:#fff7eb;color:#442f21;font-weight:bold;padding:6px 10px;border-radius:8px;z-index:1';
+     const form=node('form'),message=node('p');message.setAttribute('role','status');
+     rows.forEach((q,i)=>{
+       const group=node('fieldset'), legend=node('legend','第 '+(i+1)+' 題');
+       group.append(legend);
+       if(q.stimulus){const stimulus=node('p',q.stimulus);stimulus.style.whiteSpace='pre-wrap';group.append(stimulus);}
+       group.append(note(q.question));
+       [...q.options].forEach((option,j)=>{
+         const label=node('label'),input=node('input');input.type='radio';input.name='p1Choice'+i;input.value=String(j);input.required=true;
+         label.style.display='block';label.append(input,document.createTextNode(' '+option));group.append(label);
+       });
+       form.append(group);
+     });
+     const check=node('button','交卷');check.type='submit';form.append(check);host.append(badge,form,message);
+     const tick=()=>{
+       if(lost||!host.isConnected||!form.isConnected){clearInterval(timer);return;}
+       const remain=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+       badge.textContent=Math.floor(remain/60)+':'+String(remain%60).padStart(2,'0');
+       if(!remain){clearInterval(timer);form.querySelectorAll('input,button').forEach(el=>el.disabled=true);message.textContent='時間到，這回未完成。可以重新開始。';host.append(b('再做一次',()=>doChoices(key,rows)));}
+     };
+     if(timed){tick();timer=setInterval(tick,250);}
+     form.onsubmit=ev=>{
+       ev.preventDefault();if(timed&&Date.now()>=deadline){tick();return;}
+       const data=new FormData(form), values=rows.map((_,i)=>data.get('p1Choice'+i));
+       if(values.some(v=>v===null))return;
+       const misses=rows.flatMap((q,i)=>Number(values[i])===q.answerIndex?[]:[i+1]);
+       const correct=rows.length-misses.length;
+       if(!timed&&misses.length){message.textContent='還有 '+misses.length+' 題未清零：第 '+misses.join('、')+' 題。';return;}
+       const stamp=Date.now();
+       if(save(key,{ids:rows.map(q=>q.id),correct,total:rows.length,finishedAt:stamp,...(timed?{timed:true}:{})})){
+         home();host.append(note((timed?'限時閱讀 ':'弱點清零 ')+correct+'/'+rows.length+(misses.length?'；錯在第 '+misses.join('、')+' 題。':'。')));
+       }else message.textContent='這份練習已跨日，請回今日計畫重新開始。';
+     };
+   }
+ }
+ home();
+}
+window.banaP1Sprint=Object.freeze({render,getStatus:status});
+})();
+
+</script>
+<script id="bana-course-p1-original-engine">
+/* BANA_P1_ORIGINAL_LISTENING_ENGINE_V1
+ * No state or network calls. Calendar, content verification, assignment &
+ * scoring. Verified fixture bank for tests is not promoted automatically.
+ */
+(function(root){
+'use strict';
+const TYPES=Object.freeze(['response','images','place','topic','conversation-detail','announcement-detail']);
+const LEVELS=Object.freeze(['entry','mid','late']);
+const ko=x=>typeof x==='string'&&/[가-힣]/u.test(x);
+const normalized=x=>String(x??'').normalize('NFC').trim().replace(/\s+/gu,' ');
+const validID=x=>typeof x==='string'&&/^bana-original-listen-[a-z0-9-]{1,59}$/.test(x);
+const pathOK=(p,ext)=>typeof p==='string'&&p.length<=200&&!p.split('/').includes('..')&&
+  new RegExp('^(?:\\./)?[a-z0-9_-]+(?:/[a-z0-9_-]+)*/[a-z0-9_.-]+\\.(?:'+ext+')$','i').test(p);
+const audOK=a=>a?.verified===true&&pathOK(a.src,'mp3|ogg|wav')&&typeof a.sha256==='string'&&
+  /^[a-f0-9]{64}$/.test(a.sha256)&&Number.isFinite(a.seconds)&&a.seconds>=0.65&&a.seconds<=180;
+const imageOK=o=>pathOK(o?.visual?.src??o?.visual?.path,'svg|png|webp');
+const levelFor=w=>w<=5?'entry':w<=11?'mid':'late';
+const seal=x=>Object.freeze(x);
+function prepare(manifest){
+  if(!manifest||manifest.schema!==1||!Number.isInteger(manifest.activeFromDay)||!Array.isArray(manifest.questions))throw Error('ol-manifest');
+  const rows=manifest.questions, seen=new Set(), scripts=new Set(), audio=new Set();
+  const bank=new Map();
+  for(const source of rows){
+    const q=source;
+    if(!q||!validID(q.id)||seen.has(q.id)||!TYPES.includes(q.type)||!LEVELS.includes(q.level)||!ko(q.promptKo)||!q.promptZh||
+       !Array.isArray(q.turns)||!q.turns.length||!q.turns.every(t=>['F','M'].includes(t.speaker)&&ko(t.ko)&&t.zh)||
+       !Array.isArray(q.options)||q.options.length!==4||new Set(q.options.map(o=>normalized(o.ko))).size!==4||
+       !q.options.every(o=>ko(o.ko)&&o.zh&&(q.type!=='images'||imageOK(o)))||
+       !Number.isInteger(q.answerIndex)||q.answerIndex<0||q.answerIndex>3||!ko(q.clueKo)||!q.whyZh||!audOK(q.audio))throw Error('ol-unverified-item:'+q?.id);
+    const script=q.turns.map(t=>normalized(t.ko).replace(/[\s\p{P}]/gu,'')).join('|');
+    if(scripts.has(script)||audio.has(q.audio.sha256))throw Error('ol-duplicate:'+q.id);
+    scripts.add(script);audio.add(q.audio.sha256);seen.add(q.id);
+    bank.set(q.id,seal({...q,audio:seal({...q.audio}),turns:seal(q.turns.map(t=>seal({...t}))),
+      options:seal(q.options.map(o=>seal({...o,visual:o.visual?seal({...o.visual}):undefined}))),
+      lexemes:seal(Array.isArray(q.lexemes)?[...new Set(q.lexemes.map(normalized).filter(ko))]:[])}));
+  }
+  const counts=LEVELS.flatMap(level=>TYPES.map(type=>({level,type,minimum:level==='entry'?25:30,
+    actual:rows.filter(q=>q.type===type&&q.level===level).length})));
+  if(manifest.releaseApproved!==true||counts.some(v=>v.actual<v.minimum))throw Error('ol-insufficient-verified-inventory');
+  function plan(start,d){
+    if(!Number.isInteger(start)||!Number.isInteger(d)||d<Math.max(start,manifest.activeFromDay))return null;
+    // Difficulty follows the course start week. Study weeks have Mon–Sat slots; Sunday is review.
+    const weekday=((d+4)%7+7)%7;
+    if(weekday===0)return null;
+    const from=start-(((start+3)%7+7)%7),week=1+Math.floor((d-from)/7);
+    if(week<1||week>17)return null;
+    return {level:levelFor(week),needed:TYPES.filter((_,i)=>i!==(week+weekday-2)%6),week};
+  }
+  function compatible(ids,slot){
+    return !!slot&&Array.isArray(ids)&&ids.length===5&&new Set(ids).size===5&&ids.every((id,i)=>{
+      const q=bank.get(id);return q?.type===slot.needed[i]&&q.level===slot.level;
+    });
+  }
+  function assign(slot,used,current,learned){
+    if(!slot)return null;
+    const known=new Set(Array.from(learned||[],normalized)), fresh=new Set(Array.from(current||[],normalized));
+    const points=q=>q.lexemes.reduce((a,w)=>a+(fresh.has(w)?5:known.has(w)?1:0),0)/Math.max(1,q.lexemes.length);
+    const ids=slot.needed.map(type=>[...bank.values()].filter(x=>x.type===type&&x.level===slot.level&&!used.has(x.id))
+      .sort((a,b)=>points(b)-points(a)||a.id.localeCompare(b.id))[0]?.id);
+    return compatible(ids,slot)?ids:null;
+  }
+  function score(row){
+    if(!row||row==='!'||!row[7])return null;
+    const [ids,,,,,answers,plays]=row;
+    if(!ids.every(id=>bank.has(id)))return null;
+    const missed=ids.filter((id,i)=>bank.get(id).answerIndex!==answers[i]);
+    return {correct:5-missed.length,total:5,missed,plays:[...plays],retryDue:missed.length>1};
+  }
+  return seal({plan,compatible,assign,score,get:id=>bank.get(id),version:manifest.catalogVersion});
+}
+root.BanaOriginalListeningEngine=seal({prepare,pathOK});
+if(typeof module!=='undefined')module.exports=root.BanaOriginalListeningEngine;
+})(typeof window==='undefined'?globalThis:window);
+
+</script>
+<script defer src="bana-original-listening/manifest.js"></script>
+<script defer src="bana-original-listening/player-art.js"></script>
+<script defer src="bana-original-listening/player.js"></script>
+<style id="bana-original-listening-shell">
+@media(max-width:600px){
+ #tpMask:has(bana-original-listening){padding:0;align-items:stretch}
+ #tpMask:has(bana-original-listening) .tp-dialog{width:100%;max-height:100%;border-radius:0}
+ #tpMask:has(bana-original-listening) .tp-dialog>.tp-head{display:none}
+ #tpMask:has(bana-original-listening) #tpBody{padding:0}
+}
+</style>
+<script id="bana-course-p1-script">
+/* BANA_COURSE_P1_V1
+ * Local course plan only. The source inventory and old skill/weekly stores are not reset or migrated.
+ */
+(function(){
+'use strict';
+const topik=window.banaCourseP1Topik, source=window.banaCourseP0;
+if(!topik||!source)return;
+const key='bana_course_p1_plan_v1', MS=86400000;
+const by=id=>document.getElementById(id), now=()=>Math.floor((Date.now()+8*3600000)/MS);
+const stamp=d=>new Date(d*MS).toISOString().slice(0,10);
+const short=d=>stamp(d).slice(5).replace('-','/');
+const reviewDay=d=>new Date(d*MS).getUTCDay()===0;
+const normal=x=>String(x??'').normalize('NFC').trim().replace(/\s+/gu,' ');
+const map=x=>x&&Object.getPrototypeOf(x)===Object.prototype?x:{};
+const labels={word:'單字',grammar:'文法',dialogue:'對話',listen:'TOPIK 聽力',read:'TOPIK 閱讀',redo:'錯題重做'};
+const owner=()=>window.banaDailyMustCloud?.uid?.()||null;
+const scopedKey=()=>owner()?key+':'+encodeURIComponent(owner()):key;
+function ready(){
+  try{
+    const actual=owner(), vault=localStorage.getItem('banaSyncOwner'),
+      topikOwner=localStorage.getItem('banaTopikTodayOwnerV1'), practice=localStorage.getItem('banaTopikPracticeOwnerV1');
+    return actual?vault===actual&&[topikOwner,practice].every(x=>!x||x===actual):!vault&&!topikOwner&&!practice;
+  }catch{return false;}
+}
+const rows=[['word',15],['grammar',15],['dialogue',10],['listen',10],['read',10],['redo',null]];
+let issue='', inventory=null, inventoryAt=-1, pick=null, feedback='';
+function load(){
+  try{const d=map(JSON.parse(localStorage.getItem(scopedKey())||'null'));
+    return {start:Number.isSafeInteger(d.start)?d.start:null,days:map(d.days),lessons:map(d.lessons),drafts:map(d.drafts),checks:map(d.checks),scores:map(d.scores),sync:map(d.sync),retries:map(d.retries),sprints:map(d.sprints),stamps:map(d.stamps),checkins:map(d.checkins)};
+  }catch{return {start:null,days:{},lessons:{},drafts:{},checks:{},scores:{},sync:{},retries:{},sprints:{},stamps:{},checkins:{}};}
+}
+function store(d){
+  try{localStorage.setItem(scopedKey(),JSON.stringify(d));issue='';p1SyncQueue();return true;}
+  catch{issue='目前無法儲存每日清單，請確認裝置的儲存空間。';return false;}
+}
+function book(){
+  if(inventoryAt===now()&&inventory)return inventory;
+  try{inventory=source.snapshot();inventoryAt=now();}catch{inventory=null;}
+  return inventory;
+}
+function lessonWords(index,lesson){
+  const idSet=new Set(lesson?.vocabIds||[]), groups=new Map();
+  for(const v of index?.vocabulary||[]){
+    if(!idSet.has(v.id))continue;
+    const clue=normal(v.definition), answer=normal(v.term);
+    if(!clue||!answer)continue;
+    if(!groups.has(clue))groups.set(clue,new Set());
+    groups.get(clue).add(answer);
+  }
+  return [...groups].map(([clue,as])=>({id:p1Hash(JSON.stringify([clue,[...as].sort()])),legacyId:JSON.stringify([clue,[...as].sort()]),clue,answers:[...as]}));
+}
+const gradeOf=(grades,w)=>grades[w.id]??grades[w.legacyId];
+function textbook(d, day, persist=false){
+  const index=book(), lessons=(index?.lessons||[]).filter(l=>Number.isInteger(l.lesson)&&l.lesson>=1)
+    .sort((a,b)=>a.lesson-b.lesson);
+  const saved=map(d.days[day]), phase2=window.banaCourseP2Evidence;
+  const done=l=>{const words=lessonWords(index,l), evidence=map(d.lessons[l.lesson]);
+    return words.length>0&&words.every(w=>gradeOf(evidence,w)==='correct')&&phase2?.lessonMastered?.(l.lesson)===true;};
+  const syncDay=map(d.sync?.days)[day];
+  if(syncDay==='!')return {lesson:null,wordItems:[],grammar:null,dialogs:[],conflict:true};
+  const lesson=lessons.find(l=>l.lesson===(syncDay?.[0]??saved.lesson))||lessons.find(l=>!done(l));
+  if(!lesson)return {lesson:null,wordItems:[],grammar:null,dialogs:[]};
+  // Respect P0 aliases. Do not teach a second copy of the same textbook/TOPIK point.
+  const grammarIds=new Set(lesson.grammarIds), meta=new Map(index.grammar.map(g=>[g.id,g]));
+  const families=index.grammarGroups.filter(f=>f.sourceIds.some(id=>grammarIds.has(id)));
+  const previous=new Set(Object.entries(d.days).filter(([k,v])=>Number(k)<day&&v?.lesson===lesson.lesson)
+    .map(([,v])=>v.grammar).filter(Boolean));
+  const grammar=reviewDay(day)?null:syncDay
+    ?(families.find(f=>syncDay[1]&&p1Hash(f.id)===syncDay[1])||null)
+    :(families.find(f=>f.id===saved.grammar)||families.find(f=>!previous.has(f.id)&&
+       !Object.entries(map(d.sync?.days)).some(([when,row])=>Number(when)<day&&Array.isArray(row)&&row[0]===lesson.lesson&&row[1]===p1Hash(f.id)))||null);
+  const model={lesson:lesson.lesson,grammar:grammar?.id||null};
+  if(persist&&(!Object.hasOwn(d.days,day)||saved.lesson!==model.lesson||saved.grammar!==model.grammar))
+    d.days[day]=model;
+  const gids=new Set(lesson.dialogueIds||[]);
+  return {lesson:lesson.lesson,wordItems:lessonWords(index,lesson),
+     grammar:grammar&&{title:grammar.title,id:grammar.id,sourceId:grammar.sourceIds.find(id=>grammarIds.has(id)&&meta.has(id))},
+     dialogs:reviewDay(day)?[]:index.dialogue.filter(x=>gids.has(x.id))};
+}
+function evidence(d,day){
+  const lesson=textbook(d,day), tally=map(d.lessons[lesson.lesson]);
+  const vocab=lesson.wordItems.filter(w=>gradeOf(tally,w)==='correct').length;
+  const dayTxt=stamp(day), tw=topik.wordStatus(day), dw=window.banaDailyWords?.courseP1Status(dayTxt)||{};
+  const grade=window.banaCourseP2Evidence?.dayStatus?.({day:dayTxt,lesson:lesson.lesson,grammarGroupId:lesson.grammar?.id||null})||{};
+  const p3=window.banaCourseP3Evidence?.todayStatus?.(dayTxt)||null;
+  const localDue=day===now()?topik.dueWords():0;
+  const due=p3&&Number.isSafeInteger(p3.due)&&p3.due>0?p3.due:0;
+  return {lesson,tw,dw,vocab,wordDone:tw.done&&dw.done&&lesson.wordItems.length>0&&vocab===lesson.wordItems.length,
+    grammar:grade.grammar===true,dialogue:grade.dialogue===true,
+    listen:stationScore(d,day,'listen'),read:stationScore(d,day,'read'),localDue,due,redo:!!p3&&p3.complete===true&&localDue===0&&due===0};
+}
+function stationScore(d,day,section){
+  if(section==='listen'&&olNewDay(d,day))return olScore(d,day);
+  const score=topik.testStatus(day,section), archived=d.scores[day]?.[section];
+  if(score)return score;
+  // Do not resurrect recent results that were removed by the existing reset flow.
+  return !owner()&&day<now()-1&&archived?.total===(section==='listen'?5:10)?archived:null;
+}
+function archiveScores(d,day){
+  let changed=false;
+  const dates=new Set([day,day-1,...Object.keys(d.days).map(Number)]);
+  for(const date of dates){
+    if(!Number.isInteger(date)||date<d.start||date>day)continue;
+    const score={...map(d.scores[date])};
+    for(const section of ['listen','read']){
+      const latest=topik.testStatus(date,section);
+      if(latest&&JSON.stringify(score[section])!==JSON.stringify(latest)){score[section]=latest;changed=true;}
+      // Remove scores on the two live dates if the lesson's original score was removed.
+      if(!latest&&date>=day-1&&Object.hasOwn(score,section)){delete score[section];changed=true;}
+    }
+    if(Object.keys(score).length)d.scores[date]=score;
+    else delete d.scores[date];
+  }
+  return changed;
+}
+function courseClearListeningDraft(day,edition,first){
+  const d=load(),key=[day,edition,first].join(':');
+  if(Object.hasOwn(d.drafts,key)){delete d.drafts[key];store(d);}
+}
+const courseRetryKey=r=>p1Hash(JSON.stringify([r.resultId,r.id]));
+function courseRetryPending(){
+  if(!ready())return [];
+  const d=load();if(d.start===null)return [];
+  const solved={...map(d.sync.retries),...d.retries};
+  const seen=new Set();
+  return topik.retryRows(d.start,now()).filter(r=>{
+    if(solved[courseRetryKey(r)]||seen.has(r.id))return false;
+    seen.add(r.id);return true;
+  });
+}
+function courseRetryVerified(id,resultId,picked){
+  const d=load();
+  if(d.start===null||!ready())return false;
+  const hits=topik.retryRows(d.start,now()).filter(r=>r.id===id);
+  if(!hits.some(r=>r.resultId===resultId&&r.answerIndex===picked))return false;
+  for(const r of hits)if(r.answerIndex===picked)d.retries[courseRetryKey(r)]=Date.now();
+  if(!store(d))return false;
+  render();return true;
+}
+function courseEvidence(d,day,e){
+  const pending=courseRetryPending(), currentGrammar=topik.grammarStatus(day,e.lesson.grammar?.id);
+  const otherCore=e.dw.done&&e.tw.done;
+  const recentlyResolved=Object.values({...map(d.sync.retries),...d.retries}).some(at=>Number.isSafeInteger(at)&&Math.floor((at+8*3600000)/MS)===day);
+  const redoEligible=pending.length>0||e.localDue>0||e.due>0||e.redo||recentlyResolved||topik.reviewCount(day)>0;
+  return {
+    available:{word:true,grammar:!!currentGrammar||e.grammar,dialogue:e.dialogue,listen:!olNewDay(d,day)||!!olEngine()?.plan(d.start,day),read:true,
+      redo:redoEligible},
+    grammarPlan:currentGrammar,grammar:e.grammar||currentGrammar?.complete===true,
+    wordDone:otherCore&&(!e.lesson.wordItems.length||e.vocab===e.lesson.wordItems.length),
+    pending,redo:redoEligible&&pending.length===0&&e.localDue===0&&e.due===0,
+    // Sprint weak checks use historic wrong items with known content, even if corrected in the core retry.
+    weakRows:topik.retryRows(Math.max(d.start,day-14),day).filter(r=>r.section==='read').filter((r,i,a)=>a.findIndex(q=>q.id===r.id)===i).slice(0,8)
+      .map(r=>({...r,id:r.id}))
+  };
+}
+function courseSprintInputs(p){
+  const d=load();
+  // For distinct skills, accept the higher actual score, preserving the authoritative validated module proof.
+  const latest={...map(d.sync.sprints?.[p.day]),...map(d.sprints[p.day])};
+  return {day:stamp(p.day),eligible:p.coreDone===true,weakRows:p.e.weakRows||[],priorProof:{day:stamp(p.day),...latest}};
+}
+function courseReady(p){
+  const coreDone=p.active&&!p.review&&!p.blocked&&!p.missing.length;
+  p.coreDone=coreDone;
+  const sprint=window.banaP1Sprint?.getStatus?.(courseSprintInputs(p));
+  // Both offered, real primary skills are required for a streak. Missing media is not a passed skill.
+  // A weak-set exercise is only required when there are verified questions available.
+  p.sprintDone=coreDone&&sprint?.dictation===true&&sprint?.reading===true&&(!sprint.available?.weak||sprint.weak===true);
+  p.sprintState=sprint||null;
+  return p;
+}
+function courseSprintPanel(p){
+  const panel=node('section');panel.dataset.courseP1Sprint='1';
+  panel.append(node('h4','第二段 60 分鐘｜衝刺'));
+  if(!p.coreDone){panel.append(node('p','完成今日實際可做的核心項目後，才會開啟聽寫、限時閱讀和弱點清零。'));return panel;}
+  const sprint=window.banaP1Sprint;
+  if(!sprint){panel.append(node('p','這個本機預覽尚未接上實際衝刺測驗，不會計入連續完成。'));return panel;}
+  panel.append(btn('開衝刺任務','sprint',()=>{
+    if(!courseReady(model()).coreDone)return;
+    const prior=panel.querySelector('[data-course-p1-sprint-pane]');if(prior){prior.hidden=!prior.hidden;return;}
+    const area=node('div');area.dataset.courseP1SprintPane='1';area.dataset.day=String(p.day);area.dataset.owner=owner()||'';panel.append(area);
+    const captured=owner();
+    sprint.render(area,{...courseSprintInputs(p),onBack:()=>{area.remove();render();},onProof:proof=>{
+      if(captured!==owner()||!ready()||proof?.day!==stamp(now())||proof?.day!==stamp(p.day))return;
+      const state=courseReady(model());if(!state.coreDone)return;
+      const d=load(), skills=['dictation','reading','weak'];
+      const safe={...map(d.sprints[p.day])};
+      for(const k of skills)if(proof[k])safe[k]=proof[k];
+      // The wire sanitizer removes any own/non-proof fields; no individual answer is sent.
+      d.sprints[p.day]=safe;
+      if(!store(d))return;
+      const updated=courseReady(model()),after=load();
+      if(updated.checked&&updated.coreDone&&updated.sprintDone&&!courseStamped(after,updated.day)){
+        after.stamps[updated.day]=Date.now();store(after);
+      }
+      // Do not destroy the active embedded sprint UI; update only the enclosing check-in controls.
+      for(const id of ['banaCourseP1Home','banaCourseP1Station']){
+        const check=by(id)?.querySelector('[data-course-p1-action=check-in]');
+        if(check)courseCheckSet(check,courseReady(model()));
+      }
+    }});
+  }));
+  if(p.sprintDone)panel.append(node('p','本日可做的衝刺任務已完成。'));
+  else panel.append(node('p','只計真實完成的項目。沒有題庫或播放支援的項目會顯示未開放，不會勾選。'));
+  return panel;
+}
+
+function courseStreak(p){
+  const d=load(),counters={...map(d.sync.stamps),...d.stamps};
+  let streak=0;
+  for(let date=p.day-(p.checked&&p.coreDone&&p.sprintDone&&courseStamped(d,p.day)?0:1);date>=d.start;date--){
+    if(reviewDay(date))continue;
+    if(!Number.isSafeInteger(counters[date]))break;
+    const prior={...map(d.sync.sprints?.[date]),...map(d.sprints[date]),day:stamp(date)};
+    const proof=window.banaP1Sprint?.getStatus?.({day:stamp(date),eligible:true,weakRows:[],priorProof:prior});
+    if(!proof?.dictation||!proof.reading)break;
+    streak++;
+  }
+  return streak;
+}
+function courseForest(){
+  if(!ready())return null;
+  const p=courseReady(model());
+  if(!p.active)return null;
+  return {streak:courseStreak(p),state:{...p.state,wrong:p.e.available?.redo===true&&p.state.redo===true}};
+}
+
+function courseCheckAt(d,day){
+  return d.checkins[day]||d.sync.checkins?.[day]||d.stamps[day]||d.sync.stamps?.[day]||0;
+}
+function courseStamped(d,day){return !!(d.stamps[day]||d.sync.stamps?.[day]);}
+function courseCheckSet(control,p){
+  const counted=!!(p.checked&&p.coreDone&&p.sprintDone&&courseStamped(load(),p.day));
+  control.textContent=p.checked?(counted?'今日已打卡・已計入連續':'核心已打卡・衝刺未完成，連續待計'):'今日核心打卡';
+  control.disabled=p.checked||!p.coreDone;
+}
+function courseCheckIn(){
+  const p=courseReady(model());
+  if(!p.active||p.review||!p.coreDone)return;
+  const d=load(),recorded=courseCheckAt(d,p.day);
+  if(!recorded)d.checkins[p.day]=Date.now();
+  if(p.sprintDone&&!courseStamped(d,p.day))d.stamps[p.day]=Date.now();
+  if(!recorded||p.sprintDone)store(d);
+  render();
+}
+
+/* BANA_P1_ORIGINAL_LISTENING_COURSE_V1: inserted in the main P1 controller scope.
+ * User-facing UI kept in BanaOriginalListeningView.
+ */
+let olCatalog=null, olManifest=null, olPlayer=null, olMounting=false;
+const olLeaseMillis=15*60*1000, olAssets='bana-original-listening/';
+function olEngine(){
+  const manifest=window.BanaOriginalListeningManifest;
+  if(olManifest!==manifest){
+    olManifest=manifest;olCatalog=null;
+    try{olCatalog=window.BanaOriginalListeningEngine?.prepare(manifest)||null;}catch{}
+  }
+  return olCatalog;
+}
+const olDailyConfigured=()=>!!olEngine()&&!!window.BanaOriginalListeningView?.mount;
+const olNewDay=(d,day)=>olDailyConfigured()&&Number.isInteger(d.start)&&day>=Math.max(d.start,olManifest.activeFromDay);
+function olDayRow(d,day){return map(d.sync.ol)[day]||null;}
+function olScore(d,day){
+  const bank=olEngine(),row=olDayRow(d,day);
+  if(!bank||!row||row==='!'||!bank.compatible(row[0],bank.plan(d.start,day)))return null;
+  return bank.score(row);
+}
+function olRetryRows(first,last){
+  if(!ready()||!olDailyConfigured())return [];
+  const d=load(),bank=olEngine(),rows=[];
+  for(const [key,row] of Object.entries(map(d.sync.ol))){
+    const day=Number(key),score=olScore(d,day);
+    if(!score||day<first||day>last)continue;
+    const nextDue=Math.floor((row[7]+8*3600000)/MS)+1;
+    for(const id of score.missed){
+      const q=bank.get(id);
+      if(!q)continue;
+      const make=suffix=>({id,resultId:'ol:'+day+':'+suffix,day,section:'listen',question:q.promptKo,
+        options:q.options.map(x=>x.ko),answerIndex:q.answerIndex,source:'原創 TOPIK I 聽力',original:q});
+      rows.push(make('first'));
+      if(score.retryDue&&nextDue<=last)rows.push(make('next'));
+    }
+  }
+  return rows.sort((a,b)=>a.day-b.day||a.id.localeCompare(b.id)||a.resultId.localeCompare(b.resultId));
+}
+const olToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+const olBit=(mask,idx)=>Boolean(mask&(1<<idx));
+const olSaved=row=>({questionIds:[...row[0]],mode:row[4]||'practice',
+  at:(()=>{const i=row[0].findIndex((_,k)=>row[5][k]===null||!olBit(row[8],k));return i<0?4:i;})(),
+  answers:Object.fromEntries(row[0].flatMap((id,i)=>row[5][i]===null?[]:[[id,row[5][i]]])),
+  plays:Object.fromEntries(row[0].map((id,i)=>[id,row[6][i]])),
+  heard:Object.fromEntries(row[0].map((id,i)=>[id,olBit(row[8],i)])),
+  reserved:Object.fromEntries(row[0].map((id,i)=>[id,olBit(row[9],i)]))});
+function olVocabHints(d,day){
+  try{
+    // Only vocabulary already accessible to this account is considered. Never send terms in the transaction.
+    const index=book();if(!index)return {};
+    const terms=new Map(index.vocabulary.map(v=>[v.id,v.term]));
+    const current=new Set(index.lessons.find(x=>x.lesson===textbook(d,day).lesson)?.vocabIds?.map(id=>terms.get(id)).filter(Boolean)||[]);
+    const vocab=topik.originalVocab?.(day)||{};
+    const dailyHints=window.banaDailyWords?.courseListeningWordHints?.(stamp(day))||{};
+    for(const term of [...(vocab.current||[]),...(dailyHints.current||[])])current.add(term);
+    const prior=new Set([...(vocab.prior||[]),...(dailyHints.prior||[])]);
+    for(const [date,lesson] of Object.entries(d.days)){
+      if(+date>=day||!Number.isInteger(lesson?.lesson))continue;
+      for(const w of lessonWords(index,lesson.lesson))if(gradeOf(map(d.lessons[lesson.lesson]),w)==='correct')
+        for(const answer of w.answers)prior.add(answer);
+    }
+    return {current,prior};
+  }catch{return {};}
+}
+function olDraft(row,payload,maxPlays){
+  if(!payload||!['practice','exam'].includes(payload.mode)||!Array.isArray(payload.questionIds)||
+     JSON.stringify(payload.questionIds)!==JSON.stringify(row[0]))throw Error('ol-proof-shape');
+  const mode=payload.mode, locked=row[6].some(Boolean)||row[9]!==0;
+  if(locked&&mode!==row[4])throw Error('ol-mode-locked');
+  let heard=0;
+  const answers=[],plays=[];
+  for(const [i,id] of row[0].entries()){
+    const a=payload.answers?.[id]??null, n=payload.plays?.[id];
+    if(!(a===null||Number.isInteger(a)&&a>=0&&a<=3)||!Number.isInteger(n)||n<row[6][i]||n>maxPlays[i]||n>(mode==='exam'?1:99))
+      throw Error('ol-proof-values');
+    if(mode==='exam'&&n&&!olBit(row[9],i))throw Error('ol-exam-reservation');
+    if(payload.heard?.[id]===true){if(!n)throw Error('ol-no-play');heard|=1<<i;}
+    if(olBit(row[8],i)&&!olBit(heard,i))throw Error('ol-history-rewind');
+    answers.push(a);plays.push(n);
+  }
+  return [mode,answers,plays,heard];
+}
+function olClose(){
+  const active=olPlayer;
+  if(!active)return;
+  olPlayer=null;active.observer?.disconnect();active.view?.destroy();
+  void active.release();
+}
+window.addEventListener('pagehide',olClose);
+window.addEventListener('DOMContentLoaded',()=>{if(olDailyConfigured())render();},{once:true});
+async function olOpen(day){
+  if(!ready()||!olDailyConfigured()||olMounting||olPlayer)return false;
+  const bank=olEngine(),d=load(),slot=bank.plan(d.start,day),initial=olDayRow(d,day);
+  if(!slot||!olNewDay(d,day)||day>now()||day<now()&&!initial)return false;
+  const uid=owner(),epoch=p1Epoch,cloud=window.banaCourseP1Cloud,hints=olVocabHints(d,day),id=olToken();
+  const alive=()=>ready()&&owner()===uid&&(!uid||p1Live(uid,epoch,cloud));
+  async function update(reducer,allowUnmounted=false){
+    if(!alive()||(!allowUnmounted&&olPlayer?.id!==id))throw Error('ol-owner');
+    const cutoff=Date.now(),before=load();
+    const apply=packet=>{
+      const old=map(packet.ol)[day]||null,value=reducer(old,packet,cutoff);
+      if(value===old)return packet;
+      const next=p1Wire.encode({...packet,ol:{...map(packet.ol),[day]:value}});
+      return p1Wire.decode(next);
+    };
+    let next;
+    if(uid){
+      if(!cloud||!navigator.onLine)throw Error('ol-offline');
+      const allowed=()=>alive()&&(allowUnmounted||olPlayer?.id===id);
+      const raw=await cloud.run(uid,allowed,raw=>{
+        const packet=p1Wire.merge(p1Wire.decode(raw),p1Intent());
+        return p1Wire.encode(apply(packet));
+      });
+      if(!allowed())throw Error('ol-owner');
+      next=p1Apply(p1Wire.decode(raw));
+    }else{
+      next=apply(p1Wire.merge(before.sync,{start:before.start}));
+      if(!store({...load(),sync:next}))throw Error('ol-storage');
+    }
+    return map(next.ol)[day]||null;
+  }
+  const lock=(r,at)=>Array.isArray(r)&&r[3]?.[0]===id&&r[3][1]>=at;
+  const ownRow=(r,t)=>{
+    if(!lock(r,t)||r[7]!==null)throw Error('ol-lease');
+    return r;
+  };
+  const claim=(r,packet,t)=>{
+    if(r==='!'||r&&!bank.compatible(r[0],slot))throw Error('ol-assignment-conflict');
+    if(r?.[7])return r;
+    if(r?.[3]&&r[3][1]>=t&&r[3][0]!==id)throw Error('ol-other-device');
+    if(!r){
+      if(day!==now())throw Error('ol-no-unassigned-old-date');
+      const used=new Set(Object.values(map(packet.ol)).filter(Array.isArray).flatMap(row=>row[0]));
+      const assigned=bank.assign(slot,used,hints.current,hints.prior);
+      if(!assigned)throw Error('ol-content-unavailable');
+      return [assigned,1,t,[id,t+olLeaseMillis],null,Array(5).fill(null),Array(5).fill(0),null,0,0];
+    }
+    return [r[0],r[1]+1,r[2],[id,t+olLeaseMillis],...r.slice(4)];
+  };
+  let work=Promise.resolve(), baseline, granted=Array(5).fill(0), reservedHere=new Set();
+  const serial=(fn)=>{const final=work.then(fn);work=final.catch(()=>{});return final;};
+  const release=()=>serial(()=>update((r,_,t)=>{
+    if(!lock(r,t)||r[7])return r;
+    return [r[0],r[1]+1,r[2],null,...r.slice(4)];
+  },true).catch(()=>{}));
+  const persist=(payload,finish=false)=>serial(()=>update((r,_,t)=>{
+    if(r?.[7]){
+      if(finish){const check=olSaved(r);if(check.mode===payload?.mode&&
+        JSON.stringify(check.questionIds)===JSON.stringify(payload?.questionIds)&&
+        r[0].every(id=>check.answers[id]===payload.answers?.[id]&&check.plays[id]===payload.plays?.[id]&&payload.heard?.[id]===true))return r;}
+      throw Error('ol-already-submitted');
+    }
+    ownRow(r,t);
+    const [mode,answers,plays,heard]=olDraft(r,payload,baseline.map((n,i)=>n+granted[i]));
+    if(finish&&(heard!==31||answers.includes(null)))throw Error('ol-incomplete');
+    if(!finish&&mode===r[4]&&heard===r[8]&&JSON.stringify(answers)===JSON.stringify(r[5])&&
+       JSON.stringify(plays)===JSON.stringify(r[6]))return r;
+    return [r[0],r[1]+1,r[2],finish?null:[id,t+olLeaseMillis],mode,answers,plays,finish?t:null,heard,r[9]];
+  }));
+  try{
+    olMounting=true;
+    const record=await update(claim,true);
+    if(!alive()||!record||record==='!')throw Error('ol-lost');
+    baseline=[...record[6]];
+    const saved=olSaved(record),prior=bank.score(record);
+    const session={id,observer:null,view:null,release};
+    olPlayer=session;
+    const guard=()=>{
+      if(!alive()||olPlayer?.id!==id||session.view&&!topik.originalVisible())return false;
+      const current=olDayRow(load(),day);
+      return Array.isArray(current)&&(!!current[7]||lock(current,Date.now()));
+    };
+    const config={
+      questions:record[0].map(bank.get),saved,mode:saved.mode,assets:olAssets,
+      audioCredit:'錄音：AI 合成韓語',
+      guard,onExit:()=>{olClose();topik.originalExit();},
+      weeklyMock:()=>{olClose();topik.originalExit();topik.officialWeeklyOpen?.();},
+      beforePlay:(qid,mode,payload)=>serial(async()=>{
+        const i=record[0].indexOf(qid);
+        if(!guard()||i<0||!['practice','exam'].includes(mode))return false;
+        try{
+          await update((r,_,t)=>{
+            ownRow(r,t);
+            const [newMode,answers,plays,heard]=olDraft(r,payload,baseline.map((n,k)=>n+granted[k]));
+            if(mode!==newMode||answers.some((x,k)=>k<i&&(x===null||!olBit(heard,k))))throw Error('ol-sequence');
+            if(mode==='exam'&&(olBit(heard,i)||olBit(r[9],i)&&!reservedHere.has(i)))throw Error('ol-used');
+            return [r[0],r[1]+1,r[2],[id,t+olLeaseMillis],mode,answers,plays,null,heard,
+              mode==='exam'?r[9]|(1<<i):0];
+          });
+          if(mode==='exam'){
+            reservedHere.add(i);granted[i]=Math.max(granted[i],1);
+          }else granted[i]++;
+          return guard();
+        }catch{return false;}
+      }),
+      onSwitchToPractice:payload=>serial(async()=>{
+        if(!guard())return false;
+        try{
+          await update((r,_,t)=>{
+            ownRow(r,t);
+            if(r[4]!=='exam'||!(r[9]&~r[8])||payload?.mode!=='exam'||JSON.stringify(payload?.questionIds)!==JSON.stringify(r[0]))
+              throw Error('ol-no-abandoned-reservation');
+            // Deliberately abandon the unsubmitted formal draft; retain heard clips, first picked answers, and count.
+            return [r[0],r[1]+1,r[2],[id,t+olLeaseMillis],'practice',r[5],r[6],null,r[8],0];
+          });
+          reservedHere.clear();
+          return {ok:guard()};
+        }catch{return false;}
+      }),
+      onDraft:payload=>persist(payload),
+      onSubmit:async payload=>{
+        const complete=await persist(payload,true), grade=bank.score(complete);
+        if(!grade||!guard())throw Error('ol-not-saved');
+        render();return {ok:true,wrongSaved:grade.missed.length>0,retryDue:grade.retryDue};
+      },
+      ...(prior?{completed:{ok:true,wrongSaved:prior.missed.length>0,retryDue:prior.retryDue}}:{})
+    };
+    session.view=topik.originalMount(config);
+    if(!session.view)throw Error('ol-mount');
+    session.observer=new MutationObserver(()=>{if(!alive()||!topik.originalVisible())olClose();});
+    session.observer.observe(document.body,{childList:true,subtree:true});
+    return true;
+  }catch(err){
+    if(olPlayer?.id===id)olClose();
+    else if(alive())void release();
+    issue=err?.message==='ol-other-device'?'這組正在另一台裝置作答。先在那台退出，或稍後再繼續。':
+      err?.message==='ol-offline'?'連線後才能繼續原創聽力；原有紀錄不變。':
+      '原創聽力目前無法開啟，沒有覆寫原有進度。';
+    render();return true;
+  }finally{olMounting=false;}
+}
+
+const statuses=e=>({word:e.wordDone,grammar:e.grammar,dialogue:e.dialogue,listen:!!e.listen,read:!!e.read,redo:e.redo});
+function carryover(d,day){
+  if(d.start===null||day<=d.start)return [];
+  // Always surface yesterday; retain explicitly scheduled older work, without generating a new TOPIK word list for skipped dates.
+  const dates=[...new Set([day-1,...Object.keys(d.days).map(Number),...Object.keys(map(d.sync?.days)).map(Number)])].filter(x=>Number.isSafeInteger(x)&&x>=d.start&&x<day&&!reviewDay(x))
+    .sort((a,b)=>a===day-1?-1:b===day-1?1:a-b);
+  return dates.flatMap(x=>{
+    const e=evidence(d,x), parts=[];
+    if(e.tw.assigned&&!e.tw.done)parts.push('topik-word');
+    if(e.dw.assigned&&!e.dw.done)parts.push('daily-word');
+    // P2/P3 and lesson vocabulary are course-scoped until their day-level evidence exists.
+    // Do not block with a phantom new-vocabulary list or an unavailable module.
+    if(!e.listen&&(!olNewDay(d,x)||olDayRow(d,x)))parts.push('listen');
+    if(!e.read)parts.push('read');
+    const g=topik.grammarStatus(x,e.lesson.grammar?.id);if(g&&!g.complete)parts.push('grammar');
+    return parts.map(task=>({day:x,task}));
+  });
+}
+function model(d=load()){
+  const day=now(),e=evidence(d,day),carry=carryover(d,day);
+  if(d.start!==null)Object.assign(e,courseEvidence(d,day,e));
+  const state=statuses(e),missing=reviewDay(day)?[]:rows.map(r=>r[0]).filter(k=>e.available?.[k]&&!state[k]);
+  return {day,e,carry,state,missing,review:reviewDay(day),active:d.start!==null,checked:!!courseCheckAt(d,day),
+    blocked:carry.length>0||e.localDue>0||e.due>0||e.pending?.length>0};
+}
+const node=(tag,label)=>{const el=document.createElement(tag);if(label!==undefined)el.textContent=label;return el;};
+function btn(label,action,fn,disabled=false){
+  const b=node('button',label);b.type='button';b.dataset.courseP1Action=action;b.disabled=disabled;b.onclick=fn;return b;
+}
+function launch(task,day){
+  if(!ready())return;
+  const p=model(),today=day===p.day;
+  const isCarry=p.carry.some(x=>x.day===day&&x.task===task);
+  if(!p.active||today&&p.review||!today&&!isCarry||today&&p.blocked)return;
+  let ok=true;
+  if(task==='listen'&&olNewDay(load(),day)){
+    if(topik.originalBlocked()){issue='先繼續先前未交卷的 TOPIK 測驗，這一項不會覆蓋原本作答。';render();return;}
+    if(!olEngine().plan(load().start,day)){issue='這天沒有排原創聽力。';render();return;}
+    void olOpen(day);return;
+  }
+  if(task==='listen'||task==='read')ok=topik.testOpen(day,task);
+  else if(task==='topik-word')ok=topik.wordOpen(day);
+  else if(task==='daily-word'){
+    window.banaTopik?.close?.(false);
+    ok=window.banaDailyWords?.courseP1Open(stamp(day));
+  }
+  else if(task==='textbook')return openWords(day);
+  else if(task==='grammar')ok=topik.grammarOpen(day,textbook(load(),day).grammar?.id);
+  if(!ok){issue='先繼續先前未交卷的 TOPIK 測驗，這一項不會覆蓋原本作答。';render();}
+}
+const taskName={'topik-word':'TOPIK 原單字', 'daily-word':'每日必背測驗', listen:labels.listen,read:labels.read,grammar:labels.grammar};
+function actionRow(li,task,day,name,disabled=false){
+  li.append(btn(name,task,()=>launch(task,day),disabled));
+}
+function showNotes(detail,kind,p){
+  if(kind==='grammar'&&p.e.lesson.grammar?.sourceId&&!p.e.grammarPlan)
+    detail.append(btn('讀這個文法點（不計達標）','grammar-note',()=>{
+      window.banaTopik?.close?.(false);window.banaOpenGrammarNote?.(p.e.lesson.grammar.sourceId);
+    },p.blocked||p.review));
+  if(kind==='dialogue'&&p.e.lesson.dialogs.length)
+    detail.append(btn('看當課對話（不計達標）','dialogue-note',()=>{
+      window.banaTopik?.close?.(false);
+      if(typeof openDialogueReader==='function')openDialogueReader(p.e.lesson.dialogs[0].id);
+    },p.blocked||p.review));
+}
+function renderPanel(panel,p){
+  const sprint=panel.querySelector('[data-course-p1-sprint-pane]');
+  if(sprint&&!sprint.hidden&&p.coreDone&&sprint.dataset.day===String(p.day)&&sprint.dataset.owner===(owner()||'')){
+    const control=panel.querySelector('[data-course-p1-action=check-in]');
+    if(control)courseCheckSet(control,p);
+    return;
+  }
+  panel.replaceChildren();
+  const header=node('header');header.append(node('h3','今日學習清單'),node('p',stamp(p.day)+'・'+(p.review?'第 7 天：複習與補進度':'每日核心 60 分鐘')));
+  panel.append(header);
+  if(owner()){const status=node('small',p1SyncNotice||'同步候選版・完成狀態以實際作答為準。');status.dataset.courseP1Sync='1';panel.append(status);}
+  if(p.e.lesson.conflict)panel.append(node('p','這天在兩台裝置安排了不同教材；保留原紀錄，先不把兩份內容算在一起。'));
+  const status=node('p',issue);status.setAttribute('role','status');panel.append(status);
+  if(!p.active){
+    panel.append(node('p','先開啟新版每日清單。讀書原始資料和舊紀錄不變。'),
+      btn('開始試用每日清單','activate',()=>{const d=load();if(d.start===null){d.start=now();textbook(d,d.start,true);store(d);}render();}));
+    return;
+  }
+  if(p.carry.length){
+    const carry=node('section');carry.dataset.courseP1Carry='1';
+    const title=node('h4',p.carry.some(x=>x.day===p.day-1)?'補昨天的':'補先前未完成的');
+    carry.append(title,node('p','先補下列項目，再開始今天的新內容。單字只接續原本那份，不補發另一份新字。'));
+    const list=node('ul');
+    for(const x of p.carry){
+      const li=node('li');actionRow(li,x.task,x.day,short(x.day)+'・'+taskName[x.task]);list.append(li);
+    }
+    carry.append(list);panel.append(carry);
+  }
+  const redo=node('section');redo.dataset.courseP1Due='1';
+  redo.append(node('h4','先做錯題與到期複習'));
+  const total=p.e.localDue;
+  redo.append(node('p',total?'TOPIK 舊字到期 '+total+' 字。':'TOPIK 舊字沒有到期待複習。'));
+  if(total)redo.append(btn('做到期 TOPIK 舊字','srs',()=>topik.wrongOpen()));
+  if(p.e.pending?.length)redo.append(btn('重做 '+p.e.pending.length+' 題聽力／閱讀錯題','redo',()=>topik.retryOpen()));
+  if(p.e.due)redo.append(btn('做跨題庫到期錯題','p3-redo',()=>window.banaCourseP3Evidence?.open?.()));
+  else if(!window.banaCourseP3Evidence)redo.append(node('small','單字、文法、聽力與閱讀的共用錯題排程待 P3。'));
+  panel.append(redo);
+  if(p.review){
+    panel.append(node('p','今天不排新單字、新文法或新對話。把未完成的項目補好，或到原有題庫溫習。'));
+    return;
+  }
+  const list=node('ol');
+  const e=p.e;
+  const notes={
+    word:'TOPIK 默寫 '+(e.tw.passed||0)+'/30・每日必背：'+(e.dw.done?'抽考已通過':e.dw.core?'待完成 15 字抽考':'待練原有字表與抽考')+
+      '・當課測驗 '+e.vocab+'/'+e.lesson.wordItems.length+(e.lesson.wordItems.length?'':'（沒有已配對的當課單字）'),
+    grammar:e.grammarPlan?e.grammarPlan.title+'・本日既有測驗；五級達標待 P2':'本日沒有可完成的既有測驗；待 P2（不計入今日必做）',
+    dialogue:(e.lesson.dialogs.length?'第 '+e.lesson.lesson+' 課・'+e.lesson.dialogs.length+' 則':'沒有已配對的當課對話')+'・'+(e.dialogue?'已有達標紀錄':'待 P2：四種練習尚未開放（不計入今日必做）'),
+    listen:e.listen?'實際作答 '+e.listen.correct+'/'+e.listen.total:olNewDay(load(),p.day)?
+      '原創 TOPIK I 聽力 5 題，聽完並交卷後自動計入。':'歷屆原卷 5 題，交卷後自動計入，可下班後完成。',
+    read:e.read?'實際作答 '+e.read.correct+'/'+e.read.total:'站內閱讀 10 題，交卷後自動計入。',
+    redo:e.pending?.length?'有 '+e.pending.length+' 題待重做。':
+      e.redo?'本日可做的錯題與複習已處理':'目前沒有可重做的題。跨題庫排程待 P3。'
+  };
+  for(const [kind,mins] of rows){
+    const li=node('li');li.dataset.courseP1Item=kind;li.dataset.done=String(p.state[kind]===true);
+    li.dataset.eligible=String(e.available?.[kind]===true);
+    li.append(node('b',(p.state[kind]?'✓ ':'')+labels[kind]+'・'+(mins?mins+' 分':'含在上述')),node('p',notes[kind]));
+    if(kind==='word'){
+      actionRow(li,'topik-word',p.day,'TOPIK 30 字',p.blocked);
+      actionRow(li,'daily-word',p.day,'每日必背測驗',p.blocked);
+      if(e.lesson.wordItems.length)actionRow(li,'textbook',p.day,'考第 '+e.lesson.lesson+' 課單字',p.blocked);
+    }
+    if(kind==='grammar'&&e.grammarPlan)actionRow(li,kind,p.day,'做今日既有文法測驗',p.blocked);
+    if(kind==='listen'||kind==='read')actionRow(li,kind,p.day,p.state[kind]?'再練一回':'開始／繼續作答',p.blocked);
+    showNotes(li,kind,p);
+    list.append(li);
+  }
+  panel.append(list);
+  const why=node('p',p.missing.length?'今日必做還差：'+p.missing.map(k=>labels[k]).join('、'):'今日可做的核心任務已完成。未開放的項目不計入。');
+  why.dataset.courseP1Missing='1';panel.append(why);
+  const check=btn('', 'check-in',courseCheckIn);
+  courseCheckSet(check,p);
+  panel.append(check,courseSprintPanel(p));
+  const canStamp=p.coreDone&&p.sprintDone;
+  const streak=courseStreak(p);
+  panel.append(node('p','連續 '+streak+' 個完成日。每日核心與已開放的衝刺任務都完成才計；複習日不打斷。'));
+}
+function render(){
+  const home=by('home'), station=by('topik17Plan');
+  if(!home)return;
+  if(!ready()){
+    for(const [host,id] of [[home,'banaCourseP1Home'],[station,'banaCourseP1Station']]){
+      if(host){let panel=by(id);if(!panel){panel=node('section');panel.id=id;panel.className='card panel';host.prepend(panel);}
+        panel.replaceChildren(node('h3','今日學習清單'),node('p','這部裝置的帳號資料正在確認。先不讀取或沿用上一個帳號的每日清單。'));}
+    }
+    return;
+  }
+  const d=load(), day=now();
+  p1SyncQueue();
+  if(d.start!==null&&!reviewDay(day)&&day>=d.start&&!Object.hasOwn(d.days,day)){
+    // Save the intended lesson/day, not a completion mark.
+    textbook(d,day,true);
+    if(!Object.hasOwn(d.days,day))d.days[day]={lesson:null,grammar:null};
+    store(d);
+  }
+  if(d.start!==null&&archiveScores(d,day))store(d);
+  const p=courseReady(model());
+  if(p.active)for(const placeholder of station?.querySelectorAll('.bfv-tail .bfv-sprint')||[])placeholder.hidden=true;
+  for(const [host,id] of [[home,'banaCourseP1Home'],[station,'banaCourseP1Station']]){
+    if(!host)continue;let panel=by(id);
+    if(!panel){panel=node('section');panel.id=id;panel.className=host===home?'card panel':'tp17-box';
+      if(host===home)host.prepend(panel);else host.querySelector('#tp17Daily')?.before(panel);}
+    const active=document.activeElement, restore=panel.contains(active)?active.dataset.courseP1Action:null;
+    renderPanel(panel,p);
+    if(restore)panel.querySelectorAll('[data-course-p1-action="'+restore+'"]').item(0)?.focus({preventScroll:true});
+  }
+}
+function openWords(day){
+  if(!by('tpBody'))window.banaTopik?.open?.();
+  pick=day;feedback='';drawWords();
+}
+function drawWords(){
+  const host=by('tpBody'),d=load(),e=evidence(d,pick),l=e.lesson;
+  if(!host||!l.lesson)return;
+  const rec=map(d.lessons[l.lesson]);
+  const ordered=[...l.wordItems.filter(w=>!gradeOf(rec,w)),...l.wordItems.filter(w=>gradeOf(rec,w)==='miss')];
+  const current=ordered[0];
+  const wrap=node('section');wrap.className='tp17-box';wrap.dataset.courseP1Textbook='1';
+  wrap.append(btn('‹ 回每日清單','back',()=>{window.banaTopik?.close?.(false);window.banaTopik?.open?.();}),node('h3','大家的韓國語・第 '+l.lesson+' 課單字測驗'));
+  wrap.append(node('p',e.vocab+'/'+l.wordItems.length+' 組答對。看中文，寫題庫裡的韓文。'));
+  if(feedback){const info=node('p',feedback);info.setAttribute('role','status');wrap.append(info);}
+  if(!current){wrap.append(node('p','當課的單字測驗已通過。文法與對話達標後才會換下一課。'));host.replaceChildren(wrap);return;}
+  const form=node('form'), label=node('label',current.clue),field=node('input'),confirm=node('button','送出');
+  field.id='banaCourseP1WordAnswer';field.required=true;field.lang='ko';field.autocomplete='off';field.spellcheck=false;field.maxLength=120;
+  label.htmlFor=field.id;confirm.type='submit';form.append(label,field,confirm);window.banaDictationKeyboard?.bind?.(form);
+  form.onsubmit=ev=>{
+    ev.preventDefault(); if(!ready()||!normal(field.value))return;
+    const fresh=load(), latest=textbook(fresh,pick);
+    if(latest.lesson!==l.lesson||!latest.wordItems.some(w=>w.id===current.id)){
+      inventory=null;feedback='當課題庫已更新，請以目前的單字再答一次。';drawWords();return;
+    }
+    const ok=current.answers.includes(normal(field.value));
+    fresh.lessons[l.lesson]={...map(fresh.lessons[l.lesson]),[current.id]:ok?'correct':'miss'};
+    if(!store(fresh)){feedback=issue;drawWords();return;}
+    feedback=ok?'正確。':'再練一次。題庫答案：'+current.answers.join('／');drawWords();
+  };
+  wrap.append(form);host.replaceChildren(wrap);field.focus({preventScroll:true});
+}
+function attachListeningForm(form,day,edition,first){
+  form.dataset.courseP1Day=String(day);
+  form.dataset.courseP1Owner=owner()||'';
+  const slot=[day,edition,first].join(':'), data=load(), known=map(data.drafts[slot]);
+  const fields=[...form.querySelectorAll('input[type="radio"]')];
+  for(const f of fields)if(known[f.name]===f.value)f.checked=true;
+  form.addEventListener('change',ev=>{
+    const f=ev.target;if(!ready()||form.dataset.courseP1Owner!==(owner()||'')||!fields.includes(f)||!f.checked)return;
+    const d=load();d.drafts[slot]={...map(d.drafts[slot]),[f.name]:f.value};store(d);
+  });
+}
+const p1Wire=window.BanaCourseP1SyncWire;
+const p1Hash=s=>window.BanaSyncCore.fingerprint(s).slice(7);
+const p1Digest=r=>p1Hash(JSON.stringify([r.mode,r.started,r.finished,r.ids,r.ids.map(id=>r.answers[id])]));
+let p1Account=null,p1Epoch=0,p1Timer=0,p1Unsubscribe=null,p1SyncedFingerprint=null,p1WatcherSetup=false,p1Busy=false,p1Again=false;
+let p1SyncNotice='';
+function p1ClaimDay(result,section){
+  if(!owner()||!ready())return null;
+  const ref=map(load().sync.refs)[result.id];
+  if(!ref)return null;
+  if(ref==='!'||ref[1]!==section||ref[0]>now()||ref[2]!==p1Digest(result))return '!';
+  return ref[0];
+}
+function p1KnownGrades(grades){
+  return Object.fromEntries(Object.entries(map(grades)).map(([lesson,rows])=>[lesson,
+    Object.fromEntries(Object.entries(map(rows)).flatMap(([id,flag])=>{
+      if(p1Wire.hash(id))return [[id,flag]];
+      // One-way conversion from the private, pre-sync preview key; no answer text leaves this device.
+      try{const parsed=JSON.parse(id);
+        if(Array.isArray(parsed)&&typeof parsed[0]==='string'&&Array.isArray(parsed[1]))
+          return [[p1Hash(id),flag]];
+      }catch{}
+      return [];
+    }))]));
+}
+function p1Intent(){
+  const d=load(),assigned={};
+  for(const [day,row] of Object.entries(d.days)){
+    if(Number(day)<=now()&&Number.isInteger(row?.lesson)&&row.lesson>0&&!Object.hasOwn(map(d.sync.days),day))
+      assigned[day]=[row.lesson,row.grammar?p1Hash(row.grammar):null];
+  }
+  const refs={};
+  for(const item of topik.proofs(owner())){
+    if(item.day<=now()&&p1Wire.examId(item.r.id))refs[item.r.id]=[item.day,item.section,p1Digest(item.r)];
+  }
+  return p1Wire.merge(d.sync,{start:d.start,days:assigned,grades:p1KnownGrades(d.lessons),refs,
+    retries:d.retries,sprints:d.sprints,stamps:d.stamps,checkins:d.checkins});
+}
+function p1RememberProof(){
+  if(!owner()||!ready())return;
+  try{
+    const d=load(),proposed=p1Intent();
+    if(p1Wire.encode(proposed)!==p1Wire.encode(d.sync)){d.sync=proposed;store(d);}
+  }catch{p1SyncNotice='每日清單未能附加同步識別，原始作答仍保留。';}
+}
+function p1Apply(packet){
+  const before=load(), local=p1Intent();
+  const next=p1Wire.merge(local,packet);
+  const grades={...before.lessons};
+  for(const [lesson,completed] of Object.entries(next.grades)){
+    grades[lesson]={...map(grades[lesson]),...completed};
+  }
+  if(p1Wire.encode(before.sync)===p1Wire.encode(next)&&before.start===next.start&&
+     JSON.stringify(before.lessons)===JSON.stringify(grades))return next;
+  if(!store({...before,start:next.start,lessons:grades,sync:next}))throw Error('p1-storage');
+  return next;
+}
+function p1Live(uid,epoch,cloud){
+  return uid&&p1Epoch===epoch&&owner()===uid&&cloud.uid()===uid&&ready();
+}
+function p1SyncAuth(){
+  if(p1Account!==owner())olClose();
+  p1Account=owner();p1Epoch++;p1SyncedFingerprint=null;p1SyncNotice='';p1WatcherSetup=false;
+  p1Unsubscribe?.();p1Unsubscribe=null;clearTimeout(p1Timer);p1Timer=0;p1SyncQueue(0);
+}
+function p1SyncQueue(delay=500){
+  const candidate=owner(),cloud=window.banaCourseP1Cloud;
+  if(!candidate||!cloud||!ready()||cloud.uid()!==candidate||!navigator.onLine)return;
+  if(p1Account!==candidate){p1SyncAuth();return;}
+  if(p1Busy){p1Again=true;return;}
+  if(p1Timer!==0&&delay!==0)return;
+  clearTimeout(p1Timer);
+  p1Timer=setTimeout(()=>{p1Timer=0;p1SyncOnce();},delay);
+}
+async function p1SyncOnce(){
+  const uid=owner(),cloud=window.banaCourseP1Cloud,epoch=p1Epoch;
+  if(!cloud||!p1Live(uid,epoch,cloud)||!navigator.onLine||p1Busy)return;
+  const alive=()=>p1Live(uid,epoch,cloud);
+  try{
+    p1Busy=true;
+    if(!p1WatcherSetup){
+      p1WatcherSetup=true;
+      p1Unsubscribe=cloud.watch?.(uid,alive,raw=>{
+        if(!alive())return;
+        try{p1Apply(p1Wire.decode(raw));p1SyncQueue();render();}
+        catch{p1SyncNotice='每日清單暫未同步，未覆寫其他備份。';}
+      })||null;
+    }
+    const intent=p1Intent(), encoded=p1Wire.encode(intent);
+    if(p1SyncedFingerprint===encoded)return;
+    const wire=await cloud.run(uid,alive,raw=>{
+      const remote=p1Wire.decode(raw),next=p1Wire.merge(remote,intent);
+      return next.start===null?raw:p1Wire.encode(next);
+    });
+    if(!alive())return;
+    const received=p1Wire.decode(wire);
+    const joined=p1Apply(received);
+    p1SyncedFingerprint=p1Wire.encode(received);
+    if(p1SyncedFingerprint!==p1Wire.encode(joined))p1SyncQueue();
+    p1SyncNotice='每日清單帳號資料已讀取。舊測驗以核對實際作答為準。';
+    render();
+  }catch(error){
+    if(alive()){
+      p1SyncNotice=error?.message==='p1-limit'?'同步容量不足；每日清單仍保留在本機。':
+        '每日清單暫未同步；本機和原有備份未被覆寫。';
+      if(error?.message!=='p1-unready')p1SyncedFingerprint=null;
+      for(const panel of [by('banaCourseP1Home'),by('banaCourseP1Station')]){
+        const status=panel?.querySelector('small[data-course-p1-sync]');
+        if(status)status.textContent=p1SyncNotice;
+      }
+    }
+  }finally{
+    p1Busy=false;
+    if(p1Again){p1Again=false;p1SyncQueue();}
+  }
+}
+window.addEventListener('online',()=>p1SyncQueue(0));
+window.addEventListener('bana-course-p1-owner-ready',()=>{
+  if(!ready())return;
+  p1SyncQueue(0);
+  render();
+});
+
+window.banaCourseP1=Object.freeze({render,attachListeningForm,owner,ready,claimDay:p1ClaimDay,rememberProof:p1RememberProof,retryVerified:courseRetryVerified,retryPending:courseRetryPending,clearListeningDraft:courseClearListeningDraft,forest:courseForest,originalRetryRows:olRetryRows});
+window.addEventListener('bana-topik-cloud-auth',()=>{
+  issue='';inventory=null;p1SyncAuth();topik.accountChanged();
+  if(by('tpBody')?.querySelector('[data-course-p1-textbook], [data-course-p1-day], [data-course-p1-retry]'))window.banaTopik?.close?.(false);
+  render();
+});
+window.addEventListener('storage',ev=>{
+  if([scopedKey(),'banaSyncOwner','banaTopikTodayOwnerV1'].includes(ev.key)){inventory=null;render();}
+});
+window.addEventListener('focus',()=>{inventory=null;p1SyncQueue(0);render();});
+window.addEventListener('bana-fox-study-updated',render);
+window.addEventListener('bana-weekly-dictation-updated',render);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){inventory=null;render();}});
+// These original buttons remain visible for the existing route but cannot bypass the daily carry gate.
+document.addEventListener('click',event=>{
+  const control=event.target.closest('#tp17Daily [data-tp], #banaTopikToday [data-prep-home]');
+  if(!control)return;
+  const action=control.dataset.tp||control.dataset.prepHome;
+  if(!['muse17-vocab','muse17-listen','muse17-read','muse17-read-again','tpdg-open','prep-words','skill'].includes(action))return;
+  if(!ready())return;
+  const p=model();
+  if(!p.active||!p.blocked&&!p.review)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  issue=p.review?'今天只安排複習與補進度。':'先完成每日清單上方的補進度與到期題。';render();
+  const panel=by('tpMask')?by('banaCourseP1Station'):by('banaCourseP1Home');
+  panel?.scrollIntoView({block:'start'});
+},true);
+const home=by('home');
+if(home)new MutationObserver(()=>{if(home.classList.contains('active')){inventory=null;render();}})
+  .observe(home,{attributes:true,attributeFilter:['class']});
+render();
+})();
+
+</script>
 </body>
 </html>
