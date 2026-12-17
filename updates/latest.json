@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1005,
-  "version": "2026.11.20.5",
+  "versionCode": 1157,
+  "version": "2026.12.17.1157",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1005-2026.11.20.5.zip",
-  "bytes": 50468836,
-  "sha256": "e38c32d69fb0faa7730bd507e6e4c3432a24ef91f3b8af6e3faebe7e4c98f798",
-  "notes": "同步最新 BANA Forest 頁面與功能"
+  "bundleUrl": "bana-web-1157-2026.12.17.1157.zip",
+  "bytes": 50420762,
+  "sha256": "fc347aa6191d860b4774d9d00d2ab70f62c6fff180f49c0efa69cc6339483c0d",
+  "notes": "三端分片同步與每日必背去重。保留舊雲端備份；不自動啟用每日清單。"
 }
