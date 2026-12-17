@@ -34,7 +34,7 @@ async function readDocument(uid){
 try{
  if(!firebase.apps.length)firebase.initializeApp(config);
  auth=firebase.auth();
- const panel=BanaRecoveryPanel.mount(root,{currentUid,readDocument,device:'web',appBuild:'website-recovery-v2'});
+ const panel=BanaRecoveryPanel.mount(root,{currentUid,readDocument,device:'web',appBuild:'website-recovery-v3'});
  auth.onAuthStateChanged(async user=>{
   const t=++epoch;allowed=null;panel.onAuthChanged();root.hidden=true;
   if(!user){note('請在同一個瀏覽器先登入 BANA Forest，再開本頁。');return;}

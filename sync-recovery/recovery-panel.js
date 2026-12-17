@@ -52,6 +52,18 @@ function mount(target,{archive=g.BanaArchive,planner=g.BanaShardPlan,currentUid,
  const label=append('label','備份密碼（至少 12 字元，不是 Google 密碼）');
  const password=create('input','',label);password.type='password';password.autocomplete='new-password';password.minLength=12;
  const status=append('p','尚未量測。');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const reportBox=append('section','');reportBox.hidden=true;reportBox.setAttribute('aria-label','本機紀錄處理報告');
+ function showReport(rows,verified=false){
+  reportBox.replaceChildren();reportBox.hidden=!rows?.length;if(!rows?.length)return;
+  create('h4','本機紀錄處理報告（'+rows.length+' 筆）',reportBox);
+  for(const row of rows){
+   const line=create('p','',reportBox);
+   create('strong',row.category+'｜'+row.key,line);
+   create('span','：'+row.reason+' '+row.action,line);
+  }
+  create('p',(verified?'以上隔離項目的保存狀態已重新核對。':'下載後請重新選檔核對隔離項目。')+' 本機原件未修改；這不是正式同步驗收。',reportBox);
+ }
+ const diagnosis=append('button','只檢查本機紀錄');diagnosis.type='button';
  const scan=append('button','唯讀試切並製作備份');scan.type='button';
  const link=append('a','下載加密備份');link.hidden=true;
  const fileLabel=append('label','選取剛下載的備份檔');const file=create('input','',fileLabel);file.type='file';file.accept='.bana-backup,application/json';
@@ -60,9 +72,18 @@ function mount(target,{archive=g.BanaArchive,planner=g.BanaShardPlan,currentUid,
  const safe=()=>[...password.value].length>=12&&password.value.length<=1024;
  function setNote(message,code=''){status.textContent=message;status.dataset.code=code;}
  function report(stage,e){const code=e?.banaCode;setNote((failure[code]||stageFailure[stage])+' 正式資料未被修改。',failure[code]?code:stage.toUpperCase());}
- function forget(){last=null;link.hidden=true;if(linkUrl)URL.revokeObjectURL(linkUrl);linkUrl=null;link.removeAttribute('href');}
- function wait(b){running=b;scan.disabled=b;check.disabled=b;}
+ function forget(){showReport([]);last=null;link.hidden=true;if(linkUrl)URL.revokeObjectURL(linkUrl);linkUrl=null;link.removeAttribute('href');}
+ function wait(b){running=b;scan.disabled=b;check.disabled=b;diagnosis.disabled=b;}
  function still(uid){return !!uid&&currentUid()===uid;}
+ diagnosis.onclick=()=>{
+  if(running)return;
+  const uid=currentUid();
+  if(!uid){report('capture',fail('ACCOUNT'));return;}
+  try{
+   const rows=archive.diagnose(uid);showReport(rows);
+   setNote(rows.length?'已唯讀辨識 '+rows.length+' 筆；尚未變更或刪除資料。':'未在這四類本機紀錄找到格式問題。沒有讀取雲端或修改紀錄。');
+  }catch(e){showReport([]);report('capture',e);}
+ };
  scan.onclick=async()=>{
   if(running)return;
   const uid=currentUid();
@@ -90,6 +111,7 @@ function mount(target,{archive=g.BanaArchive,planner=g.BanaShardPlan,currentUid,
    linkUrl=URL.createObjectURL(blob);
    link.href=linkUrl;link.download='BANA-切換前-'+device+'-'+new Date().toISOString().slice(0,10)+'.bana-backup';link.hidden=false;
    last={uid,revision:p.revision,raw:document.updateTime,hash};
+   showReport(archive.inspect(data));
    setNote('唯讀試切完成：'+p.docs.length+' 筆，最大 '+Math.max(...p.docs.map(d=>d.bytes))+' bytes。請下載加密備份後重新選取試讀。');
   }catch(e){forget();report(stage,e);}
   finally{password.value='';wait(false);}
@@ -111,6 +133,7 @@ function mount(target,{archive=g.BanaArchive,planner=g.BanaShardPlan,currentUid,
    if(!still(uid))throw fail('ACCOUNT');
    if(!verified.verified)throw fail('SHARD_INVALID');
    const current=last&&last.uid===uid&&last.revision===p.revision&&last.raw===document.updateTime&&last.hash===hash;
+   showReport(verified.isolated,true);
    setNote((current?'這次下載的備份已通過試讀。':'備份檔可讀，但不是本次下載的已驗證切換備份。')+' 雲端 '+verified.cloudFields+' 欄、本機 '+verified.localEntries+' 項、資料庫 '+verified.idbRecords+' 筆；未寫入正式資料。');
   }catch(e){report(stage,e);}
   finally{file.value='';password.value='';wait(false);}

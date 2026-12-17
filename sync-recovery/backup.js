@@ -115,25 +115,69 @@ async function readStore(idb,name,store,accept){
 }
 const idbOnlyDemo=origin=>/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(origin);
 const listedPlans=origin=>plans.filter(p=>p[0]!=='bana-split-demo-journal-v1'||idbOnlyDemo(origin));
-const accountBucketKeys=new Set(['bana_topik_official_packs_v1','bana_topik_official_annotations_v1','bana_weekly_daily150_v1','bana_weekly_dictation_v1']);
-function scopeValue(key,raw,uid){
- if(!accountBucketKeys.has(key))return raw;
- let data;try{data=JSON.parse(raw);}catch{throw fail('LOCAL_JSON');}
- const requested='account:'+uid;
- check(object(data),'', 'LOCAL_SCOPE_FORMAT');
- const fields=Object.keys(data);
- check(fields.every(k=>k==='guest'||/^account:[A-Za-z0-9_-]{1,128}$/.test(k)),'', 'LOCAL_SCOPE_FORMAT');
- if(fields.length===0||fields.length===1&&fields[0]===requested)return raw;
- if(!Object.hasOwn(data,requested))return null;
- return JSON.stringify({[requested]:data[requested]});
+const bucketLabels=Object.freeze({
+ bana_topik_official_packs_v1:'TOPIK 官方試題訂正',
+ bana_topik_official_annotations_v1:'TOPIK 官方試題註記',
+ bana_weekly_daily150_v1:'每週 150 字抽考',
+ bana_weekly_dictation_v1:'每週默寫紀錄'
+});
+const accountBucketKeys=new Set(Object.keys(bucketLabels));
+const reasons=Object.freeze({
+ malformed:'格式損壞：原文不是有效的 JSON，無法可靠辨識內部紀錄 ID。',
+ legacy:'舊版格式：缺少新版的帳號分區；未猜測歸屬或自行轉換。',
+ missing:'欄位缺失：本帳號的分區是空值，沒有應有的資料物件。',
+ type:'欄位型別不符：本帳號的分區應為物件，但實際不是。',
+ unknown:'未識別格式：有帳號分區，但另有不符合新版格式的欄位。'
+});
+function classifyBucket(key,raw,uid){
+ if(!accountBucketKeys.has(key))return {value:raw};
+ const requested='account:'+uid;let data;
+ try{data=JSON.parse(raw);}catch{return {issue:'malformed',raw,scope:'whole'};}
+ if(data===null)return {issue:'missing',raw,scope:'whole'};
+ if(!object(data))return {issue:Array.isArray(data)?'legacy':'unknown',raw,scope:'whole'};
+ const fields=Object.keys(data), isBucket=k=>k==='guest'||/^account:[A-Za-z0-9_-]{1,128}$/.test(k);
+ if(!fields.every(isBucket)){
+  if(!fields.some(isBucket))return {issue:'legacy',raw,scope:'whole'};
+  // Known foreign/guest buckets are not copied. Keep the complete browser original intact.
+  return {issue:'unknown',raw:Object.hasOwn(data,requested)?JSON.stringify(data[requested]):null,scope:'owner-section'};
+ }
+ if(Object.hasOwn(data,requested)&&!object(data[requested])){
+  const issue=data[requested]===null?'missing':'type';
+  return fields.length===1?{issue,raw,scope:'whole'}:
+   {issue,raw:JSON.stringify(data[requested]),scope:'owner-section'};
+ }
+ if(!fields.length||fields.length===1&&fields[0]===requested)return {value:raw};
+ if(!Object.hasOwn(data,requested))return {value:null};
+ return {value:JSON.stringify({[requested]:data[requested]})};
 }
-function filterEntries(storage,uid){
+function localSnapshot(storage,uid){
  for(const k of owners){
   const seen=storage.getItem(k);
   if(seen!==null&&seen!==''&&seen!==uid)throw fail('LOCAL_OTHER_ACCOUNT');
  }
- return Array.from({length:storage.length},(_,n)=>storage.key(n)).filter(k=>selectedKey(k,uid)).sort()
-  .map(k=>[k,storage.getItem(k)]).filter(([,val])=>typeof val==='string').map(([k,v])=>[k,scopeValue(k,v,uid)]).filter(([,v])=>typeof v==='string');
+ const keys=Array.from({length:storage.length},(_,n)=>storage.key(n)).filter(k=>selectedKey(k,uid)).sort();
+ const entries=[],isolated=[],rawEntries=[];
+ for(const key of keys){
+  const raw=storage.getItem(key);
+  if(typeof raw!=='string')continue;
+  rawEntries.push([key,raw]);
+  const part=classifyBucket(key,raw,uid);
+  if(part.issue)isolated.push({key,code:part.issue,scope:part.scope,raw:part.raw});
+  else if(typeof part.value==='string')entries.push([key,part.value]);
+ }
+ return {entries,isolated,rawEntries};
+}
+function inspect(archive){return describe(archive.local?.isolated||[],true);}
+function diagnose(uid,storage=root.localStorage){
+ check(uidOK(uid),'','ACCOUNT');return describe(localSnapshot(storage,uid).isolated,false);
+}
+function describe(rows,secured){
+ return rows.map(row=>({
+  key:row.key,category:bucketLabels[row.key],reason:reasons[row.code],
+  action:!secured?'原始內容仍在此瀏覽器。未修寫、未刪除；尚未製作加密備份。':row.scope==='whole'?'原始內容已隔離保存在加密備份，不作為可同步紀錄。':
+    row.raw!==null?'已隔離保存可辨識的本帳號分區；完整原值留在原瀏覽器。':
+    '無法辨識本帳號分區；完整原值留在原瀏覽器，未匯出其他帳號資料。'
+ }));
 }
 function checkTypedFields(fields,depth=0){
  check(object(fields)&&depth<=20,'無法確認 Firestore 欄位結構。');
@@ -169,26 +213,32 @@ function checkDoc(raw,uid){
 }
 async function capture({rawDocumentText,uid,appBuild,device,origin=root.location?.origin,storage=root.localStorage,idb=root.indexedDB,active=()=>true}){
  check(uidOK(uid)&&typeof appBuild==='string'&&appBuild.length<=20&&['web','android-webview','windows-webview'].includes(device)&&typeof origin==='string'&&active(),'', 'ACCOUNT');
- const document=checkDoc(rawDocumentText,uid),entries=filterEntries(storage,uid),stores=[];
+ const document=checkDoc(rawDocumentText,uid),snapshot=localSnapshot(storage,uid),stores=[];
  for(const [name,store,scope] of listedPlans(origin)){
   check(active(),'','ACCOUNT');stores.push(await readStore(idb,name,store,scope(uid)));
  }
  check(active(),'','ACCOUNT');
- check(stable(entries)===stable(filterEntries(storage,uid)),'','LOCAL_CHANGED');
+ check(stable(snapshot.rawEntries)===stable(localSnapshot(storage,uid).rawEntries),'','LOCAL_CHANGED');
  return {format:FORMAT,source:{uid,origin,appBuild,device,capturedAt:new Date().toISOString()},
   cloud:{path:'b1a4StudyData/'+uid,document:{name:document.name,...(document.createTime?{createTime:document.createTime}:{}),...(document.updateTime?{updateTime:document.updateTime}:{})},rawDocumentText},
-  local:{entries,stores}};
+  local:{entries:snapshot.entries,stores,isolated:snapshot.isolated}};
 }
 function validate(archive){
  const uid=archive?.source?.uid;
  check(archive?.format===FORMAT&&uidOK(uid)&&archive.cloud?.path==='b1a4StudyData/'+uid&&typeof archive.source.origin==='string'&&['web','android-webview','windows-webview'].includes(archive.source.device),'不是可辨識的 BANA 備份。');
  const d=checkDoc(archive.cloud.rawDocumentText,uid);
  for(const k of ['name','createTime','updateTime'])check(d[k]===archive.cloud.document?.[k],'雲端文件資訊不一致。');
- const {entries,stores}=archive.local||{};
- check(Array.isArray(entries)&&Array.isArray(stores),'缺少本機備份。');
+ const {entries,stores,isolated=[]}=archive.local||{};
+ check(Array.isArray(entries)&&Array.isArray(stores)&&Array.isArray(isolated)&&isolated.length<=accountBucketKeys.size,'缺少本機備份。');
  const local=new Set();
  for(const row of entries){
-  check(Array.isArray(row)&&row.length===2&&selectedKey(row[0],uid)&&typeof row[1]==='string'&&scopeValue(row[0],row[1],uid)===row[1]&&!local.has(row[0]),'出現未知、重疊或未授權的本機資料。');local.add(row[0]);
+  check(Array.isArray(row)&&row.length===2&&selectedKey(row[0],uid)&&typeof row[1]==='string'&&classifyBucket(row[0],row[1],uid).value===row[1]&&!local.has(row[0]),'出現未知、重疊或未授權的本機資料。');local.add(row[0]);
+ }
+ for(const row of isolated){
+  check(object(row)&&accountBucketKeys.has(row.key)&&Object.hasOwn(reasons,row.code)&&!local.has(row.key)
+    &&(row.scope==='whole'&&typeof row.raw==='string'&&classifyBucket(row.key,row.raw,uid).issue===row.code&&classifyBucket(row.key,row.raw,uid).scope==='whole'
+      ||row.scope==='owner-section'&&['unknown','missing','type'].includes(row.code)&&(row.raw===null||typeof row.raw==='string')),'隔離紀錄格式不符。');
+  local.add(row.key);
  }
  const expected=listedPlans(archive.source.origin);
  check(stores.length===expected.length,'備份遺漏本機資料庫。');
@@ -232,6 +282,8 @@ async function verifyTemporaryRestore(archive,idb=root.indexedDB){
    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
   });
   const originals=[['cloud',archive.cloud.rawDocumentText],...archive.local.entries.map(([k,v])=>['key:'+k,v])];
+  const isolated=archive.local.isolated||[];
+  for(const row of isolated)originals.push(['isolated:'+row.key,row]);
   for(const row of archive.local.stores)for(const [key,tag] of row.records)originals.push(['idb:'+row.database+'/'+row.store+'/'+key,decodeLocal(tag)]);
   await new Promise((resolve,reject)=>{
    const tx=db.transaction('scratch','readwrite'),store=tx.objectStore('scratch');
@@ -243,10 +295,10 @@ async function verifyTemporaryRestore(archive,idb=root.indexedDB){
    tx.oncomplete=()=>resolve(res.map(r=>r.result));tx.onerror=tx.onabort=()=>reject(tx.error);
   });
   for(const [i,[,v]] of originals.entries())check(stable(await encodeLocal(v))===stable(await encodeLocal(copied[i])),'暫存還原核對不符。');
-  return {verified:true,cloudFields:Object.keys(document.fields||{}).length,localEntries:archive.local.entries.length,idbRecords:originals.length-archive.local.entries.length-1};
+  return {verified:true,cloudFields:Object.keys(document.fields||{}).length,localEntries:archive.local.entries.length,idbRecords:originals.length-archive.local.entries.length-isolated.length-1,isolated:inspect(archive)};
  }finally{
   if(db){db.close();await new Promise((resolve,reject)=>{const req=idb.deleteDatabase(name);req.onsuccess=resolve;req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('暫存核對區尚未清除。'));});}
  }
 }
-root.BanaArchive=Object.freeze({capture,validate,seal,unseal,verifyTemporaryRestore});
+root.BanaArchive=Object.freeze({capture,validate,seal,unseal,verifyTemporaryRestore,inspect,diagnose});
 })(globalThis);
