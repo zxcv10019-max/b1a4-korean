@@ -40,8 +40,8 @@
 .bfs-grid .bfs-mascot{width:clamp(44px,46%,75px)}
 #home>#banaCourseP1Home:has(>.bfs-scene){padding:12px!important}
 #home>#banaCourseP1Home:has(>.bfs-scene)::before{display:none!important}
-#banaCourseP1Home:has(>.bfs-scene)>header>h3,#banaCourseP1Station:has(>.bfs-scene)>header>h3{font-size:20px;line-height:1.2;margin:0 0 3px}
-#banaCourseP1Home:has(>.bfs-scene)>header>p,#banaCourseP1Station:has(>.bfs-scene)>header>p{font-size:14px;line-height:1.2;margin:0}
+#banaCourseP1Home:has(>.bfs-scene)>header>h3,#banaCourseP1Station:has(>.bfs-scene)>header>h3{margin:0 0 3px}
+#banaCourseP1Home:has(>.bfs-scene)>header>p,#banaCourseP1Station:has(>.bfs-scene)>header>p{margin:0}
 .bfs-title,.bfs-grid,.bfs-sprints,.bfs-award{min-width:0}
 .bfs-trail{margin:1px 5px 4px}
 .bfs-sprints button{min-height:44px}

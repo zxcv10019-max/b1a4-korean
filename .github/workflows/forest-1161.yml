@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify and package three checklist entries
         run: python3 .github/forest-1161/build.py .
-      - name: Test mobile and desktop checklist controls
+      - name: Test mobile and desktop checklist controls and original typography
         run: |
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/listening-test" --no-audit --no-fund playwright@1.55.0
