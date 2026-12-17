@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1157,
-  "version": "2026.12.17.1157",
+  "versionCode": 1158,
+  "version": "2026.12.17.1158",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1157-2026.12.17.1157.zip",
-  "bytes": 50420762,
-  "sha256": "fc347aa6191d860b4774d9d00d2ab70f62c6fff180f49c0efa69cc6339483c0d",
-  "notes": "三端分片同步與每日必背去重。保留舊雲端備份；不自動啟用每日清單。"
+  "bundleUrl": "bana-web-1158-2026.12.17.1158.zip",
+  "bytes": 50474938,
+  "sha256": "b7f206ab31e32b0c95445853454758c4d45588c055cbfdaa3d37dc4d0742f4e5",
+  "notes": "TOPIK 單字先讀回同帳號進度；已學字不占新字名額。同步比對以最新雲端資料為準。每日清單維持原設定。"
 }

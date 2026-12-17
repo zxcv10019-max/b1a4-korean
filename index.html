@@ -3886,17 +3886,17 @@ class SyncEngine{
  local(){return this.normalized(this.e.payload())}
  status(kind,text){this.e.status(kind,text)}
  remember(){if(!this.uid)return true;try{this.e.store(this.uid,{base:this.base,pending:this.dirty});return true}catch(e){this.status('error','本機儲存空間不足；請先匯出備份再繼續同步。');return false}}
- drain(){const queued=this.queued;this.queued=null;if(queued&&queued.token===this.epoch)Promise.resolve().then(()=>this.receive(queued.data,queued.token)).catch(()=>this.status('error','套用更新失敗，請先匯出備份再重試。'))}
+ drain(){const queued=this.queued;this.queued=null;if(queued&&queued.token===this.epoch)Promise.resolve().then(()=>this.receive(queued.data,queued.token,queued.receipt)).catch(()=>this.status('error','套用更新失敗，請先匯出備份再重試。'))}
  async connect(uid){const token=++this.epoch;clearTimeout(this.timer);this.unsubscribe?.();this.unsubscribe=null;this.uid=uid;this.base=null;this.conflict=null;this.writing=false;this.applyBusy=false;this.ready=false;this.foreign=false;this.queued=null;this.afterWriteCheck=false;
   if(!uid){this.status('local','尚未登入；資料已保留在這台裝置。');return}
   const journal=this.e.read(uid);this.base=journal?.base??null;if(typeof this.base==='string'&&!/^sha256:[0-9a-f]{64}$/.test(this.base)){try{this.base=this.signature(JSON.parse(this.base))}catch(e){this.base=null}}this.dirty=!!journal?.pending;this.foreign=!!this.e.owner()&&this.e.owner()!==uid;
-  this.remember();this.status('loading','正在檢查雲端資料…');this.unsubscribe=this.e.watch(uid,(data,meta)=>{if(token!==this.epoch)return;if(meta?.pending)return;if(meta?.cache){this.status('offline','尚未連上伺服器；本機資料保留，等待連網。');return}this.receive(data,token).catch(()=>{if(token===this.epoch)this.status('error','套用雲端資料失敗，請先匯出備份再重試。')})},error=>{if(token===this.epoch)this.status('error','無法讀取雲端，請檢查網路或此帳號的資料權限。')});
+  this.remember();this.status('loading','正在檢查雲端資料…');this.unsubscribe=this.e.watch(uid,(data,meta)=>{if(token!==this.epoch)return;if(meta?.pending)return;if(meta?.cache){this.status('offline','尚未連上伺服器；本機資料保留，等待連網。');return}if(meta?.hydrating){if(!this.dirty&&!this.conflict&&!this.writing)this.status('loading','正在核對雲端題庫…');return}this.receive(data,token,meta?.receipt).catch(()=>{if(token===this.epoch)this.status('error','套用雲端資料失敗，請先匯出備份再重試。')})},error=>{if(token===this.epoch)this.status('error','無法讀取雲端，請檢查網路或此帳號的資料權限。')});
  }
  localChange(){if(this.applyBusy)return;this.dirty=true;if(!this.remember())return;if(!this.uid){this.status('local','已儲存在這台裝置，登入後可連動。');return}if(this.conflict){this.status('conflict','本機與雲端有不同資料，請先選擇保留版本。');return}this.status('pending','本機已儲存，等待同步。');clearTimeout(this.timer);this.timer=setTimeout(()=>this.upload(),650)}
  acceptBase(data){this.base=this.signature(data);this.dirty=false;this.conflict=null;this.ready=true;this.foreign=false;this.e.setOwner(this.uid);if(this.remember())this.status('synced','資料已同步。')}
  makeConflict(data){this.conflict={remote:data,signature:this.signature(data)};this.dirty=true;this.ready=true;this.remember();this.status('conflict','本機與雲端有不同資料；尚未覆蓋任何一方。');this.e.conflict?.(this.local(),data)}
- async applyRemote(data,token){if(token!==this.epoch)return;this.applyBusy=true;let stage='建立覆蓋前備份';const before=this.signature(this.local());this.status('loading','正在備份本機並套用雲端資料…');try{await this.e.recover(this.local(),this.uid);if(token!==this.epoch)return;if(this.signature(this.local())!==before)throw Error('備份期間本機內容有修改，請重新選擇版本');stage='寫入本機';await this.e.apply(this.normalized(data));if(token===this.epoch)this.acceptBase(data)}catch(e){if(token===this.epoch)this.status('error',(e.stage||stage)+'失敗：'+(e.message||e.name||'未知原因')+' 尚未標記為已同步。')}finally{if(token===this.epoch){this.applyBusy=false;this.drain()}}}
- async receive(data,token=this.epoch){if(token!==this.epoch||!this.uid)return;if(this.writing){this.afterWriteCheck=true;return}if(this.applyBusy){this.queued={data:data===null?null:clone(data),token};return}const remote=this.signature(data),local=this.signature(this.local());this.ready=true;
+ async applyRemote(data,token,receipt){if(token!==this.epoch||receipt?.isCurrent()===false)return;this.applyBusy=true;let stage='建立覆蓋前備份';const before=this.signature(this.local());this.status('loading','正在備份本機並套用雲端資料…');try{await this.e.recover(this.local(),this.uid);if(token!==this.epoch||receipt?.isCurrent()===false)return;if(this.signature(this.local())!==before)throw Error('備份期間本機內容有修改，請重新選擇版本');stage='寫入本機';await this.e.apply(this.normalized(data));if(token===this.epoch&&receipt?.isCurrent()!==false)this.acceptBase(data)}catch(e){if(token===this.epoch)this.status('error',(e.stage||stage)+'失敗：'+(e.message||e.name||'未知原因')+' 尚未標記為已同步。')}finally{if(token===this.epoch){this.applyBusy=false;this.drain()}}}
+ async receive(data,token=this.epoch,receipt){if(token!==this.epoch||!this.uid||receipt?.isCurrent()===false)return;if(this.writing){this.afterWriteCheck=true;return}if(this.applyBusy){this.queued={data:data===null?null:clone(data),token,receipt};return}const remote=this.signature(data),local=this.signature(this.local());this.ready=true;
   if(remote===local){this.acceptBase(data);return}
   if(this.conflict){this.makeConflict(data);return}
   const changedLocally=this.dirty||(this.base!==null&&local!==this.base);
@@ -3905,16 +3905,17 @@ class SyncEngine{
   if(changedLocally){if(remote!==this.base){this.makeConflict(data);return}this.dirty=true;this.remember();await this.upload();return}
   if(data===null){this.makeConflict(data);return}
   if(!this.e.canApply()){this.status('pending','雲端有更新；完成目前編輯後，按「立即同步」套用。');return}
-  await this.applyRemote(data,token);
+  await this.applyRemote(data,token,receipt);
  }
- async sync(){if(!this.uid){this.status('local','請先登入 Google 帳號。');return}const token=this.epoch,uid=this.uid;try{const data=await this.e.fetch(uid);if(token!==this.epoch)return;await this.receive(data,token)}catch(e){if(token===this.epoch)this.status('offline','目前無法連網，資料保留在本機；連線後可重試。')}}
+ async fetchWithReceipt(uid){return this.e.fetchSnapshot?this.e.fetchSnapshot(uid):{data:await this.e.fetch(uid)};}
+ async sync(){if(!this.uid){this.status('local','請先登入 Google 帳號。');return}const token=this.epoch,uid=this.uid;try{const {data,receipt}=await this.fetchWithReceipt(uid);if(token!==this.epoch)return;await this.receive(data,token,receipt)}catch(e){if(token===this.epoch)this.status('offline','目前無法連網，資料保留在本機；連線後可重試。')}}
  async upload(expected){if(!this.uid||!this.ready||this.writing||this.applyBusy||this.conflict&&expected===undefined||expected===undefined&&!this.dirty)return;
   const uid=this.uid,token=this.epoch,payload=clone(this.local()),signature=this.signature(payload),base=expected===undefined?this.base:expected;this.writing=true;this.status('loading','正在同步…');
-  try{const result=await this.e.push(uid,payload,base,()=>token===this.epoch);if(token!==this.epoch)return;this.base=this.signature(result);this.e.setOwner(uid);this.foreign=false;this.conflict=null;this.dirty=this.signature(this.local())!==signature;if(this.remember())this.status(this.dirty?'pending':'synced',this.dirty?'還有新修改，等待同步。':'資料已同步。')}
+  try{const result=await this.e.push(uid,payload,base,()=>token===this.epoch);if(token!==this.epoch)return;this.base=this.signature(result);this.e.setOwner(uid);this.foreign=false;this.conflict=null;this.dirty=this.signature(this.local())!==signature;if(this.e.fetchSnapshot){this.afterWriteCheck=true;if(this.remember())this.status('pending','已收到上傳回覆，正在核對這台的題庫…');return}if(this.remember())this.status(this.dirty?'pending':'synced',this.dirty?'還有新修改，等待同步。':'資料已同步。')}
   catch(error){if(token!==this.epoch)return;if(error&&error.code==='conflict')this.makeConflict(error.remote);else{this.dirty=true;this.remember();this.status('error','尚未同步成功；本機資料保留，連網後請重試。')}}
   finally{if(token===this.epoch){this.writing=false;this.drain();if(this.afterWriteCheck){this.afterWriteCheck=false;Promise.resolve().then(()=>this.sync())}if(this.dirty&&!this.conflict){clearTimeout(this.timer);if(this.e.online())this.timer=setTimeout(()=>this.sync(),5000)}}}
  }
- async useRemote(){if(!this.uid||!this.conflict)return;const token=this.epoch,uid=this.uid;try{const data=await this.e.fetch(uid);if(token!==this.epoch)return;if(this.signature(data)!==this.conflict.signature){this.makeConflict(data);return}if(data===null){this.status('conflict','雲端尚無資料，可選擇保留並上傳本機資料。');return}await this.applyRemote(data,token)}catch(e){if(token===this.epoch)this.status('error','目前無法讀取雲端，尚未覆蓋本機資料。')}}
+ async useRemote(){if(!this.uid||!this.conflict)return;const token=this.epoch,uid=this.uid;try{const {data,receipt}=await this.fetchWithReceipt(uid);if(token!==this.epoch||receipt?.isCurrent()===false)return;if(this.signature(data)!==this.conflict.signature){this.makeConflict(data);return}if(data===null){this.status('conflict','雲端尚無資料，可選擇保留並上傳本機資料。');return}await this.applyRemote(data,token,receipt)}catch(e){if(token===this.epoch)this.status('error','目前無法讀取雲端，尚未覆蓋本機資料。')}}
  async useLocal(){if(!this.uid||!this.conflict)return;const expected=this.conflict.signature;await this.upload(expected)}
  stop(){clearTimeout(this.timer);this.unsubscribe?.();this.epoch++;this.unsubscribe=null;this.uid=null}
 }
@@ -4167,6 +4168,39 @@ const api={join,days,variants,have,signature};
 root.BanaTopikWordHistory=api;
 if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
+</script><script id="bana-topik-word-ready-model">// BANA_TOPIK_VERIFIED_WORD_DRAW_V1: browser-local decision layer for the existing film.
+// No account state, timers, networking, or storage here.
+(function(root){'use strict';
+const lists=['recognition','dictation','missed','seen','wrong','retrySeen'];
+const answered=row=>!!row&&lists.some(k=>Array.isArray(row[k])&&row[k].length>0);
+const localAnswered=row=>!!row&&(answered(row)||[row.passed,row.passesByMode?.recognition,row.passesByMode?.dictation,
+ row.dictationRetestV1?.seen,row.dictationRetestV1?.wrong,row.dictationRetestV1?.retrySeen].some(xs=>Array.isArray(xs)&&xs.length>0));
+const term=x=>String(x??'').trim().normalize('NFC').replace(/\s+/gu,'');
+function ordered(source, pool, exclusions, max=30){
+ const out=[],seen=new Set();
+ for(const ko of [...source,...pool]){
+  const k=term(ko);
+  if(k&&!seen.has(k)&&!exclusions.has(k)){seen.add(k);out.push(ko);}
+  if(out.length===max)break;
+ }
+ return out;
+}
+function select({old, own, remote, pool, learned, reserved, held, api}){
+ if(held||localAnswered(old))return {kind:'keep'};
+ if(answered(remote)){
+  return {kind:'receive',record:api.same(own,remote)?api.merge(remote.day,remote,own):remote};
+ }
+ const blocked=new Set([...learned,...reserved].map(term));
+ const known=new Set([...learned].map(term));
+ if(remote&&!remote.rows.some(([ko])=>known.has(term(ko))))return {kind:'receive',record:remote};
+ const candidate=remote?remote.rows.map(([ko])=>ko):(old?.keys||[]);
+ const available=new Set(pool);
+ const keys=ordered(candidate.filter(x=>available.has(x)),pool,blocked);
+ if(!remote&&keys.length===old?.keys?.length&&keys.every((x,i)=>x===old.keys[i]))return {kind:'keep'};
+ return {kind:'fresh',keys,base:remote?api.encode(remote):null};
+}
+root.BanaTopikWordReady=Object.freeze({answered,localAnswered,term,select});
+})(typeof window!=='undefined'?window:globalThis);
 </script><script id="bana-topik-today-sync-core">
 ((root)=>{
 'use strict';
@@ -4406,20 +4440,30 @@ async function verify(plan,read){
  const lanes=index.lanes.split(','), allowed=new Set([...Object.keys(routes),'legacy-extra']);
  need(lanes.every(l=>allowed.has(l))&&new Set(lanes).size===lanes.length,'invalid lane index');
  const restored=Object.create(null);
- for(const lane of lanes){
-  const lp=plan.base+'/lanes/'+lane,m=await read(lp);
+ // Parallelize immutable documents only, with one cap across all lanes.
+ const waiting=[];let inFlight=0;
+ const limited=p=>new Promise((resolve,reject)=>{
+  const run=()=>{++inFlight;Promise.resolve().then(()=>read(p)).then(resolve,reject)
+   .finally(()=>{--inFlight;waiting.shift()?.();});};
+  if(inFlight<5)run();else waiting.push(run);
+ });
+ const decoded=await Promise.all(lanes.map(async lane=>{
+  const lp=plan.base+'/lanes/'+lane,m=await limited(lp);
   need(m&&Number.isSafeInteger(m.parts)&&m.parts>0&&m.parts<=MAX_PARTS&&Number.isSafeInteger(m.byteLength)&&m.byteLength>0&&Math.ceil(m.byteLength/PART)===m.parts&&tag(m.checksum),'invalid lane manifest');
   const expected=plan.docs?.find(x=>x.path===lp)?.data;
   need((!plan.docs||expected&&canonical(expected)===canonical(m))&&size(lp,m)<=HEADER,'manifest differs');
   const joined=new Uint8Array(m.byteLength);
-  for(let i=0;i<m.parts;i++){
-   const p=lp+'/chunks/'+String(i).padStart(6,'0'), val=await read(p);
+  await Promise.all(Array.from({length:m.parts},async(_,i)=>{
+   const p=lp+'/chunks/'+String(i).padStart(6,'0'), val=await limited(p);
    need(val?.payload instanceof Uint8Array&&Object.keys(val).length===2&&tag(val.hash)&&val.payload.length===Math.min(PART,m.byteLength-i*PART)&&size(p,val)<=CAP&&await digest(val.payload)===val.hash,'shard missing, oversized or damaged');
    joined.set(val.payload,i*PART);
-  }
+  }));
   need(await digest(joined)===m.checksum,'lane checksum mismatch');
   const values=JSON.parse(dec.decode(joined));
   need(plain(values)&&Object.keys(values).length===m.fieldCount,'lane field count mismatch');
+  return [lane,values];
+ }));
+ for(const [lane,values] of decoded){
   for(const [k,v] of Object.entries(values)){
    need((groups.get(k)||'legacy-extra')===lane&&!Object.hasOwn(restored,k),'duplicate or misrouted key');
    restored[k]=v;
@@ -4491,33 +4535,91 @@ function buildStore({uid,driver,lanePlan,canonical}){
   return Object.keys(a).every(k=>Object.hasOwn(b,k)&&(a[k] instanceof Uint8Array?
    b[k] instanceof Uint8Array&&a[k].length===b[k].length&&a[k].every((v,i)=>v===b[k][i]):canonical(a[k])===canonical(b[k])));
  }
- async function readAt(revision){
+ // BANA_V2_VERIFIED_MAIN_RECEIPT: only immutable, fully verified versions can be memoized.
+ // Never memoize the writable pointer, missing documents, or failed verification.
+ const memo=new Map(),reading=new Map(),readQueue=[];
+ let activeReads=0;
+ const readImmutable=p=>new Promise((resolve,reject)=>{
+  const run=()=>{++activeReads;read(p).then(resolve,reject)
+   .finally(()=>{--activeReads;readQueue.shift()?.();});};
+  if(activeReads<5)run();else readQueue.push(run);
+ });
+ let observed=null,generation=0;
+ const frozen=x=>{if(x&&typeof x==='object'&&!Object.isFrozen(x)){Object.values(x).forEach(frozen);Object.freeze(x);}return x;};
+ async function readAt(revision,force=false){
   check();requireOk(good(revision),'invalid-revision');
-  const fields=await lanePlan.verify(read,uid,revision);check();return fields;
+  if(!force&&memo.has(revision))return memo.get(revision);
+  const verify=()=>lanePlan.verify(readImmutable,uid,revision).then(fields=>{
+    check();const value=frozen(fields);memo.set(revision,value);
+    if(memo.size>2)memo.delete(memo.keys().next().value);
+    return value;
+  });
+  if(force)return verify();
+  if(!reading.has(revision))reading.set(revision,verify().finally(()=>reading.delete(revision)));
+  const fields=await reading.get(revision);check();return fields;
  }
- async function hydrate(p){
-  if(!p)return null;
+ function headKey(p){
+  if(!p)return '';
   requireOk(p.schema===2&&good(p.revision)&&good(p.base),'active-pointer-invalid');
-  return {revision:p.revision,fields:await readAt(p.revision)};
+  return p.revision+':'+p.base;
+ }
+ function observe(key){if(key!==observed){observed=key;++generation;}return generation;}
+ async function hydrate(p,ticket){
+  if(!p)return null;
+  const isCurrent=()=>ticket===generation&&driver.uid()===uid;
+  return {revision:p.revision,fields:await readAt(p.revision),isCurrent};
  }
  async function stage(fields,prior){
   check();const p=await lanePlan.plan(uid,fields,prior);
   await driver.createMissing(p.docs,compare);check();
   await driver.createMissing([{path:p.rootPath,data:p.doc}],compare);check();
-  const restored=await readAt(p.revision);
+  const restored=await readAt(p.revision,true);
   requireOk(canonical(restored)===canonical(fields),'server-readback-diff');
   return p;
  }
- async function active(){return hydrate(await read(pointer));}
- function watch(onData,onError){
-  check();let generation=0,closed=false;
+ async function active(onHead){
+  for(let attempts=0;attempts<5;attempts++){
+   const before=generation,p=await read(pointer),key=headKey(p);
+   // A watch/refresh advanced the head while this server response was in flight.
+   if(before!==generation&&key!==observed)continue;
+   const ticket=observe(key);
+   if(onHead)onHead(p);
+   if(!p)return null;
+   const warm=memo.has(p.revision);
+   const value=await hydrate(p,ticket);
+   if(!value.isCurrent())continue;
+   if(warm)return value; // still got the active pointer from the server above
+   // An uncached immutable revision can take seconds to materialize on phones.
+   // Check the server head after those reads before allowing it to reach a renderer.
+   const atCheck=generation,end=headKey(await read(pointer));
+   if(atCheck!==generation&&end!==observed)continue;
+   observe(end);
+   if(end===key&&value.isCurrent())return value;
+  }
+  throw Object.assign(Error('v2-head-keeps-changing'),{code:'v2-head-keeps-changing'});
+ }
+ function watch(onData,onError,onHead){
+  check();let seq=0,closed=false,lastDelivered=null,announced=null;
   const detach=driver.watch(pointer,(doc,meta)=>{
    if(closed||meta?.cache||meta?.pending)return;
-   const n=++generation;
-   hydrate(doc).then(v=>{if(!closed&&n===generation){check();onData(v);}})
-    .catch(e=>{if(!closed&&n===generation)onError(e);});
+   const n=++seq;
+   try{
+    const key=headKey(doc),sameSettled=key===lastDelivered&&announced===null&&key===observed;
+    // Immediately invalidate old receipts and don't display "synced" during hydration.
+    observe(key);
+    if(key!==lastDelivered&&key!==announced){announced=key;onHead?.(doc);}
+    // Listener metadata can repeat, and transactions can be verifying these same immutable bytes.
+    if(sameSettled)return;
+    active(p=>{
+     const k=headKey(p);
+     if(!closed&&n===seq&&k!==lastDelivered&&k!==announced){announced=k;onHead?.(p);}
+    }).then(v=>{
+     if(closed||n!==seq||v&&!v.isCurrent())return;
+     check();lastDelivered=observed;announced=null;onData(v);
+    }).catch(e=>{if(!closed&&n===seq){announced=null;onError(e);}});
+   }catch(e){if(!closed&&n===seq){announced=null;onError(e);}}
   },e=>{if(!closed)onError(e);});
-  return ()=>{closed=true;++generation;detach();};
+  return ()=>{closed=true;++seq;detach();};
  }
  async function save(expected,fields){
   check(); requireOk(good(expected),'expected-revision-invalid');
@@ -4628,7 +4730,7 @@ function logical({uid,currentUid,store,canonical}){
  let live=true,ready=false,tail=Promise.resolve();
  const closed=new Set();
  function check(requireReady=true){ok(live&&currentUid()===uid,'v2-owner-changed');if(requireReady)ok(ready,'v2-primary-not-ready');}
- const snap=p=>Object.freeze({exists:!!p,metadata:Object.freeze({fromCache:false,hasPendingWrites:false}),data:()=>p?decode(p.fields):undefined,revision:p?.revision||null});
+ const snap=p=>Object.freeze({exists:!!p,metadata:Object.freeze({fromCache:false,hasPendingWrites:false}),data:()=>p?decode(p.fields):undefined,revision:p?.revision||null,isCurrent:()=>p?.isCurrent?.()!==false});
  async function primary(){check(false);const p=await store.active();check(false);ok(p,'v2-pointer-not-active');return p;}
  async function initialize(apply){
   check(false);ok(!ready,'v2-already-ready');
@@ -4647,10 +4749,10 @@ function logical({uid,currentUid,store,canonical}){
   return Object.freeze({uid:target,
    async get(){check();const p=await primary();check();return snap(p);},
    onSnapshot(opts,next,fail){
-    if(typeof opts==='function'){fail=next;next=opts;}
+    if(typeof opts==='function'){fail=next;next=opts;opts=null;}
     check();const close=store.watch(p=>{
      try{check();ok(p,'v2-pointer-not-active');next(snap(p));}catch(e){fail?.(e);}
-    },fail);
+    },fail,opts?.onHead ? p=>{check();opts.onHead(p?.revision||null);} : undefined);
     closed.add(close);return ()=>{closed.delete(close);close();};
    }
   });
@@ -4800,6 +4902,7 @@ function refreshViews(){for(const render of [renderFolders,renderDashboard,rende
 async function recoverSnapshot(data,uid){await BanaSyncStorage.backup(uid,data,Object.values(storageKeys));localStorage.removeItem('banaSyncRecovery');const button=document.querySelector('#banaSyncPanel [data-recovery]');if(button)button.hidden=false;window.banaFlushLocalState?.()}
 async function applySnapshot(data){const snapshot=JSON.parse(JSON.stringify(data)),before=JSON.parse(JSON.stringify(getCloudPayload())),pairs={};for(const[field,key]of Object.entries(storageKeys))pairs[key]=JSON.stringify(snapshot[field]);isLoadingCloud=true;try{BanaSyncStorage.replace(pairs);assignModels(snapshot);refreshViews();window.banaFlushLocalState?.()}catch(error){assignModels(before);refreshViews();throw error}finally{isLoadingCloud=false}}
 async function exportRecovery(){try{const record=await BanaSyncStorage.readBackup(engine?.uid||localStorage.getItem('banaSyncOwner')||'');if(!record)throw Error('目前沒有覆蓋前備份');const blob=new Blob([JSON.stringify({...record.payload,updatedAt:record.at},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='BANAForest-覆蓋前備份-'+record.at.slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(error){alert(error.message)}}
+let topikWordAuthResolved=false;
 let v2=null,v2AppReady=false,v2Starting=null,v2Epoch=0,syncV2Now=()=>engine?.sync();
 let engine,installDone=false,nativePending=false,uiState={kind:'local',text:'尚未登入'},appConfig=null;
 function readJSON(key,fallback){try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch(e){return fallback}}
@@ -4888,7 +4991,7 @@ async function connectV2(user){
 }
 window.banaSyncV2Readback=async()=>{
  const uid=v2Uid();if(!uid)return {serverVerified:false};
- const snap=await refs(uid).get();return {serverVerified:snap.exists,revision:snap.revision};
+ const snap=await refs(uid).get();return {serverVerified:snap.exists&&snap.isCurrent(),revision:snap.revision,mainApplied:snap.isCurrent()&&engine.signature(snap.data())===engine.signature(engine.local())};
 };
 // Shared with the app's existing authenticated, uid-scoped document.
 // Use a single field and no whole-document writes or automatic upload.
@@ -5376,6 +5479,31 @@ async function topikWordArchiveCarry(doc,priorWord,nextWord){
 }
 window.banaTopikWordHistoryCloud={
   uid:v2Uid,
+  account:()=>({uid:firebaseAuth.currentUser?.uid||null,resolved:topikWordAuthResolved}),
+  async verified(uid,today){
+    if(v2Uid()!==uid)throw Error('unready');
+    const snap=await refs(uid).get({source:'server'});
+    if(v2Uid()!==uid)throw Error('auth');
+    if(!snap.exists||snap.metadata.fromCache||snap.metadata.hasPendingWrites)throw Error('unready');
+    const doc=snap.data(), api=window.BanaTopikTodaySync;
+    const compact=doc[topikPackedField]?await topikUnpack(doc[topikPackedField]):null;
+    const [raw,current,history]=await Promise.all([
+      api.decodeStored(doc[topikTodayField]),api.decodeStored(compact?.words),topikWordArchiveRead(doc)
+    ]);
+    if(v2Uid()!==uid)throw Error('auth');
+    const all=[current,raw,...history].filter(Boolean);
+    if(all.some(row=>row.day>today))throw Error('time');
+    const variants=[];
+    for(const row of all.filter(r=>r.day===today)){
+      const slot=variants.findIndex(r=>api.same(row,r));
+      if(slot<0)variants.push(row);else variants[slot]=api.merge(today,variants[slot],row);
+    }
+    // Preserve all different answered alternatives; canonical current wins
+    // only when it has evidence, then an exact-date archive with answers.
+    const currentRows=variants.filter(window.BanaTopikWordReady.answered);
+    const winner=currentRows[0]||variants[0]||null;
+    return {uid,today,winner,variants,history:all.filter(row=>row.day<today),historyWire:doc[topikWordArchiveField]??null,head:await topikReadState(doc).then(r=>r.words)};
+  },
   async run(uid,today,active,local){
     const allowed=()=>this.uid()===uid&&active();
     let legacyPresent=false;
@@ -5465,14 +5593,15 @@ engine=new BanaSyncCore.SyncEngine({defaults,payload:()=>getCloudPayload(),statu
 },online:()=>navigator.onLine,
 recover:recoverSnapshot,apply:applySnapshot,canApply,
 conflict:(local,remote)=>{paint();$('banaSyncCounts').textContent='本機：'+contentCount(local)+' ／ 雲端：'+(remote?contentCount(remote):'尚無資料')},
-watch:(uid,ok,fail)=>refs(uid).onSnapshot({includeMetadataChanges:true},snap=>{topikObservePractice(uid,snap);observeFox(uid,snap);ok(snap.exists?snap.data():null,{cache:snap.metadata.fromCache,pending:snap.metadata.hasPendingWrites})},fail),
-fetch:async uid=>{const snap=await refs(uid).get({source:'server'});return snap.exists?snap.data():null},
+watch:(uid,ok,fail)=>refs(uid).onSnapshot({includeMetadataChanges:true,onHead:()=>ok(null,{hydrating:true})},snap=>{if(!snap.isCurrent())return;topikObservePractice(uid,snap);observeFox(uid,snap);ok(snap.exists?snap.data():null,{cache:snap.metadata.fromCache,pending:snap.metadata.hasPendingWrites,receipt:snap})},fail),
+fetchSnapshot:async uid=>{const snap=await refs(uid).get({source:'server'});return {data:snap.exists?snap.data():null,receipt:snap};},
 push:async(uid,payload,expected,active)=>v2Transaction(async tx=>{const ref=refs(uid),snap=await tx.get(ref),remote=snap.exists?snap.data():null;if(!active())throw Error('帳號已變更');if(engine.signature(remote)!==expected){const e=Error('資料版本已更新');e.code='conflict';e.remote=remote;throw e}const data={...payload,updatedAt:new Date().toISOString(),_banaSyncRevision:Number(remote?._banaSyncRevision||0)+1};tx.set(ref,data,{merge:true});return data})});
 window.banaSync=engine;
 const tracked=new Set(['b1a4_green_study_empty_v3','b1a4_groups_v1','b1a4_categories_v1','b1a4_green_study_stats_v3','b1a4_collapsed_groups','b1a4_collapsed_categories','b1a4_subfolders_v1','b1a4_collapsed_subfolders','b1a4MasteryData','b1a4WrongBookData','b1a4GraduationData','b1a4FolderPracticeStats','b1a4FlashSeenData','b1a4VoiceSpeed','b1a4ActivityLog','b1a4LyricsSongs','b1a4Favorites','b1a4GrammarPoints','b1a4GrammarCategories','b1a4SentenceEntries','b1a4Novels','b1a4NovelChapters','b1a4Dialogues','b1a4DialogueCategories','bana_oneOnOne_v1']);let changedQueued=false;const priorSet=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){priorSet.call(this,key,value);if(this===localStorage&&tracked.has(String(key))&&!isLoadingCloud&&!engine.applyBusy&&!changedQueued){changedQueued=true;queueMicrotask(()=>{changedQueued=false;if(!isLoadingCloud&&!engine.applyBusy)engine.localChange()})}};
 scheduleCloudSave=function(){if(isLoadingCloud||engine.applyBusy)return;localStorage.setItem('b1a4LastLocalChangeAt',new Date().toISOString());engine.localChange()};uploadCloudNow=()=>syncV2Now();loadCloudData=()=>syncV2Now();
 const originalLogin=loginWithGoogle;loginWithGoogle=async function(){if(!window.BanaAndroid)return originalLogin();if(nativePending)return;if(!appConfig?.ready){BanaAndroid.importGoogleConfig();return}nativePending=true;status('loading','請在手機的 Google 帳號選擇器登入…');try{BanaAndroid.signInGoogle()}catch(e){nativePending=false;status('error','無法開啟 Google 登入，請更新 App。')}};
 firebaseAuth.onAuthStateChanged(user=>{
+ topikWordAuthResolved=true;
  cloudUser=user||null;cloudDocRef=null;
  if(user){connectV2(user);return;}
  ++v2Epoch;v2Starting=null;v2AppReady=false;v2?.close();v2=null;
@@ -6230,7 +6359,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1157">
+<meta name="bana-content-version" content="1158">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -19876,38 +20005,137 @@ window.banaPreviousTopikMastered=iso=>{
   const d=muse17Store.wordDays?.[day-1];
   return [...(d?.passesByMode?.dictation||[])];
 };
-function muse17Vocab(startQuiz=false){
-  const pool=muse17WordPool(), day=muse17Day(), iso=banaDistinctDailyDate(day);
-  const reserve=iso>='2026-12-15'?(window.banaDailyWords?.reservedKeys?.(iso)||[]):[];
-  const yesterday=iso>='2026-12-15'?(window.banaDailyWords?.previousMastered?.(iso)||[]):[];
-  const other=new Set([...reserve,...yesterday,...window.banaPreviousTopikMastered(iso)].map(banaDailyDistinctKey));
-  const unused=term=>!other.has(banaDailyDistinctKey(term));
+// Clock keys are the existing Taiwan prepDay integers, never the grammar lesson count.
+let tpWordsVerified=null,tpWordsBusy=null,tpWordsEpoch=0,tpWordsWaiting=null;
+function tpWordsAccount(){
+  return window.banaTopikWordHistoryCloud?.account?.()||{uid:null,resolved:!localStorage.getItem('banaSyncOwner')};
+}
+function tpWordsBound(uid,day){
+  return Boolean(uid&&window.banaTopikWordHistoryCloud?.uid()===uid&&muse17Day()===day&&
+    [localStorage.getItem('banaSyncOwner'),localStorage.getItem('banaTopikTodayOwnerV1'),
+      localStorage.getItem('banaTopikPracticeOwnerV1')].every(k=>!k||k===uid));
+}
+function tpWordsPull(){
+  const auth=tpWordsAccount(),day=muse17Day(),cloud=window.banaTopikWordHistoryCloud,uid=auth.uid;
+  if(!tpWordsBound(uid,day))return Promise.reject(Error('unready'));
+  if(tpWordsBusy?.uid===uid&&tpWordsBusy.day===day)return tpWordsBusy.promise;
+  const epoch=tpWordsEpoch,record={uid,day,promise:null};
+  record.promise=(async()=>{
+    const fresh=await cloud.verified(uid,day);
+    if(tpWordsEpoch!==epoch||!tpWordsBound(uid,day))throw Error('changed');
+    tpWordsVerified=fresh;
+    const waiting=tpWordsWaiting;
+    if(waiting?.node.isConnected&&waiting.day===day){
+      tpWordsWaiting=null;
+      if(waiting.mode==='mini'||waiting.mode==='mini-dictation')miniRender(waiting.mode==='mini'?'words':'dictation');
+      else if(waiting.mode==='quiet')museQuietRead();
+      else muse17Vocab(waiting.startQuiz);
+    }
+    if(document.getElementById('banaWordHistory')?.open)tpWhRender();
+    tpAutoQueue(180);
+    return fresh;
+  })().finally(()=>{if(tpWordsBusy===record)tpWordsBusy=null;});
+  tpWordsBusy=record;return record.promise;
+}
+function tpWordsWait(day,startQuiz,mode){
+  const body=el('tpBody');if(!body)return false;
+  screen='muse17-vocab-loading';
+  body.innerHTML='<button type="button" data-tp="home">← 回備考頁</button><section class="tp17-box" aria-live="polite"><b>🦊 狐狸的單字練習本</b><p data-tp-word-ready>正在核對今天和之前的單字，不會先派新的單字。</p><button type="button" data-tp-word-retry hidden>再確認一次</button></section>';
+  const node=body.querySelector('[data-tp-word-ready]'),retry=body.querySelector('[data-tp-word-retry]');
+  tpWordsWaiting={node,day,startQuiz,mode};
+  function pull(){
+    if(!node.isConnected)return;
+    const auth=tpWordsAccount();
+    // An already-signed-in shell may not have finished bringing V2 online;
+    // its own auth/snapshot event automatically resumes this waiting view.
+    if(!auth.resolved||(auth.uid&&!tpWordsBound(auth.uid,day)&&navigator.onLine)){
+      retry.hidden=false;return;
+    }
+    if(auth.resolved&&!auth.uid){muse17Vocab(startQuiz,mode);return;}
+    retry.hidden=true;
+    tpWordsPull().catch(e=>{
+      if(!node.isConnected)return;
+      node.textContent=e.message==='time'?'雲端的單字日期比這台晚，原紀錄保留。請先確認台灣日期，再重試。':
+        navigator.onLine?'單字還沒核對完成，原紀錄保留，沒有派新字。':'目前離線，連線後才能確認新的單字清單。';
+      retry.hidden=false;
+    });
+  }
+  retry.onclick=pull;pull();return false;
+}
+window.addEventListener('bana-topik-cloud-auth',()=>{
+  ++tpWordsEpoch;tpWordsVerified=null;tpWordsBusy=null;
+  const waiting=tpWordsWaiting;
+  if(waiting?.node.isConnected)tpWordsWait(waiting.day,waiting.startQuiz,waiting.mode);
+});
+window.addEventListener('online',()=>{
+  const waiting=tpWordsWaiting;if(waiting?.node.isConnected)tpWordsWait(waiting.day,waiting.startQuiz,waiting.mode);
+});
+window.addEventListener('bana-topik-cloud-snapshot',ev=>{
+  const w=tpWordsWaiting, x=ev.detail;
+  if(tpWordsVerified?.uid===x.uid&&(tpWordsVerified.head!==x.words||tpWordsVerified.historyWire!==(x.wordHistoryWire??null))){
+    // A current packet update can change today’s canonical group. Never
+    // silently replace existing answers; check on the next open.
+    tpWordsVerified=null;
+  }
+  if(w?.node.isConnected&&x?.ready&&x.uid===tpWordsAccount().uid)tpWordsPull().catch(()=>{});
+});
+function muse17Vocab(startQuiz=false,mode='full'){
+  const day=muse17Day(),iso=banaDistinctDailyDate(day),auth=tpWordsAccount(),model=window.BanaTopikWordReady;
   const days=muse17Store.wordDays ||= {};
-  const old=days[day];
-  if(!old||!Array.isArray(old.keys)||!Array.isArray(old.passed)){
-    const seen=new Set(Object.entries(days).filter(([when])=>Number(when)!==day).flatMap(([,value])=>value?.passed||[]));
-    for(const term of window.banaTopik17AlreadyLearned?.()||[])seen.add(muse17WordKey(term));
-    for(const term of window.banaTopikVerifiedOldWords?.(day)||[])seen.add(term);
-    const proposed=[...pool.keys()].filter(term=>!seen.has(term)&&unused(term)).slice(0,muse17Goal);
-    days[day]={keys:proposed,passed:[],missed:[],pos:0,quiz:false};
-    if(!muse17Write())delete days[day];
+  const old=days[day],guard=typeof tpWhBlocked==='function'?tpWhBlocked():()=>false,held=guard(day);
+  const accountGate=Boolean(auth.uid||!auth.resolved);
+  const verified=tpWordsVerified?.uid===auth.uid&&tpWordsVerified.today===day&&tpWordsBound(auth.uid,day)?tpWordsVerified:null;
+  const keepAssigned=old?.keys?.length&&(held||model.localAnswered(old));
+  if(accountGate&&!verified&&!keepAssigned)return tpWordsWait(day,startQuiz,mode);
+  if(keepAssigned&&accountGate&&!verified&&tpWordsBound(auth.uid,day))tpWordsPull().catch(()=>{});
+  if(!held&&!keepAssigned){
+    const pool=muse17WordPool(day),api=window.BanaTopikTodaySync;
+    const reserve=iso>='2026-12-15'?(window.banaDailyWords?.reservedKeys?.(iso)||[]):[];
+    const yesterday=iso>='2026-12-15'?(window.banaDailyWords?.previousMastered?.(iso)||[]):[];
+    const learned=new Set([...yesterday,...(window.banaTopik17AlreadyLearned?.()||[]),
+      ...(window.banaTopikVerifiedOldWords?.(day)||[])]);
+    for(const [d,value] of Object.entries(days)){
+      if(!Number.isInteger(Number(d))||Number(d)>=day||guard(d)||!Array.isArray(value?.keys))continue;
+      const keys=new Set(value.keys);
+      for(const ko of [...(value.passed||[]),...(value.passesByMode?.recognition||[]),...(value.passesByMode?.dictation||[])])
+        if(keys.has(ko))learned.add(ko);
+    }
+    for(const row of verified?.history||[]){
+      if(guard(row.day))continue;
+      for(const ko of [...row.recognition,...row.dictation])learned.add(ko);
+    }
+    const remote=verified?.winner||null;
+    for(const [ko,zh] of remote?.rows||[])if(!pool.has(ko))pool.set(ko,{ko,zh,bank:'今日同步清單'});
+    let own=null;
+    try{own=api.fromLocal(day,old,pool);}catch{}
+    const result=model.select({old,own,remote,pool:[...pool.keys()],learned,reserved:reserve,held,api});
+    if(result.kind==='receive'){
+      const after=api.apply(result.record,old,own);
+      if(tpTodaySyncCopy(after)!==tpTodaySyncCopy(old)){
+        const extra=[];
+        const key=auth.uid&&tpTodaySyncBackupKey(auth.uid,day);
+        if(key&&old?.keys?.length&&!api.same(result.record,own)&&!tpTodaySyncReadBackup(auth.uid,day))
+          extra.push([key,JSON.stringify({prior:old,after:tpTodaySyncCheckpoint(after)})]);
+        try{tpTodaySyncEdit(day,after,extra);}catch{return false;}
+      }
+    }else if(result.kind==='fresh'){
+      const next={keys:result.keys,passed:[],missed:[],pos:0,quiz:false};
+      if(result.base&&verified?.head===result.base)next.topikVerifiedEmptyBasisV1=result.base;
+      if(result.keys.length)next.topikSyncRowsV1=result.keys.map(ko=>[ko,pool.get(ko).zh]);
+      const extra=[],key=auth.uid&&tpTodaySyncBackupKey(auth.uid,day);
+      if(key&&old?.keys?.length&&!tpTodaySyncReadBackup(auth.uid,day))
+        extra.push([key,JSON.stringify({prior:old,after:tpTodaySyncCheckpoint(next)})]);
+      try{tpTodaySyncEdit(day,next,extra);}catch{return false;}
+    }
   }
-  const d=days[day];
-  if(!d){el('tp17Notice').textContent='目前無法儲存今日單字。';return;}
-  const active=d.keys.filter(k=>pool.has(k));
-  if(!d.topikSyncRowsV1&&(active.length<d.keys.length||active.length<muse17Goal)){
-    const seen=new Set(Object.values(days).flatMap(value=>value?.passed||[]));
-    for(const term of window.banaTopik17AlreadyLearned?.()||[])seen.add(muse17WordKey(term));
-    for(const term of window.banaTopikVerifiedOldWords?.(day)||[])seen.add(term);
-    for(const k of active)seen.add(k);
-    d.keys=active.concat([...pool.keys()].filter(term=>!seen.has(term)&&unused(term)).slice(0,muse17Goal-active.length));
-    muse17Write();
-  }
-  if(startQuiz){d.quiz=true;muse17Write();}
+  const d=muse17Store.wordDays?.[day];
+  if(startQuiz&&d){d.quiz=true;muse17Write();}
   muse17WordDay=day;muse17WordQuestion=null;muse17WordFeedback=null;
   muse17DrawVocab();
-  el('tpMask').querySelector('.tp-dialog').scrollTop=0;
+  el('tpMask')?.querySelector('.tp-dialog')?.scrollTo({top:0,behavior:'instant'});
+  return true;
 }
+
 function muse17WordChoices(word,pool){
   const values=[...new Set([...pool.values()].map(row=>row.zh).filter(zh=>zh!==word.zh))];
   const shuffle=xs=>{
@@ -20337,7 +20565,7 @@ function museQuietCount(){
 function museQuietRead(){
   if(prepLevel()!==1)return;
   const mode=muse17DayType(),ordinary=mode==='study'||mode==='baseline';
-  if(ordinary)muse17Vocab();
+  if(ordinary&&!muse17Vocab(false,'quiet'))return;
   museQuietDraw();
   el('tpMask')?.querySelector('.tp-dialog')?.scrollTo({top:0,behavior:'instant'});
 }
@@ -20412,7 +20640,7 @@ let miniRestore=null, miniView='words';
 let miniFoxDay=null, miniFoxGroup=0, miniFoxCover='';
 const miniRegular=()=>['study','baseline'].includes(muse17DayType());
 const miniQuietPreview=()=>{
-  if(miniRegular())muse17Vocab();
+  if(miniRegular()&&!muse17Vocab(false,'quiet'))return;
   museQuietDraw();
 };
 function miniFoxDraw(focus){
@@ -20527,13 +20755,13 @@ function miniRender(view){
   if(view==='daily'){
     window.banaDailyWords.enterMini(el('tpBody'),()=>miniRender('words'));
   }else if(view==='dictation'&&miniRegular()){
-    muse17Vocab(true);
+    if(!muse17Vocab(true,'mini-dictation'))return;
     const d=muse17Store.wordDays?.[muse17WordDay];
     if(d&&muse17WordState(d)!=='dictation')muse17SwitchWordMode('dictation');
   }else if(view==='dictation'){
     miniReviewDictation();
   }else if(view==='words'){
-    if(miniRegular())muse17Vocab();
+    if(miniRegular()&&!muse17Vocab(false,'mini'))return;
     miniFoxDraw();
   }else{
     miniQuietPreview();
@@ -23696,10 +23924,13 @@ function tpAutoLocal(){
   const d=p.wordDays?.[day],wordApi=window.BanaTopikTodaySync;
   const wordHold=!!resets[day]||tpAutoRead(tpAutoWordHoldKey)[day]===true;
   let words=null,wordUnavailable=false;
-  if(!wordHold&&d?.keys?.length){
+  const uid=window.banaTopikWordHistoryCloud?.uid();
+  const approved=!!uid&&tpWordsVerified?.uid===uid&&tpWordsVerified?.today===day;
+  if(!wordHold&&d?.keys?.length&&(BanaTopikWordReady.localAnswered(d)||approved)){
     try{words=wordApi.fromLocal(day,d,muse17WordPool(day));}catch{wordUnavailable=true;}
   }
   return {payload,d,day,resets,words,wordUnavailable,wordHold,
+    emptyBasis:approved?d?.topikVerifiedEmptyBasisV1??null:null,
     wordsCheckpoint:tpTodaySyncCopy(d),wordBytes:words?wordApi.encode(words):wordUnavailable?'unavailable':null};
 }
 const tpAutoHasAnswers=w=>Boolean(w&&(w.recognition.length||w.dictation.length||w.seen.length||w.missed.length));
@@ -23712,6 +23943,7 @@ function tpAutoCompute(previous,local){
       const api=window.BanaTopikTodaySync,remote=api.current(words,local.day),own=local.words;
       if(remote&&own&&!api.same(remote,own)){
         if(tpAutoHasAnswers(remote)&&tpAutoHasAnswers(own))wordConflict=true;
+        else if(!tpAutoHasAnswers(remote)&&local.emptyBasis===api.encode(remote))words=api.encode(own);
         else if(tpAutoHasAnswers(own))words=api.encode(api.merge(local.day,own,remote));
         else words=api.encode(api.merge(local.day,remote,own));
       }else if(remote||own)words=api.encode(api.merge(local.day,remote,own));
@@ -24130,6 +24362,7 @@ function tpWhTodayRecords(today){
  }catch{}
  const uid=window.banaTopikWordHistoryCloud?.uid();
  if(uid&&tpAutoEligible(uid)&&!tpWhBlocked()(today)){
+   if(tpWordsVerified?.uid===uid&&tpWordsVerified.today===today)for(const row of tpWordsVerified.variants)add(row);
    const snapshot=tpAutoSeen;
    if(snapshot?.uid===uid&&snapshot.ready)try{add(api.current(snapshot.words,today));}catch{}
  }
@@ -24152,7 +24385,8 @@ window.addEventListener('bana-topik-cloud-auth',tpWhUpdateVisibleToday);
 function tpWhRender(){
  const panel=el('banaWordHistory');if(!panel)return;
  const today=muse17Day(),blocked=tpWhBlocked(),local=tpWhLocal(today,true);
- const cloud=tpAutoEligible(window.banaTopikWordHistoryCloud?.uid())?tpWhCloudRows.filter(r=>!blocked(r.day)):[];
+ const uid=window.banaTopikWordHistoryCloud?.uid();
+ const cloud=tpAutoEligible(uid)?[...tpWhCloudRows,...(tpWordsVerified?.uid===uid&&tpWordsVerified.today===today?tpWordsVerified.history:[])].filter(r=>!blocked(r.day)):[];
  let records=[...tpWhTodayRecords(today),...tpWhModel.join(today,local,cloud)];
  // Keep this device's own variant visible even if a busy date has multiple variants.
  for(const own of local)if(!records.some(r=>window.BanaTopikTodaySync.same(r,own)))records.push(own);
@@ -24171,7 +24405,7 @@ function tpWhRender(){
    '<ol aria-label="當天的韓文單字與翻譯">'+selected.rows.map(([ko,zh])=>'<li><b lang="ko">'+e(ko)+'</b><span>'+e(zh)+'</span><small>'+
    (selected.recognition.includes(ko)?'認讀通過':'')+(selected.recognition.includes(ko)&&selected.dictation.includes(ko)?' · ':'')+
    (selected.dictation.includes(ko)?'默寫通過':selected.missed.includes(ko)?'待複習':'')+'</small></li>').join('')+'</ol>':
-   '<p>目前還沒有可回看的單字紀錄。若是在另一台練習，請先讓那台用同一個 Google 帳號開啟新版並連線。</p>';
+   (tpWordsBusy?'<p>正在核對同一帳號的單字紀錄，請稍等。</p>':'<p>目前還沒有可回看的單字紀錄。若是在另一台練習，請先讓那台用同一個 Google 帳號開啟新版並連線。</p>');
  const select=el('tpWhDate'),alt=el('tpWhVariant');
  if(select)select.onchange=()=>{tpWhSelected=Number(select.value);tpWhVariant=0;tpWhRender();};
  if(alt)alt.onchange=()=>{tpWhVariant=Number(alt.value);tpWhRender();};
@@ -24190,6 +24424,7 @@ function tpWhOpen(trigger){
  tpWhAtOpen=trigger;tpWhSelected=null;tpWhVariant=0;
  tpWhRender();tpWhPaint(tpWhStatus||'顯示這台已保存的紀錄。');
  if(!panel.open)panel.showModal();
+ tpWordsPull().catch(()=>{});
  tpWhQueue(0,true);
 }
 // BANA_TOPIK_WORD_HISTORY_END
