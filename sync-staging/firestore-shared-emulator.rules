@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{db}/documents {
+  // Fault-closed template: these constants are FAKE emulator identities, not deployable.
+  function owner(uid) {
+   return request.auth != null && request.auth.uid == uid &&
+    request.auth.token.email_verified == true &&
+    ((uid == 'oneFixture' && request.auth.token.email == 'one@bana.test') ||
+     (uid == 'twoFixture' && request.auth.token.email == 'two@bana.test'));
+  }
+  function hash(s) { return s is string && s.matches('^[a-f0-9]{64}$'); }
+  function laneNames() { return ['folders','grammar','one-on-one','materials','study-records','topik-current','topik-review','topik-history','topik-course','weekly','daily-must','workbook','legacy-extra']; }
+  function laneName(s) { return s in laneNames(); }
+  function validLaneHash(refs,k) { return !(k in refs) || hash(refs[k]); }
+  function validRefs(refs) {
+   return refs is map && refs.keys().size()>0 && refs.keys().hasOnly(laneNames()) &&
+    validLaneHash(refs,'folders') && validLaneHash(refs,'grammar') &&
+    validLaneHash(refs,'one-on-one') && validLaneHash(refs,'materials') &&
+    validLaneHash(refs,'study-records') && validLaneHash(refs,'topik-current') &&
+    validLaneHash(refs,'topik-review') && validLaneHash(refs,'topik-history') &&
+    validLaneHash(refs,'topik-course') && validLaneHash(refs,'weekly') &&
+    validLaneHash(refs,'daily-must') && validLaneHash(refs,'workbook') &&
+    validLaneHash(refs,'legacy-extra');
+  }
+  function validPointer(uid,d) {
+   return d.keys().hasOnly(['schema','revision','base']) && d.schema==2 &&
+    hash(d.revision) && hash(d.base) &&
+    exists(/databases/$(db)/documents/banaSyncV2/$(uid)/versions/$(d.revision));
+  }
+  match /b1a4StudyData/{uid} { allow get: if owner(uid); }
+  match /banaSyncV2/{uid}/pointers/active {
+   allow get: if owner(uid);
+   allow create: if owner(uid) && validPointer(uid,request.resource.data) &&
+      request.resource.data.revision=='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' &&
+      request.resource.data.base=='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+   allow update: if owner(uid) && validPointer(uid,request.resource.data) && request.resource.data.base==resource.data.base;
+  }
+  match /banaSyncV2/{uid}/versions/{rev} {
+   allow get: if owner(uid) && hash(rev);
+   allow create: if owner(uid) && hash(rev)
+    && request.resource.data.keys().hasOnly(['laneRevisions','checksum','fieldCount','schema'])
+    && validRefs(request.resource.data.laneRevisions) && request.resource.data.checksum==rev
+    && request.resource.data.fieldCount is int && request.resource.data.fieldCount>0 && request.resource.data.schema==2;
+  }
+  match /banaSyncV2/{uid}/lanes/{domain}/revisions/{rev} {
+   allow get: if owner(uid) && laneName(domain) && hash(rev);
+   allow create: if owner(uid) && laneName(domain) && hash(rev)
+    && request.resource.data.keys().hasOnly(['parts','byteLength','checksum','fieldCount'])
+    && request.resource.data.parts is int && request.resource.data.parts>0 && request.resource.data.parts<=256
+    && request.resource.data.byteLength is int && request.resource.data.byteLength>(request.resource.data.parts-1)*262144
+    && request.resource.data.byteLength<=request.resource.data.parts*262144
+    && request.resource.data.fieldCount is int && request.resource.data.fieldCount>0 && request.resource.data.checksum==rev;
+   match /chunks/{chunk} {
+    allow get: if owner(uid) && laneName(domain) && hash(rev) && chunk.matches('^[0-9]{6}$');
+    allow create: if owner(uid) && laneName(domain) && hash(rev) && chunk.matches('^[0-9]{6}$')
+     && !exists(/databases/$(db)/documents/banaSyncV2/$(uid)/lanes/$(domain)/revisions/$(rev))
+     && request.resource.data.keys().hasOnly(['payload','hash'])
+     && request.resource.data.payload is bytes && request.resource.data.payload.size()>0
+     && request.resource.data.payload.size()<=262144 && hash(request.resource.data.hash);
+   }
+  }
+ }
+}
