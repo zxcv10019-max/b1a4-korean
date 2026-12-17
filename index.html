@@ -6359,7 +6359,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1165">
+<meta name="bana-content-version" content="1166">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -35763,17 +35763,26 @@ function courseCheckIn(){
 let olCatalog=null, olManifest=null, olPlayer=null, olMounting=false;
 const olLeaseMillis=15*60*1000, olAssets='bana-original-listening/';
 // BANA_LISTENING_ENTRY_VISIBLE_1165: no silent return when opening from a role card.
-let olEntryText='';
-function olEntryStatus(message){
-  olEntryText=message;
-  for(const el of document.querySelectorAll('[data-bana-ol-entry]')){
-    el.hidden=!message;
-    el.textContent=message;
-  }
+// BANA_LISTENING_HANDOFF_1166: user-authorized handoff of exactly the observed slot/lease.
+let olEntryText='',olEntryHandoff=null;
+function olPaintEntry(el){
+  const handoff=olEntryHandoff;
+  el.hidden=!olEntryText;
+  el.replaceChildren(node('span',olEntryText));
+  if(!handoff||handoff.uid!==owner()||handoff.day!==now())return;
+  const take=btn('在這台繼續','listening-handoff',()=>{
+    if(olEntryHandoff!==handoff||owner()!==handoff.uid||now()!==handoff.day||!ready())return;
+    void olOpen(handoff.day,handoff);
+  });
+  el.append(document.createTextNode(' '),take);
+}
+function olEntryStatus(message,handoff=null){
+  olEntryText=message;olEntryHandoff=handoff;
+  for(const el of document.querySelectorAll('[data-bana-ol-entry]'))olPaintEntry(el);
 }
 function olEntryError(err){
   const code=String(err?.code||''), tag=String(err?.message||'');
-  if(tag==='ol-other-device')return '今天的聽力在另一台裝置開著。先在那台退出聽力，再點這張卡。';
+  if(tag==='ol-other-device')return '剛才的聽力連線還在。可改在這台接續已同步的作答，舊畫面將不能再送出。';
   if(tag==='ol-assignment-conflict')return '這一天有不同的聽力作答版本，沒有覆蓋任何一份。';
   if(tag==='ol-content-unavailable')return '找不到這一天可用的 5 題，原有作答保留。';
   if(tag==='ol-offline'||code.endsWith('unavailable'))return '目前連不上同步。請確認網路後再點聽力卡，原有作答保留。';
@@ -35869,7 +35878,7 @@ function olClose(){
 }
 window.addEventListener('pagehide',olClose);
 window.addEventListener('DOMContentLoaded',()=>{if(olDailyConfigured())render();},{once:true});
-async function olOpen(day){
+async function olOpen(day,handoff=null){
   if(olMounting)return false;
   if(olPlayer&&!topik.originalVisible())olClose();
   if(olPlayer){document.querySelector('#tpBody bana-original-listening')?.scrollIntoView({block:'start'});return true;}
@@ -35916,7 +35925,12 @@ async function olOpen(day){
   const claim=(r,packet,t)=>{
     if(r==='!'||r&&!bank.compatible(r[0],slot))throw Error('ol-assignment-conflict');
     if(r?.[7])return r;
-    if(r?.[3]&&r[3][1]>=t&&r[3][0]!==id)throw Error('ol-other-device');
+    if(r?.[3]&&r[3][1]>=t&&r[3][0]!==id){
+      // A button can transfer only the particular connection it observed.
+      // If the previous player saved an answer, the transaction uses that newer row.
+      if(!handoff||handoff.day!==day||handoff.uid!==uid||handoff.token!==r[3][0])
+        throw Object.assign(Error('ol-other-device'),{olLease:r[3][0]});
+    }
     if(!r){
       if(day!==now())throw Error('ol-no-unassigned-old-date');
       const used=new Set(Object.values(map(packet.ol)).filter(Array.isArray).flatMap(row=>row[0]));
@@ -36013,7 +36027,11 @@ async function olOpen(day){
   }catch(err){
     if(olPlayer?.id===id)olClose();
     else if(alive())void release();
-    if(owner()===uid)olEntryStatus(olEntryError(err));
+    if(owner()===uid){
+      const transfer=day===now()&&err?.message==='ol-other-device'&&
+        typeof err?.olLease==='string'&&/^[a-f0-9]{32}$/.test(err.olLease)?{uid,day,token:err.olLease}:null;
+      olEntryStatus(olEntryError(err),transfer);
+    }
     return false;
   }finally{olMounting=false;clearTimeout(slow);}
 }
@@ -36230,8 +36248,8 @@ function forestSceneDraw(panel,p){
     card.addEventListener('click',()=>forestUseCard(panel,k,p));
     grid.append(card);
   }
-  const listenMsg=node('p',olEntryText);listenMsg.dataset.banaOlEntry='1';
-  listenMsg.hidden=!olEntryText;listenMsg.setAttribute('role','status');
+  const listenMsg=node('div');listenMsg.dataset.banaOlEntry='1';
+  listenMsg.setAttribute('role','status');olPaintEntry(listenMsg);
   day.append(trail,grid,listenMsg);scene.append(day);
   const night=node('section');night.className='bfs-night';night.append(forestScenePicture('night','bfs-landscape'));
   const nt=node('div');nt.className='bfs-night-title';

@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1165,
-  "version": "2026.12.17.1165",
+  "versionCode": 1166,
+  "version": "2026.12.17.1166",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1165-2026.12.17.1165.zip",
-  "bytes": 50556646,
-  "sha256": "6024ff3fee82f3f516259429220157650d6eb52c0d49eb63d5b905e3ee5da67f",
-  "notes": "每日聽力可獨立開啟，不覆蓋未交卷作答；開啟中與同步阻擋原因顯示在卡片旁。"
+  "bundleUrl": "bana-web-1166-2026.12.17.1166.zip",
+  "bytes": 50557017,
+  "sha256": "8e40c9b54bc1322795b85403e07ba04601016e340f4f5256efa637efe720c46c",
+  "notes": "聽力有舊連線時可選在這台繼續，保留已同步作答、音檔播放紀錄和題目順序。"
 }
