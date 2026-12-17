@@ -13,7 +13,7 @@ function paint(msg){status.textContent=msg;start.disabled=!activeCtx||running;re
 const text={
  'owner-changed':'登入帳號已改變，已停止。','already-active':'新版已啟用；此工具不會重新發布或覆蓋。',
  'source-changed':'雲端原件有新變更。先更新未啟用分片，再考慮切換。','source-readback-diff':'分片讀回與雲端原件不同，停止。',
- 'bad-plan':'分片格式或大小未通過。','no-source-data':'沒有找到完整的題庫原件。'
+ 'bad-plan':'分片格式或大小未通過。','no-source-data':'雲端總數低於已確認的題庫或筆記數，已停止。'
 };
 function show(r){result.textContent='雲端原件：'+r.totals.folders+' 庫／'+r.totals.words+' 字、文法 '+r.totals.grammar+'、對話 '+r.totals.dialogues+
  '\n未啟用分片：'+r.docCount+' 筆；最大 '+r.maxBytes+' bytes；總校驗及欄位數一致。'+
@@ -52,14 +52,15 @@ try{
   await requireNotActive(ctx);valid();
   const cloud=await ctx.readSource();valid();
   const data=g.BanaMigrationSourceDraft.countSource(cloud.fields);
-  insist(data.folders>0&&data.words>0,'no-source-data');
+  insist(data.folders>=239&&data.words>=5638&&data.grammar>=72&&data.dialogues>=18,'no-source-data');
   const p=await ctx.store.stage(cloud.fields);valid();
   const server=await ctx.store.readAt(p.revision);valid();
   insist(P.canonical(server)===P.canonical(cloud.fields),'source-readback-diff');
   const again=await ctx.readSource();valid();
   insist(again.updateTime===cloud.updateTime&&P.canonical(again.fields)===P.canonical(server),'source-changed');
   await requireNotActive(ctx);valid();
-  const largest=Math.max(0,...p.docs.map(x=>x.bytes));
+  const rootUpperBound=128+utf.encode(p.rootPath).length+utf.encode(P.canonical(p.doc)).length;
+  const largest=Math.max(rootUpperBound,...p.docs.map(x=>x.bytes));
   insist(hash(p.revision)&&largest>0&&largest<=P.CAP,'bad-plan');
   saved={revision:p.revision,updatedAt:cloud.updateTime,totals:data,docCount:p.docs.length+1,maxBytes:largest};show(saved);
  });
