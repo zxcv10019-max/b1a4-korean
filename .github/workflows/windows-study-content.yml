@@ -1,0 +1,58 @@
+name: Publish Windows study content
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-study-content.yml', '.github/bana-windows-content/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: bana-windows-content-only
+  cancel-in-progress: true
+jobs:
+  windows-content:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build Windows entry from verified live content
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          from hashlib import sha256
+          import json,re
+          m=json.loads(Path('updates/latest.json').read_text())
+          data=Path('updates')/m['bundleUrl']
+          assert data.stat().st_size==m['bytes'] and sha256(data.read_bytes()).hexdigest()==m['sha256']
+          src=Path('index.html').read_text()
+          assert m['versionCode']>=1155 and 'BANA_P1_ORIGINAL_LISTENING_COURSE_V1' in src
+          target=Path('android/app/src/main/assets/vendor')
+          target.mkdir(parents=True,exist_ok=True)
+          with ZipFile(data) as z:
+              for fn in z.namelist():
+                  if re.fullmatch(r'vendor/[A-Za-z0-9._-]+[.]js',fn):
+                      (target/fn.split('/')[1]).write_bytes(z.read(fn))
+          PY
+          node web-patches/prepare-desktop-page.cjs
+          git diff --exit-code -- index.html updates android
+      - name: Test full entry and mini switching without a live account
+        run: |
+          npm install --prefix "$RUNNER_TEMP/bana-window-test" --no-audit --no-fund playwright
+          export NODE_PATH="$RUNNER_TEMP/bana-window-test/node_modules"
+          "$RUNNER_TEMP/bana-window-test/node_modules/.bin/playwright" install chromium
+          node .github/bana-windows-content/check.cjs
+      - name: Publish only the Windows entry and its assets
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add desktop.html assets/desktop-media assets/desktop-vendor
+          git diff --cached --quiet && exit 0
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git commit -m 'Refresh Windows full and mini to the current P1 content [skip ci]'
+          git push origin HEAD:main
