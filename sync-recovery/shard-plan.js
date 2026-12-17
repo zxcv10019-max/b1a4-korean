@@ -21,7 +21,7 @@ const groups=new Map(Object.entries(routes).flatMap(([group,names])=>names.split
 const plain=v=>v&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);
 const tag=v=>/^[a-f0-9]{64}$/.test(v||'');
 const utf=s=>enc.encode(s).length;
-function need(yes,msg){if(!yes)throw Error(msg);}
+function need(yes,msg){if(!yes)throw Object.assign(Error(msg),{banaCode:['document budget exceeded','too many chunks'].includes(msg)?'SHARD_CAP':'SHARD_INVALID'});}
 function canonical(o){
  if(Object.is(o,-0))return '-0';
  if(o===null||typeof o==='boolean'||typeof o==='string'||typeof o==='number'&&Number.isFinite(o))return JSON.stringify(o);

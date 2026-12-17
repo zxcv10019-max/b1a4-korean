@@ -6,7 +6,8 @@ const ROUNDS=600000, CEILING=64*1024*1024, enc=new TextEncoder(), dec=new TextDe
 const selected=new Set(('b1a4ActivityLog b1a4DailyChallenge b1a4DialogueCategories b1a4Dialogues b1a4Favorites b1a4FlashSeenData b1a4FolderPracticeStats b1a4GraduationData b1a4GrammarCategories b1a4GrammarPoints b1a4LastBackupAt b1a4LastLocalChangeAt b1a4LastSongId b1a4LyricsSongs b1a4MasteryData b1a4NovelChapters b1a4Novels b1a4SentenceEntries b1a4SituationalContent b1a4SituationalProgress b1a4SrsData b1a4VoiceSpeed b1a4WrongBookData b1a4_categories_v1 b1a4_collapsed_categories b1a4_collapsed_dlg_cat b1a4_collapsed_gram_cat b1a4_collapsed_groups b1a4_collapsed_sen_tags b1a4_collapsed_subfolders b1a4_green_study_empty_v3 b1a4_green_study_stats_v3 b1a4_groups_v1 b1a4_last_oo_state b1a4_last_page b1a4_lib_sort_mode b1a4_lib_view_mode b1a4_pinned_shortcut b1a4_subfolders_v1 banaSyncOwner banaSyncRecovery banaFoxProgressOwnerV1 banaTopikTodayOwnerV1 banaTopikPracticeOwnerV1 banaDailyMustLegacyOwnerV1 banaTopikPracticeChecksV1 banaTopikPracticeKeepLocalWordsV1 banaTopikPracticeLocalResetV1 banaForestHeroSlides_v2 bana_alphabet_daily_v1 bana_bookshelf_view_v1 bana_course_p1_plan_v1 bana_daily_word_pocket_v1 bana_fox_word_notebook_v1 bana_fox_workbook_v2 bana_last_browse_path_v1 bana_last_forest_level bana_last_streak_celeb_date bana_oneOnOne_v1 bana_topik_50day_v1 bana_topik_april_17week_v1 bana_topik_biweekly_mistakes_v1 bana_topik_daily_grammar_v1 bana_topik_i_cat_v1 bana_topik_i_group_v1 bana_topik_i_mock_v1 bana_topik_official_annotations_v1 bana_topik_official_mistakes_v1 bana_topik_official_packs_v1 bana_topik_pack_installed_v2 bana_topik_plan_2027_v1 bana_topik_reset_day_undo_v1 bana_topik_weekly_grammar_v1 bana_topik_weekly_past_v1 bana_topik_writing_drafts_v1 bana_weekly_daily150_v1 bana_weekly_dictation_v1 bana_topik_weekly_past_v1:owner').split(' '));
 const owners=['banaSyncOwner','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1','banaDailyMustLegacyOwnerV1','banaFoxProgressOwnerV1','bana_topik_weekly_past_v1:owner'];
 const owned=['bana_daily_word_pocket_v1','bana_course_p1_plan_v1','bana_weekly_dictation_v1','bana_weekly_daily150_v1','bana_topik_official_packs_v1','bana_topik_official_annotations_v1','bana_topik_official_mistakes_v1'];
-const check=(condition,message)=>{if(!condition)throw Error(message);};
+const fail=(code)=>Object.assign(new Error(code),{banaCode:code});
+const check=(condition,message,code)=>{if(!condition)throw code?fail(code):Error(message);};
 const object=o=>!!o&&Object.getPrototypeOf(o)===Object.prototype;
 const uidOK=uid=>typeof uid==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(uid);
 function selectedKey(key,uid){
@@ -79,17 +80,21 @@ function decodeLocal(node,depth=0){
 function openExisting(idb,name){
  return new Promise((resolve,reject)=>{
   let absent=false;
+  let settled=false;
   const request=idb.open(name);
+  const timer=setTimeout(()=>finish(fail('LOCAL_DB_TIMEOUT')),10000);
+  function finish(error,db){if(settled){db?.close();return;}settled=true;clearTimeout(timer);error?reject(error):resolve(db);}
   request.onupgradeneeded=()=>{absent=true;request.transaction.abort();};
-  request.onerror=()=>absent?resolve(null):reject(request.error);
-  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>absent?finish(null,null):finish(fail('LOCAL_DB'));
+  request.onblocked=()=>finish(fail('LOCAL_DB_BLOCKED'));
+  request.onsuccess=()=>finish(null,request.result);
  });
 }
 async function readStore(idb,name,store,accept){
  const db=await openExisting(idb,name);
  if(!db)return {database:name,store,status:'not-present',records:[]};
  try{
-  check(db.objectStoreNames.contains(store),'發現較新的本機資料格式，無法安全確認完整性。');
+  check(db.objectStoreNames.contains(store),'', 'LOCAL_DB_SCHEMA');
   const raw=await new Promise((resolve,reject)=>{
    const tx=db.transaction(store,'readonly'),req=tx.objectStore(store).openCursor(),out=[];
    req.onsuccess=()=>{
@@ -101,7 +106,7 @@ async function readStore(idb,name,store,accept){
   const records=[];
   for(const [key,value] of raw){
    if(name==='BanaForestSyncVault'){
-    check(value?.uid===key.slice('before-cloud:'.length)&&object(value.raw)&&Object.keys(value.raw).every(k=>selectedKey(k,value.uid)),'舊的還原檔不符合備份範圍。');
+    check(value?.uid===key.slice('before-cloud:'.length)&&object(value.raw)&&Object.keys(value.raw).every(k=>selectedKey(k,value.uid)),'', 'LOCAL_VAULT_SCOPE');
    }
    records.push([key,await encodeLocal(value)]);
   }
@@ -113,10 +118,11 @@ const listedPlans=origin=>plans.filter(p=>p[0]!=='bana-split-demo-journal-v1'||i
 const accountBucketKeys=new Set(['bana_topik_official_packs_v1','bana_topik_official_annotations_v1','bana_weekly_daily150_v1','bana_weekly_dictation_v1']);
 function scopeValue(key,raw,uid){
  if(!accountBucketKeys.has(key))return raw;
- const data=JSON.parse(raw),requested='account:'+uid;
- check(object(data),'本機的跨帳號資料格式不符，沒有匯出混合資料。');
+ let data;try{data=JSON.parse(raw);}catch{throw fail('LOCAL_JSON');}
+ const requested='account:'+uid;
+ check(object(data),'', 'LOCAL_SCOPE_FORMAT');
  const fields=Object.keys(data);
- check(fields.every(k=>k==='guest'||/^account:[A-Za-z0-9_-]{1,128}$/.test(k)),'本機的跨帳號資料格式不符，沒有匯出混合資料。');
+ check(fields.every(k=>k==='guest'||/^account:[A-Za-z0-9_-]{1,128}$/.test(k)),'', 'LOCAL_SCOPE_FORMAT');
  if(fields.length===0||fields.length===1&&fields[0]===requested)return raw;
  if(!Object.hasOwn(data,requested))return null;
  return JSON.stringify({[requested]:data[requested]});
@@ -124,7 +130,7 @@ function scopeValue(key,raw,uid){
 function filterEntries(storage,uid){
  for(const k of owners){
   const seen=storage.getItem(k);
-  if(seen!==null&&seen!==''&&seen!==uid)throw Error('本機資料曾與另一個帳號連動，沒有匯出混合資料。');
+  if(seen!==null&&seen!==''&&seen!==uid)throw fail('LOCAL_OTHER_ACCOUNT');
  }
  return Array.from({length:storage.length},(_,n)=>storage.key(n)).filter(k=>selectedKey(k,uid)).sort()
   .map(k=>[k,storage.getItem(k)]).filter(([,val])=>typeof val==='string').map(([k,v])=>[k,scopeValue(k,v,uid)]).filter(([,v])=>typeof v==='string');
@@ -137,7 +143,7 @@ function checkTypedValue(value,depth,inArray=false){
  check(object(value)&&Object.keys(value).length===1,'無法確認 Firestore 欄位類型。');
  const [[type,v]]=Object.entries(value);let okay=false;
  switch(type){
- case 'nullValue': okay=v===null;break;
+ case 'nullValue': okay=v===null||v==='NULL_VALUE';break;
  case 'booleanValue': okay=typeof v==='boolean';break;
  case 'stringValue': okay=typeof v==='string';break;
  case 'integerValue': okay=typeof v==='string'&&/^-?\d{1,19}$/.test(v)&&BigInt(v)>=-(1n<<63n)&&BigInt(v)<(1n<<63n);break;
@@ -154,19 +160,21 @@ function checkTypedValue(value,depth,inArray=false){
  check(okay,'無法確認 Firestore 欄位類型：'+type);
 }
 function checkDoc(raw,uid){
- check(typeof raw==='string'&&enc.encode(raw).byteLength<=4*1024*1024,'雲端原始資料超過回復工具支援範圍。');
- const document=JSON.parse(raw),name=document?.name;
- check(object(document)&&typeof name==='string'&&/^projects\/[a-zA-Z0-9-]+\/databases\/\(default\)\/documents\/b1a4StudyData\//.test(name)&&name.split('/').at(-1)===uid&&name.split('/').length===7&&(document.fields===undefined||object(document.fields)),'這份雲端原始資料不是指定帳號的備份文件。');
- checkTypedFields(document.fields??{});
+ check(typeof raw==='string'&&enc.encode(raw).byteLength<=24*1024*1024,'','CLOUD_RAW_CAP');
+ let document;try{document=JSON.parse(raw);}catch{throw fail('CLOUD_JSON');}
+ const name=document?.name;
+ check(object(document)&&typeof name==='string'&&/^projects\/[a-zA-Z0-9-]+\/databases\/\(default\)\/documents\/b1a4StudyData\//.test(name)&&name.split('/').at(-1)===uid&&name.split('/').length===7&&(document.fields===undefined||object(document.fields)),'', 'CLOUD_DOCUMENT');
+ try{checkTypedFields(document.fields??{});}catch{throw fail('CLOUD_FIELDS');}
  return document;
 }
 async function capture({rawDocumentText,uid,appBuild,device,origin=root.location?.origin,storage=root.localStorage,idb=root.indexedDB,active=()=>true}){
- check(uidOK(uid)&&typeof appBuild==='string'&&appBuild.length<=20&&['web','android-webview','windows-webview'].includes(device)&&typeof origin==='string'&&active(),'備份身分尚未確認。');
+ check(uidOK(uid)&&typeof appBuild==='string'&&appBuild.length<=20&&['web','android-webview','windows-webview'].includes(device)&&typeof origin==='string'&&active(),'', 'ACCOUNT');
  const document=checkDoc(rawDocumentText,uid),entries=filterEntries(storage,uid),stores=[];
  for(const [name,store,scope] of listedPlans(origin)){
-  check(active(),'帳號切換，未完成備份。');stores.push(await readStore(idb,name,store,scope(uid)));
+  check(active(),'','ACCOUNT');stores.push(await readStore(idb,name,store,scope(uid)));
  }
- check(active()&&stable(entries)===stable(filterEntries(storage,uid)),'備份期間本機資料有修改，請確認作答已儲存後重試。');
+ check(active(),'','ACCOUNT');
+ check(stable(entries)===stable(filterEntries(storage,uid)),'','LOCAL_CHANGED');
  return {format:FORMAT,source:{uid,origin,appBuild,device,capturedAt:new Date().toISOString()},
   cloud:{path:'b1a4StudyData/'+uid,document:{name:document.name,...(document.createTime?{createTime:document.createTime}:{}),...(document.updateTime?{updateTime:document.updateTime}:{})},rawDocumentText},
   local:{entries,stores}};
@@ -193,13 +201,13 @@ function validate(archive){
  return d;
 }
 async function cipher(password,salt){
- check(typeof password==='string'&&password.length>=12&&password.length<=1024,'請使用至少 12 字元的備份密碼。');
+ check(typeof password==='string'&&[...password].length>=12&&password.length<=1024,'','PASSWORD');
  const base=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);
  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:ROUNDS,salt},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 }
 async function seal(archive,password){
  validate(archive);
- const plain=enc.encode(JSON.stringify(archive));check(plain.length<=CEILING,'備份大於 64 MiB，未截斷或儲存。');
+ const plain=enc.encode(JSON.stringify(archive));check(plain.length<=CEILING,'','ARCHIVE_CAP');
  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
  const key=await cipher(password,salt);
  const bytes=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(SEALED)},key,plain);
@@ -211,7 +219,7 @@ async function unseal(envelope,password){
  check(salt.length===16&&iv.length===12&&bytes.length>=16&&bytes.length<=CEILING+16,'備份檔長度有誤。');
  const key=await cipher(password,salt);
  const p=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode(SEALED)},key,bytes)
-  .catch(()=>{throw Error('備份密碼不符，或檔案已損毀。');});
+  .catch(()=>{throw fail('DECRYPT');});
  const archive=JSON.parse(dec.decode(p));validate(archive);return archive;
 }
 async function verifyTemporaryRestore(archive,idb=root.indexedDB){

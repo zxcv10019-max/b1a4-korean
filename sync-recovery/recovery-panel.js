@@ -1,6 +1,47 @@
 /* Testable UI. The host must supply the authenticated same-origin read and current device/build. */
 (function(g){
 'use strict';
+const failure=Object.freeze({
+ PASSWORD:'備份密碼長度不符，請輸入至少 12 字元，且不要超過 1,024 字元。',
+ ACCOUNT:'登入帳號不符或已切換。請用原本的 BANA Forest 帳號重新開啟本頁。',
+ AUTH_TOKEN:'BANA Forest 登入已失效。請在同一個瀏覽器重新登入。',
+ NETWORK:'無法連到備份服務。請確認這個瀏覽器能連到 Firebase。',
+ NETWORK_TIMEOUT:'讀取雲端備份超時。沒有下載到完整資料。',
+ CLOUD_DENIED:'Firestore 拒絕讀取這筆備份。未改動雲端規則。',
+ CLOUD_MISSING:'在雲端找不到原本的備份文件。',
+ CLOUD_RATE:'備份服務暫時限制讀取，請稍後再試。',
+ CLOUD_SERVER:'備份服務回傳錯誤，這次沒有讀取成功。',
+ CLOUD_RAW_CAP:'雲端回應超過這個工具的 24 MiB 讀取上限，未截斷或製作檔案。',
+ CLOUD_JSON:'收到的雲端回應不是有效的備份資料。',
+ CLOUD_DOCUMENT:'雲端回傳的文件與指定帳號的備份不相符。',
+ CLOUD_FIELDS:'備份裡有無法確認的 Firestore 欄位格式，未略過欄位。',
+ LOCAL_DB:'瀏覽器目前不允許讀取本機備援資料庫。',
+ LOCAL_DB_TIMEOUT:'本機備援資料庫讀取逾時。請先存好作答，再關閉其他 BANA 分頁。',
+ LOCAL_DB_BLOCKED:'本機備援資料庫被其他分頁占用。請先存好作答，再關閉其他 BANA 分頁。',
+ LOCAL_DB_SCHEMA:'本機備援資料庫格式不符合這版工具。未刪除或略過資料。',
+ LOCAL_VAULT_SCOPE:'本機的舊還原檔有無法確認歸屬的欄位，未略過或匯出。',
+ LOCAL_JSON:'本機有一筆紀錄無法解析，沒有製作不完整備份。',
+ LOCAL_SCOPE_FORMAT:'本機有一筆跨帳號紀錄格式無法辨識，未混合或略過資料。',
+ LOCAL_OTHER_ACCOUNT:'這個瀏覽器的本機紀錄曾綁定另一個帳號。未混合、未清除資料。',
+ LOCAL_CHANGED:'讀取時本機紀錄有更新。請先存好作答，再暫停其他 BANA 分頁上的練習。',
+ SHARD_CAP:'試切後有分片超過容許大小或數量，未寫入任何分片。',
+ SHARD_INVALID:'試切的資料結構或校驗值不符，未寫入任何分片。',
+ ARCHIVE_CAP:'完整備份超過 64 MiB。沒有製作截斷的備份檔。',
+ DECRYPT:'解密失敗：備份密碼不符，或檔案已損毀。',
+ FILE:'選取的檔案不是可讀的 BANA 加密備份，或檔案過大。'
+});
+const stageFailure=Object.freeze({
+ read:'無法讀取雲端備份。',
+ capture:'無法整理或確認完整本機資料。',
+ plan:'試切或分片核對沒有完成。',
+ encrypt:'瀏覽器加密失敗，沒有產生下載檔。',
+ download:'瀏覽器無法準備下載檔。',
+ file:'無法讀取剛選取的備份檔。',
+ decrypt:'檔案格式不符或無法解密。',
+ restore:'暫存還原或逐筆核對失敗，原始資料未覆蓋。'
+});
+const fail=code=>Object.assign(Error(code),{banaCode:code});
+const fileDigest=async blob=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
 function mount(target,{archive=g.BanaArchive,planner=g.BanaShardPlan,currentUid,readDocument,device,appBuild}){
  const dom=target.ownerDocument;
  const create=(tag,text,parent=target)=>{const el=dom.createElement(tag); if(text)el.textContent=text;parent.append(el);return el};
@@ -17,46 +58,61 @@ function mount(target,{archive=g.BanaArchive,planner=g.BanaShardPlan,currentUid,
  const check=append('button','試讀並核對備份');check.type='button';
  let linkUrl, running=false, last;
  const safe=()=>[...password.value].length>=12&&password.value.length<=1024;
- function setNote(message){status.textContent=message;}
+ function setNote(message,code=''){status.textContent=message;status.dataset.code=code;}
+ function report(stage,e){const code=e?.banaCode;setNote((failure[code]||stageFailure[stage])+' 正式資料未被修改。',failure[code]?code:stage.toUpperCase());}
  function forget(){last=null;link.hidden=true;if(linkUrl)URL.revokeObjectURL(linkUrl);linkUrl=null;link.removeAttribute('href');}
  function wait(b){running=b;scan.disabled=b;check.disabled=b;}
  function still(uid){return !!uid&&currentUid()===uid;}
  scan.onclick=async()=>{
   if(running)return;
   const uid=currentUid();
-  if(!uid||!safe()){setNote('請先登入 BANA Forest 並設定至少 12 字元的備份密碼。');return;}
-  const key=password.value;wait(true);forget();setNote('正在唯讀讀取並計算…');
+  if(!uid||!safe()){report('read',fail(uid?'PASSWORD':'ACCOUNT'));return;}
+  let stage='read';const key=password.value;wait(true);forget();setNote('正在唯讀讀取雲端備份…');
   try{
    const rawDocumentText=await readDocument(uid);
    const active=()=>still(uid);
+   if(!active())throw fail('ACCOUNT');
+   stage='capture';setNote('正在核對雲端欄位及本機資料…');
    const data=await archive.capture({rawDocumentText,uid,appBuild,device,active});
    const document=archive.validate(data);
+   stage='plan';setNote('正在試切與核對分片…');
    const p=await planner.build(uid,document.fields);
-   if(!active())throw Error('account changed');
+   const parts=new Map(p.docs.map(d=>[d.path,d.data]));
+   await planner.verify(p,path=>parts.get(path));
+   if(!active())throw fail('ACCOUNT');
+   stage='encrypt';setNote('正在本機加密備份…');
    const encrypted=await archive.seal(data,key);
-   if(!active())throw Error('account changed');
+   if(!active())throw fail('ACCOUNT');
+   stage='download';
    const blob=new Blob([JSON.stringify(encrypted)],{type:'application/json'});
+   const hash=await fileDigest(blob);
+   if(!active())throw fail('ACCOUNT');
    linkUrl=URL.createObjectURL(blob);
    link.href=linkUrl;link.download='BANA-切換前-'+device+'-'+new Date().toISOString().slice(0,10)+'.bana-backup';link.hidden=false;
-   last={uid,revision:p.revision,raw:document.updateTime,bytes:blob.size};
+   last={uid,revision:p.revision,raw:document.updateTime,hash};
    setNote('唯讀試切完成：'+p.docs.length+' 筆，最大 '+Math.max(...p.docs.map(d=>d.bytes))+' bytes。請下載加密備份後重新選取試讀。');
-  }catch{forget();setNote('未完成備份。請確認帳號、網路和本機資料，未切換或覆蓋紀錄。');}
+  }catch(e){forget();report(stage,e);}
   finally{password.value='';wait(false);}
  };
  check.onclick=async()=>{
   if(running)return;
   const uid=currentUid(), picked=file.files?.[0];
-  if(!uid||!picked||!safe()){setNote('請先登入、選取下載的檔案，再輸入備份密碼。');return;}
-  const key=password.value;wait(true);setNote('正在試讀加密備份…');
+  if(!uid||!picked||!safe()){report('file',fail(!uid?'ACCOUNT':!picked?'FILE':'PASSWORD'));return;}
+  let stage='file';const key=password.value;wait(true);setNote('正在試讀加密備份…');
   try{
-   if(picked.size>92*1024*1024)throw Error('file too large');
-   const data=await archive.unseal(JSON.parse(await picked.text()),key),document=archive.validate(data);
-   if(!still(uid)||data.source.uid!==uid)throw Error('account changed');
-   const p=await planner.build(uid,document.fields), verified=await archive.verifyTemporaryRestore(data);
-   if(!still(uid)||!verified.verified)throw Error('restore failed');
-   const current=last&&last.uid===uid&&last.revision===p.revision&&last.raw===document.updateTime&&last.bytes===picked.size;
+   if(picked.size>92*1024*1024)throw fail('FILE');
+   const hash=await fileDigest(picked),envelope=JSON.parse(await picked.text());
+   if(envelope?.format!=='bana-migration-encrypted-v1')throw fail('FILE');
+   stage='decrypt';
+   const data=await archive.unseal(envelope,key),document=archive.validate(data);
+   if(!still(uid)||data.source.uid!==uid)throw fail('ACCOUNT');
+   stage='restore';
+   const p=await planner.build(uid,document.fields),verified=await archive.verifyTemporaryRestore(data);
+   if(!still(uid))throw fail('ACCOUNT');
+   if(!verified.verified)throw fail('SHARD_INVALID');
+   const current=last&&last.uid===uid&&last.revision===p.revision&&last.raw===document.updateTime&&last.hash===hash;
    setNote((current?'這次下載的備份已通過試讀。':'備份檔可讀，但不是本次下載的已驗證切換備份。')+' 雲端 '+verified.cloudFields+' 欄、本機 '+verified.localEntries+' 項、資料庫 '+verified.idbRecords+' 筆；未寫入正式資料。');
-  }catch{setNote('備份試讀未通過。請確認檔案、帳號與備份密碼；未覆蓋任何紀錄。');}
+  }catch(e){report(stage,e);}
   finally{file.value='';password.value='';wait(false);}
  };
  return {onAuthChanged:()=>{forget();file.value='';password.value='';setNote('帳號狀態已變更，請重新確認。');}};
