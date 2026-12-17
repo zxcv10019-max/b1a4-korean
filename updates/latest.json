@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1167,
-  "version": "2026.12.17.1167",
+  "versionCode": 1168,
+  "version": "2026.12.17.1168",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1167-2026.12.17.1167.zip",
-  "bytes": 52824759,
-  "sha256": "d7cc90ab08761e13bf2e2bd946a4a9b488e2816c6d2af2949901d5887c1a3fb5",
-  "notes": "首頁唯一入口小狐狸的備考森林，新增本週進度收合與六科完整角色；原功能、紀錄與同步不變。"
+  "bundleUrl": "bana-web-1168-2026.12.17.1168.zip",
+  "bytes": 52825110,
+  "sha256": "2d09642637dccc5c52ba99e7b40af1bef4f652110f3cb8d8ffe96f323347b994",
+  "notes": "底欄備考森林直達首頁任務區；TOPIK 工具保留模考、題庫和紀錄。"
 }

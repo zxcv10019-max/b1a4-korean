@@ -6359,7 +6359,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1167">
+<meta name="bana-content-version" content="1168">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -6529,7 +6529,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 .bfs-grid .bfs-task[data-kind=redo]{--bfs-sprite-x:100%;--bfs-sprite-y:100%}
 
 #home:has(>#banaCourseP1Home .bfs-week)>#banaTopikToday{display:none!important}
-</style></head>
+</style><style id="bana-forest-bottom-nav">#banaCourseP1Home{scroll-margin-top:12px}.bfs-options{display:flex;flex-wrap:wrap;gap:6px}</style></head>
 <body>
 <div class="app">
   <main class="main">
@@ -7462,7 +7462,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
     <button data-tab="home" class="active" onclick="goBottomTab('home')"><span class="bn-ico"><img class="bana-nav-icon-image" src="assets/desktop-media/36ba7a610295591ffafcece6.png" alt="" aria-hidden="true" /></span>首頁</button>
     <button data-tab="libraryHub" onclick="goBottomTab('libraryHub')"><span class="bn-ico"><img class="bana-nav-icon-image" src="assets/desktop-media/bf28a41a12c8d0d7e27563fc.png" alt="" aria-hidden="true" /></span>題庫</button>
     <button data-tab="pinned" onclick="openPinnedShortcut()"><span class="bn-ico" id="pinnedNavIcon"><img class="bana-nav-icon-image" src="assets/desktop-media/0618af6c7944fc2007b9491f.png" alt="" aria-hidden="true" /></span><span id="pinnedNavLabel">捷徑</span></button>
-    <button type="button" data-tab="topik" id="banaTopikBottomNav" aria-controls="tpMask" aria-haspopup="dialog" aria-expanded="false"><span class="bn-ico"><img class="bana-nav-icon-image" data-fox-handdrawn alt="" aria-hidden="true" /></span>TOPIK</button>
+    <button type="button" data-tab="forest" id="banaTopikBottomNav" aria-controls="banaCourseP1Home"><span class="bn-ico"><img class="bana-nav-icon-image" data-fox-handdrawn alt="" aria-hidden="true" /></span>備考森林</button>
     <button data-tab="profile" onclick="goBottomTab('profile')"><span class="bn-ico"><img class="bana-nav-icon-image" src="assets/desktop-media/0618af6c7944fc2007b9491f.png" alt="" aria-hidden="true" /></span>我的</button>
   </nav>
 </div>
@@ -21380,34 +21380,41 @@ window.banaTopik.close = close;
 window.addEventListener('pagehide',()=>{tpSplitPark();});
 // BANA_TOPIK_SPLIT_PRACTICE_END
 // BANA_TOPIK_BOTTOM_NAV_START
-const tpBottomNav = el('banaTopikBottomNav');
-if (tpBottomNav) {
-  let openedFromBottom = false;
-  const closeBeforeBottomNav = close;
-  close = function() {
-    const result = closeBeforeBottomNav.apply(this, arguments);
-    if (openedFromBottom && !el('tpMask')) {
-      openedFromBottom = false;
-      tpBottomNav.setAttribute('aria-expanded','false');
-      tpBottomNav.focus({preventScroll:true});
-    }
-    return result;
-  };
-  window.banaTopik.close = close;
-  tpBottomNav.addEventListener('click', () => {
-    if (el('tpMask')) return;
-    openedFromBottom = true;
-    tpBottomNav.setAttribute('aria-expanded','true');
-    open();
-    const plan = el('topik17Plan');
-    const title = (plan && !plan.hidden ? el('tpDailyForestTitle') || el('tp17Daily') : null) || el('tpSplitTitle');
-    if (title) {
-      title.tabIndex = -1;
-      title.focus({preventScroll:true});
-      el('tpMask').querySelector('.tp-dialog')?.scrollTo({top:0,left:0,behavior:'instant'});
-    }
-  });
-}
+// BANA_FOREST_BOTTOM_NAV_1168: one home section; no duplicated task or storage state.
+const tpBottomNav=el('banaTopikBottomNav');
+let tpForestToolsReturn=null;
+const closeBeforeForestTools=close;
+close=function(){
+ const result=closeBeforeForestTools.apply(this,arguments);
+ if(tpForestToolsReturn&&!el('tpMask')){
+  const control=tpForestToolsReturn;
+  tpForestToolsReturn=null;
+  const target=control.isConnected?control:document.querySelector('#banaCourseP1Home [data-course-p1-action="topik-tools"]');
+  target?.focus({preventScroll:true});
+ }
+ return result;
+};
+window.banaTopik.close=close;
+window.banaOpenForestTopikTools=function(control){
+ if(el('tpMask'))return;
+ tpForestToolsReturn=control;
+ open();
+ const title=el('tpTitle');
+ if(title){title.tabIndex=-1;title.focus({preventScroll:true});}
+};
+tpBottomNav?.addEventListener('click',()=>{
+ if(el('tpMask'))return;
+ goBottomTab('home');
+ document.querySelectorAll('.bottom-nav button[aria-current]').forEach(b=>{
+  b.removeAttribute('aria-current');b.classList.remove('active');
+ });
+ tpBottomNav.classList.add('active');tpBottomNav.setAttribute('aria-current','location');
+ requestAnimationFrame(()=>{
+  const panel=el('banaCourseP1Home'), head=panel?.querySelector('h3');
+  if(head){head.tabIndex=-1;head.focus({preventScroll:true});}
+  panel?.scrollIntoView({block:'start',behavior:'instant'});
+ });
+});
 // BANA_TOPIK_BOTTOM_NAV_END
 // BANA_TOPIK_DICTATION_RETEST_START
 // A full first pass records each answer once; a second pass contains only missed words.
@@ -26142,7 +26149,7 @@ function addHomeReviewShortcut(){
   const copy=document.createElement('span');copy.innerHTML='<b>歷屆試題錯題</b><small>看原題、中文解析和我的小筆記</small>';button.append(copy);
   const hint=document.createElement('span');hint.className='tp-review-home-arrow';hint.setAttribute('aria-hidden','true');hint.textContent='›';button.append(hint);
   button.addEventListener('click',()=>{
-    if(!el('tpMask'))el('banaTopikBottomNav')?.click();
+    if(!el('tpMask'))open();
     mount(true);
     const panel=el('tpOfficialMistakes');
     if(panel){panel.open=true;const heading=el('tpOfficialTakenHeading')||el('tpOfficialReviewHeading');heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'start'});}
@@ -36201,6 +36208,12 @@ function forestUseCard(panel,k,p){
   if(action||reference){(action||reference).click();return;}
   forestShowDetails(panel,k);
 }
+function forestTopikTools(){
+  const b=btn('TOPIK 工具','topik-tools',()=>window.banaOpenForestTopikTools?.(b));
+  b.setAttribute('aria-haspopup','dialog');
+  b.setAttribute('aria-label','TOPIK 工具：題庫、模考與紀錄');
+  return b;
+}
 function forestDecorateDetails(panel,p,list,check){
   panel.classList.add('bfs-unified');
   const drawer=node('section');drawer.className='bfs-detail-drawer';drawer.hidden=true;
@@ -36215,7 +36228,7 @@ function forestDecorateDetails(panel,p,list,check){
   list.before(drawer);drawer.append(close,list);
   const options=node('div');options.className='bfs-options';
   const more=node('button','其他單字練習');more.type='button';more.onclick=()=>forestShowDetails(panel,'word');
-  options.append(more);
+  options.append(more,forestTopikTools());
   drawer.before(options);
   for(const sec of panel.querySelectorAll(':scope > [data-course-p1-due],:scope > [data-course-p1-carry]')){
     sec.classList.add('bfs-utility');
@@ -36364,6 +36377,7 @@ function renderPanel(panel,p){
   if(!p.active){
     panel.append(node('p','首次啟用後會顯示核心六項與衝刺三項。要做站內逐題聽力，請從這份清單的 TOPIK 聽力進入；原有題庫及紀錄不變。'),
       btn('啟用每日清單','activate',()=>{const d=load();if(d.start===null){d.start=now();textbook(d,d.start,true);store(d);}render();}));
+    panel.append(forestTopikTools());
     return;
   }
   if(p.carry.length){
@@ -36389,6 +36403,7 @@ function renderPanel(panel,p){
   if(p.review){
     panel.append(node('p','今天不排新單字、新文法或新對話。把未完成的項目補好，或到原有題庫溫習。'));
     const weekly=forestWeekFold(panel,p);if(weekly)panel.append(weekly);
+    panel.append(forestTopikTools());
     return;
   }
   const list=node('ol');
@@ -36437,7 +36452,7 @@ function render(){
   if(!ready()){
     for(const [host,id] of [[home,'banaCourseP1Home'],[station,'banaCourseP1Station']]){
       if(host){let panel=by(id);if(!panel){panel=node('section');panel.id=id;panel.className='card panel';host.prepend(panel);}
-        panel.replaceChildren(node('h3','小狐狸的備考森林'),node('p','這部裝置的帳號資料正在確認。先不讀取或沿用上一個帳號的每日清單。'));}
+        panel.replaceChildren(node('h3','小狐狸的備考森林'),node('p','這部裝置的帳號資料正在確認。先不讀取或沿用上一個帳號的每日清單。'),forestTopikTools());}
     }
     return;
   }
