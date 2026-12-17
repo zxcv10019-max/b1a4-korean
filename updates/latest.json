@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1159,
-  "version": "2026.12.17.1159",
+  "versionCode": 1160,
+  "version": "2026.12.17.1160",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1159-2026.12.17.1159.zip",
-  "bytes": 50475145,
-  "sha256": "a692809a801a2386669004126699cfa5decea0968b7b6c627a097a732eb74e9f",
-  "notes": "TOPIK 聽力入口統一為站內五題；官方題本只供週模考。單字和舊作答不變。"
+  "bundleUrl": "bana-web-1160-2026.12.17.1160.zip",
+  "bytes": 50475308,
+  "sha256": "d1af5fc982eac5e338270475836939cedd591feca9c4f3018dacedeb3e0c1d36",
+  "notes": "韓文默寫鍵盤不收合；中文完全正確直跳下一題、不顯示參考答案。既有單字紀錄不變。"
 }

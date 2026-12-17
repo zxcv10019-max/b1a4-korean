@@ -6359,7 +6359,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1159">
+<meta name="bana-content-version" content="1160">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -19103,7 +19103,12 @@ html.bana-mini-study #tpMask .bana-mini-fox-groups button[aria-pressed="true"]{b
     const got=alternatives(a), formats=alternatives(b);
     return got.length>0&&formats.length>0&&got.every(x=>formats.some(y=>x===y||senses.some(group=>group.has(x)&&group.has(y))));
   }
-  window.banaChineseMeaning=Object.freeze({compare});
+  function exact(entered,expected){
+    if(!compare(entered,expected))return false;
+    const got=alternatives(entered), wanted=alternatives(expected);
+    return lexical(entered)===lexical(expected)||(got.length>0&&got.every(word=>wanted.includes(word)));
+  }
+  window.banaChineseMeaning=Object.freeze({compare,exact});
 })();
 
 (() => {
@@ -19124,25 +19129,31 @@ html.bana-mini-study #tpMask .bana-mini-fox-groups button[aria-pressed="true"]{b
   window.visualViewport?.addEventListener('resize',reflow);
   window.visualViewport?.addEventListener('scroll',reflow);
   window.addEventListener('resize',reflow);
+  // BANA_SHARED_DICTATION_1160
   const records=new WeakMap();
+  const wordId=s=>s?.identity??s?.word;
   function mount(host,state){
+    const korean=state.language==='ko';
     let r=records.get(host);
     if(!r){
       const form=document.createElement('form'), lead=document.createElement('label'), line=document.createElement('div');
       const input=document.createElement('input'), submit=document.createElement('button'), status=document.createElement('p');
-      const override=document.createElement('button');
+      const override=document.createElement('button'), skip=document.createElement('button');
       form.dataset.chineseMeaningForm='';form.className='bana-meaning-form';form.noValidate=true;
-      lead.className='bana-meaning-word';lead.lang='ko';lead.htmlFor=state.inputId;
+      lead.className='bana-meaning-word';lead.lang=korean?'zh-Hant':'ko';lead.htmlFor=state.inputId;
       line.className='bana-meaning-line';
-      Object.assign(input,{type:'text',id:state.inputId,lang:'zh-Hant',maxLength:160,autocomplete:'off',autocapitalize:'off',spellcheck:false,placeholder:'輸入中文意思'});
-      input.setAttribute('aria-label','輸入這個韓文單字的中文意思');input.enterKeyHint='next';
+      Object.assign(input,{type:'text',id:state.inputId,lang:korean?'ko':'zh-Hant',maxLength:korean?120:160,autocomplete:'off',autocapitalize:'off',spellcheck:false,placeholder:korean?'輸入韓文單字':'輸入中文意思'});
+      input.setAttribute('aria-label',korean?'輸入這個單字的韓文':'輸入這個韓文單字的中文意思');input.enterKeyHint='next';
       submit.type='submit';submit.className=state.buttonClass||'primary';
       override.type='button';override.className='bana-meaning-override';override.textContent='意思相同，算對';override.hidden=true;
       status.className='bana-meaning-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
-      line.append(input,submit);form.append(lead,line,status,override);host.append(form);
+      skip.type='button';skip.className='bana-meaning-override';skip.textContent='想不起來';skip.hidden=true;
+      line.append(input,submit);form.append(lead,line,status,override,skip);host.append(form);
+      skip.addEventListener('click',()=>r.state.onSkip?.());
       const preventBlur=ev=>{if(document.activeElement===input)ev.preventDefault();};
       submit.addEventListener('pointerdown',preventBlur);submit.addEventListener('mousedown',preventBlur);
       override.addEventListener('pointerdown',preventBlur);override.addEventListener('mousedown',preventBlur);
+      skip.addEventListener('pointerdown',preventBlur);skip.addEventListener('mousedown',preventBlur);
       override.addEventListener('click',()=>{
         if(r.pending===null)return;
         const answer=r.pending;r.pending=null;r.state.onAnswer(answer,true);
@@ -19165,23 +19176,28 @@ html.bana-mini-study #tpMask .bana-mini-fox-groups button[aria-pressed="true"]{b
         if(s.feedback){s.onNext();return;}
         if(r.pending!==null){const entered=r.pending;r.pending=null;s.onAnswer(entered);return;}
         const answer=input.value.trim();
-        if(!answer){status.textContent='先輸入中文意思。';return;}
-        if(s.reference&&s.reference!=='中文資料尚未同步'&&!window.banaChineseMeaning.compare(answer,s.reference)){
+        if(!answer){status.textContent=korean?'先輸入韓文。':'先輸入中文意思。';return;}
+        if(!korean&&s.reference&&s.reference!=='中文資料尚未同步'&&!window.banaChineseMeaning.compare(answer,s.reference)){
           r.pending=answer;
           status.textContent='沒有比對到同義。參考答案：'+s.reference;
           override.hidden=false;submit.textContent='算錯';
           return;
         }
+        const autoAdvance=korean||window.banaChineseMeaning.exact(answer,s.reference);
         s.onAnswer(answer);
+        // Only advance once the original grader actually saved an accepted response.
+        const saved=r.state;
+        if(autoAdvance&&saved!==s&&saved.feedback?.ok===true&&wordId(saved)===wordId(s)&&form.isConnected)saved.onNext();
       });
-      records.set(host,r={form,lead,input,submit,status,override,pending:null,state:null});
+      records.set(host,r={form,lead,input,submit,status,override,skip,pending:null,state:null});
     }
     const prev=r.state;r.state=state;
-    if(!prev||prev.word!==state.word||prev.feedback&&!state.feedback){r.input.value='';r.pending=null;}
+    if(!prev||wordId(prev)!==wordId(state)||prev.feedback&&!state.feedback){r.input.value='';r.pending=null;}
     r.lead.textContent=state.word;
-    r.status.textContent=state.feedback ? (state.feedback.ok?'正確。':'不正確。')+' 參考答案：'+state.feedback.reference:
+    r.status.textContent=state.feedback ? (state.feedback.ok?'正確。':'不正確。參考答案：'+state.feedback.reference):
       r.pending!==null?'沒有比對到同義。參考答案：'+state.reference:'';
-    r.override.hidden=r.pending===null||!!state.feedback;
+    r.override.hidden=korean||r.pending===null||!!state.feedback;
+    r.skip.hidden=!state.onSkip||!!state.feedback;
     r.submit.textContent=state.feedback?'下一題 ›':r.pending!==null?'算錯':'確認';
     r.submit.setAttribute('aria-keyshortcuts','Enter');
     reflow();
@@ -21347,21 +21363,20 @@ muse17DrawVocab=function() {
   const current=d.keys[d.pos];
   const word=pending.find(w=>w.ko===current)||pending[0];
   if(!result&&muse17WordQuestion?.word!==word.ko)muse17WordQuestion={word:word.ko,choices:[]};
-  const heading=result?result.zh:word.zh;
   const questionLabel=isRetry?'重考 · 剩 '+pending.length+' 題':'第一輪 · 剩 '+pending.length+' 題';
-  const control=result?'<p role="status">'+(result.correct?'正確。':'不正確。')+' <span lang="ko">'+e(result.ko)+'</span></p>'+
-    muse17Button('muse17-vocab-next',pending.length?'下一題':isRetry?'看重考結果':needsReread?'先重讀錯字':'看默寫結果','primary'):
-    '<form id="tp17DictationForm" class="tp17-dictation-form"><label for="tp17DictationInput">看中文，寫出韓文單字</label><input type="text" id="tp17DictationInput" lang="ko" autocomplete="off" spellcheck="false" autocapitalize="off" enterkeyhint="done" maxlength="120" required><button type="submit" class="primary">確認</button></form>';
-  body.innerHTML=shell+'<div class="tp17-box"><p>'+questionLabel+' · 本模式 '+done+'/'+rows.length+' 字通過</p>'+
-    '<h3 lang="zh-Hant">'+e(heading)+'</h3>'+control+'</div><div class="tp-actions">'+previewButton+'</div>';
-  const form=el('tp17DictationForm');
-  if(form)form.onsubmit=ev=>{
-    ev.preventDefault();
-    const answer=el('tp17DictationInput')?.value;
-    if(answer?.trim())muse17VocabGrade(answer);
-  };
-  window.banaDictationKeyboard.bind(form);
-  if(result)window.banaDictationKeyboard.next(body.querySelector('[data-tp="muse17-vocab-next"]'))?.focus({preventScroll:true});
+  let card=body.querySelector(':scope > .tp17-box[data-topik-korean-form]');
+  if(!card||card.dataset.topikKoreanForm!==String(muse17WordDay)){
+    body.innerHTML=shell+'<div class="tp17-box" data-topik-korean-form="'+muse17WordDay+'"><p data-korean-progress></p><div data-chinese-meaning-widget></div></div><div class="tp-actions">'+previewButton+'</div>';
+    card=body.querySelector('[data-topik-korean-form]');
+  }
+  card.querySelector('[data-korean-progress]').textContent=questionLabel+' · 本模式 '+done+'/'+rows.length+' 字通過';
+  const control=window.banaChineseMeaningInput.mount(card.querySelector('[data-chinese-meaning-widget]'),{
+    language:'ko',word:result?.zh||word.zh,identity:result?.ko||word.ko,inputId:'tp17DictationInput',
+    feedback:result?{ok:result.correct,reference:result.ko}:null,
+    onAnswer:value=>muse17VocabGrade(value),
+    onNext:()=>{muse17WordQuestion=null;muse17WordFeedback=null;muse17DrawVocab();}
+  });
+  control.form.id='tp17DictationForm';
 };
 muse17VocabGrade=function(answer) {
   const d=muse17Store.wordDays?.[muse17WordDay];
@@ -26851,48 +26866,48 @@ function tpGroupDraw(focus=false){
   if(session.stamp&&session.stamp!==stamp){session.feedback=null;session.retrying=false;}
   session.stamp=stamp;
   const pending=session.retrying?state.retry:state.first;
-  const page=tpGroupNode('section','','tp-grouped-dictation');
-  page.setAttribute('aria-label','TOPIK 分組默寫');
-  const title=tpGroupNode('h3','第 '+(session.index+1)+' 組默寫');
-  title.tabIndex=-1;title.id='tpTodayVocabTitle';
-  page.append(tpGroupButton('‹ 回單字組別',tpGroupBack),title);
-  const nav=tpGroupNode('nav','','tp-grouped-nav');nav.setAttribute('aria-label','選擇默寫組別');
+  let ui=session.dictationUi;
+  if(!ui||ui.page.parentNode!==host){
+    const page=tpGroupNode('section','','tp-grouped-dictation');
+    page.setAttribute('aria-label','TOPIK 分組默寫');
+    const title=tpGroupNode('h3','第 '+(session.index+1)+' 組默寫');
+    title.tabIndex=-1;title.id='tpTodayVocabTitle';
+    const nav=tpGroupNode('nav','','tp-grouped-nav');
+    nav.setAttribute('aria-label','選擇默寫組別');
+    const card=tpGroupNode('div','','tp17-box'),progress=tpGroupNode('p');
+    const widget=tpGroupNode('div');widget.dataset.chineseMeaningWidget='';
+    const summary=tpGroupNode('section');
+    card.append(progress,widget,summary);
+    page.append(tpGroupButton('‹ 回單字組別',tpGroupBack),title,nav,card);
+    host.replaceChildren(page);
+    ui=session.dictationUi={page,title,nav,progress,widget,summary};
+  }
+  const {page,title,nav,progress,widget,summary}=ui;
+  const groupButtons=[];
   for(let i=0;i<Math.ceil(all.length/10);i++){
     const words=all.slice(i*10,i*10+10),count=tpGroupStatus(data,words).count;
     const btn=tpGroupButton('第 '+(i+1)+' 組 · '+count+'/'+words.length,()=>tpGroupChoose(session.day,i));
-    btn.setAttribute('aria-pressed',String(i===session.index));nav.append(btn);
+    btn.setAttribute('aria-pressed',String(i===session.index));groupButtons.push(btn);
   }
-  page.append(nav);
-  const card=tpGroupNode('div','','tp17-box');
-  card.append(tpGroupNode('p','本組默寫通過 '+state.count+'/'+total+(pending.length?' · 剩 '+pending.length+' 題':'')));
-  const notice=tpGroupNode('p');notice.setAttribute('role','status');
-  if(session.feedback){
-    const f=session.feedback;
-    card.append(tpGroupNode('h4',f.zh));
-    notice.textContent=(f.correct?'正確。':'不正確。')+' '+f.ko;card.append(notice);
-    card.append(window.banaDictationKeyboard.next(tpGroupButton(pending.length?'下一題':'看這組結果',()=>{session.feedback=null;tpGroupDraw(true);},true)));
-  }else if(pending.length){
-    const w=pending[0];
-    card.append(tpGroupNode('h4',w.zh));
-    const form=tpGroupNode('form','','tp17-dictation-form');
-    form.id='tp17DictationForm';form.noValidate=true;
-    const label=tpGroupNode('label','看中文，寫出韓文單字');label.htmlFor='tp17DictationInput';
-    const input=tpGroupNode('input');input.id='tp17DictationInput';input.lang='ko';input.autocomplete='off';input.spellcheck=false;
-    input.maxLength=120;input.setAttribute('autocapitalize','off');input.setAttribute('enterkeyhint','done');
-    const submit=tpGroupNode('button','確認','primary');submit.type='submit';
-    let composing=false;
-    input.addEventListener('compositionstart',()=>{composing=true;});
-    input.addEventListener('compositionend',()=>{composing=false;});
-    input.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&(composing||ev.isComposing||ev.keyCode===229))ev.preventDefault();});
-    form.addEventListener('submit',ev=>{
-      ev.preventDefault();if(composing)return;
-      if(!input.value.trim()){notice.textContent='先輸入韓文，或按「想不起來」。';return;}
-      tpGroupAnswer(session,w,input.value,notice);
+  nav.replaceChildren(...groupButtons);
+  progress.textContent='本組默寫通過 '+state.count+'/'+total+(pending.length?' · 剩 '+pending.length+' 題':'');
+  const active=Boolean(session.feedback||pending.length);
+  widget.hidden=!active;summary.hidden=active;summary.replaceChildren();
+  const card=summary,notice=tpGroupNode('p');
+  notice.setAttribute('role','status');
+  if(active){
+    const f=session.feedback,w=f||pending[0];
+    const control=window.banaChineseMeaningInput.mount(widget,{
+      language:'ko',word:w.zh,identity:w.ko,inputId:'tp17DictationInput',
+      feedback:f?{ok:f.correct,reference:f.ko}:null,
+      onAnswer:value=>tpGroupAnswer(session,w,value,control.status),
+      onSkip:()=>tpGroupAnswer(session,w,'',control.status),
+      onNext:()=>{session.feedback=null;tpGroupDraw(true);}
     });
-    form.append(label,input,submit);
-    window.banaDictationKeyboard.bind(form);
-    card.append(form,tpGroupButton('想不起來',()=>tpGroupAnswer(session,w,'',notice)),notice);
+    control.form.id='tp17DictationForm';
+    if(focus&&!f&&document.activeElement!==control.input)control.input.focus({preventScroll:true});
   }else{
+    if(widget.contains(document.activeElement))title.focus({preventScroll:true});
     card.append(tpGroupNode('h4',state.weak.length?'這組已考完，還有 '+state.weak.length+' 字不熟':'這組全數通過'));
     if(state.weak.length){
       if(state.weak.length>tdRereadThreshold&&!session.retrying)
@@ -26908,8 +26923,7 @@ function tpGroupDraw(focus=false){
     }
     if((session.index+1)*10<all.length)card.append(tpGroupButton('去第 '+(session.index+2)+' 組',()=>tpGroupChoose(session.day,session.index+1)));
   }
-  page.append(card);host.replaceChildren(page);
-  if(focus)(page.querySelector('[data-bana-dictation-next],#tp17DictationInput')||title).focus({preventScroll:true});
+  if(focus&&!active&&document.activeElement!==title)title.focus({preventScroll:true});
 }
 function tpGroupAnswer(session,word,value,notice){
   if(tpGroupSession!==session||session.feedback)return;
