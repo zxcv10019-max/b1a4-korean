@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1155,
-  "version": "2026.12.17.1155",
+  "versionCode": 1156,
+  "version": "2026.12.17.1156",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1155-2026.12.17.1155.zip",
-  "bytes": 50449957,
-  "sha256": "467bf1f8e8d199732be1b8ed75cbd7947cd45c5da9df610d8e6bd312ed4dc81f",
-  "notes": "TOPIK 每日清單與衝刺段、每日五題原創聽力、逐題音檔與交卷解析。單字節奏不變。"
+  "bundleUrl": "bana-web-1156-2026.12.17.1156.zip",
+  "bytes": 50459830,
+  "sha256": "a1142e1efb9a58de2038e09caa8e583612ae22ddbd1c9fce8e0d7036fa6d8908",
+  "notes": "網站、Windows、Android 對齊內容 1156；保留本機資料，新增本機加密備份與試讀。不切換正式同步。"
 }
