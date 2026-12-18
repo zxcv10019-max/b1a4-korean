@@ -1,0 +1,37 @@
+name: Publish BANA dictation recovery 1173
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/carry-1173.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build matching web, desktop and Android content
+        run: python3 .github/carry-1173/build.py .
+      - name: Verify prior-day dictation in each content target
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/carry-test" --no-audit --no-fund playwright@1.55.0
+          export NODE_PATH="$RUNNER_TEMP/carry-test/node_modules" CHROME_PATH="$(command -v google-chrome)"
+          for target in desktop index android; do
+            cp "stage/$target.html" stage.html
+            node .github/carry-1173/smoke.cjs
+          done
+      - name: Publish tested 1173 content
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1173-2026.12.18.1173.zip
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git commit -m 'Publish verified BANA same-day dictation recovery 1173'
+          git push origin HEAD:main
