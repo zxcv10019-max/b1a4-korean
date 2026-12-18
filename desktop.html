@@ -4177,6 +4177,7 @@ const localAnswered=row=>!!row&&(answered(row)||[row.passed,row.passesByMode?.re
  row.dictationRetestV1?.seen,row.dictationRetestV1?.wrong,row.dictationRetestV1?.retrySeen].some(xs=>Array.isArray(xs)&&xs.length>0));
 const term=x=>String(x??'').trim().normalize('NFC').replace(/\s+/gu,'');
 function ordered(source, pool, exclusions, max=30){
+ if(max<=0)return [];
  const out=[],seen=new Set();
  for(const ko of [...source,...pool]){
   const k=term(ko);
@@ -4195,7 +4196,15 @@ function select({old, own, remote, pool, learned, reserved, held, api}){
  if(remote&&!remote.rows.some(([ko])=>blocked.has(term(ko))))return {kind:'receive',record:remote};
  const candidate=remote?remote.rows.map(([ko])=>ko):(old?.keys||[]);
  const available=new Set(pool);
- const keys=ordered(candidate.filter(x=>available.has(x)),pool,blocked);
+ // Keep every eligible assigned word in place; only fill ineligible slots.
+ const retained=new Set();
+ const slots=candidate.slice(0,30).map(ko=>{
+  const k=term(ko);
+  if(!k||!available.has(ko)||blocked.has(k)||retained.has(k))return null;
+  retained.add(k);return ko;
+ });
+ const fill=ordered([],pool,new Set([...blocked,...retained]),30-retained.size);
+ const keys=[...slots.map(ko=>ko??fill.shift()).filter(Boolean),...fill];
  if(!remote&&keys.length===old?.keys?.length&&keys.every((x,i)=>x===old.keys[i]))return {kind:'keep'};
  return {kind:'fresh',keys,base:remote?api.encode(remote):null};
 }
@@ -6359,7 +6368,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1175">
+<meta name="bana-content-version" content="1176">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -20173,7 +20182,7 @@ function tpWordsPull(){
       tpWordsWaiting=null;
       if(waiting.mode==='mini'||waiting.mode==='mini-dictation')miniRender(waiting.mode==='mini'?'words':'dictation');
       else if(waiting.mode==='quiet')museQuietRead();
-      else muse17Vocab(waiting.startQuiz);
+      else muse17Vocab(waiting.startQuiz,waiting.mode);
     }
     if(document.getElementById('banaWordHistory')?.open)tpWhRender();
     tpAutoQueue(180);
@@ -20275,6 +20284,7 @@ function muse17Vocab(startQuiz=false,mode='full'){
   const d=muse17Store.wordDays?.[day];
   if(startQuiz&&d){d.quiz=true;muse17Write();}
   muse17WordDay=day;muse17WordQuestion=null;muse17WordFeedback=null;
+  if(mode==='forest-word')tdPreview=true;
   muse17DrawVocab();
   el('tpMask')?.querySelector('.tp-dialog')?.scrollTo({top:0,behavior:'instant'});
   return true;
@@ -26767,7 +26777,8 @@ window.banaCourseP1Topik=Object.freeze({
   },
   wordOpen(day){
     if(!el('tpMask'))open();
-    if(day===muse17Day()&&!muse17Store.wordDays?.[day]?.keys?.length){muse17Vocab();return true;}
+    // BANA_TOPIK_CARRY_DEDUPE_1176: a cached deck must not bypass checks on entry.
+    if(day===muse17Day()){muse17Vocab(false,'forest-word');return true;}
     if(!muse17Store.wordDays?.[day]?.keys?.length)return false;
     muse17WordDay=day;muse17WordQuestion=muse17WordFeedback=null;tdPreview=true;muse17DrawVocab();
     el('tpMask')?.querySelector('.tp-dialog')?.scrollTo(0,0);

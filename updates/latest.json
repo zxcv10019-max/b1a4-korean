@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1175,
-  "version": "2026.12.18.1175",
+  "versionCode": 1176,
+  "version": "2026.12.18.1176",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1175-2026.12.18.1175.zip",
-  "bytes": 52826809,
-  "sha256": "dd4e07fee5f27d17491ffbee706674d89424ef94e778250d55d78fd87abbcd66",
-  "notes": "從備考森林開啟每日必背後，按返回可直接回備考森林。"
+  "bundleUrl": "bana-web-1176-2026.12.18.1176.zip",
+  "bytes": 52827086,
+  "sha256": "7177a86057e79c82f78add7feb7b1df5105336f52aeba23bf3a01b5425592daa",
+  "notes": "從森林進入 TOPIK 今日單字時，重新核對每日必背補做進度，只替換未作答字表中已背會的重複字。"
 }
