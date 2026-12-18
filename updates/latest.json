@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1170,
-  "version": "2026.12.17.1170",
+  "versionCode": 1171,
+  "version": "2026.12.18.1171",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1170-2026.12.17.1170.zip",
-  "bytes": 52825835,
-  "sha256": "1920d53d3b53c176485c389a7e859ae7b0ea81b45628de09ac33f927270781a5",
-  "notes": "練習聽力預載音檔，播放卡住可重播並保留答案；移除狐狸耳機。"
+  "bundleUrl": "bana-web-1171-2026.12.18.1171.zip",
+  "bytes": 52825976,
+  "sha256": "60c8c54496f6623f009411b5301424b475e9978e6ed1723bbeeb18f3f5718a8a",
+  "notes": "從練習按回備考森林，直接返回森林六科卡；學習紀錄不變。"
 }

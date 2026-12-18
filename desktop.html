@@ -6359,7 +6359,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1170">
+<meta name="bana-content-version" content="1171">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -19768,6 +19768,7 @@ function drawExam(){window.banaTopikPlayer.stopWithin(el('tpBody'));const a=stat
 function drawResult(r){screen='result';window.banaTopik.lastResult=r;const s=r.score,wrong=r.ids.filter(id=>r.answers[id]!==question(id).answer);el('tpBody').innerHTML='<div class="tp-result"><small>這一回，辛苦了</small><h3>'+s.correct+' <span>/ '+s.total+' 題</span></h3><p>正確率 '+Math.round(s.correct/s.total*100)+'% · 未答 '+(s.total-answerCount(r))+' 題</p><p>聽力 '+s.listening.correct+'/'+s.listening.total+' · 閱讀 '+s.reading.correct+'/'+s.reading.total+'</p><p class="tp-note">本成績僅反映這份原創題的表現，不等同正式 TOPIK 分數或級數。</p></div><div class="tp-actions"><button data-tp="home">返回備考首頁</button><button data-tp="wrong" '+(!wrong.length?'disabled':'')+'>重練 '+wrong.length+' 道錯題</button><button data-tp="filter">'+(reviewWrong?'顯示全部解析':'只看錯題解析')+'</button></div><div id="tpNotice" role="status"></div><div id="tpAudioStatus" role="status"></div><div class="tp-reviews">'+r.ids.filter(id=>!reviewWrong||wrong.includes(id)).map(id=>{const q=question(id),a=r.answers[id],right=a===q.answer;return '<details><summary>'+(right?'✓ 正確':'○ 待加強')+' · '+(q.section==='listen'?'聽力':'閱讀')+' '+q.id.replace(/\D/g,'')+' · '+e(q.prompt)+'</summary><p lang="ko" class="tp-stimulus">'+e(q.stimulus)+'</p>'+(q.section==='listen'?'<button data-tp="review-audio" data-id="'+id+'">▶ 聽逐字稿</button>':'')+'<p>你的答案：'+(Number.isInteger(a)?e(q.options[a]):'未作答')+'<br>正確答案：<b lang="ko">'+e(q.options[q.answer])+'</b></p><p>'+e(q.explanation)+'</p></details>'}).join('')+'</div>'}
 function grammar(){screen='grammar';el('tpBody').innerHTML='<button data-tp="home">← 返回備考首頁</button><h3>TOPIK I 基礎文法 · 16 個</h3><p>也會加入題庫內的「文法」，可以自行補充、編輯。</p>'+DATA.grammar.map(g=>'<details class="tp-grammar"><summary>'+e(g.title)+' <span>'+e(g.meaning)+'</span></summary><p>'+e(g.rule)+'</p><p lang="ko" class="tp-stimulus">'+e(g.kr)+'</p><p>'+e(g.zh)+'</p></details>').join('')}
 function action(ev){const btn=ev.target.closest('[data-tp]');if(!btn||btn.disabled)return;const a=state.attempt,act=btn.dataset.tp;
+ if(act==='forest-return')return tpReturnToForest();
  if(prepRouteStart(act,btn)||courseAction(act,btn))return;if(act==='close')return close(true);if(act==='home'){home();return}if(act==='install'){ensurePack();home();el('tpNotice').textContent='已加入／補齊50組 TOPIK I 題庫與例句。';return}if(act==='bank')return openBank(Number(btn.dataset.i));if(act==='grammar')return grammar();if(act==='sound')return speakListeningPractice('안녕하세요. 오늘은 한국어를 공부해요.',btn);if(['full','short','read'].includes(act))return start(act);if(act==='resume'){tick();if(state.attempt){drawExam();clearInterval(timer);timer=setInterval(tick,1000)}return}if(act==='history'){reviewWrong=false;return drawResult(state.history[Number(btn.dataset.i)])}if(act==='wrong'){const r=window.banaTopik.lastResult;return start('wrong',r.ids.filter(id=>r.answers[id]!==question(id).answer))}if(act==='filter'){reviewWrong=!reviewWrong;return drawResult(window.banaTopik.lastResult)}if(act==='review-audio')return speakListeningPractice(question(btn.dataset.id).stimulus,btn);
  if(!a)return;const beforeSection=a.section,beforePos=a.pos;tick();if(!state.attempt||state.attempt!==a||a.section!==beforeSection||a.pos!==beforePos)return;const q=question(a.ids[a.pos]);if(act==='play')return speakListeningPractice(q.stimulus,btn);if(act==='submit')return advance(false);
  if(act==='answer'){a.answers[q.id]=Number(btn.dataset.i);persist();drawExam();el('tpBody').querySelector('[data-tp="answer"][data-i="'+btn.dataset.i+'"]').focus();return}if(act==='flag'){a.flags=a.flags.includes(q.id)?a.flags.filter(id=>id!==q.id):a.flags.concat(q.id)}else if(act==='jump'&&sectionIds().includes(btn.dataset.id)){a.pos=a.ids.indexOf(btn.dataset.id)}else if(act==='prev'&&question(a.ids[a.pos-1])?.section===a.section){a.pos--}else if(act==='next'&&question(a.ids[a.pos+1])?.section===a.section){a.pos++}persist();drawExam();el('tpQuestionTitle')?.focus()
@@ -20183,7 +20184,7 @@ function tpWordsPull(){
 function tpWordsWait(day,startQuiz,mode){
   const body=el('tpBody');if(!body)return false;
   screen='muse17-vocab-loading';
-  body.innerHTML='<button type="button" data-tp="home">← 回備考頁</button><section class="tp17-box" aria-live="polite"><b>🦊 狐狸的單字練習本</b><p data-tp-word-ready>正在核對今天和之前的單字，不會先派新的單字。</p><button type="button" data-tp-word-retry hidden>再確認一次</button></section>';
+  body.innerHTML='<button type="button" data-tp="forest-return">‹ 回備考森林</button><section class="tp17-box" aria-live="polite"><b>🦊 狐狸的單字練習本</b><p data-tp-word-ready>正在核對今天和之前的單字，不會先派新的單字。</p><button type="button" data-tp-word-retry hidden>再確認一次</button></section>';
   const node=body.querySelector('[data-tp-word-ready]'),retry=body.querySelector('[data-tp-word-retry]');
   tpWordsWaiting={node,day,startQuiz,mode};
   function pull(){
@@ -20313,7 +20314,7 @@ function muse17DrawVocab(){
   screen='muse17-vocab';
   const d=muse17Store.wordDays?.[muse17WordDay], pool=muse17WordPool();
   const words=(d?.keys||[]).map(key=>pool.get(key)).filter(Boolean);
-  const shell='<button type="button" data-tp="home">← 回備考頁</button><h3>今天的 30 個新字</h3>';
+  const shell='<button type="button" data-tp="forest-return">‹ 回備考森林</button><h3>今天的 30 個新字</h3>';
   const body=el('tpBody');
   if(!d||!words.length){
     body.innerHTML=shell+'<p>目前題庫沒有更多還沒練過的字。可以加進其他題庫，或先複習這一週；複習的字不重算為新字。</p>'+muse17Button('muse17-review','複習這週');
@@ -20567,7 +20568,7 @@ function muse17Review(){
   screen='muse17-review';
   const list=muse17WeeklyWords();
   const content=list.length?list.map(row=>'<details><summary>'+e(row.zh)+'</summary><p lang="ko">'+e(row.ko)+'</p><small>'+e(row.bank)+(row.wasWrong?' · 這週答錯過':'')+'</small></details>').join(''):'<p>這週還沒有這個課表的認字紀錄。可以先去錯題本，或用原來的單字練習本複習。</p>';
-  el('tpBody').innerHTML='<div><button type="button" data-tp="home">← 回備考頁</button><h3>複習這週的單字與錯題</h3><p>先看中文回想韓文，想完再點開核對。只重練沒想起來的。</p><div class="tp17-review">'+content+'</div>'+muse17Button('prep-wrong','開錯題本')+'</div>';
+  el('tpBody').innerHTML='<div><button type="button" data-tp="forest-return">‹ 回備考森林</button><h3>複習這週的單字與錯題</h3><p>先看中文回想韓文，想完再點開核對。只重練沒想起來的。</p><div class="tp17-review">'+content+'</div>'+muse17Button('prep-wrong','開錯題本')+'</div>';
   el('tpMask').querySelector('.tp-dialog').scrollTop=0;
 }
 function muse17Practice(section){
@@ -21403,6 +21404,11 @@ window.banaOpenForestTopikTools=function(control){
  const title=el('tpTitle');
  if(title){title.tabIndex=-1;title.focus({preventScroll:true});}
 };
+// BANA_RETURN_TO_FOREST_1171
+function tpReturnToForest(){
+  close(true);
+  if(!el('tpMask'))tpBottomNav?.click();
+}
 tpBottomNav?.addEventListener('click',()=>{
  if(el('tpMask'))return;
  goBottomTab('forest');
@@ -21453,7 +21459,7 @@ muse17DrawVocab=function() {
   const mini=document.documentElement.classList.contains('bana-mini-study');
   screen='muse17-vocab';
   const body=el('tpBody'), label='今天的單字', round=tdRound(d,rows);
-  const shell=(mini?'':'<button type="button" data-tp="home">← 回備考頁</button>')+
+  const shell=(mini?'':'<button type="button" data-tp="forest-return">‹ 回備考森林</button>')+
     '<h3 id="tpTodayVocabTitle" tabindex="-1">'+label+'</h3>'+(mini?'':tdTabs());
   const previewButton=muse17Button('muse17-vocab-list','查看今天的單字');
   const done=d.passesByMode.dictation.filter(k=>rows.some(w=>w.ko===k)).length;
@@ -23157,7 +23163,7 @@ function tpFoxDrawPreview(d,words,focus){
   const modeBtns=[['dictation','默寫韓文'],['recognition','默寫中文']].map(([value,label])=>
     '<button type="button" data-tp="muse17-vocab-mode" data-mode="'+value+'" aria-pressed="'+(value===mode)+'">'+label+'</button>').join('');
   body.innerHTML='<section class="tp-fox-notebook" data-covered="'+tpFoxCover+'" aria-labelledby="tpTodayVocabTitle">'+
-    '<div class="tp-fox-nav"><button type="button" data-tp="home">‹ 回備考頁</button>'+
+    '<div class="tp-fox-nav"><button type="button" data-tp="forest-return">‹ 回備考森林</button>'+
     '<span class="tp-fox-count">今日 '+words.length+' 字</span></div>'+
     '<div class="tp-fox-mode-progress" role="group" aria-label="今日單字的兩種進度">'+
     '<span data-progress-mode="recognition">默寫中文 <b>'+progress.recognition+'/'+progress.total+'</b></span>'+
@@ -23920,7 +23926,7 @@ function tpSpaceRender(){
   screen='topik-spacing';
   const current=run.words[run.pos];
   const due=tpSpaceList().length;
-  const top='<div class="tp-space-head"><button type="button" data-tp="home">‹ 回備考頁</button></div>'+
+  const top='<div class="tp-space-head"><button type="button" data-tp="forest-return">‹ 回備考森林</button></div>'+
     '<header class="tp-space-cover"><div><small>✦ 艾賓浩斯 · 間隔複習</small><h3>小狐狸的舊字回訪</h3>'+
     '<p>舊字另外複習，不占每日 30 個新字。</p></div><span aria-hidden="true"></span></header>';
   if(!current){
@@ -26446,7 +26452,7 @@ function tpFiveRender(focus=true, courseP1Day=null){
     return '<fieldset style="border:0;padding:4px 0"><legend>第 '+no+' 題</legend>'+
       ['①','②','③','④'].map((label,index)=>'<label style="display:inline-block;padding:0 8px"><input type="radio" name="tpFiveQ'+no+'" value="'+index+'"'+(courseP1Day===null?' required':'')+'> '+label+'</label>').join('')+'</fieldset>';
   }).join('');
-  body.innerHTML='<section class="tpdg" aria-labelledby="tpFiveTitle"><nav>'+muse17Button('tp-five-back','‹ 回備考頁')+
+  body.innerHTML='<section class="tpdg" aria-labelledby="tpFiveTitle"><nav>'+muse17Button('tp-five-back','‹ 回備考森林')+
     '</nav><header><small>🎧 TOPIK I · 官方歷屆真題</small><h3 id="tpFiveTitle" tabindex="-1">官方聽力 · 一回 5 題</h3></header>'+
     '<p><b>第 '+edition+' 屆 · 第 '+first+'–'+last+' 題</b></p>'+
     '<p>打開官方題本，只做這 5 題。下方會播放這 5 題的原卷錄音，不是站內合成語音。</p>'+
@@ -26523,7 +26529,7 @@ drawResult=function(result){
   el('tpBody').innerHTML='<section class="tpdg"><h3 id="tpFiveResults" tabindex="-1">第 '+first.edition+' 屆 · 聽力 '+result.score.correct+'/5</h3> '+
     '<p>本回 5 題已記錄，不是整回模考成績。</p><ul>'+rows+'</ul><p>'+
     muse17Link(muse17Past(first.edition,'listen'),'回看官方題本')+' '+muse17Link(tpFiveMirror(first.edition)+'/solutions','答案與聽力逐字稿')+'</p>'+
-    '<div class="tpdg-actions">'+muse17Button('tp-five-back','‹ 回備考頁')+' '+muse17Button('tp-five-next','換另一組')+'</div></section>';
+    '<div class="tpdg-actions">'+muse17Button('tp-five-back','‹ 回備考森林')+' '+muse17Button('tp-five-next','換另一組')+'</div></section>';
   el('tpFiveResults')?.focus({preventScroll:true});
 };
 const tpFivePriorRoute=prepRouteStart;
@@ -26532,7 +26538,7 @@ prepRouteStart=function(act){
     const courseDay=el('tpFiveForm')?.hasAttribute('data-course-p1-day')?Number(el('tpFiveForm').dataset.courseP1Day):null;
     tpFiveOffset=(tpFiveOffset+1)%(tpFivePlans.length);tpFiveRender(true,courseDay);return true;
   }
-  if(act==='tp-five-back'){el('tpFiveAudio')?.pause();tpFiveReleaseLocal();home();return true;}
+  if(act==='tp-five-back'){el('tpFiveAudio')?.pause();tpFiveReleaseLocal();tpReturnToForest();return true;}
   return tpFivePriorRoute.apply(this,arguments);
 };
 const tpFivePriorDaily=muse17DrawDaily;
