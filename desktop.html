@@ -6368,7 +6368,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1178">
+<meta name="bana-content-version" content="1179">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -6547,14 +6547,17 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 .bfs-word-entries progress::-webkit-progress-value{background:#9b5b47;border-radius:9px;}
 .bfs-word-entries progress::-moz-progress-bar{background:#9b5b47;border-radius:9px;}
 @media(max-width:410px){
-.bfs-grid .bfs-task.bfs-word-pair{padding-inline:4px;}
-.bfs-grid .bfs-word-entries button{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:0 2px;}
+.bfs-grid .bfs-task.bfs-word-pair{padding-inline:4px;grid-template-rows:minmax(0,1fr);}
+.bfs-grid .bfs-word-pair>.bfs-full-mascot{width:min(100%,57px);}
+.bfs-word-head{grid-template-rows:15px minmax(0,1fr);}
+.bfs-word-entries{grid-template-rows:repeat(2,minmax(0,1fr));}
+.bfs-grid .bfs-word-entries button{grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:11px 10px;align-items:center;gap:0 2px;line-height:11px;}
 .bfs-grid .bfs-word-label{display:contents;}
-.bfs-word-label b{grid-column:1/3;grid-row:1;white-space:nowrap;}
-.bfs-word-label small{grid-column:2/4;grid-row:2;font-size:11px;}
+.bfs-word-label b{grid-column:1/3;grid-row:1;white-space:nowrap;line-height:11px;}
+.bfs-grid .bfs-word-label small{grid-column:2/4;grid-row:2;font-size:10px;line-height:10px;}
 .bfs-word-label small .bfs-word-unit{display:none;}
-.bfs-word-arrow{grid-column:3;grid-row:1;}
-.bfs-word-entries progress{grid-column:1;grid-row:2;}
+.bfs-word-arrow{grid-column:3;grid-row:1;line-height:11px;}
+.bfs-grid .bfs-word-entries progress{grid-column:1;grid-row:2;box-sizing:border-box;padding:0;margin:0;height:4px;min-height:0;}
 }
 .bfs-word-entries button:focus-visible{background:#fff8ee;}
 .bfs-word-label{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:3px;min-width:0;}
@@ -36412,7 +36415,7 @@ function forestSceneDraw(panel,p){
     const scheduled=p.e.available?.[k]===true;const plot=node('span',!scheduled?'·':isDone?'✓':'✿');plot.dataset.done=String(scheduled&&isDone);plot.dataset.optional=String(!scheduled);
     if(bloom.includes(k))plot.classList.add('bfs-bloom');
     trail.append(plot);
-    // BANA_FOREST_WORD_PAIR_COMPACT_1178: word practice has two independently clickable rows.
+    // BANA_FOREST_WORD_PAIR_MOBILE_1179: word practice has two independently clickable rows.
     if(k==='word'&&!p.review){
       grid.classList.add('bfs-has-word-pair');
       const card=node('section');card.className='bfs-task bfs-word-pair';card.dataset.kind=k;

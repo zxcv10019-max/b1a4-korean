@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1178,
-  "version": "2026.12.18.1178",
+  "versionCode": 1179,
+  "version": "2026.12.18.1179",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1178-2026.12.18.1178.zip",
-  "bytes": 52827974,
-  "sha256": "d2fe23e3133444f498b2a476cbfd092756f2f43d24ef272d0a479ff6739ac15d",
-  "notes": "備考森林單字卡恢復原尺寸，保留狐狸、每日單字與 TOPIK 單字雙入口。"
+  "bundleUrl": "bana-web-1179-2026.12.18.1179.zip",
+  "bytes": 52828007,
+  "sha256": "afc08f9495f30e8b6ac2b9426aaa5a995243a37686ee7c548f929378e034230d",
+  "notes": "修正手機窄版單字卡，兩列進度、數字和入口完整顯示。"
 }
