@@ -1,0 +1,36 @@
+name: Publish BANA forest vocabulary entrances 1177
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/carry-1177.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build matching web, desktop and Android content
+        run: python3 .github/carry-1177/build.py .
+      - name: Verify vocabulary rows in each content target
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/carry-test" --no-audit --no-fund playwright@1.55.0
+          export NODE_PATH="$RUNNER_TEMP/carry-test/node_modules" CHROME_PATH="$(command -v google-chrome)"
+          node .github/carry-1177/test.cjs stage/index.html stage/desktop.html stage/android.html
+      - name: Publish tested 1177 content
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1177-2026.12.18.1177.zip
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git commit -m 'Publish verified BANA forest vocabulary entrances 1177'
+          git push origin HEAD:main
+
+
