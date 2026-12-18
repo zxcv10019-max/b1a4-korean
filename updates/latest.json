@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1171,
-  "version": "2026.12.18.1171",
+  "versionCode": 1172,
+  "version": "2026.12.18.1172",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1171-2026.12.18.1171.zip",
-  "bytes": 52825976,
-  "sha256": "60c8c54496f6623f009411b5301424b475e9978e6ed1723bbeeb18f3f5718a8a",
-  "notes": "從練習按回備考森林，直接返回森林六科卡；學習紀錄不變。"
+  "bundleUrl": "bana-web-1172-2026.12.18.1172.zip",
+  "bytes": 52826027,
+  "sha256": "4f94df96dc1f188759ed2fe579152f94371ea515621b64d41aa7d95dc77650b0",
+  "notes": "尚未作答的 TOPIK 今日新字避開每日必背；若已有作答紀錄，不換字。"
 }

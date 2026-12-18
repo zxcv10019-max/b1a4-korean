@@ -4191,8 +4191,8 @@ function select({old, own, remote, pool, learned, reserved, held, api}){
   return {kind:'receive',record:api.same(own,remote)?api.merge(remote.day,remote,own):remote};
  }
  const blocked=new Set([...learned,...reserved].map(term));
- const known=new Set([...learned].map(term));
- if(remote&&!remote.rows.some(([ko])=>known.has(term(ko))))return {kind:'receive',record:remote};
+ // BANA_TOPIK_RESERVED_REMOTE_DEDUPE: only reassign an unanswered cloud draw.
+ if(remote&&!remote.rows.some(([ko])=>blocked.has(term(ko))))return {kind:'receive',record:remote};
  const candidate=remote?remote.rows.map(([ko])=>ko):(old?.keys||[]);
  const available=new Set(pool);
  const keys=ordered(candidate.filter(x=>available.has(x)),pool,blocked);
@@ -6359,7 +6359,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1171">
+<meta name="bana-content-version" content="1172">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
