@@ -6359,7 +6359,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1174">
+<meta name="bana-content-version" content="1175">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -33237,7 +33237,8 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     },
     courseP1Open(day){
       if(!bwpValidDay(day)||day>date()||day!==date()&&!this.courseP1Status(day).assigned)return false;
-      open('home',day);
+      // BANA_DAILY_RETURN_FOREST_1175
+      open('forest',day);
       if(this.courseP1Status(day).core){bubbleView=false;bwpCheckOpen('check15');}
       return true;
     },
@@ -34663,8 +34664,8 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     const head = els('header', 'bwp-head');
     const heading = els('h1', '', bwpCarryDay?'補做 '+bwpLessonDay().slice(5).replace('-','/')+' 的每日必背':'小狐狸的每日必背');
     heading.id = 'bwpTitle';
-    const back = button('‹ 返回', () => {
-      host.querySelector('#bwpCheckAnswer')?.blur();
+    const back = button(!miniHost&&origin==='forest'?'‹ 回備考森林':'‹ 返回', () => {
+      host.querySelector('#bwpCheckAnswer,#bwpCarryAnswer,#bwpChineseMeaningInput')?.blur();
       return miniHost ? miniBack?.() : goPage(origin);
     }, 'bwp-back');
     const copy = els('div', 'bwp-head-copy');

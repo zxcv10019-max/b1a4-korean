@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1174,
-  "version": "2026.12.18.1174",
+  "versionCode": 1175,
+  "version": "2026.12.18.1175",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1174-2026.12.18.1174.zip",
-  "bytes": 52826752,
-  "sha256": "c560001c11cf9ad9af5c56c99ad5368a0beccf9d903ee5ea60499bed7956555e",
-  "notes": "補做每日必背共用默寫輸入，保留既有單字與進度。"
+  "bundleUrl": "bana-web-1175-2026.12.18.1175.zip",
+  "bytes": 52826809,
+  "sha256": "dd4e07fee5f27d17491ffbee706674d89424ef94e778250d55d78fd87abbcd66",
+  "notes": "從備考森林開啟每日必背後，按返回可直接回備考森林。"
 }
