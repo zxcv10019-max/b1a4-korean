@@ -1,0 +1,30 @@
+name: Publish BANA vocabulary dedupe 1172
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dedupe-1172.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build matching site and app content without changing listening audio or study state
+        run: python3 .github/dedupe-1172/build.py .
+      - name: Verify same-day vocabulary and cloud record preservation on three targets
+        run: node .github/dedupe-1172/verify.cjs
+      - name: Publish tested 1172 content
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1172-2026.12.18.1172.zip
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git commit -m 'Publish verified BANA same-day vocabulary dedupe 1172'
+          git push origin HEAD:main
