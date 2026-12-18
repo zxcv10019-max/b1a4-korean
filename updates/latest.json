@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1172,
-  "version": "2026.12.18.1172",
+  "versionCode": 1173,
+  "version": "2026.12.18.1173",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1172-2026.12.18.1172.zip",
-  "bytes": 52826027,
-  "sha256": "4f94df96dc1f188759ed2fe579152f94371ea515621b64d41aa7d95dc77650b0",
-  "notes": "尚未作答的 TOPIK 今日新字避開每日必背；若已有作答紀錄，不換字。"
+  "bundleUrl": "bana-web-1173-2026.12.18.1173.zip",
+  "bytes": 52826173,
+  "sha256": "e58172f2df9dac3e1a0790bcac8d5accf366cbe89c98807d4d4e65164a4bd82d",
+  "notes": "TOPIK 補昨天可接續分組默寫，錯字可練到全數通過。"
 }

@@ -6359,7 +6359,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1172">
+<meta name="bana-content-version" content="1173">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -21429,7 +21429,7 @@ function tdState(d) {
   // Old dictation passes stay passed. Old mixed-mode misses did not identify their mode.
   return d.dictationRetestV1={seen:[...d.passesByMode.dictation],wrong:[],retrySeen:[],retryStarted:false};
 }
-function tdWords(d,pool=muse17WordPool()) {
+function tdWords(d,pool=muse17WordPool(muse17WordDay??muse17Day())) {
   return (d?.keys||[]).map(k=>pool.get(k)).filter(Boolean);
 }
 function tdRound(d,rows) {
@@ -21438,7 +21438,9 @@ function tdRound(d,rows) {
   muse17BeginShuffledQuiz(d,ordered,'dictation');
   const first=ordered.filter(w=>!v.seen.includes(w.ko));
   const weak=muse17QuizOrder(d,rows,'dictation-retest').filter(w=>v.wrong.includes(w.ko)&&!d.passesByMode.dictation.includes(w.ko));
-  const retry=weak.filter(w=>!v.retrySeen.includes(w.ko));
+  // BANA_TOPIK_CARRY_RETRY_1173: after a retry round, continue with only still-unpassed words.
+  const remaining=weak.filter(w=>!v.retrySeen.includes(w.ko));
+  const retry=remaining.length?remaining:weak;
   return {first,weak,retry,v};
 }
 function tdList(rows) {
@@ -21530,7 +21532,7 @@ muse17VocabGrade=function(answer) {
   if(pass==='first'){
     v.seen.push(word.ko);
     if(!correct&&!v.wrong.includes(word.ko))v.wrong.push(word.ko);
-  }else v.retrySeen.push(word.ko);
+  }else if(!v.retrySeen.includes(word.ko))v.retrySeen.push(word.ko);
   if(correct){
     if(!d.passed.includes(word.ko))d.passed.push(word.ko);
     if(!d.passesByMode.dictation.includes(word.ko))d.passesByMode.dictation.push(word.ko);
@@ -26970,7 +26972,8 @@ function tpGroupStatus(data,scope){
   const retest=tdState(data),passed=new Set(data.passesByMode.dictation),seen=new Set(retest.seen),wrong=new Set(retest.wrong);
   const first=scope.filter(w=>!seen.has(w.ko)&&!passed.has(w.ko));
   const weak=scope.filter(w=>wrong.has(w.ko)&&!passed.has(w.ko));
-  const retry=weak.filter(w=>!retest.retrySeen.includes(w.ko));
+  const remaining=weak.filter(w=>!retest.retrySeen.includes(w.ko));
+  const retry=remaining.length?remaining:weak;
   const count=scope.filter(w=>passed.has(w.ko)).length;
   return {retest,first,weak,retry,count};
 }
@@ -26997,13 +27000,13 @@ function tpGroupButton(label,fn,primary=false){
 function tpGroupBack(){
   const at=tpGroupSession;tpGroupSession=null;
   if(tpGroupMini()){miniRender('words');return;}
-  if(at&&at.day===muse17Day()){tpFoxGroup=at.index;tpFoxDay=at.day;}
+  if(at&&at.day===muse17WordDay){tpFoxGroup=at.index;tpFoxDay=at.day;}
   tdPreview=true;muse17DrawVocab();
 }
 function tpGroupDraw(focus=false){
   const session=tpGroupSession,host=el('tpBody');
   if(!session||!host)return;
-  if(session.day!==muse17Day()){tpGroupBack();return;}
+  if(session.day!==muse17WordDay){tpGroupSession=null;return;}
   const {data,scope,all,total}=tpGroupDeck(session.day,session.index);
   if(!data||!total){tpGroupBack();return;}
   screen='muse17-vocab';
@@ -27073,14 +27076,14 @@ function tpGroupDraw(focus=false){
 function tpGroupAnswer(session,word,value,notice){
   if(tpGroupSession!==session||session.feedback)return;
   const {data,scope}=tpGroupDeck(session.day,session.index);
-  if(!data||session.day!==muse17Day()||scope.map(w=>w.ko).join('\u0001')!==session.stamp){tpGroupDraw();return;}
+  if(!data||session.day!==muse17WordDay||scope.map(w=>w.ko).join('\u0001')!==session.stamp){tpGroupDraw();return;}
   const state=tpGroupStatus(data,scope),next=(session.retrying?state.retry:state.first)[0];
   if(!next||next.ko!==word.ko||next.zh!==word.zh){tpGroupDraw();return;}
   const retest=state.retest,olds=[...retest.seen],oldw=[...retest.wrong],oldr=[...retest.retrySeen],
     oldPassed=[...data.passed],oldMode=[...data.passesByMode.dictation],oldMissed=[...data.missed];
   const norm=x=>muse17WordKey(x).replace(/\s+/gu,'');
   const correct=norm(value)===norm(word.ko);
-  if(session.retrying)retest.retrySeen.push(word.ko);
+  if(session.retrying){if(!retest.retrySeen.includes(word.ko))retest.retrySeen.push(word.ko);}
   else{retest.seen.push(word.ko);if(!correct&&!retest.wrong.includes(word.ko))retest.wrong.push(word.ko);}
   if(correct){
     if(!data.passed.includes(word.ko))data.passed.push(word.ko);
@@ -27101,8 +27104,8 @@ tpFoxDrawPreview=function(d,words){
     const selected=tpFoxGroup,day=muse17WordDay;
     const all=footer?.querySelector('[data-tp="muse17-vocab-start"]');
     if(all){
-      all.classList.remove('primary');all.title='一次默寫今天的全部單字';
-      all.textContent='默寫今天全部';
+      all.classList.remove('primary');all.title='續練本日原本的單字，不另派新字';
+      all.textContent=day===muse17Day()?'默寫今天全部':'續練這天的默寫';
       all.before(tpGroupButton('默寫第 '+(selected+1)+' 組',()=>tpGroupChoose(day,selected),true));
     }
   }
