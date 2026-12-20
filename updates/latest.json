@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1179,
-  "version": "2026.12.18.1179",
+  "versionCode": 1180,
+  "version": "2026.12.20.1180",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1179-2026.12.18.1179.zip",
-  "bytes": 52828007,
-  "sha256": "afc08f9495f30e8b6ac2b9426aaa5a995243a37686ee7c548f929378e034230d",
-  "notes": "修正手機窄版單字卡，兩列進度、數字和入口完整顯示。"
+  "bundleUrl": "bana-web-1180-2026.12.20.1180.zip",
+  "bytes": 52830688,
+  "sha256": "c83042184be1dffb56d9c8aa092247c8f3c9735bae1f4b62fb1c0f88cae66d16",
+  "notes": "舊字回訪使用同類選項；答對直接換題，答錯保留訂正。"
 }
