@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1180,
-  "version": "2026.12.20.1180",
+  "versionCode": 1181,
+  "version": "2026.12.20.1181",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1180-2026.12.20.1180.zip",
-  "bytes": 52830688,
-  "sha256": "c83042184be1dffb56d9c8aa092247c8f3c9735bae1f4b62fb1c0f88cae66d16",
-  "notes": "舊字回訪使用同類選項；答對直接換題，答錯保留訂正。"
+  "bundleUrl": "bana-web-1181-2026.12.20.1181.zip",
+  "bytes": 52831045,
+  "sha256": "4abed6ce44a91359d9ee8dad6067103f3f8a96366e7f72ba0f0b8bb4debb06d6",
+  "notes": "TOPIK 單字補進度分開顯示尚未完成的中文與韓文默寫。"
 }

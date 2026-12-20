@@ -6368,7 +6368,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1180">
+<meta name="bana-content-version" content="1181">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -20360,9 +20360,10 @@ function muse17SwitchWordMode(mode){
 }
 function muse17DrawVocab(){
   screen='muse17-vocab';
-  const d=muse17Store.wordDays?.[muse17WordDay], pool=muse17WordPool();
+  const d=muse17Store.wordDays?.[muse17WordDay], pool=muse17WordPool(muse17WordDay);
   const words=(d?.keys||[]).map(key=>pool.get(key)).filter(Boolean);
-  const shell='<button type="button" data-tp="forest-return">‹ 回備考森林</button><h3>今天的 30 個新字</h3>';
+  const shell='<button type="button" data-tp="forest-return">‹ 回備考森林</button><h3>'+
+    (muse17WordDay===muse17Day()?'今天的 30 個新字':'補做 '+muse17Date(muse17WordDay)+' 的 TOPIK 單字')+'</h3>';
   const body=el('tpBody');
   if(!d||!words.length){
     body.innerHTML=shell+'<p>目前題庫沒有更多還沒練過的字。可以加進其他題庫，或先複習這一週；複習的字不重算為新字。</p>'+muse17Button('muse17-review','複習這週');
@@ -20415,7 +20416,7 @@ function muse17DrawVocab(){
 }
 function muse17VocabGrade(answer,verifiedSynonym=false){
   if(muse17WordFeedback||!muse17WordQuestion)return;
-  const d=muse17Store.wordDays?.[muse17WordDay], pool=muse17WordPool(), question=muse17WordQuestion;
+  const d=muse17Store.wordDays?.[muse17WordDay], pool=muse17WordPool(muse17WordDay), question=muse17WordQuestion;
   const word=pool.get(question.word);if(!d||!word)return;
   const mode=muse17WordState(d),dictation=mode==='dictation';
   if(typeof answer!=='string'||!answer.trim())return;
@@ -21508,7 +21509,7 @@ muse17DrawVocab=function() {
   if(!rows.length)return tdOldDraw();
   const mini=document.documentElement.classList.contains('bana-mini-study');
   screen='muse17-vocab';
-  const body=el('tpBody'), label='今天的單字', round=tdRound(d,rows);
+  const body=el('tpBody'), label=muse17WordDay===muse17Day()?'今天的單字':'補做 '+muse17Date(muse17WordDay)+' 的 TOPIK 單字', round=tdRound(d,rows);
   const shell=(mini?'':'<button type="button" data-tp="forest-return">‹ 回備考森林</button>')+
     '<h3 id="tpTodayVocabTitle" tabindex="-1">'+label+'</h3>'+(mini?'':tdTabs());
   const previewButton=muse17Button('muse17-vocab-list','查看今天的單字');
@@ -26845,7 +26846,12 @@ window.banaCourseP1Topik=Object.freeze({
   wordStatus(day){
     const record=muse17Store.wordDays?.[day], words=tdWords(record,muse17WordPool(day));
     const progress=muse17ModeProgress(record,words);
-    return {assigned:!!record?.keys?.length,done:progress.dictation>=muse17Goal,total:progress.total,passed:progress.dictation};
+    // BANA_TOPIK_BILINGUAL_CARRY_1181: today's existing check-in rule is unchanged.
+    return {assigned:!!record?.keys?.length,done:progress.dictation>=muse17Goal,total:progress.total,
+      assignedCount:new Set(record?.keys||[]).size,passed:progress.dictation,recognition:progress.recognition};
+  },
+  wordCarryDates(day){
+    return Object.entries(muse17Store.wordDays||{}).filter(([n,r])=>Number(n)>=day-14&&Number(n)<day&&r?.keys?.length).map(([n])=>Number(n));
   },
   testStatus(day,section){
     const result=state.history.find(r=>{
@@ -26877,12 +26883,17 @@ window.banaCourseP1Topik=Object.freeze({
     if(!el('tpMask'))open();
     prepRouteStart('tp-space-open',{dataset:{}});
   },
-  wordOpen(day){
+  wordOpen(day,mode){
     if(!el('tpMask'))open();
     // BANA_TOPIK_CARRY_DEDUPE_1176: a cached deck must not bypass checks on entry.
     if(day===muse17Day()){muse17Vocab(false,'forest-word');return true;}
-    if(!muse17Store.wordDays?.[day]?.keys?.length)return false;
-    muse17WordDay=day;muse17WordQuestion=muse17WordFeedback=null;tdPreview=true;muse17DrawVocab();
+    const record=muse17Store.wordDays?.[day];
+    if(!record?.keys?.length||!tdWords(record,muse17WordPool(day)).length)return false;
+    muse17WordDay=day;muse17WordQuestion=muse17WordFeedback=null;tdPreview=!mode;
+    if(['recognition','dictation'].includes(mode)&&muse17WordState(record)!==mode){
+      muse17SwitchWordMode(mode);
+      if(record.mode!==mode)return false;
+    }else muse17DrawVocab();
     el('tpMask')?.querySelector('.tp-dialog')?.scrollTo(0,0);
     return true;
   },
@@ -36250,9 +36261,16 @@ function carryover(d,day){
   // Always surface yesterday; retain explicitly scheduled older work, without generating a new TOPIK word list for skipped dates.
   const dates=[...new Set([day-1,...Object.keys(d.days).map(Number),...Object.keys(map(d.sync?.days)).map(Number)])].filter(x=>Number.isSafeInteger(x)&&x>=d.start&&x<day&&!reviewDay(x))
     .sort((a,b)=>a===day-1?-1:b===day-1?1:a-b);
-  return dates.flatMap(x=>{
-    const e=evidence(d,x), parts=[];
-    if(e.tw.assigned&&!e.tw.done)parts.push('topik-word');
+  const ordinary=new Set(dates);
+  const wordDates=(topik.wordCarryDates?.(day)||[]).filter(x=>Number.isSafeInteger(x)&&x>=d.start&&x<day&&!reviewDay(x));
+  const all=[...new Set([...dates,...wordDates])].sort((a,b)=>a===day-1?-1:b===day-1?1:a-b);
+  return all.flatMap(x=>{
+    const e=evidence(d,x), parts=[], w=e.tw;
+    if(w.assigned&&w.total){
+      if(w.passed<w.assignedCount)parts.push('topik-word-ko');
+      if(w.recognition<w.assignedCount)parts.push('topik-word-zh');
+    }
+    if(!ordinary.has(x))return parts.map(task=>({day:x,task}));
     if(e.dw.assigned&&!e.dw.done)parts.push('daily-word');
     // P2/P3 and lesson vocabulary are course-scoped until their day-level evidence exists.
     // Do not block with a phantom new-vocabulary list or an unavailable module.
@@ -36285,6 +36303,7 @@ function launch(task,day){
   }
   if(task==='read')ok=topik.testOpen(day,task);
   else if(task==='topik-word')ok=topik.wordOpen(day);
+  else if(task==='topik-word-ko'||task==='topik-word-zh')ok=topik.wordOpen(day,task==='topik-word-ko'?'dictation':'recognition');
   else if(task==='daily-word'||task==='daily-word-study'){
     window.banaTopik?.close?.(false);
     ok=window.banaDailyWords?.courseP1Open(stamp(day),{studyOnly:task==='daily-word-study'});
@@ -36293,7 +36312,7 @@ function launch(task,day){
   else if(task==='grammar')ok=topik.grammarOpen(day,textbook(load(),day).grammar?.id);
   if(!ok){issue='先繼續先前未交卷的 TOPIK 測驗，這一項不會覆蓋原本作答。';render();}
 }
-const taskName={'topik-word':'TOPIK 原單字', 'daily-word':'每日必背測驗', listen:labels.listen,read:labels.read,grammar:labels.grammar};
+const taskName={'topik-word':'TOPIK 原單字','topik-word-ko':'TOPIK・默寫韓文','topik-word-zh':'TOPIK・默寫中文', 'daily-word':'每日必背測驗', listen:labels.listen,read:labels.read,grammar:labels.grammar};
 function actionRow(li,task,day,name,disabled=false){
   li.append(btn(name,task,()=>launch(task,day),disabled));
 }
