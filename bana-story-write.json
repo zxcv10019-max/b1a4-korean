@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "storyProgressWrite": true,
-  "storyMainFlow": true,
+  "storyProgressWrite": false,
+  "storyMainFlow": false,
   "storyDailyGate": false
 }
