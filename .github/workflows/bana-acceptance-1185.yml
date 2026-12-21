@@ -1,0 +1,51 @@
+name: Verify and publish BANA 1185
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bana-acceptance-1185.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package website, desktop and Android without modifying study data
+        run: python3 .github/bana-acceptance/build.py .
+      - name: Required acceptance suite on each content target
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/bana-accept" --no-audit --no-fund playwright@1.55.0
+          export NODE_PATH="$RUNNER_TEMP/bana-accept/node_modules" CHROME_PATH="$(command -v google-chrome)"
+          export STORY_SPRITE="$GITHUB_WORKSPACE/bana-forest-sprites-v1.png"
+          cd .github/bana-acceptance
+          mkdir -p "$RUNNER_TEMP/acceptance-evidence"
+          for t in index desktop android; do
+            node test-cross.cjs "$GITHUB_WORKSPACE/stage-1185/$t.html"
+            node test-sync-mastery.cjs "$GITHUB_WORKSPACE/stage-1185/$t.html" "$RUNNER_TEMP/acceptance-evidence/sync-$t.json"
+          done
+          STORY_COMPONENTS=story-ui STORY_EVIDENCE="$RUNNER_TEMP/acceptance-evidence" node acceptance-story-model.cjs
+          STORY_HTML="$GITHUB_WORKSPACE/stage-1185/index.html" STORY_WIDTHS=320,390,1100 STORY_EVIDENCE="$RUNNER_TEMP/acceptance-evidence" node acceptance-ui.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bana-1185-acceptance
+          path: ${{ runner.temp }}/acceptance-evidence/
+      - name: Publish after all acceptance gates are green
+        run: |
+          set -euo pipefail
+          cp stage-1185/index.html index.html
+          cp stage-1185/desktop.html desktop.html
+          cp stage-1185/latest.json updates/latest.json
+          cp stage-1185/bana-web-1185-2026.12.21.1185.zip updates/
+          cp stage-1185/bana-story-write.json bana-story-write.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1185-2026.12.21.1185.zip bana-story-write.json
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git commit -m 'Publish acceptance-verified BANA 1185'
+          git push origin HEAD:main
