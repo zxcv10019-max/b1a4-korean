@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1187,
-  "version": "2026.12.21.1187",
+  "versionCode": 1188,
+  "version": "2026.12.21.1188",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1187-2026.12.21.1187.zip",
-  "bytes": 52865251,
-  "sha256": "70f933c4d38426966508903df4a55cd4ebbbd4bb36822e0e5be263c236bba363",
-  "notes": "每日單軌重排與可回復三端驗證；既有作答與 TOPIK 不變。"
+  "bundleUrl": "bana-web-1188-2026.12.21.1188.zip",
+  "bytes": 52865444,
+  "sha256": "8a460b5691561d75fa3687e540a10aa27d5ce53c13efd9623fcce60069f12bcb",
+  "notes": "恢復小狐狸的每日單字版面；扣除已通過回訪，TOPIK 與原有作答保留。"
 }

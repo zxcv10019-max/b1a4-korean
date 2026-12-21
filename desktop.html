@@ -5411,6 +5411,7 @@ const versionOK=(seen,expected)=>seen===expected || (expected==='1187'&&seen==='
 function acknowledged(kind,planned,remote,proof,answer){
  if(!planned||!remote||planned.id!==remote.id||planned.uid!==remote.uid||planned.day!==remote.day||planned.topikStamp!==remote.topikStamp||!same(planned.words,remote.words))return false;
  if(kind==='readback')return ['pending','active'].includes(remote.status)&&versionOK(remote.readbacks?.[proof.platform],proof.version);
+ if(kind==='refresh-fresh')return remote.status==='active'&&remote.fresh1188?.previousId===proof.id;
  if(kind==='answer')return remote.status==='active'&&remote.answers?.[answer.correct?answer.mode:'missed']?.includes(answer.word)===true;
  if(kind==='activate')return remote.status==='active'&&REQUIRED.every(k=>versionOK(remote.readbacks?.[k],proof.version));
  if(kind==='rollback')return remote.status==='rolled-back';
@@ -5445,6 +5446,30 @@ function reduce({kind,uid,day,proof,source,answer},snapshot){
   return pending;
  }
  if(!old||old.uid!==uid||old.day!==day||old.id!==proof?.id||old.topikStamp!==snapshot.topikStamp||!same(old.topik,snapshot.topik))fail('daily-receipt-or-topik-changed');
+ if(kind==='refresh-fresh'){
+  if(old.status!=='active'||old.fresh1188||!REQUIRED.every(k=>old.readbacks?.[k])||!source?.id)fail('daily-fresh-guard');
+  // Cross-track assignments compare the full exact pair. Known senses may be
+  // stored as individually punctuated glosses; never alias different Korean.
+  const senses=s=>String(s).normalize('NFKC').split(/[、,，;；／/]/u).map(x=>x.trim()).filter(Boolean);
+  const pairKeys=new Set(snapshot.topik.map(key)), history=new Map();
+  for(const w of [...snapshot.mastered,...source.mastered])if(legit(w)){
+   const [ko,zh]=cleanRow(w),set=history.get(ko)||new Set();
+   senses(zh).forEach(z=>set.add(z));history.set(ko,set);
+  }
+  const unavailable=w=>{
+   if(!legit(w))return true;
+   const [ko,zh]=cleanRow(w);
+   return pairKeys.has(key(w))||ko==='은전기가'||senses(zh).some(z=>history.get(ko)?.has(z));
+  };
+  const survivors=old.words.filter(w=>!unavailable(w));
+  const removed=old.words.length-survivors.length;
+  const words=choose([...survivors,...source.pool.filter(w=>!unavailable(w))],snapshot.topik,[]);
+  const ids=new Set(words.map(([ko])=>ko));
+  const answers=Object.fromEntries(Object.entries(old.answers).map(([k,v])=>[k,v.filter(ko=>ids.has(ko)&&survivors.some(w=>w[0]===ko))]));
+  const next={...old,id:source.id,words,answers,fresh1188:{previousId:old.id,removed,previousWords:copy(old.words),previousAnswers:copy(old.answers),previousReadbacks:copy(old.readbacks)}};
+  if(new TextEncoder().encode(JSON.stringify(next)).length>95000)fail('daily-archive-size');
+  return next;
+ }
  if(kind==='resume'){
   if(old.status!=='rolled-back'||!same(canonical(old.archive),canonical(snapshot.archive)))fail('daily-resume-archive-changed');
   if(!proof.version||!REQUIRED.every(k=>versionOK(old.readbacks[k],proof.version)))fail('daily-three-platforms-not-verified');
@@ -5492,16 +5517,16 @@ window.banaDailyReleaseCloud=(()=>{
    if(!Array.isArray(progress.days?.[day])||!progress.days[day].length)throw Error('daily-cloud-original-unavailable');
    const archive={variants:progress.days[day],checks:checks[day]??null,misses:misses[day]??null,cycle:cycle[day]??null,bubble:bubble[day]??null,wrong:(wrong.rows??[]).filter(x=>x?.day===day)};
    const mastery=window.BanaCrossVocabulary.gather(all,dn,true).map(w=>[w.ko,w.zh]);
-   function getDailyMastery(row,isBubble){
+   function getDailyMastery(row,isBubble,previousDay){
     if(!Array.isArray(row?.ids))return;
-    for(const ko of new Set([...(row.passed??[]),...(row.recognition??[])])){
+    for(const ko of new Set([...(row.passed??[]),...(row.recognition??[]),...(previousDay?(row.missed??[]):[]),...(row.redo??[])])){
       if(!row.ids.includes(ko))throw Error('daily-legacy-result-unmatched');
       const zh=(isBubble?null:row.custom?.[ko]?.[1])??stock?.get(ko);
       if(typeof zh!=='string'||!zh.trim())throw Error('daily-mastery-gloss-unresolved');
       mastery.push([ko,zh]);
     }
    }
-   if(stock){for(const [d,list] of Object.entries(progress.days??{}))if(d<=day){if(!Array.isArray(list))throw Error('daily-archive-format');list.forEach(x=>getDailyMastery(x,false));}
+   if(stock){for(const [d,list] of Object.entries(progress.days??{}))if(d<=day){if(!Array.isArray(list))throw Error('daily-archive-format');list.forEach(x=>getDailyMastery(x,false,d<day));}
     for(const [d,row] of Object.entries(bubble))if(d<=day)getDailyMastery(row,true);}
    if(s.isCurrent?.()===false)throw Error('daily-revision-stale');
    check(uid,day);
@@ -5522,7 +5547,7 @@ window.banaDailyReleaseCloud=(()=>{
      if(!s.exists||s.metadata.fromCache!==false||s.metadata.hasPendingWrites!==false)throw Error('daily-write-server-required');
      if(!eligibility())throw Error('daily-workspace-not-ready');
      const data=kind==='rollback'?{uid,date:day,server:true,pending:false,receipt:s.data()[relField]}:
-       await snapshot(s,uid,day,kind==='prepare'?source.stock:null);
+       await snapshot(s,uid,day,['prepare','refresh-fresh'].includes(kind)?source.stock:null);
      if(kind==='prepare'){
        // Reject local-only variations rather than treating an incomplete archive as final.
        const canonical=x=>JSON.stringify([x.ids,x.passed??[],x.recognition??[],x.missed??[],x.queues??[],x.started??[],x.custom??{}]);
@@ -6536,7 +6561,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1187">
+<meta name="bana-content-version" content="1188">
 <meta name="bana-content-target" content="windows">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -6770,7 +6795,16 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 .bfs-grid .bfs-word-pair .bfs-word-entries progress{
   grid-column:1;grid-row:2;height:4px;min-height:0;box-sizing:border-box;margin:0;padding:0;
 }
-</style><style id="bana-forest-bottom-nav">#banaCourseP1Home{scroll-margin-top:12px}#forest{min-width:0;width:100%}body:has(#forest.active) .main>.hero{display:none!important}.bfs-options{display:flex;flex-wrap:wrap;gap:6px}</style></head>
+</style><style id="bana-forest-bottom-nav">#banaCourseP1Home{scroll-margin-top:12px}#forest{min-width:0;width:100%}body:has(#forest.active) .main>.hero{display:none!important}.bfs-options{display:flex;flex-wrap:wrap;gap:6px}</style><style id="bana-daily-forest-layout-1188">
+html body #banaDailyWordsPage .bwp-shell,html body #banaDailyWordsPage .bwp-shell *,
+html body #tpBody[data-bwp-mini] .bwp-shell,html body #tpBody[data-bwp-mini] .bwp-shell *,
+html body #banaCourseP1Home .bfs-word-pair,html body #banaCourseP1Home .bfs-word-pair *{
+font-family:system-ui,"Noto Sans TC","Noto Sans KR","Microsoft JhengHei","Malgun Gothic",sans-serif!important
+}
+[data-bwp-fixed-daily] .bwp-tabs{margin-block:9px}
+[data-bwp-fixed-daily] .bwp-cover-actions{margin-block:7px}
+</style>
+</head>
 <body>
 <div class="app">
   <main class="main">
@@ -35207,109 +35241,107 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
        dailyReleaseMsg='';
        if(x?.status!=='active'){dailyReleaseQuestion=false;dailyReleaseIncorrect=null;}
       }
-      const platform=drelPlatform(),version=drelVersion();
-      // Opening this pane acknowledges only a pending, already persisted cloud
-      // receipt. It never prepares a new deck or activates the overlay.
-      if(x?.status==='pending'&&platform&&version&&!([version,...(version==='1187'?['1186']:[])].includes(x.readbacks?.[platform]))&&bwpHost()?.isConnected&&drelEligible()){
-       try{
-        const signed=await drelApi().run(uid,day,'readback',{id:x.id,platform,version,words:x.words},null,null,
-          ()=>!!bwpHost()?.isConnected&&!!drelEligible()&&uid===bwpUid()&&day===date());
-        if(dailyReleaseLoad===p)dailyRelease=signed;
-       }catch(err){const latest=await drelApi().read(uid,day).catch(()=>undefined);if(dailyReleaseLoad===p&&latest!==undefined)dailyRelease=latest;}
-      }
       if(dailyReleaseLoad===p&&(changed||dailyRelease!==x)&&!dailyReleaseQuestion)draw();return dailyRelease;
     }).finally(()=>{if(dailyReleaseLoad===p)dailyReleaseLoad=null;});
     dailyReleaseLoad=p;return p;
   }
-  function drelMount(shell,host){
-   if(!drelEligible())return;
+  function drelTally(r,rows=r.words){
+    return rows.filter(([ko])=>r.answers.ko.includes(ko)&&r.answers.zh.includes(ko)).length;
+  }
+  const drelTried=new Set();
+  const drelCorrectionTarget=r=>r.words.slice(0,3).map(w=>w[0]).join('/')==='가정주부/은행원/의사'&&r.topik.slice(0,3).map(w=>w[0]).join('/')==='배탈/상처/콧물';
+  async function drelFresh(r){
    const uid=bwpUid(),day=date();
-   // This pane does not start a quiz, overwrite a deck, or join the old progress writer.
-   const node=els('section','bwp-check-card');
-   node.setAttribute('aria-label','今日每日單字單軌重排');
-   const status=els('p','','只調整每日單字；TOPIK 和既有作答不動。');
-   status.setAttribute('role','status');
-   if(dailyReleaseMsg)status.textContent=dailyReleaseMsg;
-   if(dailyRelease?.status==='pending')status.textContent+=(Object.keys(dailyRelease.readbacks).length?' 已確認：'+Object.keys(dailyRelease.readbacks).join('、'):' 尚未確認三端。');
-   const on=fn=>async e=>{
-    const btn=e.currentTarget;btn.disabled=true;
-    try{await fn();}catch(err){
-      const state=await drelGet(true).catch(()=>undefined);
-      if(state?.status==='active')dailyReleaseMsg='已從雲端確認，新清單正在使用。';
-      else if(state?.status==='rolled-back')dailyReleaseMsg='已從雲端確認，正在使用原清單。';
-      else if(state?.status==='pending')dailyReleaseMsg='候選清單尚未切換：'+(String(err?.message).match(/^daily-[a-z-]+$/)?.[0]||'daily-cloud-unavailable')+'。';
-      else dailyReleaseMsg='暫時無法確認雲端狀態，請先不要作答。';
-    }
-    finally{if(btn.isConnected)btn.disabled=false;if(uid===bwpUid()&&day===date())draw();}
-   };
-   const invoke=(kind,p=null,s=null,a=null)=>drelApi().run(uid,day,kind,p,s,a,()=>!!drelEligible()&&uid===bwpUid()&&day===date());
-   node.append(els('h2','','每日單字：單軌重排'),status);
-   if(!dailyRelease){
-    node.append(button('重排今日每日單字',on(async()=>{
-      if(!bwpSynced||bwpBusy)throw Error('daily-local-archive-not-synced');
-      const data=bwpLoad(),pool=poolFor(data.days[day]), oldRows=[data.days[day],...(data.dailyMustAlternates?.[day]??[])].map(bwpCleanRow).filter(Boolean);
-      const candidates=[...pool.textbook.values(),...pool.everyday.values(),...pool.values()].map(row=>row.slice(0,2));
-      const stock=new Map([...byWord].map(([k,v])=>[k,v[1]]));
-      const mastery=[...window.banaDailyWords.masteredSenses(day),...window.banaTopikMasteredSenses(day)].map(w=>[w.ko,w.zh]);
-      const result=await invoke('prepare',null,{id:crypto.randomUUID(),stock,pool:candidates,oldRows,mastered:mastery});
-      dailyRelease=result;dailyReleaseMsg='新清單已封存為候選；驗證三端之前維持原清單。';
-    }), 'bwp-primary'));
-   }else if(dailyRelease.status==='pending'){
-    const r=dailyRelease, proof={id:r.id,version:drelVersion()};
-    node.append(els('p','','候選 30 字：'+r.words.slice(0,3).map(w=>w[0]).join('、')));
-    node.append(button('核對這台讀回',on(async()=>{
-      const x=await drelGet(true),platform=drelPlatform();
-      if(!platform)throw Error('daily-platform-unverified');
-      if(!x||x.id!==r.id||JSON.stringify(x.words)!==JSON.stringify(r.words)){throw Error('daily-readback-mismatch');}
-      dailyRelease=await invoke('readback',{...proof,platform,words:x.words});
-    }), 'bwp-review'));
-    node.append(button('三端一致後切換',on(async()=>{dailyRelease=await invoke('activate',proof);dailyReleaseMsg='每日 30 字已固定。';}),'bwp-primary'));
-    node.append(button('保留原清單',on(async()=>{dailyRelease=await invoke('rollback',proof);dailyReleaseMsg='已保留原清單，兩份紀錄均未刪除。';}),'bwp-review'));
-   }else if(dailyRelease.status==='rolled-back'){
-    const r=dailyRelease;
-    node.append(els('p','','目前使用原清單；上次候選與作答均保留。'));
-    const ready=['web','windows','android'].every(k=>['1186',drelVersion()].includes(r.readbacks?.[k]));
-    if(ready)node.append(button('恢復同一份已核對候選清單',on(async()=>{
-      dailyRelease=await invoke('resume',{id:r.id,version:drelVersion()});
-    }),'bwp-review'));
-   }else if(dailyRelease.status==='active'){
-    const r=dailyRelease;
-    const old=n=>r.answers[n]?.length??0;
-    node.append(els('p','','新字 30・中文 '+old('zh')+'/30・韓文 '+old('ko')+'/30'));
-    node.append(button('需要時回復原清單',on(async()=>{dailyRelease=await invoke('rollback',{id:r.id});dailyReleaseMsg='已回復原清單；新舊作答均保留。';}),'bwp-review'));
-    const group=els('nav','');group.setAttribute('aria-label','每日單字三組');
-    for(let n=0;n<3;n++)group.append(button('第 '+(n+1)+' 組',()=>{dailyReleaseGroup=n;dailyReleaseQuestion=false;dailyReleaseIncorrect=null;draw();},'bwp-review'));
-    node.append(group);
-    const rows=r.words.slice(dailyReleaseGroup*10,(dailyReleaseGroup+1)*10);
-    if(!dailyReleaseQuestion){
-      const list=els('ol');for(const [ko,zh] of rows)list.append(els('li','',ko+'　'+zh));
-      node.append(list,button('默寫韓文',()=>{dailyReleaseMode='ko';dailyReleaseQuestion=true;draw();},'bwp-primary'),
-      button('默寫中文',()=>{dailyReleaseMode='zh';dailyReleaseQuestion=true;draw();},'bwp-review'));
-    }else{
-      const md=dailyReleaseMode,word=dailyReleaseIncorrect?.word||rows.find(([ko])=>!r.answers[md].includes(ko));
-      if(!word)node.append(els('p','','這組已完成。'));
-      else {
-       const place=els('section');node.append(place);
-       const verify=async value=>{
-        if(node.dataset.busy==='1')return;node.dataset.busy='1';
-        try {
-         const normalized=String(value||'').normalize('NFC').trim();
-         const ok=md==='ko'?normalized===word[0]:
-          window.banaChineseMeaning?.compare?.(normalized,word[1])===true||normalized===word[1];
-         dailyRelease=await invoke('answer',{id:r.id},null,{mode:md,word:word[0],correct:ok});
-         dailyReleaseIncorrect=ok?null:{word};dailyReleaseMsg='每日作答已收到雲端回執。';draw(true);
-        }catch{dailyReleaseMsg='未收到作答回執；這一題還在。';status.textContent=dailyReleaseMsg;node.dataset.busy='0';}
-       };
-       window.banaChineseMeaningInput.mount(place,{language:md,word:word[md==='ko'?1:0],reference:word[md==='ko'?0:1],identity:word[0],inputId:'bwpDailyReleaseAnswer',buttonClass:'bwp-primary',feedback:dailyReleaseIncorrect?{ok:false,reference:word[md==='ko'?0:1]}:null,onAnswer:verify,onSkip:()=>verify(''),onNext:()=>{dailyReleaseIncorrect=null;draw(true);}});
-      }
-      node.append(button('‹ 回這組單字',()=>{dailyReleaseQuestion=false;dailyReleaseIncorrect=null;draw();},'bwp-review'));
-    }
+   if(!r||r.status!=='active'||r.fresh1188||!drelCorrectionTarget(r)||drelTried.has(r.id)||!bwpHost()?.isConnected||
+      !bwpSynced||bwpBusy||!window.banaTopikCrossReady?.(day)||drelPlatform()!=='web')return;
+   // One-time correction of the existing opt-in receipt, not a new assignment path.
+   drelTried.add(r.id);
+   const data=bwpLoad(),pool=poolFor(data.days[day]);
+   const candidates=[...pool.textbook.values(),...pool.everyday.values(),...pool.values()].map(r=>r.slice(0,2));
+   const stock=new Map([...byWord].map(([k,v])=>[k,v[1]]));
+   const mastery=[...window.banaDailyWords.masteredSenses(day),...window.banaTopikMasteredSenses(day)].map(w=>[w.ko,w.zh]);
+   // The owner explicitly identified this pair as an already passed return visit.
+   mastery.push(['가정주부','家庭主婦']);
+   try{
+    dailyRelease=await drelApi().run(uid,day,'refresh-fresh',{id:r.id},
+      {id:crypto.randomUUID(),stock,pool:candidates,mastered:mastery},null,
+      ()=>!!bwpHost()?.isConnected&&!!drelEligible()&&uid===bwpUid()&&day===date());
+   }catch(err){
+    const read=await drelApi().read(uid,day).catch(()=>null);
+    if(read?.fresh1188)dailyRelease=read;
+    else dailyReleaseMsg='尚未核對新字（'+(String(err?.message).match(/^daily-[a-z-]+$/)?.[0]||'daily-cloud-unavailable')+'）。';
    }
-   if(drelAccepted()){
-    const view=els('article','bwp-shell');
-    view.append(button('‹ 回備考森林',()=>miniHost?miniBack?.():goPage(origin),'bwp-back'),node);
-    host.replaceChildren(view);
-   }else shell.prepend(node);
+   if(bwpHost()&&drelEligible())draw();
+  }
+  window.BanaFixedDaily=Object.freeze({
+    async progress(day){
+     if(day!==date()||!drelEligible())return null;
+     const r=await drelGet(false);
+     return r?.status==='active'?{total:r.words.length,passed:drelTally(r)}:null;
+    }
+  });
+  function drelMount(shell,host){
+   if(!drelAccepted())return;
+   const uid=bwpUid(),day=date(),r=dailyRelease;
+   const view=els('article','bwp-shell');
+   view.setAttribute('data-bwp-fixed-daily','');
+   const head=els('header','bwp-head'),copy=els('div','bwp-head-copy'),heading=els('h1','','小狐狸的每日單字');
+   copy.append(els('small','','備考森林 ・ 每日單字'),heading);
+   head.append(button('‹ 回備考森林',()=>miniHost?miniBack?.():goPage('forest'),'bwp-back'),copy,els('span','bwp-tag',drelTally(r)+'/'+r.words.length));
+   view.append(head);
+   const status=els('p','bwp-audio-status',dailyReleaseMsg);status.setAttribute('role','status');
+   if(!r.fresh1188&&drelCorrectionTarget(r)){
+    const box=els('section','bwp-intro');box.append(art(),els('p','',dailyReleaseMsg||'正在核對今天的新字，已完成的作答會保留。'));view.append(box);
+    host.replaceChildren(view);void drelFresh(r);return;
+   }
+   const groups=els('nav','bwp-tabs');groups.setAttribute('aria-label','每日單字三組');
+   for(let n=0;n<3;n++){
+    const tab=button('',()=>{dailyReleaseGroup=n;dailyReleaseQuestion=false;dailyReleaseIncorrect=null;draw();},'bwp-tab');
+    tab.setAttribute('aria-pressed',String(n===dailyReleaseGroup));
+    tab.append(els('b','','第 '+(n+1)+' 組'),els('small','',drelTally(r,r.words.slice(n*10,n*10+10))+'/10'));
+    groups.append(tab);
+   }
+   view.append(groups);
+   const rows=r.words.slice(dailyReleaseGroup*10,(dailyReleaseGroup+1)*10);
+   const md=dailyReleaseMode;
+   if(!dailyReleaseQuestion){
+    const intro=els('div','bwp-intro'),info=els('div');
+    info.append(els('h2','','第 '+(dailyReleaseGroup+1)+' 組・10 個字'),els('p','','中文 '+r.answers.zh.length+'/30 ・ 韓文 '+r.answers.ko.length+'/30'));
+    intro.append(art(),info);
+    const actions=els('div','bwp-cover-actions');
+    for(const [lang,name,cls] of [['ko','默寫韓文','bwp-primary'],['zh','默寫中文','bwp-review']])
+     actions.append(button(name,()=>{dailyReleaseMode=lang;dailyReleaseQuestion=true;draw(true);},cls));
+    const list=els('ol','bwp-list');
+    for(const [ko,zh] of rows){
+     const li=els('li','bwp-word'),row=els('div','bwp-word-line'),kr=els('strong','',ko),heart=button('♡',ev=>sound(ko,ev.currentTarget,status),'bwp-heart');
+     kr.lang='ko';heart.setAttribute('aria-label','播放 '+ko);
+     row.dataset.bwpMasked=dailyCover;
+     if(dailyCover!=='ko')row.append(kr,heart);
+     if(dailyCover!=='zh')row.append(els('span','bwp-meaning',zh));li.append(row);list.append(li);
+    }
+    view.append(intro,dailyCoverButtons(host),actions,list,status);
+    if(r.fresh1188)view.dataset.dailyReplaced=String(r.fresh1188.removed);
+   }else{
+    const word=dailyReleaseIncorrect?.word||rows.find(([ko])=>!r.answers[md].includes(ko));
+    const box=els('section','bwp-result bwp-check-card');
+    if(!word)box.append(art(),els('h2','','這組已完成！'));
+    else{
+     const place=els('section');box.append(place);
+     const verify=async value=>{
+      if(box.dataset.busy==='1')return;box.dataset.busy='1';
+      try{
+       const raw=String(value||'').normalize('NFC').trim();
+       const ok=md==='ko'?raw===word[0]:window.banaChineseMeaning?.compare?.(raw,word[1])===true||raw===word[1];
+       dailyRelease=await drelApi().run(uid,day,'answer',{id:r.id},null,{mode:md,word:word[0],correct:ok},()=>!!drelEligible()&&uid===bwpUid()&&day===date());
+       dailyReleaseIncorrect=ok?null:{word};dailyReleaseMsg='每日作答已同步。';draw(true);
+      }catch{status.textContent='未收到作答回執；這一題還在。';box.dataset.busy='0';}
+     };
+     window.banaChineseMeaningInput.mount(place,{language:md,word:word[md==='ko'?1:0],reference:word[md==='ko'?0:1],identity:word[0],inputId:'bwpDailyReleaseAnswer',buttonClass:'bwp-primary',feedback:dailyReleaseIncorrect?{ok:false,reference:word[md==='ko'?0:1]}:null,onAnswer:verify,onSkip:()=>verify(''),onNext:()=>{dailyReleaseIncorrect=null;draw(true);}});
+    }
+    view.append(box,status,button('‹ 回這組單字',()=>{dailyReleaseQuestion=false;dailyReleaseIncorrect=null;draw();},'bwp-review'));
+   }
+   host.replaceChildren(view);
+   if(dailyReleaseQuestion)window.banaDictationKeyboard?.focus(host.querySelector('#bwpDailyReleaseAnswer'));
   }
   const drelRefresh=()=>{if(!document.hidden&&bwpHost()&&drelEligible())drelGet(true).catch(()=>{});};
   window.addEventListener('focus',drelRefresh);
@@ -35566,7 +35598,6 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       shell.append(form, button('先回去看單字', () => { view = 'study'; draw(true); bwpQueue(100); }, 'bwp-review'));
     }
     if(miniHost&&!bwpCarryDay&&!checks&&view==='study')shell.append(bwpRequiredPanel(host));
-    if(!bwpCarryDay&&!bubbleView&&view==='study'&&!checks)drelMount(shell,host);
     if (!savedLocally) shell.append(els('p', 'bwp-hint', '這個裝置目前無法儲存，重開後可能不會保留進度。'));
     const sync=els('small','bwp-sync-status',bwpSyncText());
     sync.dataset.bwpSync='1';
@@ -37095,6 +37126,11 @@ function forestSceneDraw(panel,p){
         const meter=node('progress');meter.max=total;meter.value=count;meter.setAttribute('aria-hidden','true');
         const arrow=node('span','›');arrow.className='bfs-word-arrow';arrow.setAttribute('aria-hidden','true');
         caption.append(arrow);entry.append(caption,meter);choices.append(entry);
+        if(task==='daily-word-study')window.BanaFixedDaily?.progress(stamp(p.day)).then(r=>{
+          if(!r||!entry.isConnected)return;
+          tally.firstChild.nodeValue=r.passed+'/'+r.total;
+          meter.max=r.total;meter.value=r.passed;
+        }).catch(()=>{});
       }
       head.append(choices);card.append(head,friend);grid.append(card);continue;
     }
@@ -37151,7 +37187,6 @@ function renderPanel(panel,p){
   const header=node('header');header.append(node('h3','小狐狸的備考森林'),node('p',stamp(p.day)+'・'+(p.review?'第 7 天：複習與補進度':'每日核心 60 分鐘')));
   panel.append(header);
   if(owner()){const status=node('small',p1SyncNotice||'同步候選版・完成狀態以實際作答為準。');status.dataset.courseP1Sync='1';panel.append(status);}
-  if(p.e.lesson.conflict)panel.append(node('p','這天在兩台裝置安排了不同教材；保留原紀錄，先不把兩份內容算在一起。'));
   const status=node('p',issue);status.setAttribute('role','status');panel.append(status);
   if(!p.active){
     panel.append(node('p','首次啟用後會顯示核心六項與衝刺三項。要做站內逐題聽力，請從這份清單的 TOPIK 聽力進入；原有題庫及紀錄不變。'),
