@@ -6371,7 +6371,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1183">
+<meta name="bana-content-version" content="1184">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
 #tpMask .bfv-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:.25rem 0;color:#344d39}
@@ -34548,6 +34548,27 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     if(saved)return saved.ids;
     return bubblePick(day,[...core,...bwpOtherTopikKeys(day),...bwpAlreadyMastered(data,day),...bwpPriorBubble(data,day)]);
   }
+  // BANA_DAILY_PRACTICE_DEDUP_1184: collect actual evidence, not merely assigned words.
+  function bwpPriorPracticed(data,day){
+    if(!bwpValidDay(day))return [];
+    const found=new Set();
+    const add=(item,w)=>{if(typeof w==='string'&&item?.ids?.includes(w))found.add(w);};
+    for(const d of new Set([...Object.keys(data.days||{}),...Object.keys(data.dailyMustAlternates||{})])){
+      if(!bwpValidDay(d)||d>=day)continue;
+      const variants=Array.isArray(data.dailyMustAlternates?.[d])?data.dailyMustAlternates[d]:[];
+      for(const item of [data.days?.[d],...variants]){
+        for(const w of [...bwpList(item?.passed),...bwpList(item?.recognition),...bwpList(item?.missed)])add(item,w);
+        for(const hit of (Array.isArray(item?.check15?.answers)?item.check15.answers:[]))
+          if(Array.isArray(hit))add(item,hit[0]);
+      }
+    }
+    for(const [d,raw] of Object.entries(data.bubbleDays||{})){
+      if(!bwpValidDay(d)||d>=day)continue;
+      const item=bubbleClean(raw);
+      for(const w of [...bwpList(item?.passed),...bwpList(item?.recognition)])add(item,w);
+    }
+    return [...found];
+  }
   function bwpDraftDailyPool(data,day) {
       const prior = new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
       const previous = data.days[prior], pool = poolFor(previous);
@@ -34565,10 +34586,16 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
         if (ids.length<limit&&!chosen.has(key)){ids.push(word);chosen.add(key);seen.add(word);}
       };
       redo.forEach(add);
+      const practiced=new Set(bwpPriorPracticed(data,day).map(bwpDailyDistinctKey));
+      const seenKeys=new Set([...seen].map(bwpDailyDistinctKey));
+      const unpracticed=w=>!practiced.has(bwpDailyDistinctKey(w));
+      const fresh=w=>unpracticed(w)&&!seenKeys.has(bwpDailyDistinctKey(w));
       const own = [...pool.textbook.keys()].filter(allowed);
-      for (const word of own) if (!seen.has(word)) add(word);
+      for (const word of own) if (fresh(word)) add(word);
       // Prefer all eligible unseen words before repeating an unmastered word.
-      for (const word of ordered) if (!seen.has(word)) add(word);
+      for (const word of ordered) if (fresh(word)) add(word);
+      // An old assignment without answer evidence is still eligible before optional review.
+      for (const word of ordered) if (unpracticed(word)) add(word);
       if (ids.length < limit) {
         // Start a new round only after assigning the last unseen words.
         // Prefer not to repeat yesterday other than intentional missed cards.
@@ -35029,6 +35056,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       const list = els('ol', 'bwp-list');
       const audioStatus = els('span', 'bwp-audio-status');
       audioStatus.setAttribute('role', 'status');
+      const listPriorPractice=new Set(bwpPriorPracticed(load(),bwpLessonDay()).map(bwpDailyDistinctKey));
       for (const word of groupWords(item)) {
         const [ko, zh, example, translation] = details(item, word);
         const li = els('li', 'bwp-word');
@@ -35041,6 +35069,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
         if(dailyCover!=='ko')row.append(korean,heart);
         if(dailyCover!=='zh')row.append(els('span','bwp-meaning',zh));
         if (item.redo.includes(word)) row.append(els('span', 'bwp-redo', '再遇一次'));
+        else if (listPriorPractice.has(bwpDailyDistinctKey(word))) row.append(els('span', 'bwp-redo', '已練過・回訪'));
         const kr = els('p', 'bwp-example', example);
         kr.lang = 'ko';
         li.append(row);

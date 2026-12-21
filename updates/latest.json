@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1183,
-  "version": "2026.12.21.1183",
+  "versionCode": 1184,
+  "version": "2026.12.21.1184",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1183-2026.12.21.1183.zip",
-  "bytes": 52854899,
-  "sha256": "78de3ab6edd0dfa9a1b04485b1b91f59b74b1a5fd5687185345f8db0263c633c",
-  "notes": "綠色單字故事候選版：每日單字與 TOPIK 單字、閱讀生字回訪、跨日故事進度。既有每日打卡維持原規則，等待單組實機接續驗收。"
+  "bundleUrl": "bana-web-1184-2026.12.21.1184.zip",
+  "bytes": 52855387,
+  "sha256": "77c6dbda8651646ed6c8ac2c2ea0be2bc28243d3335305aab2c7cc9979064518",
+  "notes": "每日單字新題組優先挑未作答字，回訪清楚標示。不重排已排題組，故事雲端寫入維持關閉。"
 }
