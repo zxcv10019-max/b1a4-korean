@@ -1,0 +1,43 @@
+name: Publish tested BANA stories candidate 1183
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/story-1183.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build matching website, desktop and Android candidate
+        run: python3 .github/story-1183/build-release.py .
+      - name: Validate study cadence, field isolation, switch and both routes
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/story-test" --no-audit --no-fund playwright@1.55.0
+          export NODE_PATH="$RUNNER_TEMP/story-test/node_modules" CHROME_PATH="$(command -v google-chrome)"
+          export STORY_SPRITE="$GITHUB_WORKSPACE/bana-forest-sprites-v1.png"
+          cd .github/story-1183
+          node test-model.cjs
+          STORY_HTML="$GITHUB_WORKSPACE/stage-1183/index.html" node test-sync.cjs
+          for target in index desktop android; do STORY_HTML="$GITHUB_WORKSPACE/stage-1183/$target.html" node test-ui.cjs; done
+      - name: Publish only after isolation and UI tests pass
+        run: |
+          set -euo pipefail
+          cp stage-1183/index.html index.html
+          cp stage-1183/desktop.html desktop.html
+          cp stage-1183/latest.json updates/latest.json
+          cp stage-1183/bana-web-1183-2026.12.21.1183.zip updates/
+          cp stage-1183/bana-story-write.json bana-story-write.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1183-2026.12.21.1183.zip bana-story-write.json
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git commit -m 'Publish isolated-test-verified BANA story candidate 1183'
+          git push origin HEAD:main
