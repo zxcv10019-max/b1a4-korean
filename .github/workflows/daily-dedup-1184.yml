@@ -1,0 +1,37 @@
+name: Publish BANA daily-word dedup 1184
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/daily-dedup-1184.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build three matching 1184 content targets with story stopped
+        run: python3 .github/daily-dedup-1184/build.py .
+      - name: Verify actual Daily picker and frozen same-day records in all versions
+        run: |
+          set -euo pipefail
+          for target in index desktop android; do node .github/daily-dedup-1184/test.cjs "stage-1184/$target.html"; done
+      - name: Publish only the Daily words fix
+        run: |
+          set -euo pipefail
+          cp stage-1184/index.html index.html
+          cp stage-1184/desktop.html desktop.html
+          cp stage-1184/latest.json updates/latest.json
+          cp stage-1184/bana-web-1184-2026.12.21.1184.zip updates/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1184-2026.12.21.1184.zip
+          git diff --cached --exit-code -- bana-story-write.json
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git commit -m 'Publish verified BANA daily-word dedup 1184'
+          git push origin HEAD:main
