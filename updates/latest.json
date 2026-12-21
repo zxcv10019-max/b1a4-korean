@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1188,
-  "version": "2026.12.21.1188",
+  "versionCode": 1189,
+  "version": "2026.12.21.1189",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1188-2026.12.21.1188.zip",
-  "bytes": 52865444,
-  "sha256": "8a460b5691561d75fa3687e540a10aa27d5ce53c13efd9623fcce60069f12bcb",
-  "notes": "恢復小狐狸的每日單字版面；扣除已通過回訪，TOPIK 與原有作答保留。"
+  "bundleUrl": "bana-web-1189-2026.12.21.1189.zip",
+  "bytes": 52865390,
+  "sha256": "82b1525a0dee554e9183caea581e7f0d3d51e6732301148db5a16b19a7c8defe",
+  "notes": "每日單字恢復原本字體，字級、版面、單字與學習進度不變。"
 }
