@@ -1,0 +1,39 @@
+name: Publish guarded BANA 1186
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/daily-release-1186.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build all three 1186 content targets
+        run: python3 .github/bana-daily-release-1186/stage-1186.py .
+      - name: Verify old data is untouched, readbacks gate activation, and all three bundles match
+        run: |
+          cd .github/bana-daily-release-1186
+          BANA_STAGE="$GITHUB_WORKSPACE/stage-1186" node --test daily-release-core.test.cjs integration.test.cjs
+      - name: Publish content only after tests
+        run: |
+          set -euo pipefail
+          cp stage-1186/index.html index.html
+          cp stage-1186/desktop.html desktop.html
+          cp stage-1186/latest.json updates/latest.json
+          cp stage-1186/bana-web-1186-2026.12.21.1186.zip updates/
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1186-2026.12.21.1186.zip
+          git commit -m 'Publish guarded BANA 1186 content'
+          git push origin HEAD:main
