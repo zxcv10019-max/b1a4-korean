@@ -1,0 +1,87 @@
+name: Publish BANA original typography 1189
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/original-typography-1189.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Restore inherited typography only and stage all platforms
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          import hashlib, json, re
+          root=Path('stage-1189')
+          root.mkdir()
+          base=Path('updates')
+          manifest=json.loads((base/'latest.json').read_text())
+          assert manifest['versionCode']==1188
+          src=base/manifest['bundleUrl']
+          assert src.stat().st_size==manifest['bytes']
+          assert hashlib.sha256(src.read_bytes()).hexdigest()==manifest['sha256']
+          old=b'<meta name="bana-content-version" content="1188">'
+          new=old.replace(b'1188',b'1189')
+          def patch(raw,target):
+              assert raw.count(old)==1
+              assert f'<meta name="bana-content-target" content="{target}">'.encode() in raw
+              tag=b'<style id="bana-daily-forest-layout-1188">\n'
+              assert raw.count(tag)==1
+              a=raw.index(tag)+len(tag)
+              z=raw.index(b'[data-bwp-fixed-daily] .bwp-tabs',a)
+              block=raw[a:z]
+              assert re.fullmatch(rb'html body #banaDailyWordsPage [\s\S]+?font-family:system-ui[^\n]*!important\n}\n',block), block
+              out=(raw[:a]+raw[z:]).replace(old,new,1)
+              a=out.index(tag)+len(tag)
+              assert (out[:a]+block+out[a:]).replace(new,old,1)==raw
+              return out
+          for name,target in [('index.html','web'),('desktop.html','windows')]:
+              (root/name).write_bytes(patch(Path(name).read_bytes(),target))
+          dst=root/'bana-web-1189-2026.12.21.1189.zip'
+          with ZipFile(src) as before, ZipFile(dst,'w',ZIP_DEFLATED,compresslevel=6) as after:
+              names=before.namelist()
+              assert len(names)==len(set(names)) and before.testzip() is None
+              for n in names:
+                  data=before.read(n)
+                  after.writestr(n,patch(data,'android') if n=='index.html' else data)
+          with ZipFile(src) as before, ZipFile(dst) as after:
+              assert after.testzip() is None
+              assert before.namelist()==after.namelist()
+              assert [n for n in names if before.getinfo(n).CRC!=after.getinfo(n).CRC]==['index.html']
+              (root/'android.html').write_bytes(after.read('index.html'))
+          assert dst.stat().st_size<64*1024*1024
+          manifest.update(versionCode=1189,version='2026.12.21.1189',bundleUrl=dst.name,bytes=dst.stat().st_size,sha256=hashlib.sha256(dst.read_bytes()).hexdigest(),notes='每日單字恢復原本字體，字級、版面、單字與學習進度不變。')
+          (root/'latest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
+          PY
+      - name: Rerun vocabulary and navigation checks
+        run: |
+          mkdir -p /tmp/bana-font-tests
+          cp .github/bana-daily-forest-1188/{core-1188.js,cloud-1188.js,ui-1188.js,test.cjs} /tmp/bana-font-tests/
+          cd /tmp/bana-font-tests
+          sed -i 's/content="1188"/content="1189"/g' test.cjs
+          BANA_STAGE="$GITHUB_WORKSPACE/stage-1189" node --test test.cjs
+      - name: Publish matching web, Windows and Android update
+        run: |
+          set -euo pipefail
+          cp stage-1189/index.html index.html
+          cp stage-1189/desktop.html desktop.html
+          cp stage-1189/latest.json updates/latest.json
+          cp stage-1189/bana-web-1189-2026.12.21.1189.zip updates/
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1189-2026.12.21.1189.zip
+          git commit -m 'Restore original BANA vocabulary typography in 1189'
+          git push origin HEAD:main
