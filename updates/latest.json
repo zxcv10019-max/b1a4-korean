@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1186,
-  "version": "2026.12.21.1186",
+  "versionCode": 1187,
+  "version": "2026.12.21.1187",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1186-2026.12.21.1186.zip",
-  "bytes": 52864447,
-  "sha256": "5c95af9964def278cf417cc3433196887c707ed187075149db502efdeaf94be1",
+  "bundleUrl": "bana-web-1187-2026.12.21.1187.zip",
+  "bytes": 52865251,
+  "sha256": "70f933c4d38426966508903df4a55cd4ebbbd4bb36822e0e5be263c236bba363",
   "notes": "每日單軌重排與可回復三端驗證；既有作答與 TOPIK 不變。"
 }

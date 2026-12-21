@@ -5406,6 +5406,17 @@ const FIELD='_banaDailyReallocationV1', REQUIRED=['web','windows','android'];
 const copy=x=>structuredClone(x);
 const fail=x=>{throw Error(x);};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
+const versionOK=(seen,expected)=>seen===expected || (expected==='1187'&&seen==='1186');
+function acknowledged(kind,planned,remote,proof,answer){
+ if(!planned||!remote||planned.id!==remote.id||planned.uid!==remote.uid||planned.day!==remote.day||planned.topikStamp!==remote.topikStamp||!same(planned.words,remote.words))return false;
+ if(kind==='readback')return ['pending','active'].includes(remote.status)&&versionOK(remote.readbacks?.[proof.platform],proof.version);
+ if(kind==='answer')return remote.status==='active'&&remote.answers?.[answer.correct?answer.mode:'missed']?.includes(answer.word)===true;
+ if(kind==='activate')return remote.status==='active'&&REQUIRED.every(k=>versionOK(remote.readbacks?.[k],proof.version));
+ if(kind==='rollback')return remote.status==='rolled-back';
+ if(kind==='prepare'||kind==='resume')return ['pending','active'].includes(remote.status);
+ return false;
+}
 const cleanRow=([ko,zh])=>[ko.normalize('NFC').trim(),zh.normalize('NFC').trim()];
 const key=w=>JSON.stringify(cleanRow(w));
 const legit=w=>Array.isArray(w)&&w.length===2&&w.every(s=>typeof s==='string'&&s.trim()&&s.length<=120)&&w[1]!=='中文資料尚未同步';
@@ -5434,12 +5445,19 @@ function reduce({kind,uid,day,proof,source,answer},snapshot){
   return pending;
  }
  if(!old||old.uid!==uid||old.day!==day||old.id!==proof?.id||old.topikStamp!==snapshot.topikStamp||!same(old.topik,snapshot.topik))fail('daily-receipt-or-topik-changed');
+ if(kind==='resume'){
+  if(old.status!=='rolled-back'||!same(canonical(old.archive),canonical(snapshot.archive)))fail('daily-resume-archive-changed');
+  if(!proof.version||!REQUIRED.every(k=>versionOK(old.readbacks[k],proof.version)))fail('daily-three-platforms-not-verified');
+  return {...old,status:'pending'};
+ }
  if(kind==='readback'){
-  if(old.status!=='pending'||!REQUIRED.includes(proof.platform)||!proof.version||!same(old.words,proof.words))fail('daily-readback-mismatch');
+  if(!['pending','active'].includes(old.status)||!REQUIRED.includes(proof.platform)||!proof.version||!same(old.words,proof.words))fail('daily-readback-mismatch');
+  if(old.status==='active'){if(!versionOK(old.readbacks[proof.platform],proof.version))fail('daily-readback-mismatch');return null;}
   return old.readbacks[proof.platform]===proof.version?null:{...old,readbacks:{...old.readbacks,[proof.platform]:proof.version}};
  }
  if(kind==='activate'){
-  if(old.status!=='pending'||!proof.version||!REQUIRED.every(k=>old.readbacks[k]===proof.version))fail('daily-three-platforms-not-verified');
+  if(!['pending','active'].includes(old.status)||!proof.version||!REQUIRED.every(k=>versionOK(old.readbacks[k],proof.version)))fail('daily-three-platforms-not-verified');
+  if(old.status==='active')return null;
   return {...old,status:'active'};
  }
  if(kind==='answer'){
@@ -5450,7 +5468,7 @@ function reduce({kind,uid,day,proof,source,answer},snapshot){
  }
  fail('daily-operation-unknown');
 }
-root.BanaDailyReleaseCore=Object.freeze({FIELD,choose,reduce,whole});
+root.BanaDailyReleaseCore=Object.freeze({FIELD,choose,reduce,whole,acknowledged});
 })(globalThis);
 /* Daily-only receipt through the existing split-cloud transaction. No legacy fields are writable here. */
 window.banaDailyReleaseCloud=(()=>{
@@ -5516,13 +5534,36 @@ window.banaDailyReleaseCloud=(()=>{
      if(next)tx.set(r,{[relField]:next},{merge:true});
      return next??data.receipt;
    });
-   const remote=await read(uid,day);
-   if(!remote||!result||remote.id!==result.id||wire(remote.words)!==wire(result.words)||remote.status!==result.status)
-    throw Error('daily-commit-not-acknowledged');
-   if(kind==='answer'&&!(remote.answers[answer.correct?answer.mode:'missed']||[]).includes(answer.word))throw Error('daily-answer-not-acknowledged');
-   return remote;
+   // The write result is not enough. Observe only the same receipt and
+   // operation on a server read. A concurrent platform ack may legitimately
+   // advance pending to active, but a rollback must never look like success.
+   const delays=[0,220,550,1100,2000,3250];
+   let observed=null;
+   for(const delay of delays){
+     check(uid,day);
+     if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+     check(uid,day);
+     if(!eligibility())throw Error('daily-workspace-not-ready');
+     try{observed=await read(uid,day);}
+     catch(e){
+       if(!['daily-readback-not-current','v2-head-keeps-changing','unavailable','deadline-exceeded'].includes(e?.code||e?.message))throw e;
+       continue;
+     }
+     if(core.acknowledged(kind,result,observed,proof,answer))return observed;
+     if(observed&&result&&(observed.id!==result.id||wire(observed.words)!==wire(result.words)))throw Error('daily-receipt-conflict');
+     if(observed?.status==='rolled-back'&&kind!=='rollback'&&kind!=='resume')throw Error('daily-retained-original');
+   }
+   throw Error('daily-confirmation-pending');
  }
- return Object.freeze({read,run});
+ function watch(uid,day,notify){
+   check(uid,day);let last='!';
+   return refs(uid).onSnapshot(s=>{
+    if(uid!==v2Uid()||day!==now()||!s.exists||s.metadata.fromCache||s.metadata.hasPendingWrites||s.isCurrent?.()===false)return;
+    const v=wire(s.data()[relField]??null);
+    if(v!==last){last=v;notify();}
+   },()=>{});
+ }
+ return Object.freeze({read,run,watch});
 })();
 window.banaDailyMustCloud={
   uid:v2Uid,
@@ -6495,7 +6536,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1186">
+<meta name="bana-content-version" content="1187">
 <meta name="bana-content-target" content="web">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -35140,9 +35181,9 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       control.input.focus({preventScroll:true});
   }
 /* Inserted within the daily-word closure alone. Existing practice paths remain intact. */
-  let dailyRelease=null,dailyReleaseLoad=null,dailyReleaseUid=null,dailyReleaseDay='',dailyReleaseGroup=0,dailyReleaseMode='ko',dailyReleaseQuestion=false,dailyReleaseMsg='',dailyReleaseIncorrect=null;
+  let dailyRelease=null,dailyReleaseLoad=null,dailyReleaseUid=null,dailyReleaseDay='',dailyReleaseGroup=0,dailyReleaseMode='ko',dailyReleaseQuestion=false,dailyReleaseMsg='',dailyReleaseIncorrect=null,drelLoadedAt=0,drelStopWatch=null;
   const drelApi=()=>window.banaDailyReleaseCloud;
-  const drelEligible=()=>!bwpCarryDay&&bwpLessonDay()===date()&&bwpAllowed(bwpUid())&&drelApi()?.read;
+  const drelEligible=()=>date()==='2026-12-21'&&!bwpCarryDay&&bwpLessonDay()===date()&&bwpAllowed(bwpUid())&&drelApi()?.read;
   const drelVersion=()=>document.querySelector('meta[name="bana-content-version"]')?.content;
   // Report only documented native bridges; never count a mobile-size viewport as a device.
   const drelPlatform=()=>window.BanaAndroid?.saveFile?'android':(document.querySelector('meta[name="bana-content-target"]')?.content==='windows'&&/Windows/i.test(navigator.userAgent)?'windows':(location.protocol==='https:'&&!/Electron/i.test(navigator.userAgent)?'web':null));
@@ -35150,25 +35191,34 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   function drelGet(force){
     if(!drelEligible())return Promise.resolve(null);
     const uid=bwpUid(),day=date();
-    if(dailyReleaseLoad&&!force&&dailyReleaseUid===uid&&dailyReleaseDay===day)return dailyReleaseLoad;
-    if(dailyReleaseUid!==uid||dailyReleaseDay!==day){dailyRelease=null;dailyReleaseGroup=0;dailyReleaseQuestion=false;dailyReleaseIncorrect=null;dailyReleaseMsg='';}
+    if(dailyReleaseUid===uid&&dailyReleaseDay===day){
+      if(dailyReleaseLoad)return dailyReleaseLoad;
+      if(!force&&Date.now()-drelLoadedAt<8000)return Promise.resolve(dailyRelease);
+    }
+    if(dailyReleaseUid!==uid||dailyReleaseDay!==day){dailyRelease=null;dailyReleaseGroup=0;dailyReleaseQuestion=false;dailyReleaseIncorrect=null;dailyReleaseMsg='';drelLoadedAt=0;drelStopWatch?.();drelStopWatch=null;}
     dailyReleaseUid=uid;dailyReleaseDay=day;
+    if(!drelStopWatch&&drelApi().watch)try{drelStopWatch=drelApi().watch(uid,day,()=>{if(bwpHost()&&drelEligible())drelGet(true).catch(()=>{});});}catch{}
     const p=drelApi().read(uid,day).then(async x=>{
       if(dailyReleaseLoad!==p||uid!==bwpUid()||day!==date())return null;
       const changed=JSON.stringify(dailyRelease)!==JSON.stringify(x);
-      dailyRelease=x;
+      const before=dailyRelease;
+      dailyRelease=x;drelLoadedAt=Date.now();
+      if(before?.status!==x?.status){
+       dailyReleaseMsg='';
+       if(x?.status!=='active'){dailyReleaseQuestion=false;dailyReleaseIncorrect=null;}
+      }
       const platform=drelPlatform(),version=drelVersion();
       // Opening this pane acknowledges only a pending, already persisted cloud
       // receipt. It never prepares a new deck or activates the overlay.
-      if(x?.status==='pending'&&platform&&version&&x.readbacks?.[platform]!==version&&bwpHost()?.isConnected&&drelEligible()){
+      if(x?.status==='pending'&&platform&&version&&!([version,...(version==='1187'?['1186']:[])].includes(x.readbacks?.[platform]))&&bwpHost()?.isConnected&&drelEligible()){
        try{
         const signed=await drelApi().run(uid,day,'readback',{id:x.id,platform,version,words:x.words},null,null,
           ()=>!!bwpHost()?.isConnected&&!!drelEligible()&&uid===bwpUid()&&day===date());
         if(dailyReleaseLoad===p)dailyRelease=signed;
-       }catch(err){dailyReleaseMsg='候選已讀取，這台的雲端回執尚未確認。';}
+       }catch(err){const latest=await drelApi().read(uid,day).catch(()=>undefined);if(dailyReleaseLoad===p&&latest!==undefined)dailyRelease=latest;}
       }
       if(dailyReleaseLoad===p&&(changed||dailyRelease!==x)&&!dailyReleaseQuestion)draw();return dailyRelease;
-    }).catch(e=>{if(dailyReleaseLoad===p)dailyReleaseLoad=null;throw e;});
+    }).finally(()=>{if(dailyReleaseLoad===p)dailyReleaseLoad=null;});
     dailyReleaseLoad=p;return p;
   }
   function drelMount(shell,host){
@@ -35183,7 +35233,13 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
    if(dailyRelease?.status==='pending')status.textContent+=(Object.keys(dailyRelease.readbacks).length?' 已確認：'+Object.keys(dailyRelease.readbacks).join('、'):' 尚未確認三端。');
    const on=fn=>async e=>{
     const btn=e.currentTarget;btn.disabled=true;
-    try{await fn();}catch(err){dailyReleaseMsg='停止：'+(String(err?.message).match(/^daily-[a-z-]+$/)?.[0]||'daily-cloud-unavailable')+'。原清單保留。';}
+    try{await fn();}catch(err){
+      const state=await drelGet(true).catch(()=>undefined);
+      if(state?.status==='active')dailyReleaseMsg='已從雲端確認，新清單正在使用。';
+      else if(state?.status==='rolled-back')dailyReleaseMsg='已從雲端確認，正在使用原清單。';
+      else if(state?.status==='pending')dailyReleaseMsg='候選清單尚未切換：'+(String(err?.message).match(/^daily-[a-z-]+$/)?.[0]||'daily-cloud-unavailable')+'。';
+      else dailyReleaseMsg='暫時無法確認雲端狀態，請先不要作答。';
+    }
     finally{if(btn.isConnected)btn.disabled=false;if(uid===bwpUid()&&day===date())draw();}
    };
    const invoke=(kind,p=null,s=null,a=null)=>drelApi().run(uid,day,kind,p,s,a,()=>!!drelEligible()&&uid===bwpUid()&&day===date());
@@ -35204,11 +35260,18 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     node.append(button('核對這台讀回',on(async()=>{
       const x=await drelGet(true),platform=drelPlatform();
       if(!platform)throw Error('daily-platform-unverified');
-      if(!x||x.id!==r.id||JSON.stringify(x.words)!==JSON.stringify(r.words)){if(x?.id===r.id)dailyRelease=await invoke('rollback',proof);throw Error('daily-readback-mismatch');}
+      if(!x||x.id!==r.id||JSON.stringify(x.words)!==JSON.stringify(r.words)){throw Error('daily-readback-mismatch');}
       dailyRelease=await invoke('readback',{...proof,platform,words:x.words});
     }), 'bwp-review'));
     node.append(button('三端一致後切換',on(async()=>{dailyRelease=await invoke('activate',proof);dailyReleaseMsg='每日 30 字已固定。';}),'bwp-primary'));
     node.append(button('保留原清單',on(async()=>{dailyRelease=await invoke('rollback',proof);dailyReleaseMsg='已保留原清單，兩份紀錄均未刪除。';}),'bwp-review'));
+   }else if(dailyRelease.status==='rolled-back'){
+    const r=dailyRelease;
+    node.append(els('p','','目前使用原清單；上次候選與作答均保留。'));
+    const ready=['web','windows','android'].every(k=>['1186',drelVersion()].includes(r.readbacks?.[k]));
+    if(ready)node.append(button('恢復同一份已核對候選清單',on(async()=>{
+      dailyRelease=await invoke('resume',{id:r.id,version:drelVersion()});
+    }),'bwp-review'));
    }else if(dailyRelease.status==='active'){
     const r=dailyRelease;
     const old=n=>r.answers[n]?.length??0;
@@ -35248,7 +35311,9 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     host.replaceChildren(view);
    }else shell.prepend(node);
   }
-  window.addEventListener('focus',()=>{if(bwpHost()&&drelEligible())drelGet(true).catch(()=>{});});
+  const drelRefresh=()=>{if(!document.hidden&&bwpHost()&&drelEligible())drelGet(true).catch(()=>{});};
+  window.addEventListener('focus',drelRefresh);
+  document.addEventListener('visibilitychange',drelRefresh);
   function draw(moveFocus = false) {
     const host = miniHost || $(pageId);
     if (!host || !miniHost && !host.classList.contains('active')) return;
