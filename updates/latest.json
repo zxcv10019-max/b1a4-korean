@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1184,
-  "version": "2026.12.21.1184",
+  "versionCode": 1185,
+  "version": "2026.12.21.1185",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1184-2026.12.21.1184.zip",
-  "bytes": 52855387,
-  "sha256": "77c6dbda8651646ed6c8ac2c2ea0be2bc28243d3335305aab2c7cc9979064518",
-  "notes": "每日單字新題組優先挑未作答字，回訪清楚標示。不重排已排題組，故事雲端寫入維持關閉。"
+  "bundleUrl": "bana-web-1185-2026.12.21.1185.zip",
+  "bytes": 52858551,
+  "sha256": "8e86da6468860bfb6488194274835627b54ad970d628fbb1b1509c2e5a3a6787",
+  "notes": "每日與 TOPIK 跨清單去重、故事四階段驗收；只開放六字接續驗收，不重排既有清單。"
 }
