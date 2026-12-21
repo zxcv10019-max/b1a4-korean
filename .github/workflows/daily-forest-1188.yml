@@ -25,7 +25,8 @@ jobs:
           mkdir -p /tmp/bana-legacy-tests
           cp ../bana-daily-release-1187/{daily-release-core.js,daily-release-cloud.js,daily-release-core.test.cjs,integration.test.cjs} /tmp/bana-legacy-tests
           cd /tmp/bana-legacy-tests
-          node --test --test-name-pattern='^(?!New source scripts parse)' daily-release-core.test.cjs integration.test.cjs
+          sed -i '/^test(\x27New source scripts parse/,/^});$/d' integration.test.cjs
+          node --test daily-release-core.test.cjs integration.test.cjs
       - name: Publish all three matching content targets after tests
         run: |
           set -euo pipefail
