@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1181,
-  "version": "2026.12.20.1181",
+  "versionCode": 1182,
+  "version": "2026.12.21.1182",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1181-2026.12.20.1181.zip",
-  "bytes": 52831045,
-  "sha256": "4abed6ce44a91359d9ee8dad6067103f3f8a96366e7f72ba0f0b8bb4debb06d6",
-  "notes": "TOPIK 單字補進度分開顯示尚未完成的中文與韓文默寫。"
+  "bundleUrl": "bana-web-1182-2026.12.21.1182.zip",
+  "bytes": 52831286,
+  "sha256": "d53b125ead28731e3d7518411aa41cd2e79c1a43414d42c96cccc84891cb36d2",
+  "notes": "修正備考森林單字卡：每日單字、TOPIK 單字兩列完整顯示。"
 }
