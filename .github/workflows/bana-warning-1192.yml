@@ -1,0 +1,141 @@
+name: Publish BANA 1192 Daily warning fix
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bana-warning-1192.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage minimal 1192 changes
+        run: |
+          set -euo pipefail
+          cat > /tmp/warning1192.py <<'PY_SRC'
+          from hashlib import sha256
+          from pathlib import Path
+          from zipfile import ZipFile
+          import json,re,sys
+          
+          def replace(s,a,b):
+           assert s.count(a)==1, (a[:100],s.count(a))
+           return s.replace(a,b,1)
+          
+          def patch(s):
+           s=replace(s,'<meta name="bana-content-version" content="1191">','<meta name="bana-content-version" content="1192">')
+           s=replace(s,"function acknowledge(proposed,r,answer){", """// Firestore map key order is not part of receipt identity. Array order still is.
+          const stableReceiptMap=x=>Array.isArray(x)?x.map(stableReceiptMap):obj(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stableReceiptMap(x[k])])):x;
+          function acknowledge(proposed,r,answer){""")
+           s=replace(s,"!same(r.archive,proposed.archive)||r.heldHistoryCount","!same(stableReceiptMap(r.archive),stableReceiptMap(proposed.archive))||r.heldHistoryCount")
+           s=replace(s,"let dnewMake=null,dnewAttemptAt=0,dnewLegacy=false;","let dnewMake=null,dnewAttemptAt=0,dnewLegacy=false,dnewWarning='';")
+           s=replace(s,"dailyRelease=accepted;dailyReleaseMsg='';","dailyRelease=accepted;dnewWarning='';")
+           s=replace(s,"""     if(!live())return;
+               const code=/^daily-[a-z-]+$/u.test(e?.message||'')?e.message:'daily-cloud-not-confirmed';
+               dailyReleaseMsg='還沒核對到今天的新字（'+code+'）。原有紀錄未被替換。';""","""     if(!live()||dnewSaved(day))return;
+               const code=/^daily-[a-z-]+$/u.test(e?.message||'')?e.message:'daily-cloud-not-confirmed';
+               if(code==='daily-receipt-conflict'){
+                // A concurrent reader may already have confirmed the account's saved deck.
+                // Reread only; do not retry writes or install the rejected candidate.
+                try{await drelGet(true);}catch{}
+                if(!live()||dnewSaved(day))return;
+               }
+               dnewWarning='還沒核對到今天的新字（'+code+'）。原有紀錄未被替換。';""")
+           s=replace(s,"message=els('p','',dailyReleaseMsg||dnewText)","message=els('p','',dnewWarning||dnewText)")
+           s=replace(s,"dailyReleaseIncorrect=null;dailyReleaseMsg='';drelLoadedAt=0;","dailyReleaseIncorrect=null;dailyReleaseMsg='';dnewWarning='';drelLoadedAt=0;")
+           s=replace(s,"dailyRelease=x;drelLoadedAt=Date.now();","dailyRelease=x;drelLoadedAt=Date.now();\n      if(x?.status==='active')dnewWarning='';")
+           return s
+          
+          if __name__=='__main__':
+           base=Path(sys.argv[1]); stage=base/'stage-1192'; stage.mkdir(exist_ok=True)
+           for f in ['index.html','desktop.html']:
+            (stage/f).write_bytes(patch((base/f).read_bytes().decode()).encode())
+           updates=base/'updates'; m=json.loads((updates/'latest.json').read_bytes()); previous=updates/m['bundleUrl']
+           assert m['versionCode']==1191 and sha256(previous.read_bytes()).hexdigest()==m['sha256']
+           assert json.loads((base/'bana-story-write.json').read_text())['storyProgressWrite'] is False
+           new=stage/'bana-web-1192-2026.12.22.1192.zip'
+           with ZipFile(previous) as before, ZipFile(new,'w') as after:
+            names=before.namelist(); assert len(names)==len(set(names)) and before.testzip() is None
+            for info in before.infolist():
+             b=before.read(info)
+             if info.filename=='index.html':
+              b=patch(b.decode()).encode(); (stage/'android.html').write_bytes(b)
+             after.writestr(info,b)
+           with ZipFile(previous) as before, ZipFile(new) as after:
+            assert after.testzip() is None and after.namelist()==names
+            assert [n for n in names if before.getinfo(n).CRC!=after.getinfo(n).CRC]==['index.html']
+           m.update(versionCode=1192,version='2026.12.22.1192',bundleUrl=new.name,bytes=new.stat().st_size,sha256=sha256(new.read_bytes()).hexdigest(),notes='修正已核對每日清單仍顯示舊警告的問題；不變更單字清單、作答或故事同步設定。')
+           (stage/'latest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
+          PY_SRC
+          cat > /tmp/warning1192-test.cjs <<'TEST_SRC'
+          const fs=require('node:fs'), vm=require('node:vm'), a=require('node:assert/strict'), {test}=require('node:test');
+          const s=fs.readFileSync(process.env.BANA_STORY_CANDIDATE,'utf8');
+          const core=s.split('<script id="bana-fresh-core-1191">')[1].split('</script>')[0];
+          test('maps ignore field order; archive changes, deck order, and missing answer reject',()=>{
+           const v=vm.createContext({TextEncoder});vm.runInContext(core,v);
+           const {acknowledge}=v.BanaDailyFreshCandidate;
+           const r={uid:'x',day:'2026-12-22',id:'x',archive:{core:[{ids:['a','b'],answers:{ko:['a'],zh:[]}}],source:'cloud'},words:[['a','1'],['b','2']],topik:[['c','3']],answers:{ko:['a'],zh:[],missed:[]}};
+           const m={...r,archive:{source:'cloud',core:[{answers:{zh:[],ko:['a']},ids:['a','b']}]}};
+           a.equal(acknowledge(r,m,{correct:true,mode:'ko',word:'a'}),true);
+           a.equal(acknowledge(r,m,{correct:true,mode:'zh',word:'a'}),false);
+           a.equal(acknowledge(r,{...m,words:[...m.words].reverse()}),false);
+           a.equal(acknowledge(r,{...m,archive:{...m.archive,core:[{ids:['b','a'],answers:{zh:[],ko:['a']}}]} }),false);
+           a.equal(acknowledge(r,{...m,id:'other'}),false);
+          });
+          const ui=s.slice(s.indexOf('  let dailyRelease=null'),s.indexOf('  function dnewPending(host)'));
+          async function simulate({recover,earlier}){
+           const v=vm.createContext({Date,window:{BanaDailyFreshCandidate:{DAY:'2026-12-22'}},navigator:{onLine:true},savedLocally:true,bwpBusy:false,bwpAllowed:()=>true,bwpUid:()=> 'u',bwpHost:()=>({isConnected:true}),bwpSlot:()=>'',bwpReadData:()=>null,bwpSnapshot:()=>({days:{}}),byWord:new Map(),draw:()=>{},bwpCarryDay:false,bwpLessonDay:()=> '2026-12-22',date:()=> '2026-12-22'});
+           v.remote={status:'active',words:['locked'],answers:{ko:['a'],zh:[]}};
+           vm.runInContext(ui+`
+           let reads=0,writes=0;
+           window.banaDailyFreshCloud={read:true,run:async()=>{writes++;if(globalThis.earlier)dailyRelease=remote;throw Error('daily-receipt-conflict')}};
+           async function drelGet(){reads++;dailyReleaseUid='u';dailyReleaseDay='2026-12-22';return dailyRelease=reads===2&&globalThis.recover?remote:null;}
+           globalThis.run=async()=>{await dnewPrepare(true);await dnewMake;return {reads,writes,warning:dnewWarning,active:dnewSaved(date()),answerMsg:dailyReleaseMsg}};
+           `,v);
+           Object.assign(v,{recover,earlier});
+           return {r:await v.run(),remote:v.remote};
+          }
+          test('verified receipt wins before or after prepare conflict without changing dataset',async()=>{
+           for(const scenario of [{recover:true},{earlier:true}]){
+            const {r,remote}=await simulate(scenario);
+            a.equal(r.warning,'');a.equal(r.active,remote);a.equal(r.writes,1);a.equal(r.answerMsg,'');
+           }
+          });
+          test('a true unresolved conflict is still a pending warning',async()=>{
+           const {r}=await simulate({});
+           a.match(r.warning,/daily-receipt-conflict/);a.equal(r.active,null);a.equal(r.writes,1);
+          });
+          TEST_SRC
+          python3 /tmp/warning1192.py .
+      - name: Verify warning race, receipt validation, and offline and resumed story sync
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin refs/heads/candidate/bana-1191-authority-local-story
+          test "$(git rev-parse FETCH_HEAD)" = "7b78d8163e7940329e7d55cb720321ccc0461649"
+          git archive FETCH_HEAD .github/bana-1191-candidate | tar xf -
+          for target in index desktop android; do
+            export BANA_STORY_CANDIDATE="$GITHUB_WORKSPACE/stage-1192/$target.html"
+            node --test /tmp/warning1192-test.cjs .github/bana-1191-candidate/story_test.cjs
+          done
+          (cd .github/bana-1191-candidate && node --test test-daily-integration.cjs)
+      - name: Publish only checked content
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp stage-1192/{index.html,desktop.html} .
+          cp stage-1192/{latest.json,bana-web-1192-2026.12.22.1192.zip} updates/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1192-2026.12.22.1192.zip
+          git diff --cached --name-only
+          git commit -m 'Publish BANA 1192 fix for stale Daily receipt warning'
+          git push origin HEAD:main
