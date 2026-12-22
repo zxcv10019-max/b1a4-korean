@@ -6794,7 +6794,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1191">
+<meta name="bana-content-version" content="1192">
 <meta name="bana-content-target" content="windows">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -7076,9 +7076,11 @@ function validate(r,uid,day,topik) {
  !['ko','zh','missed'].every(k=>Array.isArray(r.answers?.[k])&&new Set(r.answers[k]).size===r.answers[k].length&&r.answers[k].every(w=>r.words.some(x=>x[0]===w))))fail('receipt-invalid');
  return r;
 }
+// Firestore map key order is not part of receipt identity. Array order still is.
+const stableReceiptMap=x=>Array.isArray(x)?x.map(stableReceiptMap):obj(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stableReceiptMap(x[k])])):x;
 function acknowledge(proposed,r,answer){
  if(!r||!proposed||proposed.uid!==r.uid||proposed.day!==r.day||proposed.id!==r.id||
- !same(r.words,proposed.words)||!same(r.topik,proposed.topik)||!same(r.archive,proposed.archive)||r.heldHistoryCount!==proposed.heldHistoryCount||r.provenReviewSlots!==proposed.provenReviewSlots)return false;
+ !same(r.words,proposed.words)||!same(r.topik,proposed.topik)||!same(stableReceiptMap(r.archive),stableReceiptMap(proposed.archive))||r.heldHistoryCount!==proposed.heldHistoryCount||r.provenReviewSlots!==proposed.provenReviewSlots)return false;
  return !answer||r.answers[answer.correct?answer.mode:'missed'].includes(answer.word);
 }
 function grade(r,answer){
@@ -35509,7 +35511,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
 /* Inserted within the daily-word closure alone. Existing practice paths remain intact. */
   let dailyRelease=null,dailyReleaseLoad=null,dailyReleaseUid=null,dailyReleaseDay='',dailyReleaseGroup=0,dailyReleaseMode='ko',dailyReleaseQuestion=false,dailyReleaseMsg='',dailyReleaseIncorrect=null,drelLoadedAt=0,drelStopWatch=null;
   const drelDay=window.BanaDailyFreshCandidate.DAY;
-  let dnewMake=null,dnewAttemptAt=0,dnewLegacy=false;
+  let dnewMake=null,dnewAttemptAt=0,dnewLegacy=false,dnewWarning='';
   const dnewToday=()=>date()===drelDay&&!bwpCarryDay&&bwpLessonDay()===drelDay;
   const dnewScope=()=>dnewToday()&&!dnewLegacy;
   const drelApi=()=>date()===drelDay?window.banaDailyFreshCloud:window.banaDailyReleaseCloud;
@@ -35532,11 +35534,17 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
      const accepted=await drelApi().run(uid,day,'prepare',null,
       {stock:[...byWord].map(([ko,v])=>[ko,v[1]]),visibleTopik,local:{days:snapshot.days,bubbleDays:raw.bubbleDays||{},wrong:snapshot.check60Wrong}},null,live);
      if(!live()||dailyReleaseUid!==uid||dailyReleaseDay!==day)return;
-     dailyRelease=accepted;dailyReleaseMsg='';
+     dailyRelease=accepted;dnewWarning='';
     }catch(e){
-     if(!live())return;
+     if(!live()||dnewSaved(day))return;
      const code=/^daily-[a-z-]+$/u.test(e?.message||'')?e.message:'daily-cloud-not-confirmed';
-     dailyReleaseMsg='還沒核對到今天的新字（'+code+'）。原有紀錄未被替換。';
+     if(code==='daily-receipt-conflict'){
+      // A concurrent reader may already have confirmed the account's saved deck.
+      // Reread only; do not retry writes or install the rejected candidate.
+      try{await drelGet(true);}catch{}
+      if(!live()||dnewSaved(day))return;
+     }
+     dnewWarning='還沒核對到今天的新字（'+code+'）。原有紀錄未被替換。';
     }finally{
      if(dnewMake===work)dnewMake=null;
      if(live())draw();
@@ -35545,7 +35553,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
    dnewMake=work;
   }
   function dnewPending(host) {
-   const shell=els('article','bwp-shell'),head=els('header','bwp-head'),intro=els('section','bwp-intro'),message=els('p','',dailyReleaseMsg||dnewText);
+   const shell=els('article','bwp-shell'),head=els('header','bwp-head'),intro=els('section','bwp-intro'),message=els('p','',dnewWarning||dnewText);
    message.setAttribute('role','status');
    head.append(button('‹ 回備考森林',()=>miniHost?miniBack?.():goPage('forest'),'bwp-back'),els('h1','','小狐狸的每日單字'));
    intro.append(art(),message);
@@ -35563,7 +35571,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       if(dailyReleaseLoad)return dailyReleaseLoad;
       if(!force&&Date.now()-drelLoadedAt<8000)return Promise.resolve(dailyRelease);
     }
-    if(dailyReleaseUid!==uid||dailyReleaseDay!==day){dailyRelease=null;dailyReleaseGroup=0;dailyReleaseQuestion=false;dailyReleaseIncorrect=null;dailyReleaseMsg='';drelLoadedAt=0;drelStopWatch?.();drelStopWatch=null;}
+    if(dailyReleaseUid!==uid||dailyReleaseDay!==day){dailyRelease=null;dailyReleaseGroup=0;dailyReleaseQuestion=false;dailyReleaseIncorrect=null;dailyReleaseMsg='';dnewWarning='';drelLoadedAt=0;drelStopWatch?.();drelStopWatch=null;}
     dailyReleaseUid=uid;dailyReleaseDay=day;
     if(!drelStopWatch&&drelApi().watch)try{drelStopWatch=drelApi().watch(uid,day,()=>{if(bwpHost()&&drelEligible())drelGet(true).catch(()=>{});});}catch{}
     const p=drelApi().read(uid,day).then(async x=>{
@@ -35571,6 +35579,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       const changed=JSON.stringify(dailyRelease)!==JSON.stringify(x);
       const before=dailyRelease;
       dailyRelease=x;drelLoadedAt=Date.now();
+      if(x?.status==='active')dnewWarning='';
       if(before?.status!==x?.status){
        dailyReleaseMsg='';
        if(x?.status!=='active'){dailyReleaseQuestion=false;dailyReleaseIncorrect=null;}
