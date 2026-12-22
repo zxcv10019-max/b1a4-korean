@@ -6052,7 +6052,7 @@ window.addEventListener('online',()=>syncV2Now());document.addEventListener('vis
    Embedded fonts preserve the complete character sets and needs no external files. */
 @font-face{font-family:BanaProvidedKorean;src:url("assets/desktop-media/05c93210afddb58333ca30e5.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7FF}
 @font-face{font-family:BanaProvidedChinese;src:url("assets/desktop-media/3e4e56bb5e8b8c00d0504d66.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
-html:not(.bana-android),html:not(.bana-android) body,html:not(.bana-android) body *{font-family:var(--bana-study-text-font,BanaProvidedKorean,BanaProvidedChinese,system-ui,sans-serif)!important}
+html:not(.bana-android),html:not(.bana-android) body,html:not(.bana-android) body *{font-family:BanaProvidedKorean,var(--bana-device-font,system-ui),sans-serif!important}
 </style>
 <script id="bana-device-font-route">(function(){
  var ua=navigator.userAgent||'';
@@ -6794,7 +6794,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1194">
+<meta name="bana-content-version" content="1195">
 <meta name="bana-content-target" content="windows">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -30701,14 +30701,7 @@ html:not(.bana-mobile-device):not(.bana-android) #grammarEditorMask#grammarEdito
   padding:12px!important;
 }
 </style>
-<style id="bana-mobile-language-fonts">
-/* Only mobile devices use system Chinese; desktop font never depends on window width. */
-html.bana-mobile-device:not(.bana-android),
-html.bana-mobile-device:not(.bana-android) body,
-html.bana-mobile-device:not(.bana-android) body *{
- font-family:BanaProvidedKorean,system-ui,sans-serif!important;
-}
-</style>
+
 <style id="bana-grammar-mobile-type">
 /* Phone grammar reader: readable handwriting, with authored colours and emphasis intact. */
  html:is(.bana-mobile-device,.bana-android) #banaGrammarNoteMask .bn-flex-grammar #bgnReadTitle{font-size:18px!important;line-height:1.6!important}
@@ -33801,7 +33794,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
   color:#78424a;font-size:11px;white-space:nowrap;font-weight:700}
 .bwp-tag[data-finished=true]{background:var(--bwp-sage);color:#3b5b42}
 .bwp-arrow{font-size:18px;color:#90605a}
-:is(#banaDailyWordsPage,[data-bwp-mini]) .bwp-shell{--bana-study-text-font:BanaProvidedKorean,var(--bana-device-font,system-ui),sans-serif;max-width:650px;margin:0 auto 24px;padding:12px 15px 15px;border:1px solid var(--bwp-line);
+:is(#banaDailyWordsPage,[data-bwp-mini]) .bwp-shell{max-width:650px;margin:0 auto 24px;padding:12px 15px 15px;border:1px solid var(--bwp-line);
   background:var(--bwp-cream);border-radius:20px;box-shadow:0 3px #eee4cd;box-sizing:border-box}
 .bwp-shell :is(h1,h2,p){margin:0}
 .bwp-shell h1{font-size:20px;line-height:1.2;outline:0}
@@ -38274,7 +38267,7 @@ if(nav.readyState==='loading')nav.addEventListener('DOMContentLoaded',mount,{onc
 })(globalThis);
 </script>
 
-<style id="bana-story-flow-style">#banaStoryFlowDialog{--bana-study-text-font:BanaProvidedKorean,var(--bana-device-font,system-ui),sans-serif;width:min(calc(100% - 20px),680px);max-height:92dvh;box-sizing:border-box;padding:0;border:1px solid #c9d2ac;border-radius:19px;background:#fffaf0;color:#263d2c;}
+<style id="bana-story-flow-style">#banaStoryFlowDialog{width:min(calc(100% - 20px),680px);max-height:92dvh;box-sizing:border-box;padding:0;border:1px solid #c9d2ac;border-radius:19px;background:#fffaf0;color:#263d2c;}
 #banaStoryFlowDialog::backdrop{background:#27302080}
 #banaStoryFlowDialog .bws-head{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;background:#f5edda;border-bottom:1px solid #d8d1bc}
 #banaStoryFlowDialog h2,#banaStoryFlowDialog h3{margin:3px 0}

@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1194,
-  "version": "2026.12.22.1194",
+  "versionCode": 1195,
+  "version": "2026.12.22.1195",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1194-2026.12.22.1194.zip",
-  "bytes": 52875564,
-  "sha256": "adbd1f3eda21645a9fce56a575bb8fe1c180b4dc40ca7e44e69f23e47aef5e33",
-  "notes": "每日與故事共用手機首頁原有韓文字型與裝置中文字型來源；不改字級、單字、作答或同步。"
+  "bundleUrl": "bana-web-1195-2026.12.22.1195.zip",
+  "bytes": 52875284,
+  "sha256": "604dfe30106c0af9320d4db3e2cf089b78a15520a2e0fec5f17d14a5046949ba",
+  "notes": "首頁、每日、TOPIK、故事共用原有 Cafe24 韓文與裝置中文字型來源；不改字級、單字、作答或同步。"
 }
