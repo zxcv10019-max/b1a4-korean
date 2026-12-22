@@ -17,7 +17,7 @@ function sandbox({on=false}={}){
  ui=ui.replace('function button(txt,fn,cls=',injection+'function button(txt,fn,cls=');
  ui=ui.replace(' await start(view);',' globalThis.localStarted=Boolean(view.job);');
  ui=ui.replace("v.stage='done';show(v);","v.stage='done';globalThis.finished=true;").replace("if(view===v&&v.stage==='done')show(v);","");
- vm.runInContext(ui+"root.test={open,load,write,syncProgress,pending,markPending,finish,setView:v=>view=v};})(window);",V);
+ vm.runInContext(ui+"root.test={open,load,write,remember,syncProgress,pending,markPending,finish,setView:v=>view=v};})(window);",V);
  return {V,store,stats:()=>[reads,writes],set:x=>cfg=x};
 }
 test('Cloud off allows a real local batch and final answer is stored pending; reopening gate flushes only story state',async()=>{
@@ -27,7 +27,9 @@ test('Cloud off allows a real local batch and final answer is stored pending; re
  a.equal(V.localStarted,true);a.deepEqual(stats(),[0,0]);
  const local=V.test.load('alice'),batch=Object.values(local.batches)[0].daily[0];
  const v={id:'alice',job:{batch,phase:'D1'},story:{questions:[{answer:0}]},responses:{0:0},modeActions:{}};
- V.test.setView(v);await V.test.finish(v);
+ V.test.setView(v);a.equal(V.test.remember(v,'responses',v.responses),true);a.equal(V.test.remember(v,'submitted',true),true);
+ a.equal(Object.values(V.test.load('alice').batches)[0].daily[0].answered.D1.responses[0],0);
+ await V.test.finish(v);
  a.equal(V.finished,true);a.equal(V.test.pending('alice'),true);a.deepEqual(stats(),[0,0]);
  a.ok(Object.values(V.test.load('alice').batches)[0].daily[0].complete.D1);
  set(true);
@@ -52,4 +54,33 @@ test('The existing cloud transaction cannot write anything with its safety gate 
  await a.rejects(t.submit('alice',V.BANAStoryModel.empty()),/story-progress-writes-off/);
  a.equal(calls,0);
  set(true);await t.submit('alice',V.BANAStoryModel.empty());a.equal(calls,1);a.equal(fields.join(),'_banaStoryProgressV1');a.deepEqual(other,{legacy:'untouched',p1:'untouched'});
+});
+
+test('Cloud failures leave local answers pending and retain prior choices',async()=>{
+ const {V,set}=sandbox();
+ vm.runInContext("banaDailyWords={storyRows:()=>BanaStoryDemo.rows.map(([ko,zh])=>({ko,zh}))};",V);
+ await V.test.open('daily',null);
+ const b=Object.values(V.test.load('alice').batches)[0].daily[0];
+ const v={id:'alice',job:{batch:b,phase:'D1'},story:{questions:[{answer:0}]},responses:{0:0},modeActions:{}};
+ V.test.setView(v);V.test.remember(v,'responses',v.responses);V.test.remember(v,'submitted',true);
+ set(true);V.banaStoryAccountProgress.submit=async()=>{throw Error('story-assignment-conflict');};
+ await V.test.finish(v);
+ a.equal(v.syncConflict,true);a.equal(V.test.pending('alice'),true);
+ a.equal(Object.values(V.test.load('alice').batches)[0].daily[0].answered.D1.responses[0],0);
+});
+test('Context validator distinguishes bad sentence, wrong meaning, and two valid choices',async()=>{
+ const {V}=sandbox(),sample=V.BanaStoryDemo.story('D1',undefined,()=>0.37);
+ const targets=Array.from(V.BanaStoryDemo.rows,([term,definition])=>({term,definition}));
+ targets[5].definition='聯絡；聯繫';
+ const raw=JSON.parse(JSON.stringify(sample));
+ const at=raw.questions.findIndex(q=>q.kind==='context'),row=raw.questions[at];
+ const cases=[
+  ['STORY_CONTEXT_SENTENCE',q=>{q.prompt='另一個句子';}],
+  ['STORY_CONTEXT_MEANING',q=>{q.choices[q.answer]='寄送包裹';}],
+  ['STORY_CONTEXT_AMBIGUOUS',q=>{q.choices[(q.answer+1)%q.choices.length]='聯繫';}]
+ ];
+ for(const [code,touch] of cases){
+  const variant=JSON.parse(JSON.stringify(raw));touch(variant.questions[at]);
+  a.throws(()=>V.BanaStoryGenerator.validate(variant,{targets,phase:'D1'}),e=>e.code===code&&e.diagnostic.targetIndex===row.id&&e.diagnostic.matchingSentenceIndices.length===1);
+ }
 });
