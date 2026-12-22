@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1197,
-  "version": "2026.12.22.1197",
+  "versionCode": 1198,
+  "version": "2026.12.22.1198",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1197-2026.12.22.1197.zip",
-  "bytes": 53967469,
-  "sha256": "45637a517547affb7300f467aecff980c087f4c30b9afcee3035330ef8bda0b4",
-  "notes": "中文默寫增加想不起來，使用原本答錯與重練流程；字體、單字清單與既有作答不動。"
+  "bundleUrl": "bana-web-1198-2026.12.22.1198.zip",
+  "bytes": 53976336,
+  "sha256": "e8696d8e6131420cdd23fcbc50c67fafdc6a9ba7ea18fd4404beef93beabcd18",
+  "notes": "故事初讀可點詞看中文發音、日常自然情境；電梯來源僅同帳號唯一詞條確認後校正，保留原清單、既有答題與故事寫入開關。"
 }
