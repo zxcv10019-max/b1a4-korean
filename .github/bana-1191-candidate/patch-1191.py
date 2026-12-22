@@ -25,6 +25,16 @@ def patch(s):
       head.append(caption);
     }
    }""")
+ once("   host.replaceChildren(view);\n   if(dailyReleaseQuestion)window.banaDictationKeyboard?.focus(host.querySelector('#bwpDailyReleaseAnswer'));",
+      """   host.replaceChildren(view);
+   if(day===drelDay&&!dailyReleaseQuestion)window.BanaIntegratedStories?.mount(view,'daily',Date.parse(day+'T00:00:00Z')/86400000);
+   if(dailyReleaseQuestion)window.banaDictationKeyboard?.focus(host.querySelector('#bwpDailyReleaseAnswer'));""")
+ once("  body.querySelector('.tp-fox-nav')?.append(tpWhBtn());",
+      """  body.querySelector('.tp-fox-nav')?.append(tpWhBtn());
+  const storyDate=Date.parse('2026-12-22T00:00:00Z')/86400000;
+  if(muse17WordDay===storyDate&&words.length===30)window.BanaIntegratedStories?.mount(body.querySelector('.tp-fox-notebook'),'topik',storyDate);""")
+ once("  const get=()=>source==='daily'?by('banaDailyWordsPage')?.querySelector('.bwp-shell'):",
+      """  const get=()=>source==='daily'?by('banaDailyWordsPage')?.querySelector(stamp(day)==='2026-12-22'?'[data-bwp-fixed-daily]':'.bwp-shell'):""")
  once("root.BanaStoryGenerator=Object.freeze({generate,validate,promptFor,formOK,shuffleChoices});\n})(globalThis);",
       "root.BanaStoryGenerator=Object.freeze({generate,validate,promptFor,formOK,shuffleChoices});\n})(globalThis);\n"+(ROOT/'local-story.js').read_text())
  once("   else story=await G.generate({targets:storyTargets(batch),phase,previous:phase==='D2'?(batch.stories.D1||batch.variants?.D1):phase==='D7'?(batch.stories.D2||batch.variants?.D2):null,request:typeof getOpenAiKey==='function'&&getOpenAiKey()?provider:undefined});",
