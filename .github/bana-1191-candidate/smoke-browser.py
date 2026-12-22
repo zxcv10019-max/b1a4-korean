@@ -8,11 +8,13 @@ stage='''<script>
 (async()=>{
  const done=(text)=>{const r=document.createElement('pre');r.id='BANA1191-QA';r.textContent=text;document.body.append(r);};
  try{
-  if(!window.BanaIntegratedStories)throw Error('entrypoint missing');
+  if(!window.BanaIntegratedStories||window.BanaDailyFreshCandidate?.DAY!=='2026-12-22')throw Error('independent entrypoint missing');
   const cards=Array.from({length:30},(_,i)=>({ko:'연습'+String.fromCharCode(0xac00+i),zh:'練習字義'+i}));
   window.banaDailyMustCloud={uid:()=> 'fixture-only'};
-  let cloudMutations=0;
-  window.banaDailyFreshCloud={read:async()=>({uid:'fixture-only',id:'a'.repeat(64),day:'2026-12-22',status:'active',words:cards.map(w=>[w.ko,w.zh]),answers:{ko:[],zh:[],missed:[]}}),run:async()=>{cloudMutations++;throw Error('unexpected mutation');}};
+  let cloudMutations=0,releaseRead;
+  const proof=new Promise(resolve=>{releaseRead=resolve;});
+  window.banaDailyFreshCloud={read:()=>proof,run:async()=>{cloudMutations++;throw Error('unexpected mutation');}};
+  const receipt={uid:'fixture-only',id:'a'.repeat(64),day:'2026-12-22',status:'active',words:cards.map(w=>[w.ko,w.zh]),answers:{ko:[],zh:[],missed:[]}};
   const exerciseHost=document.createElement('div');exerciseHost.id='qaDailyHost';document.body.append(exerciseHost);
   const sameDate=new Date().toISOString().slice(0,10);
   if(sameDate!=='2026-12-22')throw Error('fixture day');
@@ -23,6 +25,8 @@ stage='''<script>
   if(await app.canWriteStories()!==false)throw Error('write flag');
   const click=(dlg,text)=>{const b=[...dlg.querySelectorAll('button')].find(e=>e.textContent===text);if(!b)throw Error(text+' missing');b.click();};
   window.banaDailyWords.enterMini(exerciseHost,()=>{});
+  if(!exerciseHost.textContent.includes('正在核對今日新字')||exerciseHost.querySelector('[data-bwp-fixed-daily]')||exerciseHost.textContent.includes('0/30'))throw Error('showed unconfirmed Daily progress');
+  releaseRead(receipt);
   const wait=async select=>{for(let i=0;i<45;i++){const n=select();if(n)return n;await new Promise(resolve=>setTimeout(resolve,40));}throw Error('entry timed out');};
   await wait(()=>exerciseHost.querySelector('[data-bwp-fixed-daily] [data-bana-story-entry]'));
   exerciseHost.querySelectorAll('.bwp-tab')[1].click();

@@ -9,7 +9,12 @@ def patch(s):
   assert s.count(a)==1 and s.count(b)==1,(a,b)
   i=s.index(a);j=s.index(b,i)
   s=s[:i]+(ROOT/src).read_text()+'\n'+s[j:]
- swap("(function(root){\n'use strict';\nconst DAY='2026-12-22'",'// BANA_DAILY_DEDICATED_DATE_RECEIPT','daily-fresh-candidate.js')
+ core_start="(function(root){\n'use strict';\nconst DAY='2026-12-22'"
+ assert s.count(core_start)==1
+ i=s.index(core_start);j=s.index('// BANA_DAILY_DEDICATED_DATE_RECEIPT',i)
+ # Pure lexical rules must initialize even when the external Firebase script is offline.
+ s=s[:i]+s[j:]
+ once('</head>','<script id="bana-fresh-core-1191">\n'+(ROOT/'daily-fresh-candidate.js').read_text()+'\n</script>\n</head>')
  swap('// BANA_DAILY_DEDICATED_DATE_RECEIPT','window.banaDailyMustCloud={','daily-fresh-cloud.js')
  once("const uid=bwpUid(),day=date(),live=()=>dnewScope()&&bwpAllowed(uid)&&uid===bwpUid()&&day===date()&&!!bwpHost()?.isConnected;", "const uid=bwpUid(),day=date(),live=()=>dnewScope()&&savedLocally&&bwpAllowed(uid)&&uid===bwpUid()&&day===date()&&!!bwpHost()?.isConnected;")
  once("     const accepted=await drelApi().run(uid,day,'prepare',null,\n      {stock:[...byWord].map(([ko,v])=>[ko,v[1]]),local:{days:snapshot.days,bubbleDays:raw.bubbleDays||{},wrong:snapshot.check60Wrong}},null,live);",
