@@ -1,0 +1,314 @@
+name: Verify BANA 1196 specified fonts and future new-word history
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bana-font-route-1196.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage minimal shared font source change
+        run: |
+          set -euo pipefail
+          cat > /tmp/stage1196.py <<'PY_SRC'
+          from pathlib import Path
+          from zipfile import ZipFile
+          from hashlib import sha256
+          import json,sys,re,base64
+          
+          def patch(s,font):
+              def swap(a,b):
+                  nonlocal s
+                  assert s.count(a)==1,(a[:100],s.count(a))
+                  s=s.replace(a,b,1)
+              # One original route. Desktop (including a narrow Windows window) uses
+              # the supplied Bear font; the handset route remains device typography.
+              old_rule='html:not(.bana-android),html:not(.bana-android) body,html:not(.bana-android) body *{font-family:BanaProvidedKorean,var(--bana-device-font,system-ui),sans-serif!important}'
+              new_rule='html:not(.bana-android):not(.bana-mobile-device){--bana-chinese-source:BanaProvidedChinese}'+old_rule.replace('var(--bana-device-font,system-ui)','var(--bana-chinese-source,var(--bana-device-font,system-ui))')
+              swap(old_rule,new_rule)
+              # Embed the existing user-supplied file, including in the offline Windows
+              # document, so no platform depends on another network fetch for this font.
+              pattern=r'(@font-face\{font-family:BanaProvidedChinese;src:url\(")[^"]+("\) format\("truetype"\);)'
+              s,n=re.subn(pattern,lambda m:m.group(1)+'data:font/ttf;base64,'+base64.b64encode(font).decode()+m.group(2),s)
+              assert n==1
+              # Cross-track equality is exact in both languages; a synonym, partial
+              # gloss, or another sense must never be treated as the same word.
+              start=s.index("const koKey=s=>",s.index("/* BANA_CROSS_VOCAB_1185"))
+              end=s.index("root.BanaCrossVocabulary=Object.freeze",start)
+              old=s[start:end]
+              new="""const koKey=s=>typeof s==='string'?s.normalize('NFC').trim():'';
+          const zhKey=s=>typeof s==='string'?s.normalize('NFC').trim():'';
+          const pair=(ko,zh)=>JSON.stringify([koKey(ko),zhKey(zh)]);
+          const finiteDate=x=>Number.isSafeInteger(x)&&x>0;
+          function gather(records,day,dueToPeer,includePracticed=false){
+           const out=[];
+           for(const r of Array.isArray(records)?records:[]){
+            if(!finiteDate(r?.day)||r.day>day||(!dueToPeer&&r.day===day)||!Array.isArray(r.rows))continue;
+            const fields=['recognition','dictation',...(includePracticed&&r.day<day?['seen','missed','wrong','retrySeen']:[])];
+            const passed=new Set(fields.flatMap(k=>Array.isArray(r[k])?r[k]:[]).map(koKey));
+            for(const row of r.rows)if(Array.isArray(row)&&koKey(row[0])&&zhKey(row[1])&&zhKey(row[1])!=='中文資料尚未同步'&&passed.has(koKey(row[0])))out.push({ko:row[0],zh:row[1]});
+           }
+           return out;
+          }
+          function receiptSenses(receipts,uid,day,includePracticed=false){
+           const out=[];
+           for(const r of receipts||[]){
+            if(!uid||r?.uid!==uid||r.status!=='active'||typeof r.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.day)||!Array.isArray(r.words))continue;
+            const d=Date.parse(r.day+'T00:00:00Z')/86400000;
+            if(!finiteDate(d)||d>=day)continue;
+            const fields=['ko','zh',...(includePracticed?['missed']:[])];
+            const practiced=new Set(fields.flatMap(k=>Array.isArray(r.answers?.[k])?r.answers[k]:[]).map(koKey));
+            for(const row of r.words)if(Array.isArray(row)&&koKey(row[0])&&zhKey(row[1])&&zhKey(row[1])!=='中文資料尚未同步'&&practiced.has(koKey(row[0])))out.push({ko:row[0],zh:row[1]});
+           }
+           return out;
+          }
+          function make(entries){
+           const set=new Set();
+           for(const w of entries||[])if(koKey(w?.ko)&&zhKey(w.zh)&&zhKey(w.zh)!=='中文資料尚未同步')set.add(pair(w.ko,w.zh));
+           const has=(ko,zh)=>Boolean(koKey(ko)&&zhKey(zh)&&set.has(pair(ko,zh)));
+           return Object.freeze({has,size:set.size});
+          }
+          """
+              swap(old,new)
+              swap('root.BanaCrossVocabulary=Object.freeze({make,gather,koKey});','root.BanaCrossVocabulary=Object.freeze({make,gather,koKey,receiptSenses});')
+              swap('window.banaTopikMasteredSenses=iso=>{','window.banaTopikMasteredSenses=(iso,includePracticed=false)=>{')
+              swap('recognition:row.passesByMode?.recognition??row.passed,dictation:row.passesByMode?.dictation});','recognition:row.passesByMode?.recognition??row.passed,dictation:row.passesByMode?.dictation,seen:row.dictationRetestV1?.seen,missed:row.missed,wrong:row.dictationRetestV1?.wrong,retrySeen:row.dictationRetestV1?.retrySeen});')
+              swap('gather(recorded.filter(r=>!blocked(r.day)),day,true);','gather(recorded.filter(r=>!blocked(r.day)),day,true,includePracticed);')
+              # Future new-deck decisions can exclude earlier attempted words without
+              # modifying the separate mastery/return-visit flags.
+              anchor='window.banaTopikAssignedSenses=iso=>{'
+              swap(anchor,"window.banaNewWordExclusions=iso=>{const d=Date.parse(iso+'T00:00:00Z')/86400000,uid=tpWordsAccount().uid;return window.BanaCrossVocabulary.make([...(window.banaDailyWords?.masteredSenses?.(iso,true)||[]),...window.banaTopikMasteredSenses(iso,true),...(uid&&tpWordsVerified?.uid===uid&&tpWordsVerified.today===d?tpWordsVerified.dailyHistory||[]:[])]);};\n"+anchor)
+              swap('const vocabulary=window.banaUnifiedVocab(iso);','const vocabulary=window.banaNewWordExclusions(iso);')
+              swap('const shared=window.banaUnifiedVocab(day), other=','const shared=window.banaNewWordExclusions(day), other=')
+              swap('masteredSenses(day){','masteredSenses(day,includePracticed=false){')
+              swap('const add=(row,stockOnly=false)=>{','const add=(row,stockOnly=false,prior=false)=>{')
+              swap('for(const ko of new Set([...bwpList(row.passed),...bwpList(row.recognition)])){','for(const ko of new Set([...bwpList(row.passed),...bwpList(row.recognition),...(prior&&includePracticed?[...bwpList(row.missed),...bwpList(row.check15Mistakes),...bwpList(row.check15?.answers).map(x=>Array.isArray(x)?x[0]:null).filter(Boolean)]:[])])){')
+              swap('add(data.days?.[d]);for(const x of (Array.isArray(data.dailyMustAlternates?.[d])?data.dailyMustAlternates[d]:[]))add(x);','add(data.days?.[d],false,d<day);for(const x of (Array.isArray(data.dailyMustAlternates?.[d])?data.dailyMustAlternates[d]:[]))add(x,false,d<day);')
+              swap('if(bwpValidDay(d)&&d<=day)add(bubbleClean(raw),true);','if(bwpValidDay(d)&&d<=day)add(bubbleClean(raw),true,d<day);')
+              swap('gather(history,dn,true).map(r=>[r.ko,r.zh])','gather(history,dn,true,true).map(r=>[r.ko,r.zh])')
+              # Include prior Daily-only confirmed receipts from the same read-only account snapshot.
+              swap('return {uid,today,winner,variants,history:all.filter(row=>row.day<today),historyWire:',"return {uid,today,winner,variants,dailyHistory:window.BanaCrossVocabulary.receiptSenses([doc._banaDailyReallocationV1,doc._banaDailyFreshDec22V1],uid,today,true),history:all.filter(row=>row.day<today),historyWire:")
+              swap('const bank=bankPool(doc,stock), state=await topikState(doc);','const bank=bankPool(doc,stock), state=await topikState(doc);\n  const priorReceipts=[doc._banaDailyReallocationV1,doc._banaDailyFreshDec22V1],historyDay=Date.parse(D+"T00:00:00Z")/86400000;\n  state.mastered.push(...window.BanaCrossVocabulary.receiptSenses(priorReceipts,v2Uid(),historyDay,true).map(w=>[w.ko,w.zh]));\n  state.priorMastered.push(...window.BanaCrossVocabulary.receiptSenses(priorReceipts,v2Uid(),historyDay,false).map(w=>[w.ko,w.zh]));')
+              # Existing receipts stay locked; no migration, cloud writes, or regrading.
+              swap('<meta name="bana-content-version" content="1195">','<meta name="bana-content-version" content="1196">')
+              return s
+          
+          if __name__=='__main__':
+              base=Path(sys.argv[1]); stage=base/'stage-1196';stage.mkdir(exist_ok=True)
+              font=(base/'小熊啵啵奶綠.TTF').read_bytes(); assert sha256(font).hexdigest()=='55202a5aa18079ba03953387893ae4fe25742024dc4552100eab2b35525fa15f'
+              for f in ['index.html','desktop.html']:
+                  (stage/f).write_bytes(patch((base/f).read_bytes().decode(),font).encode())
+              updates=base/'updates';m=json.loads((updates/'latest.json').read_bytes());previous=updates/m['bundleUrl']
+              assert m['versionCode']==1195 and sha256(previous.read_bytes()).hexdigest()==m['sha256']
+              assert json.loads((base/'bana-story-write.json').read_text())['storyProgressWrite'] is False
+              new=stage/'bana-web-1196-2026.12.22.1196.zip'
+              with ZipFile(previous) as before,ZipFile(new,'w') as after:
+                  names=before.namelist();assert len(names)==len(set(names)) and before.testzip() is None
+                  css=before.read('android-app.css').decode()
+                  assert 'font-family:BanaProvidedKorean,var(--bana-device-font,system-ui),sans-serif!important' in css
+                  for info in before.infolist():
+                      b=before.read(info)
+                      if info.filename=='index.html':
+                          b=patch(b.decode(),font).encode();(stage/'android.html').write_bytes(b)
+                      after.writestr(info,b)
+              with ZipFile(previous) as before,ZipFile(new) as after:
+                  assert after.testzip() is None and after.namelist()==names
+                  assert [n for n in names if before.getinfo(n).CRC!=after.getinfo(n).CRC]==['index.html']
+              m.update(versionCode=1196,version='2026.12.22.1196',bundleUrl=new.name,bytes=new.stat().st_size,sha256=sha256(new.read_bytes()).hexdigest(),notes='桌面指定小熊啵啵奶綠，手機裝置字體；後續新字採韓中完整詞義比對並排除已作答舊字，保留鎖定清單與同步。')
+              (stage/'latest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
+          PY_SRC
+          cat > /tmp/test1196.cjs <<'TEST_SRC'
+          const a=require('node:assert/strict'),fs=require('node:fs'),{test}=require('node:test');
+          const s=fs.readFileSync(process.env.BANA_STORY_CANDIDATE,'utf8');
+          test('specified Bear font source, desktop-only routing, device fonts on handheld',()=>{
+           a.ok(s.includes('html:not(.bana-android):not(.bana-mobile-device){--bana-chinese-source:BanaProvidedChinese}'));
+           a.ok(s.includes('font-family:BanaProvidedKorean,var(--bana-chinese-source,var(--bana-device-font,system-ui)),sans-serif!important'));
+           const b64=s.match(/@font-face\{font-family:BanaProvidedChinese;src:url\("data:font\/ttf;base64,([^"]+)"\)/)[1];
+           a.equal(require('node:crypto').createHash('sha256').update(Buffer.from(b64,'base64')).digest('hex'),'55202a5aa18079ba03953387893ae4fe25742024dc4552100eab2b35525fa15f');
+          });
+          test('history is exact Korean plus full Chinese; previous practice is not new or automatically mastered',()=>{
+           const vm=require('node:vm'),c=vm.createContext({});
+           const start=s.indexOf("(function(root){'use strict';",s.indexOf('/* BANA_CROSS_VOCAB_1185'));
+           const end=s.indexOf('})(globalThis);',start)+'})(globalThis);'.length;
+           vm.runInContext(s.slice(start,end),c);
+           const V=c.BanaCrossVocabulary, rows=[['동생','弟弟、妹妹'],['의사','醫生'],['간호사','護士'],['눈','眼睛'],['가정주부','家庭主婦']];
+           const records=[{day:1,rows,recognition:['동생'],seen:['의사'],missed:['간호사'],dictation:['눈','가정주부']},{day:2,rows,missed:['간호사']}];
+           const proven=V.make(V.gather(records,2,true)),fresh=V.make(V.gather(records,2,true,true));
+           a.equal(proven.has('의사','醫生'),false);a.equal(proven.has('간호사','護士'),false);
+           a.equal(fresh.has('동생','弟弟、妹妹'),true);a.equal(fresh.has('의사','醫生'),true);a.equal(fresh.has('간호사','護士'),true);
+           a.equal(fresh.has('동생','妹妹'),false);a.equal(fresh.has('눈','雪'),false);a.equal(fresh.has('주부','家庭主婦'),false);
+           a.equal(V.make(V.gather([{day:2,rows,missed:['간호사']}],2,true,true)).has('간호사','護士'),false);
+           a.ok(s.includes('const vocabulary=window.banaNewWordExclusions(iso);'));
+           a.ok(s.includes('const shared=window.banaNewWordExclusions(day), other='));
+           a.ok(s.includes('gather(history,dn,true,true).map'));
+           const receipts=[{uid:'u',status:'active',day:'2026-12-21',words:rows,answers:{ko:['동생'],zh:['의사'],missed:['간호사']}},
+             {uid:'other',status:'active',day:'2026-12-21',words:rows,answers:{ko:['눈']}},{uid:'u',status:'active',day:'2026-12-22',words:rows,answers:{ko:['가정주부']}}];
+           const next=Date.parse('2026-12-22T00:00:00Z')/86400000;
+           const prior=V.make(V.receiptSenses(receipts,'u',next,true));
+           a.equal(prior.size,3);a.equal(prior.has('동생','弟弟、妹妹'),true);a.equal(prior.has('의사','醫生'),true);a.equal(prior.has('간호사','護士'),true);
+           a.equal(prior.has('눈','眼睛'),false);a.equal(prior.has('가정주부','家庭主婦'),false);
+           a.equal(V.make(V.receiptSenses(receipts,'u',next)).has('간호사','護士'),false);
+           a.ok(s.includes('dailyHistory:window.BanaCrossVocabulary.receiptSenses'));
+           a.ok(s.includes('tpWordsVerified.dailyHistory||[]'));
+          });
+          TEST_SRC
+          cat > /tmp/browser1196.py <<'PY_SRC'
+          from pathlib import Path
+          import re,sys,subprocess,json,tempfile
+          from html.parser import HTMLParser
+          base=Path(sys.argv[1]);stage=base/'stage-1196'
+          # Build isolated rendering fixtures using the real code's styles, no app scripts/data.
+          native_re=r'html\.bana-android,html\.bana-android body,html\.bana-android body \*\{font-family:[^}]+\}'
+          from zipfile import ZipFile
+          m=json.loads((base/'updates'/'latest.json').read_text());z=ZipFile(base/'updates'/m['bundleUrl'])
+          native=re.search(native_re,z.read('android-app.css').decode()).group(0)
+          htmlbody='<div id="home"><h2 id="homefont">每日單字 시계</h2><button id="homebutton" class="home-action-card">備考森林</button></div><div id="tpFoxCover"><h2 id="topikfont">TOPIK 單字</h2><ol id="tpFoxRows"><li id="topikword">입 嘴巴</li></ol><button id="topikstory" class="bana-story-entry">單字故事</button></div><div id="banaDailyWordsPage"><article class="bwp-shell"><h1 id="dailyfont">每日單字 시계</h1><button id="dailybutton">開始練習</button></article></div><div id="banaStoryFlowDialog"><h2 id="storyfont">單字故事 시계</h2><button id="storybutton">開始故事</button></div><div id="bwsMask"><article class="bws-modal"><h2 id="legacystory">單字故事</h2></article></div><div data-bwp-mini><article class="bwp-shell"><strong id="minifont">每日單字 시계</strong></article></div><div id="output"></div>'
+          script="""<script>const o={};for(const id of ['homefont','homebutton','topikfont','topikword','topikstory','dailyfont','dailybutton','storyfont','storybutton','legacystory','minifont']){let c=getComputedStyle(document.getElementById(id));o[id]=[c.fontFamily,c.fontSize]};document.getElementById('output').textContent=JSON.stringify(o)</script>"""
+          class Styles(HTMLParser):
+           def __init__(self):
+            super().__init__(convert_charrefs=False);self.parts=[];self.active=False
+           def handle_starttag(self,tag,attrs):
+            if tag=='style':self.active=True;self.parts.append('<style>')
+           def handle_data(self,text):
+            if self.active:self.parts.append(text)
+           def handle_endtag(self,tag):
+            if tag=='style' and self.active:self.parts.append('</style>');self.active=False
+          def inspect(payload,android,mobile=False,device=False):
+           parser=Styles();parser.feed(payload);styles=''.join(parser.parts)
+           doc='<html class="'+('bana-android' if android else 'bana-mobile-device' if mobile else '')+'"><head><meta charset="utf-8">'+styles+('<style>'+native+'</style>' if android else '')+('<style>:root{--bana-device-font:BanaDeviceText}</style>' if device else '')+'</head><body>'+htmlbody+script+'</body></html>'
+           with tempfile.TemporaryDirectory() as t:
+            p=Path(t)/'test.html';p.write_text(doc)
+            r=subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-dev-shm-usage','--user-data-dir='+t+'/profile','--dump-dom',p.as_uri()],capture_output=True,text=True,timeout=60)
+            assert r.returncode==0,r.stderr[-1000:]
+            result=re.search(r'<div id="output">(\{[^<]+\})</div>',r.stdout)
+            assert result is not None, r.stdout[-300:]
+            return json.loads(result.group(1))
+          for name in ['index','desktop','android']:
+           old=(base/(name+'.html')).read_text() if name!='android' else z.read('index.html').decode()
+           new=(stage/(name+'.html')).read_text()
+           android=name=='android'
+           before=inspect(old,android);after=inspect(new,android)
+           normal='BanaProvidedKorean, system-ui, sans-serif' if android else 'BanaProvidedKorean, BanaProvidedChinese, sans-serif'
+           for k in after:
+            assert after[k][0]==normal,(name,k,after[k])
+            assert after[k][1]==before[k][1],(name,k,before[k],after[k])
+           print(name,'font computed:',after)
+           mobile=inspect(new,android,mobile=True,device=True)
+           for k in mobile:
+            assert mobile[k][0]=='BanaProvidedKorean, BanaDeviceText, sans-serif',(name,k,mobile[k])
+           print(name,'device font used consistently:',mobile)
+          PY_SRC
+          cat > /tmp/restore1193-test.cjs <<'TEST_SRC'
+          const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict'),{test}=require('node:test');
+          const html=fs.readFileSync(process.env.BANA_STORY_CANDIDATE,'utf8');
+          const css=html.split('<style id="bana-daily-forest-layout-1188">')[1].split('</style>')[0].trim();
+          test('original font inheritance and spacing restored; no new global overrides',()=>{
+           a.equal(css,'[data-bwp-fixed-daily] .bwp-tabs{margin-block:9px}\n[data-bwp-fixed-daily] .bwp-cover-actions{margin-block:7px}');
+           a.match(html,/@font-face\{font-family:BanaProvidedKorean;/);
+           a.match(html,/@font-face\{font-family:BanaProvidedChinese;/);
+          });
+          test('TOPIK revisit badge only on verified exact Korean and Chinese pair',()=>{
+           const prefix=html.slice(html.indexOf('  function bwpTopikReturnLabels(day){'),html.indexOf('  function drelMount(shell,host){'));
+           const c=vm.createContext({window:{banaTopikMasteredSenses:()=>[{ko:'가정주부',zh:'家庭主婦'},{ko:'눈',zh:'眼睛'},{ko:'점원',zh:'店員'}]}});
+           vm.runInContext(prefix,c);
+           const s=vm.runInContext("bwpTopikReturnLabels('2026-12-22')",c);
+           a.equal(s.has('가정주부','家庭主婦'),true);
+           a.equal(s.has('주부','家庭主婦'),false);
+           a.equal(s.has('눈','雪'),false);
+           a.equal(s.has('점원','店員'),true);
+           a.equal(s.has('시계','時鐘'),false);
+           const mount=html.slice(html.indexOf('  function drelMount(shell,host){'),html.indexOf('  function draw(moveFocus = false) {',html.indexOf('  function drelMount(shell,host){')));
+           a.ok(mount.includes('const listTopik=bwpTopikReturnLabels(day);'));
+           a.ok(mount.includes("if(listTopik.has(ko,zh))row.append(els('span','bwp-redo','TOPIK 已通過・回訪'))"));
+           a.ok(html.includes("if(x?.status==='active')dnewWarning='';"));
+          });
+          TEST_SRC
+          cat > /tmp/warning1192-test.cjs <<'TEST_SRC'
+          const fs=require('node:fs'), vm=require('node:vm'), a=require('node:assert/strict'), {test}=require('node:test');
+          const s=fs.readFileSync(process.env.BANA_STORY_CANDIDATE,'utf8');
+          const core=s.split('<script id="bana-fresh-core-1191">')[1].split('</script>')[0];
+          test('maps ignore field order; archive changes, deck order, and missing answer reject',()=>{
+           const v=vm.createContext({TextEncoder});vm.runInContext(core,v);
+           const {acknowledge}=v.BanaDailyFreshCandidate;
+           const r={uid:'x',day:'2026-12-22',id:'x',archive:{core:[{ids:['a','b'],answers:{ko:['a'],zh:[]}}],source:'cloud'},words:[['a','1'],['b','2']],topik:[['c','3']],answers:{ko:['a'],zh:[],missed:[]}};
+           const m={...r,archive:{source:'cloud',core:[{answers:{zh:[],ko:['a']},ids:['a','b']}]}};
+           a.equal(acknowledge(r,m,{correct:true,mode:'ko',word:'a'}),true);
+           a.equal(acknowledge(r,m,{correct:true,mode:'zh',word:'a'}),false);
+           a.equal(acknowledge(r,{...m,words:[...m.words].reverse()}),false);
+           a.equal(acknowledge(r,{...m,archive:{...m.archive,core:[{ids:['b','a'],answers:{zh:[],ko:['a']}}]} }),false);
+           a.equal(acknowledge(r,{...m,id:'other'}),false);
+          });
+          const ui=s.slice(s.indexOf('  let dailyRelease=null'),s.indexOf('  function dnewPending(host)'));
+          async function simulate({recover,earlier}){
+           const v=vm.createContext({Date,window:{BanaDailyFreshCandidate:{DAY:'2026-12-22'}},navigator:{onLine:true},savedLocally:true,bwpBusy:false,bwpAllowed:()=>true,bwpUid:()=> 'u',bwpHost:()=>({isConnected:true}),bwpSlot:()=>'',bwpReadData:()=>null,bwpSnapshot:()=>({days:{}}),byWord:new Map(),draw:()=>{},bwpCarryDay:false,bwpLessonDay:()=> '2026-12-22',date:()=> '2026-12-22'});
+           v.remote={status:'active',words:['locked'],answers:{ko:['a'],zh:[]}};
+           vm.runInContext(ui+`
+           let reads=0,writes=0;
+           window.banaDailyFreshCloud={read:true,run:async()=>{writes++;if(globalThis.earlier)dailyRelease=remote;throw Error('daily-receipt-conflict')}};
+           async function drelGet(){reads++;dailyReleaseUid='u';dailyReleaseDay='2026-12-22';return dailyRelease=reads===2&&globalThis.recover?remote:null;}
+           globalThis.run=async()=>{await dnewPrepare(true);await dnewMake;return {reads,writes,warning:dnewWarning,active:dnewSaved(date()),answerMsg:dailyReleaseMsg}};
+           `,v);
+           Object.assign(v,{recover,earlier});
+           return {r:await v.run(),remote:v.remote};
+          }
+          test('verified receipt wins before or after prepare conflict without changing dataset',async()=>{
+           for(const scenario of [{recover:true},{earlier:true}]){
+            const {r,remote}=await simulate(scenario);
+            a.equal(r.warning,'');a.equal(r.active,remote);a.equal(r.writes,1);a.equal(r.answerMsg,'');
+           }
+          });
+          test('a true unresolved conflict is still a pending warning',async()=>{
+           const {r}=await simulate({});
+           a.match(r.warning,/daily-receipt-conflict/);a.equal(r.active,null);a.equal(r.writes,1);
+          });
+          TEST_SRC
+          python3 /tmp/stage1196.py .
+      - name: Validate modified application scripts
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re,subprocess
+          s=Path('stage-1196/desktop.html').read_text()
+          scripts=re.findall(r'<script\b[^>]*>([\s\S]*?)</script>',s)
+          names=['window.banaDailyFreshCloud=','/* BANA_CROSS_VOCAB_1185','window.banaDailyWords = {']
+          for marker in names:
+           hits=[x for x in scripts if marker in x]
+           assert len(hits)==1,(marker,len(hits))
+           p=Path('/tmp/check-script.mjs');p.write_text(hits[0]);subprocess.run(['node','--check',str(p)],check=True)
+          PY
+      - name: Verify actual browser shared fonts across homepage, TOPIK, Daily and Story
+        run: |
+          python3 /tmp/browser1196.py .
+      - name: Rerun receipt, vocabulary badges, frozen deck and story sync tests
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin refs/heads/candidate/bana-1191-authority-local-story
+          test "$(git rev-parse FETCH_HEAD)" = "7b78d8163e7940329e7d55cb720321ccc0461649"
+          git archive FETCH_HEAD .github/bana-1191-candidate | tar xf -
+          for target in index desktop android; do
+            export BANA_STORY_CANDIDATE="$GITHUB_WORKSPACE/stage-1196/$target.html"
+            node --test /tmp/test1196.cjs /tmp/restore1193-test.cjs /tmp/warning1192-test.cjs .github/bana-1191-candidate/story_test.cjs
+          done
+          (cd .github/bana-1191-candidate && node --test test-daily-integration.cjs)
+      - name: Publish only checked artifacts
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp stage-1196/{index.html,desktop.html} .
+          cp stage-1196/{latest.json,bana-web-1196-2026.12.22.1196.zip} updates/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1196-2026.12.22.1196.zip
+          git commit -m 'BANA 1196 desktop Bear font and exact prior practice exclusions'
+          git push origin HEAD:main
