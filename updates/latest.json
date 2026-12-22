@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1192,
-  "version": "2026.12.22.1192",
+  "versionCode": 1193,
+  "version": "2026.12.22.1193",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1192-2026.12.22.1192.zip",
-  "bytes": 52875470,
-  "sha256": "9698a899b71d18302065bbb10b089745280ba13b07509306e8e07d41b86a3b20",
-  "notes": "修正已核對每日清單仍顯示舊警告的問題；不變更單字清單、作答或故事同步設定。"
+  "bundleUrl": "bana-web-1193-2026.12.22.1193.zip",
+  "bytes": 52875420,
+  "sha256": "e988965784de1ab84fda1c7205898022c047fabc4c153448633e42290c957d64",
+  "notes": "恢復原本字體與TOPIK 已通過回訪標籤，不改單字、作答或同步。"
 }

@@ -6794,7 +6794,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1192">
+<meta name="bana-content-version" content="1193">
 <meta name="bana-content-target" content="windows">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -7029,12 +7029,6 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
   grid-column:1;grid-row:2;height:4px;min-height:0;box-sizing:border-box;margin:0;padding:0;
 }
 </style><style id="bana-forest-bottom-nav">#banaCourseP1Home{scroll-margin-top:12px}#forest{min-width:0;width:100%}body:has(#forest.active) .main>.hero{display:none!important}.bfs-options{display:flex;flex-wrap:wrap;gap:6px}</style><style id="bana-daily-forest-layout-1188">
- html body #banaDailyWordsPage .bwp-shell,html body #banaDailyWordsPage .bwp-shell *,
- html body #tpBody[data-bwp-mini] .bwp-shell,html body #tpBody[data-bwp-mini] .bwp-shell *,
- html body #banaStoryFlowDialog#banaStoryFlowDialog,html body #banaStoryFlowDialog#banaStoryFlowDialog *{
- font-family:"Noto Sans TC","Noto Sans KR","Microsoft JhengHei","Malgun Gothic",system-ui,sans-serif!important
- }
- 
 [data-bwp-fixed-daily] .bwp-tabs{margin-block:9px}
 [data-bwp-fixed-daily] .bwp-cover-actions{margin-block:7px}
 </style>
@@ -35624,6 +35618,12 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
      return r?.status==='active'?{total:r.words.length,passed:drelTally(r)}:null;
     }
   });
+  function bwpTopikReturnLabels(day){
+    const key=(ko,zh)=>JSON.stringify([String(ko||'').normalize('NFC').trim(),String(zh||'').normalize('NFC').trim()]);
+    const entries=window.banaTopikMasteredSenses?.(day)||[];
+    const set=new Set(entries.filter(w=>w?.ko&&w?.zh&&w.zh!=='中文資料尚未同步').map(w=>key(w.ko,w.zh)));
+    return {has:(ko,zh)=>!!ko&&!!zh&&set.has(key(ko,zh))};
+  }
   function drelMount(shell,host){
    if(!drelAccepted())return;
    const uid=bwpUid(),day=date(),r=dailyRelease;
@@ -35663,13 +35663,14 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     const actions=els('div','bwp-cover-actions');
     for(const [lang,name,cls] of [['ko','默寫韓文','bwp-primary'],['zh','默寫中文','bwp-review']])
      actions.append(button(name,()=>{dailyReleaseMode=lang;dailyReleaseQuestion=true;draw(true);},cls));
+    const listTopik=bwpTopikReturnLabels(day);
     const list=els('ol','bwp-list');
     for(const [ko,zh] of rows){
      const li=els('li','bwp-word'),row=els('div','bwp-word-line'),kr=els('strong','',ko),heart=button('♡',ev=>sound(ko,ev.currentTarget,status),'bwp-heart');
      kr.lang='ko';heart.setAttribute('aria-label','播放 '+ko);
      row.dataset.bwpMasked=dailyCover;
      if(dailyCover!=='ko')row.append(kr,heart);
-     if(dailyCover!=='zh')row.append(els('span','bwp-meaning',zh));li.append(row);list.append(li);
+     if(dailyCover!=='zh')row.append(els('span','bwp-meaning',zh));if(listTopik.has(ko,zh))row.append(els('span','bwp-redo','TOPIK 已通過・回訪'));li.append(row);list.append(li);
     }
     view.append(intro,dailyCoverButtons(host),actions,list,status);
     if(r.fresh1188)view.dataset.dailyReplaced=String(r.fresh1188.removed);
@@ -35863,7 +35864,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       const audioStatus = els('span', 'bwp-audio-status');
       audioStatus.setAttribute('role', 'status');
       const listPriorPractice=new Set(bwpPriorPracticed(load(),bwpLessonDay()).map(bwpDailyDistinctKey));
-      const listTopik=window.BanaCrossVocabulary.make(window.banaTopikMasteredSenses(bwpLessonDay()));
+      const listTopik=bwpTopikReturnLabels(bwpLessonDay());
       for (const word of groupWords(item)) {
         const [ko, zh, example, translation] = details(item, word);
         const li = els('li', 'bwp-word');
