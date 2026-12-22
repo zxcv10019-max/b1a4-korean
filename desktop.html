@@ -6797,7 +6797,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1196">
+<meta name="bana-content-version" content="1197">
 <meta name="bana-content-target" content="windows">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -20937,6 +20937,7 @@ function muse17DrawVocab(){
       word:result?.ko||word.ko, inputId:'tp17ChineseMeaningInput', reference:result?.zh||word.zh,
       feedback:result?{ok:result.correct,reference:result.zh}:null,
       onAnswer:(answer,verifiedSynonym=false)=>muse17VocabGrade(answer,verifiedSynonym),
+      onSkip:()=>muse17VocabGrade("",false,true),
       onNext:()=>{muse17WordQuestion=null;muse17WordFeedback=null;muse17DrawVocab();}
     });
     return;
@@ -20953,16 +20954,16 @@ function muse17DrawVocab(){
     if(value.trim())muse17VocabGrade(value);
   };
 }
-function muse17VocabGrade(answer,verifiedSynonym=false){
+function muse17VocabGrade(answer,verifiedSynonym=false,skipped=false){
   if(muse17WordFeedback||!muse17WordQuestion)return;
   const d=muse17Store.wordDays?.[muse17WordDay], pool=muse17WordPool(muse17WordDay), question=muse17WordQuestion;
   const word=pool.get(question.word);if(!d||!word)return;
   const mode=muse17WordState(d),dictation=mode==='dictation';
-  if(typeof answer!=='string'||!answer.trim())return;
+  if(typeof answer!=='string'||(!answer.trim()&&!skipped)||(skipped&&dictation))return;
   const snapshot={...d,passed:[...d.passed],missed:[...d.missed],
     passesByMode:{dictation:[...d.passesByMode.dictation],recognition:[...d.passesByMode.recognition]}};
   const norm=value=>muse17WordKey(value).replace(/\s+/gu,'');
-  const correct=dictation?norm(answer)===norm(word.ko):verifiedSynonym===true||window.banaChineseMeaning.compare(answer,word.zh);
+  const correct=!skipped&&(dictation?norm(answer)===norm(word.ko):verifiedSynonym===true||window.banaChineseMeaning.compare(answer,word.zh));
   if(correct&&!d.passed.includes(word.ko))d.passed.push(word.ko);
   if(correct&&!d.passesByMode[mode].includes(word.ko))d.passesByMode[mode].push(word.ko);
   if(!correct&&!d.missed.includes(word.ko))d.missed.push(word.ko);
@@ -35263,15 +35264,11 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     const word=run.feedback?.word||run.queue.find(w=>ids.includes(w)&&!row?.recognition?.includes(w));
     if(!word){part.textContent='這組中文默寫完成！';return;}
     const right=meaning(word);
-    window.banaChineseMeaningInput.mount(part,{
-      word,inputId:'bwpChineseMeaningInput',buttonClass:'bwp-primary',reference:right,
-      feedback:run.feedback?{ok:run.feedback.ok,reference:right}:null,
-      onNext:()=>{run.feedback=null;draw(true);},
-      onAnswer:(value,verifiedSynonym=false)=>{
+    const grade=(value,verifiedSynonym=false,skipped=false)=>{
         if(bwpMeaningState!==run||run.day!==bwpLessonDay()||run.feedback)return;
         const current=load(),saved=run.bubble?bubbleClean(current.bubbleDays?.[run.day]):current.days[run.day];
         if(!saved?.ids.includes(word))return;
-        const ok=verifiedSynonym===true||window.banaChineseMeaning.compare(value,right);
+        const ok=!skipped&&(verifiedSynonym===true||window.banaChineseMeaning.compare(value,right));
         if(ok){
           saved.recognition=[...new Set([...(saved.recognition||[]),word])];
           if(run.bubble)current.bubbleDays[run.day]=saved;
@@ -35279,7 +35276,13 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
         }
         run.queue=run.queue.filter(x=>x!==word);if(!ok)run.queue.push(word);
         run.feedback={word,ok};draw(true);
-      }
+    };
+    window.banaChineseMeaningInput.mount(part,{
+      word,inputId:'bwpChineseMeaningInput',buttonClass:'bwp-primary',reference:right,
+      feedback:run.feedback?{ok:run.feedback.ok,reference:right}:null,
+      onNext:()=>{run.feedback=null;draw(true);},
+      onAnswer:grade,
+      onSkip:()=>grade("",false,true)
     });
   }
   function bwpMiniExamplesButton(host){

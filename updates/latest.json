@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1196,
-  "version": "2026.12.22.1196",
+  "versionCode": 1197,
+  "version": "2026.12.22.1197",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1196-2026.12.22.1196.zip",
-  "bytes": 53967390,
-  "sha256": "bb4ca7dbf7bc6a30afbbcae290795a0d97397f73927b2ebd7e30572d16666579",
-  "notes": "桌面指定小熊啵啵奶綠，手機裝置字體；後續新字採韓中完整詞義比對並排除已作答舊字，保留鎖定清單與同步。"
+  "bundleUrl": "bana-web-1197-2026.12.22.1197.zip",
+  "bytes": 53967469,
+  "sha256": "45637a517547affb7300f467aecff980c087f4c30b9afcee3035330ef8bda0b4",
+  "notes": "中文默寫增加想不起來，使用原本答錯與重練流程；字體、單字清單與既有作答不動。"
 }
