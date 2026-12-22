@@ -1,91 +1,46 @@
-/* Stage only: pure owner/date-scoped planning; never sends, saves or activates. */
-(function(root){'use strict';
-const LIMIT=30, FIELD='_banaDailyFreshByDateCandidateV1';
-const id=/^[A-Za-z0-9_-]{1,128}$/, hex=/^[a-f0-9]{64}$/;
-const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const copy=x=>structuredClone(x);
-const arr=x=>Array.isArray(x)?x:[];
-const nfc=x=>typeof x==='string'?x.normalize('NFC').trim().replace(/\s+/gu,' '):'';
-const koKey=x=>nfc(x).replace(/\s/gu,'');
-const validDate=x=>typeof x==='string'&&/^20\d{2}-\d{2}-\d{2}$/.test(x)&&!Number.isNaN(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
-const valid=w=>Array.isArray(w)&&w.length===2&&nfc(w[0])&&nfc(w[1])&&w[0].length<=120&&w[1].length<=300&&!/^中文資料尚未同步$/u.test(nfc(w[1]));
-const rows=xs=>arr(xs).filter(valid).map(w=>w.map(nfc));
-const pair=w=>JSON.stringify([koKey(w[0]),nfc(w[1])]);
-const whole=xs=>Array.isArray(xs)&&xs.length===LIMIT&&xs.every(valid)&&new Set(xs.map(w=>koKey(w[0]))).size===LIMIT;
-const stop=(status,extra)=>({status,...extra,activationAllowed:false});
-function check(req,proof){
- return req&&typeof req.uid==='string'&&id.test(req.uid)&&validDate(req.day)&&req.day===req.todayTaipei&&
-  proof?.uid===req.uid&&proof.day===req.day&&proof.serverVerified===true&&proof.fromCache===false&&proof.pendingWrites===false&&
-  proof.historyComplete===true&&proof.poolFromVerifiedSource===true&&hex.test(proof.revision||'');
-}
-function historical(history,day){
- const set=new Set();
- for(const on of history){
-  if(!validDate(on?.day)||on.day>=day||!Array.isArray(on.variants)||!on.variants.length)throw Error('daily-history-date-or-shape-unverified');
-  for(const row of on.variants){
-   if(!Array.isArray(row?.ids)||new Set(row.ids.map(koKey)).size!==row.ids.length||row.ids.some(w=>!koKey(w)))throw Error('daily-history-date-or-shape-unverified');
-   const allowed=new Set(row.ids);
-   const evidence=[...arr(row.passed),...arr(row.recognition),...arr(row.missed),...arr(row.check15?.answers).filter(x=>Array.isArray(x)&&typeof x[1]==='boolean').map(x=>x[0])];
-   if(evidence.some(w=>!allowed.has(w)))throw Error('daily-history-record-unmatched');
-   for(const w of evidence)set.add(koKey(w));
-  }
+(function(root){
+'use strict';
+const DAY='2026-12-22', FIELD='_banaDailyFreshDec22V1';
+const obj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
+const norm=s=>typeof s==='string'?s.normalize('NFC').trim():'';
+const row=r=>Array.isArray(r)&&r.length===2&&/^[가-힣]+(?: [가-힣]+){0,3}$/u.test(norm(r[0]))&&r[0].length<=30&&typeof r[1]==='string'&&/[㐀-鿿]/u.test(r[1])&&r[1].length<=120&&norm(r[1])!=='中文資料尚未同步';
+const clean=r=>[norm(r[0]),norm(r[1])];
+const key=r=>JSON.stringify(clean(r));
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const whole=rs=>Array.isArray(rs)&&rs.length===30&&rs.every(row)&&new Set(rs.map(r=>norm(r[0]))).size===30;
+const fail=code=>{throw Error('daily-'+code)};
+const sensitive=x=>new TextEncoder().encode(JSON.stringify(x)).length;
+const pairs=x=>new Set(x.map(key));
+function plan({uid,day,revision,topik,pool,history,archive}) {
+ if(!uid||day!==DAY||!/^[a-f0-9]{64}$/u.test(revision)||!whole(topik)||!Array.isArray(pool)||!pool.every(row)||!Array.isArray(history)||!history.every(row)||!obj(archive)||!archive.core?.length)fail('evidence-insufficient');
+ const blocked=pairs([...topik,...history,['가정주부','家庭主婦']]);
+ const chosen=[],used=new Set();
+ for(const x of pool){
+  const [ko,zh]=clean(x);
+  if(ko==='은전기가'||blocked.has(key(x))||used.has(ko))continue;
+  chosen.push([ko,zh]);used.add(ko);
+  if(chosen.length===30)break;
  }
- return set;
+ if(!whole(chosen))fail('new-word-shortage');
+ const r={v:1,uid,day,id:revision,topik:structuredClone(topik),words:chosen,archive:structuredClone(archive),answers:{ko:[],zh:[],missed:[]},status:'active'};
+ if(sensitive(r)>75000)fail('archive-size');
+ return r;
 }
-function plan(req,proof,data){
- if(!check(req,proof))return stop('daily-authority-unverified');
- if(!data||!Array.isArray(data.topik)||!data.topik.length||data.topik.some(x=>!validDate(x?.day)||x.day>req.day))
-   return stop('daily-topik-authority-unverified');
- const thisTopik=data.topik.filter(x=>x.day===req.day).map(t=>t.rows);
- if(!thisTopik.length||thisTopik.some(r=>!whole(r))||thisTopik.some(r=>!eq(r.map(w=>w.map(nfc)),thisTopik[0].map(w=>w.map(nfc)))))
-   return stop('daily-topik-authority-unverified');
- if(!Array.isArray(data.dailyHistory)||!Array.isArray(data.topikMastered)||data.topikMastered.some(w=>!valid(w))||
-    !Array.isArray(data.pool)||!Array.isArray(data.explicitExcludedPairs)||data.explicitExcludedPairs.some(w=>!valid(w)))
-   return stop('daily-history-or-source-unverified');
- const topik=rows(thisTopik[0]),tKeys=new Set(topik.map(pair)),mKeys=new Set(data.topikMastered.map(pair));
- const eKeys=new Set(data.explicitExcludedPairs.map(pair));
- let practiced;
- try{practiced=historical(data.dailyHistory,req.day);}catch(e){return stop(e.message);}
- const perRow=w=>{
-  if(tKeys.has(pair(w)))return 'topik-exact-pair';
-  if(eKeys.has(pair(w)))return 'owner-confirmed-revisit';
-  if(mKeys.has(pair(w)))return 'topik-mastered-exact-pair';
-  if(practiced.has(koKey(w[0])))return 'daily-prior-attempt';
-  if(koKey(w[0])==='은전기가')return 'typo-source-unverified';
-  return null;
- };
- const locked=data.existingFresh??null,original=data.originalToday??null;
- if(locked&&(locked.uid!==req.uid||locked.day!==req.day||!whole(locked.words)||!eq(rows(locked.topik),topik)))return stop('daily-fresh-receipt-conflict');
- if(original&&(original.uid!==req.uid||original.day!==req.day||!whole(original.words)))return stop('daily-original-unverified');
- // A once-committed list never reshuffles on subsequent reads or disputes.
- if(locked&&locked.words.some(perRow))return stop('daily-locked-list-needs-review',{originalPreserved:true});
- const chosen=[],used=new Set(),replaced={};
- for(const w of rows(original?.words||[])){
-  const reason=perRow(w);
-  if(reason)replaced[reason]=(replaced[reason]||0)+1;
- }
- for(const w of (locked?rows(locked.words):[...rows(original?.words),...rows(data.pool)])){
-  const k=koKey(w[0]);if(used.has(k)||perRow(w))continue;
-  chosen.push(w);used.add(k);if(chosen.length===LIMIT)break;
- }
- if(!whole(chosen))return stop('daily-not-enough-unpracticed',{freshCandidateCount:chosen.length,shownAsNew:0});
- return stop(locked?'verified-lock-unchanged':'prepared-not-committed',{
-  uid:req.uid,day:req.day,basedOn:proof.revision,words:chosen,topik:copy(topik),replaced,
-  legacyUntouched:true, originalRetained:original?copy(original):null,
-  oldDatedReceiptRetained:data.oldDatedReceipt?copy(data.oldDatedReceipt):null,
-  targetField:FIELD, note:'Candidate only. Seal to a separate day-scoped record; never update Daily original, prior date, or TOPIK.'
- });
+function validate(r,uid,day,topik) {
+ if(!obj(r)||r.v!==1||r.status!=='active'||r.uid!==uid||r.day!==DAY||day!==DAY||!/^[a-f0-9]{64}$/u.test(r.id)||!whole(r.words)||!whole(r.topik)||!same(r.topik,topik)||
+ !obj(r.archive)||!r.archive.core?.length||sensitive(r)>76500||r.words.some(w=>w[0]==='은전기가'||pairs(topik).has(key(w)))||
+ !['ko','zh','missed'].every(k=>Array.isArray(r.answers?.[k])&&new Set(r.answers[k]).size===r.answers[k].length&&r.answers[k].every(w=>r.words.some(x=>x[0]===w))))fail('receipt-invalid');
+ return r;
 }
-function verifiedFront3(req,readBack,proposed){
- // Both the owner/date and a separate server ack must correspond to the exact
- // proposed 30 words. Preview contents alone do not qualify as final.
- if(!proposed||proposed.status!=='prepared-not-committed'||
-  !readBack||readBack.uid!==req.uid||proposed.uid!==req.uid||readBack.day!==req.day||proposed.day!==req.day||req.day!==req.todayTaipei||
-  !hex.test(readBack.revision||'')||readBack.revision===proposed.basedOn||
-  readBack.status!=='committed' || readBack.serverVerified!==true||readBack.fromCache!==false||readBack.pendingWrites!==false||
-  !whole(readBack.words)||!eq(readBack.words,proposed.words)||!eq(readBack.topik,proposed.topik))return null;
- return copy(readBack.words.slice(0,3));
+function acknowledge(proposed,r,answer){
+ if(!r||!proposed||proposed.uid!==r.uid||proposed.day!==r.day||proposed.id!==r.id||
+ !same(r.words,proposed.words)||!same(r.topik,proposed.topik)||!same(r.archive,proposed.archive))return false;
+ return !answer||r.answers[answer.correct?answer.mode:'missed'].includes(answer.word);
 }
-root.BanaDailyFreshCandidate=Object.freeze({FIELD,plan,verifiedFront3});
-if(typeof module==='object')module.exports=root.BanaDailyFreshCandidate;
+function grade(r,answer){
+ if(!['ko','zh'].includes(answer?.mode)||typeof answer.correct!=='boolean'||!r.words.some(w=>w[0]===answer.word))fail('answer-invalid');
+ const k=answer.correct?answer.mode:'missed';
+ return r.answers[k].includes(answer.word)?r:{...r,answers:{...r.answers,[k]:[...r.answers[k],answer.word]}};
+}
+root.BanaDailyFreshCandidate=Object.freeze({DAY,FIELD,row,whole,plan,validate,acknowledge,grade});
 })(globalThis);
