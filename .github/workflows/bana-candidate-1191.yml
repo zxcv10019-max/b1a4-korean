@@ -1,0 +1,48 @@
+name: Publish BANA targeted authority and offline stories 1191
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bana-candidate-1191.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage pinned 1191 candidate
+        run: |
+          set -euo pipefail
+          git fetch origin refs/heads/candidate/bana-1191-authority-local-story
+          test "$(git rev-parse FETCH_HEAD)" = "92ec8b89b2f32dce3bc042e69d16488959ba9afd"
+          git archive FETCH_HEAD .github/bana-1191-candidate | tar xf -
+          python3 .github/bana-1191-candidate/stage_release.py .
+      - name: Verify Daily data guards, offline story rounds, and artifact parity
+        run: |
+          set -euo pipefail
+          for target in index desktop android; do
+            BANA_STORY_CANDIDATE="$GITHUB_WORKSPACE/stage-1191/$target.html" node --test .github/bana-1191-candidate/story_test.cjs
+          done
+          (cd .github/bana-1191-candidate && node --test test-daily-integration.cjs)
+      - name: Publish only the checked release artifacts
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp stage-1191/index.html index.html
+          cp stage-1191/desktop.html desktop.html
+          cp stage-1191/latest.json updates/latest.json
+          cp stage-1191/bana-web-1191-2026.12.22.1191.zip updates/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1191-2026.12.22.1191.zip
+          git diff --cached --name-only
+          git commit -m 'Publish BANA 1191 Daily authority and offline stories'
+          git push origin HEAD:main
