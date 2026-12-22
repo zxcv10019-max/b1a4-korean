@@ -1,0 +1,166 @@
+name: Restore original BANA typography and real conflict notice 1193
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bana-restore-1193.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage exact changes on all targets
+        run: |
+          set -euo pipefail
+          cat > /tmp/restore1193.py <<'PY_SRC'
+          from pathlib import Path
+          from zipfile import ZipFile
+          from hashlib import sha256
+          import json,sys
+          
+          STYLE='<style id="bana-daily-forest-layout-1188">\n'
+          OVERRIDE=''' html body #banaDailyWordsPage .bwp-shell,html body #banaDailyWordsPage .bwp-shell *,
+           html body #tpBody[data-bwp-mini] .bwp-shell,html body #tpBody[data-bwp-mini] .bwp-shell *,
+           html body #banaStoryFlowDialog#banaStoryFlowDialog,html body #banaStoryFlowDialog#banaStoryFlowDialog *{
+           font-family:"Noto Sans TC","Noto Sans KR","Microsoft JhengHei","Malgun Gothic",system-ui,sans-serif!important
+           }
+           
+          '''
+          # Only the real, existing lesson conflict. Do not restore the obsolete Daily receipt warning.
+          anchor="  const status=node('p',issue);status.setAttribute('role','status');panel.append(status);\n"
+          notice="  if(p.e.lesson.conflict===true)panel.append(node('p','這天在兩台裝置安排了不同教材；保留原紀錄，先不把兩份內容算在一起。'));\n"
+          def patch(s):
+           for a,b in [
+            ('<meta name="bana-content-version" content="1192">','<meta name="bana-content-version" content="1193">'),
+            (STYLE+OVERRIDE,STYLE),
+            (anchor,anchor+notice),
+           ]:
+            assert s.count(a)==1,(a[:110],s.count(a))
+            s=s.replace(a,b,1)
+           return s
+          
+          if __name__=='__main__':
+           base=Path(sys.argv[1]); stage=base/'stage-1193';stage.mkdir(exist_ok=True)
+           for f in ['index.html','desktop.html']:
+            (stage/f).write_bytes(patch((base/f).read_bytes().decode()).encode())
+           updates=base/'updates';m=json.loads((updates/'latest.json').read_bytes());previous=updates/m['bundleUrl']
+           assert m['versionCode']==1192 and sha256(previous.read_bytes()).hexdigest()==m['sha256']
+           assert json.loads((base/'bana-story-write.json').read_text())['storyProgressWrite'] is False
+           new=stage/'bana-web-1193-2026.12.22.1193.zip'
+           with ZipFile(previous) as before,ZipFile(new,'w') as after:
+            names=before.namelist();assert len(names)==len(set(names)) and before.testzip() is None
+            for info in before.infolist():
+             b=before.read(info)
+             if info.filename=='index.html':
+              b=patch(b.decode()).encode();(stage/'android.html').write_bytes(b)
+             after.writestr(info,b)
+           with ZipFile(previous) as before,ZipFile(new) as after:
+            assert after.testzip() is None and after.namelist()==names
+            assert [n for n in names if before.getinfo(n).CRC!=after.getinfo(n).CRC]==['index.html']
+           m.update(versionCode=1193,version='2026.12.22.1193',bundleUrl=new.name,bytes=new.stat().st_size,sha256=sha256(new.read_bytes()).hexdigest(),notes='恢復原本字體與森林真實教材衝突提示，不改單字、作答或同步。')
+           (stage/'latest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
+          PY_SRC
+          cat > /tmp/restore1193-test.cjs <<'TEST_SRC'
+          const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict'),{test}=require('node:test');
+          const html=fs.readFileSync(process.env.BANA_STORY_CANDIDATE,'utf8');
+          const css=html.split('<style id="bana-daily-forest-layout-1188">')[1].split('</style>')[0].trim();
+          test('original font inheritance and spacing restored; no new global overrides',()=>{
+           a.equal(css,'[data-bwp-fixed-daily] .bwp-tabs{margin-block:9px}\n[data-bwp-fixed-daily] .bwp-cover-actions{margin-block:7px}');
+           a.match(html,/@font-face\{font-family:BanaProvidedKorean;/);
+           a.match(html,/@font-face\{font-family:BanaProvidedChinese;/);
+          });
+          test('forest notices true textbook conflict only; receipt warning not restored',()=>{
+           const source=html.slice(html.indexOf('function renderPanel(panel,p){'),html.indexOf('function renderPanel(panel,p){')+2500);
+           const prefix=source.split('  if(!p.active){')[0];
+           a.ok(prefix.includes("if(p.e.lesson.conflict===true)"));
+           const notice='這天在兩台裝置安排了不同教材；保留原紀錄，先不把兩份內容算在一起。';
+           const rec=[];
+           const mock=()=>({append(){},setAttribute(){},dataset:{}});
+           const panel={querySelector:()=>null,replaceChildren:()=>{rec.length=0},append:x=>{if(x.text)rec.push(x.text)}};
+           const c=vm.createContext({node:(tag,text)=>({...mock(),text}),stamp:()=>'',owner:()=>null,issue:'',panel});
+           vm.runInContext(prefix+'}',c);
+           for(const [flag,expect] of [[true,true],[false,false],[undefined,false]]){c.p={e:{lesson:{conflict:flag}}};vm.runInContext('renderPanel(panel,p)',c);a.equal(rec.includes(notice),expect);}
+           a.ok(html.includes("if(x?.status==='active')dnewWarning='';"));
+          });
+          TEST_SRC
+          cat > /tmp/warning1192-test.cjs <<'TEST_SRC'
+          const fs=require('node:fs'), vm=require('node:vm'), a=require('node:assert/strict'), {test}=require('node:test');
+          const s=fs.readFileSync(process.env.BANA_STORY_CANDIDATE,'utf8');
+          const core=s.split('<script id="bana-fresh-core-1191">')[1].split('</script>')[0];
+          test('maps ignore field order; archive changes, deck order, and missing answer reject',()=>{
+           const v=vm.createContext({TextEncoder});vm.runInContext(core,v);
+           const {acknowledge}=v.BanaDailyFreshCandidate;
+           const r={uid:'x',day:'2026-12-22',id:'x',archive:{core:[{ids:['a','b'],answers:{ko:['a'],zh:[]}}],source:'cloud'},words:[['a','1'],['b','2']],topik:[['c','3']],answers:{ko:['a'],zh:[],missed:[]}};
+           const m={...r,archive:{source:'cloud',core:[{answers:{zh:[],ko:['a']},ids:['a','b']}]}};
+           a.equal(acknowledge(r,m,{correct:true,mode:'ko',word:'a'}),true);
+           a.equal(acknowledge(r,m,{correct:true,mode:'zh',word:'a'}),false);
+           a.equal(acknowledge(r,{...m,words:[...m.words].reverse()}),false);
+           a.equal(acknowledge(r,{...m,archive:{...m.archive,core:[{ids:['b','a'],answers:{zh:[],ko:['a']}}]} }),false);
+           a.equal(acknowledge(r,{...m,id:'other'}),false);
+          });
+          const ui=s.slice(s.indexOf('  let dailyRelease=null'),s.indexOf('  function dnewPending(host)'));
+          async function simulate({recover,earlier}){
+           const v=vm.createContext({Date,window:{BanaDailyFreshCandidate:{DAY:'2026-12-22'}},navigator:{onLine:true},savedLocally:true,bwpBusy:false,bwpAllowed:()=>true,bwpUid:()=> 'u',bwpHost:()=>({isConnected:true}),bwpSlot:()=>'',bwpReadData:()=>null,bwpSnapshot:()=>({days:{}}),byWord:new Map(),draw:()=>{},bwpCarryDay:false,bwpLessonDay:()=> '2026-12-22',date:()=> '2026-12-22'});
+           v.remote={status:'active',words:['locked'],answers:{ko:['a'],zh:[]}};
+           vm.runInContext(ui+`
+           let reads=0,writes=0;
+           window.banaDailyFreshCloud={read:true,run:async()=>{writes++;if(globalThis.earlier)dailyRelease=remote;throw Error('daily-receipt-conflict')}};
+           async function drelGet(){reads++;dailyReleaseUid='u';dailyReleaseDay='2026-12-22';return dailyRelease=reads===2&&globalThis.recover?remote:null;}
+           globalThis.run=async()=>{await dnewPrepare(true);await dnewMake;return {reads,writes,warning:dnewWarning,active:dnewSaved(date()),answerMsg:dailyReleaseMsg}};
+           `,v);
+           Object.assign(v,{recover,earlier});
+           return {r:await v.run(),remote:v.remote};
+          }
+          test('verified receipt wins before or after prepare conflict without changing dataset',async()=>{
+           for(const scenario of [{recover:true},{earlier:true}]){
+            const {r,remote}=await simulate(scenario);
+            a.equal(r.warning,'');a.equal(r.active,remote);a.equal(r.writes,1);a.equal(r.answerMsg,'');
+           }
+          });
+          test('a true unresolved conflict is still a pending warning',async()=>{
+           const {r}=await simulate({});
+           a.match(r.warning,/daily-receipt-conflict/);a.equal(r.active,null);a.equal(r.writes,1);
+          });
+          TEST_SRC
+          python3 /tmp/restore1193.py .
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import re
+          old=ZipFile('updates/bana-web-1189-2026.12.21.1189.zip').read('index.html').decode()
+          new=Path('stage-1193/android.html').read_text()
+          for p in [r'<style id="bana-daily-forest-layout-1188">(.*?)</style>',r'@font-face\{font-family:BanaProvidedKorean;[^}]+\}',r'@font-face\{font-family:BanaProvidedChinese;[^}]+\}']:
+              assert re.search(p,old,re.S).group(0)==re.search(p,new,re.S).group(0),p
+          print('Original 1189 Android font styles and embedded assets match byte-for-byte')
+          PY
+      - name: Rerun receipt, frozen deck, story sync, and restoration tests
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin refs/heads/candidate/bana-1191-authority-local-story
+          test "$(git rev-parse FETCH_HEAD)" = "7b78d8163e7940329e7d55cb720321ccc0461649"
+          git archive FETCH_HEAD .github/bana-1191-candidate | tar xf -
+          for target in index desktop android; do
+            export BANA_STORY_CANDIDATE="$GITHUB_WORKSPACE/stage-1193/$target.html"
+            node --test /tmp/restore1193-test.cjs /tmp/warning1192-test.cjs .github/bana-1191-candidate/story_test.cjs
+          done
+          (cd .github/bana-1191-candidate && node --test test-daily-integration.cjs)
+      - name: Publish only checked artifacts
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp stage-1193/{index.html,desktop.html} .
+          cp stage-1193/{latest.json,bana-web-1193-2026.12.22.1193.zip} updates/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1193-2026.12.22.1193.zip
+          git commit -m 'Restore original BANA fonts and true textbook conflict notice 1193'
+          git push origin HEAD:main
