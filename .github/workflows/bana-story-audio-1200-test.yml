@@ -334,6 +334,45 @@ jobs:
           for(let n=1;n<=5;n++){const targets=t.slice(0,n).map(([term,definition])=>({term,definition}));let prev;for(const phase of ['D1','D2','D3','D7']){const r=BanaOfflineLockedStory.generate({targets,phase,previous:phase==='D2'||phase==='D7'?prev:null});if(phase==='D1'||phase==='D2')prev=r;a.equal(r.order.length,n);count++;}}
           console.log('PASS',count,'story cases')
           FILE_1200_6
+          cat > /tmp/route-test.cjs <<'ROUTE_TEST_1200'
+          const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
+          const html=fs.readFileSync(process.argv[2],'utf8'),chunks=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+          const generator=chunks.find(x=>x.includes('root.BanaStoryGenerator='));
+          const ui=chunks.find(x=>x.includes('function ensureStory(id,job)'));
+          const V=vm.createContext({structuredClone,Date,setTimeout,clearTimeout,AbortController,console});
+          vm.runInContext(generator,V);
+          const code=`
+          const root=globalThis,G=root.BanaStoryGenerator;
+          const storyCode=e=>e?.code||'STORY_GENERATE';
+          const today=()=>20809,name=x=>x;
+          let view,shown=null,frames=[],writes=0;
+          const data={batches:{20809:{reading:[],topik:[]}}};
+          const clone=x=>JSON.parse(JSON.stringify(x));
+          const load=()=>data,write=()=>{writes++;return true;},find=(s,id)=>Object.values(s.batches).flatMap(slot=>Object.values(slot).flat()).find(x=>x.id===id);
+          const inflight=new Map(),attempted=new Set(),storyTargets=b=>b.targets.map(w=>({term:w.ko,definition:w.zh})),getOpenAiKey=()=>null,provider=()=>{throw Error('provider should not be called')};
+          const frame=(title,desc)=>{frames.push([title,desc]);return {append(){}}},tag=()=>{},button=()=>{},getDialog=()=>({close(){}}),show=v=>shown=v;
+          const localStorage={data:{},getItem(k){return this.data[k]||null},setItem(k,v){this.data[k]=v}};
+          `+ui.slice(ui.indexOf('function ensureStory(id,job)'),ui.indexOf('function getDialog()'))+ui.slice(ui.indexOf('async function start(v){'),ui.indexOf('function glossaryButton('))+`
+          (async()=>{
+           const good={id:'20809:reading:0',source:'reading',first:20809,targets:[{ko:'입',zh:'嘴巴'},{ko:'배',zh:'肚子；船；梨'}],stories:{},complete:{},answered:{}};
+           data.batches[20809].reading.push(good);
+           const first={batch:good,phase:'D1'},before=JSON.stringify(good.answered);
+           const s=await ensureStory('u',first);if(s.order.length!==2||JSON.stringify(good.answered)!==before)throw Error('partial reading failed');
+           const bad={id:'20808:topik:0',source:'topik',first:20808,targets:[{ko:'없는단어',zh:'未驗證'}],stories:{},complete:{},answered:{}};
+           data.batches[20809].topik.push(bad);
+           const other={id:'20809:topik:locked:0',source:'topik',first:20809,targets:[{ko:'입',zh:'嘴巴'},{ko:'배',zh:'肚子；船；梨'},{ko:'배탈',zh:'腸胃不適'},{ko:'상처',zh:'傷口'},{ko:'콧물',zh:'鼻水'},{ko:'약',zh:'藥'}],stories:{},complete:{},answered:{}};
+           data.batches[20809].topik.push(other);
+           const old=JSON.stringify(bad),oldOther=JSON.stringify(other.answered);
+           view={id:'u',source:'topik',job:{batch:bad,phase:'D1'},jobs:[{batch:bad,phase:'D1'},{batch:other,phase:'D1'}],failedJobs:[]};
+           await start(view);
+           if(!shown||shown.job.batch.id!==other.id||shown.failedJobs[0].code!=='STORY_LOCAL_CONTEXT_UNAVAILABLE')throw Error('fallback route failed');
+           if(JSON.stringify(bad)!==old||JSON.stringify(other.answered)!==oldOther)throw Error('record changed');
+           if(!localStorage.data.bana_story_local_diagnostics_v2)throw Error('missing diagnostic');
+           return 'PASS no provider partial reading, unavailable backlog retained, real next batch opened, existing answers untouched';
+          })()
+          `;
+          vm.runInContext(code,V).then(console.log).catch(e=>{console.error(e);process.exitCode=1});
+          ROUTE_TEST_1200
           cat > /tmp/audio-playback.cjs <<'PLAYBACK_1200'
           const fs=require('fs'),a=require('node:assert/strict'),{chromium}=require('/tmp/bana-playwright/node_modules/playwright-core');
           (async()=>{
@@ -887,7 +926,9 @@ jobs:
           });
           TEST_SRC
           python3 -m venv /tmp/story-tts
-          /tmp/story-tts/bin/pip install 'sherpa-onnx==1.12.40' 'numpy<3'
+          /tmp/story-tts/bin/pip install 'sherpa-onnx==1.12.40' 'numpy<3' imageio-ffmpeg
+          ln -sf "$(/tmp/story-tts/bin/python -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')" /tmp/ffmpeg
+          export PATH="/tmp:$PATH"
           curl -fsSL --retry 2 --max-time 120 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-mimic3-ko_KO-kss_low.tar.bz2' -o /tmp/voice.tar.bz2
           echo 'f015d1d15a52ed00d6fe22757c5ef4a74283c53daf829c838fa5c22616ed789c  /tmp/voice.tar.bz2' | sha256sum -c
           tar xjf /tmp/voice.tar.bz2 -C /tmp
@@ -995,6 +1036,7 @@ jobs:
           Path('/tmp/generator.js').write_text(s[a:b])
           PY
             node /tmp/test.cjs
+            node /tmp/route-test.cjs "stage-1198/$f.html"
           done
       - name: Verify real bundled MP3 playback and completion events
         run: |
