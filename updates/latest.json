@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1193,
-  "version": "2026.12.22.1193",
+  "versionCode": 1194,
+  "version": "2026.12.22.1194",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1193-2026.12.22.1193.zip",
-  "bytes": 52875420,
-  "sha256": "e988965784de1ab84fda1c7205898022c047fabc4c153448633e42290c957d64",
-  "notes": "恢復原本字體與TOPIK 已通過回訪標籤，不改單字、作答或同步。"
+  "bundleUrl": "bana-web-1194-2026.12.22.1194.zip",
+  "bytes": 52875564,
+  "sha256": "adbd1f3eda21645a9fce56a575bb8fe1c180b4dc40ca7e44e69f23e47aef5e33",
+  "notes": "每日與故事共用手機首頁原有韓文字型與裝置中文字型來源；不改字級、單字、作答或同步。"
 }
