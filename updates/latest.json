@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1195,
-  "version": "2026.12.22.1195",
+  "versionCode": 1196,
+  "version": "2026.12.22.1196",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1195-2026.12.22.1195.zip",
-  "bytes": 52875284,
-  "sha256": "604dfe30106c0af9320d4db3e2cf089b78a15520a2e0fec5f17d14a5046949ba",
-  "notes": "首頁、每日、TOPIK、故事共用原有 Cafe24 韓文與裝置中文字型來源；不改字級、單字、作答或同步。"
+  "bundleUrl": "bana-web-1196-2026.12.22.1196.zip",
+  "bytes": 53967390,
+  "sha256": "bb4ca7dbf7bc6a30afbbcae290795a0d97397f73927b2ebd7e30572d16666579",
+  "notes": "桌面指定小熊啵啵奶綠，手機裝置字體；後續新字採韓中完整詞義比對並排除已作答舊字，保留鎖定清單與同步。"
 }
