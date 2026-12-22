@@ -8,7 +8,9 @@ def patch(html):
 function registerLocked(s,{day,source,rows,frequency={}}){
  if(!tf(day)||!['daily','topik'].includes(source)||!Array.isArray(rows)||rows.length!==30)return [];
  const slot=s.batches[day]??={};
- if(slot[source]?.length)return slot[source]; // Never reassign or overwrite existing stories.
+ const prior=slot[source]||[],prefix=day+':'+source+':locked:';
+ const existing=prior.filter(b=>b.id.startsWith(prefix));
+ if(existing.length)return existing; // Never reassign a locked story or overwrite an old one.
  const words=[];
  for(const x of rows){
    const v=canonical(x,source),id=v&&lockedKey(v.ko,v.zh);
@@ -25,7 +27,8 @@ function registerLocked(s,{day,source,rows,frequency={}}){
    eligible.sort((a,b)=>a.length-b.length)[0].push({...w,track:core.has(w.id)?'core':'recognition'});
  }
  if(groups.some(g=>g.length!==6))throw Object.assign(Error('故事分組不足六字'),{code:'STORY_LOCKED_GROUP'});
- return slot[source]=groups.map((targets,i)=>({id:day+':'+source+':locked:'+i,targets,first:day,source,stories:{},complete:{},answered:{}}));
+ const added=groups.map((targets,i)=>({id:prefix+i,targets,first:day,source,stories:{},complete:{},answered:{}}));
+ slot[source]=[...prior,...added];return added;
 }
 function enqueue(s,{ko,zh,learned=false,day,sentence='',ref=''}){''')
  one("reviewBatch,due,assessment,offsets,limits});","reviewBatch,due,assessment,offsets,limits,registerLocked,lockedKey});")
