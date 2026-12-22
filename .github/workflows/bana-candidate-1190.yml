@@ -30,7 +30,7 @@ jobs:
           for target in index desktop android; do
             BANA_STORY_CANDIDATE="$GITHUB_WORKSPACE/stage-1190/$target.html" node --test .github/bana-1190-candidate/story_test.cjs
           done
-          node --test .github/bana-1190-candidate/test-daily-integration.cjs
+          (cd .github/bana-1190-candidate && node --test test-daily-integration.cjs)
       - name: Publish candidate content without changing user records or sync settings
         run: |
           set -euo pipefail
