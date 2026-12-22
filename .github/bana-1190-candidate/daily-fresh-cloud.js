@@ -47,7 +47,7 @@ window.banaDailyFreshCloud=(()=>{
   if(!buckets[0].length)fail('textbook-source-not-read');
   return {pool:buckets.flat(),meanings,stock:new Map(stock)};
  }
- function includeHistory(mastered,all,bank,bubble,cycle){
+ function includeHistory(mastered,all,bank,bubble,cycle,wrong){
   const add=(ko,zh)=>{
    if(!C.row([ko,zh]))fail('history-meaning-unresolved');
    mastered.push([norm(ko),norm(zh)]);
@@ -92,13 +92,17 @@ window.banaDailyFreshCloud=(()=>{
     }
    }
   }
+  for(const r of list(wrong.rows)){
+   if(!Array.isArray(r)||!Array.isArray(r[2]))fail('wrong-history-format');
+   if(r[2].some(p=>Array.isArray(p)&&typeof p[0]==='string'&&p[0]<=D))add(r[0],r[1]);
+  }
  }
  async function evidence(doc,stock,local){
-  const fields=[dailyMustCloudField,dailyMustCheck15Field,dailyMustCheckMissesField,dailyMustCheck60Field,dailyMustBubbleField,dailyMustCheck60WrongField,topikWeekly150Field];
-  const [progress,checks,misses,cycle,bubble,wrong,weekly]=await Promise.all(fields.map(k=>topikReviewUnpack(doc[k])));
+  const fields=[dailyMustCloudField,dailyMustCheck15Field,dailyMustCheckMissesField,dailyMustCheck60Field,dailyMustBubbleField,dailyMustCheck60WrongField,topikWeekly150Field,topikWeeklyDictationField];
+  const [progress,checks,misses,cycle,bubble,wrong,weekly,weeklyOld]=await Promise.all(fields.map(k=>topikReviewUnpack(doc[k])));
   if(!obj(progress.days)||!Array.isArray(progress.days[D])||!progress.days[D].length)fail('original-day-not-in-cloud');
   const dayRows=bwpCloudCheckAttach(structuredClone(progress),checks,misses,cycle).days;
-  const archive={core:progress.days[D],checks:checks[D]??null,misses:misses[D]??null,cycle:cycle[D]??null,bubble:bubble[D]??null,wrong:list(wrong.rows).filter(x=>x?.day===D),priorReceipt:null};
+  const archive={core:progress.days[D],checks:checks[D]??null,misses:misses[D]??null,cycle:cycle[D]??null,bubble:bubble[D]??null,wrong:list(wrong.rows).filter(x=>list(x?.[2]).some(p=>p?.[0]===D)),priorReceipt:null};
   const legacy=doc._banaDailyReallocationV1;
   if(obj(legacy)&&legacy.day===D){if(legacy.uid!==v2Uid()||!C.whole(legacy.words))fail('original-receipt-unverified');archive.priorReceipt=legacy;}
   // Use local data only as a veto, never as a source of fresh cards or apparent history.
@@ -113,12 +117,12 @@ window.banaDailyFreshCloud=(()=>{
   }
   if(list(local?.wrong).some(r=>!list(wrong.rows).some(x=>equivalent(x,r))))fail('same-device-history-not-acknowledged');
   const bank=bankPool(doc,stock), state=await topikState(doc);
-  includeHistory(state.mastered,dayRows,bank,bubble,cycle);
+  includeHistory(state.mastered,dayRows,bank,bubble,cycle,wrong);
   if(archive.priorReceipt){
    const r=archive.priorReceipt,seen=new Set([...list(r.answers?.ko),...list(r.answers?.zh),...list(r.answers?.missed)]);
    for(const w of r.words)if(seen.has(w[0]))state.mastered.push(w);
   }
-  for(const a of Object.values(weekly)){
+  for(const a of [...Object.values(weekly),...Object.values(weeklyOld)]){
    if(!obj(a)||a.kind!=='daily'||!Array.isArray(a.rows)||!obj(a.answers))continue;
    for(const index of Object.keys(a.answers)){
     const r=a.rows[index];if(!C.row(r))fail('weekly-result-unmatched');state.mastered.push(r);
