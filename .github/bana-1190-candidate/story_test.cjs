@@ -4,7 +4,7 @@ const chunks=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m
 const get=k=>chunks.find(x=>x.includes(k));
 function sandbox({on=false}={}){
  const store=new Map();let reads=0,writes=0;let cfg=on;
- const V=vm.createContext({TextEncoder,URL,AbortSignal,location:{protocol:'https:'},fetch:async()=>({ok:true,json:async()=>({schema:1,storyProgressWrite:cfg})}),
+ const V=vm.createContext({TextEncoder,URL,AbortSignal,Date:class extends Date{static now(){return Date.parse('2026-12-22T02:00:00Z');}},location:{protocol:'https:'},fetch:async()=>({ok:true,json:async()=>({schema:1,storyProgressWrite:cfg})}),
   localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
   banaDailyMustCloud:{uid:()=> 'alice'},
   banaStoryAccountProgress:{uid:()=> 'alice',active:()=>true,read:async()=>{reads++;return V.BANAStoryModel.empty()},submit:async(id,s)=>{writes++;return V.BanaStorySync.project(s)}}});
@@ -22,7 +22,7 @@ function sandbox({on=false}={}){
 }
 test('Cloud off allows a real local batch and final answer is stored pending; reopening gate flushes only story state',async()=>{
  const {V,stats,set}=sandbox();
- vm.runInContext("banaDailyWords={storyRows:()=>BanaStoryDemo.rows.map(([ko,zh])=>({ko,zh}))};",V);
+ vm.runInContext("banaDailyWords={storyRows:()=>Array.from({length:30},(_,i)=>({ko:'연습'+String.fromCharCode(0xac00+i),zh:'練習'+i}))};",V);
  await V.test.open('daily',null);
  a.equal(V.localStarted,true);a.deepEqual(stats(),[0,0]);
  const local=V.test.load('alice'),batch=Object.values(local.batches)[0].daily[0];
@@ -58,7 +58,7 @@ test('The existing cloud transaction cannot write anything with its safety gate 
 
 test('Cloud failures leave local answers pending and retain prior choices',async()=>{
  const {V,set}=sandbox();
- vm.runInContext("banaDailyWords={storyRows:()=>BanaStoryDemo.rows.map(([ko,zh])=>({ko,zh}))};",V);
+ vm.runInContext("banaDailyWords={storyRows:()=>Array.from({length:30},(_,i)=>({ko:'연습'+String.fromCharCode(0xac00+i),zh:'練習'+i}))};",V);
  await V.test.open('daily',null);
  const b=Object.values(V.test.load('alice').batches)[0].daily[0];
  const v={id:'alice',job:{batch:b,phase:'D1'},story:{questions:[{answer:0}]},responses:{0:0},modeActions:{}};
@@ -83,4 +83,15 @@ test('Context validator distinguishes bad sentence, wrong meaning, and two valid
   const variant=JSON.parse(JSON.stringify(raw));touch(variant.questions[at]);
   a.throws(()=>V.BanaStoryGenerator.validate(variant,{targets,phase:'D1'}),e=>e.code===code&&e.diagnostic.targetIndex===row.id&&e.diagnostic.matchingSentenceIndices.length===1);
  }
+});
+test('Both verified 30-word lanes become five groups of six, and retain different glosses as separate identities',()=>{
+ const {V}=sandbox();const d=20809;
+ const result=vm.runInContext(`(()=>{
+  const M=BANAStoryModel,s=M.empty(),d=20809,a=Array.from({length:30},(_,i)=>({ko:'연습'+String.fromCharCode(0xac00+i),zh:'每日'+i}));
+  a[1].ko=a[0].ko;
+  const t=a.map((w,i)=>({ko:i===0?w.ko:'시험'+String.fromCharCode(0xac00+i),zh:'檢定'+i}));
+  const A=M.registerLocked(s,{day:d,source:'daily',rows:a}),B=M.registerLocked(s,{day:d,source:'topik',rows:t});
+  return JSON.stringify({A:A.map(x=>x.targets.length),B:B.map(x=>x.targets.length),unique:new Set([...A,...B].flatMap(x=>x.targets.map(w=>w.id))).size,project:Object.values(BanaStorySync.project(s).batches[d]).flat().length});
+ })()`,V);
+ a.deepEqual(JSON.parse(result),{A:[6,6,6,6,6],B:[6,6,6,6,6],unique:60,project:10});
 });
