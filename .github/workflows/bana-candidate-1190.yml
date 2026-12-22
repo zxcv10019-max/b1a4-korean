@@ -1,0 +1,48 @@
+name: Publish BANA local-story and Daily candidate 1190
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bana-candidate-1190.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage reviewed candidate
+        run: |
+          set -euo pipefail
+          git fetch origin refs/heads/candidate/bana-1190-local-story
+          test "$(git rev-parse FETCH_HEAD)" = "c8092af424c02cf5103f0b03ce97c1aadc046a29"
+          git archive FETCH_HEAD .github/bana-1190-candidate | tar xf -
+          python3 .github/bana-1190-candidate/stage_release.py .
+      - name: Test stories, frozen Daily and all release targets
+        run: |
+          set -euo pipefail
+          for target in index desktop android; do
+            BANA_STORY_CANDIDATE="$GITHUB_WORKSPACE/stage-1190/$target.html" node --test .github/bana-1190-candidate/story_test.cjs
+          done
+          node --test .github/bana-1190-candidate/test-daily-integration.cjs
+      - name: Publish candidate content without changing user records or sync settings
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp stage-1190/index.html index.html
+          cp stage-1190/desktop.html desktop.html
+          cp stage-1190/latest.json updates/latest.json
+          cp stage-1190/bana-web-1190-2026.12.22.1190.zip updates/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1190-2026.12.22.1190.zip
+          git diff --cached --name-only
+          git commit -m 'Publish BANA 1190 local-story and Daily candidate'
+          git push origin HEAD:main
