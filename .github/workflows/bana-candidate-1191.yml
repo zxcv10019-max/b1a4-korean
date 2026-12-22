@@ -3,7 +3,6 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/bana-candidate-1191.yml']
-  workflow_dispatch:
 permissions:
   contents: write
 concurrency:
@@ -11,7 +10,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -23,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin refs/heads/candidate/bana-1191-authority-local-story
-          test "$(git rev-parse FETCH_HEAD)" = "92ec8b89b2f32dce3bc042e69d16488959ba9afd"
+          test "$(git rev-parse FETCH_HEAD)" = "7b78d8163e7940329e7d55cb720321ccc0461649"
           git archive FETCH_HEAD .github/bana-1191-candidate | tar xf -
           python3 .github/bana-1191-candidate/stage_release.py .
       - name: Verify Daily data guards, offline story rounds, and artifact parity
