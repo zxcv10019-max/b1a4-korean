@@ -244,7 +244,7 @@ jobs:
            w=Path(td)/'clip.wav';mp=Path(td)/'clip.mp3'
            for ko in words:
             for attempt in range(8):
-             text=ko+'.' if attempt<3 or len(ko)>1 else ko+'. '+ko+'.'
+             text=ko+'.' if (attempt<2 and ko!='이') or len(ko)>1 else ko+',' if attempt<5 else ko+', '+ko
              a=tts.generate(text,sid=0,speed=.70 if len(ko)==1 else .93)
              arr=np.asarray(a.samples)
              if a.sample_rate==22050 and len(arr)>2200 and np.isfinite(arr).all() and np.max(np.abs(arr))>0.025 and np.sqrt(np.mean(arr**2))>0.004:break
