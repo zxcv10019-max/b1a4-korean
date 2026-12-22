@@ -48,8 +48,14 @@ window.banaDailyFreshCloud=(()=>{
   return {pool:buckets.flat(),meanings,stock:new Map(stock)};
  }
  function includeHistory(mastered,all,bank,bubble,cycle,wrong){
+  const held=new Set();
+  const hold=ko=>{
+   const key=norm(ko);
+   if(!key)fail('history-key-format');
+   if(bank.pool.some(row=>row[0]===key))held.add(key);
+  };
   const add=(ko,zh)=>{
-   if(!C.row([ko,zh]))fail('history-meaning-unresolved');
+   if(!C.row([ko,zh])){hold(ko);return;}
    mastered.push([norm(ko),norm(zh)]);
   };
   const resolve=(ko,dayRow,onlyStock=false)=>{
@@ -58,7 +64,7 @@ window.banaDailyFreshCloud=(()=>{
    if(z){add(ko,z);return;}
    if(!bank.pool.some(r=>r[0]===ko))return; // no candidate can pick it
    const known=bank.meanings.get(ko);
-   if(known?.size!==1)fail('history-meaning-unresolved');
+   if(known?.size!==1){hold(ko);return;}
    add(ko,[...known][0]);
   };
   const answers=r=>list(r?.answers).map(x=>{
@@ -96,6 +102,7 @@ window.banaDailyFreshCloud=(()=>{
    if(!Array.isArray(r)||!Array.isArray(r[2]))fail('wrong-history-format');
    if(r[2].some(p=>Array.isArray(p)&&typeof p[0]==='string'&&p[0]<=D))add(r[0],r[1]);
   }
+  return held;
  }
  async function evidence(doc,stock,local){
   const fields=[dailyMustCloudField,dailyMustCheck15Field,dailyMustCheckMissesField,dailyMustCheck60Field,dailyMustBubbleField,dailyMustCheck60WrongField,topikWeekly150Field,topikWeeklyDictationField];
@@ -117,7 +124,7 @@ window.banaDailyFreshCloud=(()=>{
   }
   if(list(local?.wrong).some(r=>!list(wrong.rows).some(x=>equivalent(x,r))))fail('same-device-history-not-acknowledged');
   const bank=bankPool(doc,stock), state=await topikState(doc);
-  includeHistory(state.mastered,dayRows,bank,bubble,cycle,wrong);
+  const held=includeHistory(state.mastered,dayRows,bank,bubble,cycle,wrong);
   if(archive.priorReceipt){
    const r=archive.priorReceipt,seen=new Set([...list(r.answers?.ko),...list(r.answers?.zh),...list(r.answers?.missed)]);
    for(const w of r.words)if(seen.has(w[0]))state.mastered.push(w);
@@ -128,7 +135,7 @@ window.banaDailyFreshCloud=(()=>{
     const r=a.rows[index];if(!C.row(r))fail('weekly-result-unmatched');state.mastered.push(r);
    }
   }
-  return {...state,pool:bank.pool,history:state.mastered,archive};
+  return {...state,pool:bank.pool.filter(([ko])=>!held.has(ko)),history:state.mastered,archive};
  }
  async function read(uid,day){
   guard(uid,day);const s=await refs(uid).get({source:'server'}),doc=server(s,uid,day);
