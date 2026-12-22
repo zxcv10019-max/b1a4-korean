@@ -3,6 +3,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 from hashlib import sha256
 import json, sys
 from story_patch import patch as story
+from story_locked import patch as locked
 from daily_integration import patch as daily
 
 base=Path(sys.argv[1])
@@ -18,7 +19,7 @@ def upgrade(payload,target):
  s=payload.decode()
  old='<meta name="bana-content-version" content="1189">'
  assert s.count(old)==1 and '<meta name="bana-content-target" content="'+target+'">' in s
- out=daily(story(s)).replace(old,old.replace('1189','1190'),1)
+ out=locked(daily(story(s))).replace(old,old.replace('1189','1190'),1)
  assert 'STORY_CONTEXT_AMBIGUOUS' in out and '這個階段已存本機，等待同步。' in out
  return out.encode()
 for f,t in [('index.html','web'),('desktop.html','windows')]:
