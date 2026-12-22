@@ -13,7 +13,7 @@ def patch(html: str) -> str:
   const dnewToday=()=>date()===drelDay&&!bwpCarryDay&&bwpLessonDay()===drelDay;
   const dnewScope=()=>dnewToday()&&!dnewLegacy;
   const drelApi=()=>date()===drelDay?window.banaDailyFreshCloud:window.banaDailyReleaseCloud;
-  const drelEligible=()=>(date()==='2026-12-21'||dnewScope())&&!bwpCarryDay&&bwpLessonDay()===date()&&bwpAllowed(bwpUid())&&drelApi()?.read;
+  const drelEligible=()=>(date()==='2026-12-21'||dnewToday())&&!bwpCarryDay&&bwpLessonDay()===date()&&bwpAllowed(bwpUid())&&drelApi()?.read;
   const dnewText='正在核對今日新字；還沒收到雲端確認，原有紀錄會保留。';
   function dnewSaved(day){
    return day===drelDay&&dailyReleaseUid===bwpUid()&&dailyReleaseDay===day&&dailyRelease?.status==='active'?dailyRelease:null;
@@ -23,15 +23,15 @@ def patch(html: str) -> str:
    const uid=bwpUid(),day=date(),live=()=>dnewScope()&&bwpAllowed(uid)&&uid===bwpUid()&&day===date()&&!!bwpHost()?.isConnected;
    if(!live())return;
    dnewAttemptAt=Date.now();
-   const work=(async()=>{
+   const work=Promise.resolve().then(async()=>{
     try{
      const remote=await drelGet(force);
      if(remote||!live())return;
      const raw=bwpReadData(bwpSlot(uid))||{days:{}},snapshot=bwpSnapshot(raw);
-     dailyRelease=await drelApi().run(uid,day,'prepare',null,
+     const accepted=await drelApi().run(uid,day,'prepare',null,
       {stock:[...byWord].map(([ko,v])=>[ko,v[1]]),local:{days:snapshot.days,bubbleDays:raw.bubbleDays||{},wrong:snapshot.check60Wrong}},null,live);
-     if(!live())return;
-     dailyReleaseMsg='';
+     if(!live()||dailyReleaseUid!==uid||dailyReleaseDay!==day)return;
+     dailyRelease=accepted;dailyReleaseMsg='';
     }catch(e){
      if(!live())return;
      const code=/^daily-[a-z-]+$/u.test(e?.message||'')?e.message:'daily-cloud-not-confirmed';
@@ -40,7 +40,7 @@ def patch(html: str) -> str:
      if(dnewMake===work)dnewMake=null;
      if(live())draw();
     }
-   })();
+   });
    dnewMake=work;
   }
   function dnewPending(host) {
@@ -51,12 +51,14 @@ def patch(html: str) -> str:
    shell.append(head,intro,button('再確認一次',()=>void dnewPrepare(true),'bwp-review'),button('查看原本的練習',()=>{dnewLegacy=true;draw();},'bwp-review'));
    host.replaceChildren(shell);
   }""")
-    once("      if(dailyReleaseLoad===p&&(changed||dailyRelease!==x)&&!dailyReleaseQuestion)draw();return dailyRelease;",
-         "      if(dailyReleaseLoad===p&&(changed||dailyRelease!==x)&&!dailyReleaseQuestion)draw();return dailyRelease;")
     once("  window.BanaFixedDaily=Object.freeze({\n    async progress(day){", """  window.BanaFixedDaily=Object.freeze({
     pending(day){return day===drelDay&&!dnewSaved(day);},
     async progress(day){""")
     once("   if(!r.fresh1188&&drelCorrectionTarget(r)){", "   if(day==='2026-12-21'&&!r.fresh1188&&drelCorrectionTarget(r)){")
+    once("       dailyRelease=await drelApi().run(uid,day,'answer',{id:r.id},null,{mode:md,word:word[0],correct:ok},()=>!!drelEligible()&&uid===bwpUid()&&day===date());",
+         """       const accepted=await drelApi().run(uid,day,'answer',{id:r.id},null,{mode:md,word:word[0],correct:ok},()=>!!drelEligible()&&uid===bwpUid()&&day===date());
+       if(uid!==bwpUid()||day!==date()||dailyReleaseUid!==uid||dailyReleaseDay!==day)return;
+       dailyRelease=accepted;""")
     once("   view.append(head);\n   const status=els('p','bwp-audio-status',dailyReleaseMsg);",
          """   view.append(head);
    if(day===drelDay&&!dailyReleaseQuestion)view.append(button('查看原本的練習',()=>{dnewLegacy=true;draw();},'bwp-review'));
@@ -85,7 +87,7 @@ def patch(html: str) -> str:
       }
       return;
     }
-    if(drelEligible()){drelGet(false).catch(()=>{});if(drelAccepted()){drelMount(null,host);return;}}""")
+    if(!dnewToday()&&drelEligible()){drelGet(false).catch(()=>{});if(drelAccepted()){drelMount(null,host);return;}}""")
     once("    const shell = els('article', 'bwp-shell');\n    const head = els('header', 'bwp-head');\n    const heading = els('h1', '', bwpCarryDay?", """    const shell = els('article', 'bwp-shell');
     if(dnewToday()&&dnewLegacy)shell.append(button('回今天核對中的新字',()=>{dnewLegacy=false;draw();},'bwp-review'));
     const head = els('header', 'bwp-head');
