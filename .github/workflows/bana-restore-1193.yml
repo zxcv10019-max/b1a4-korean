@@ -1,4 +1,4 @@
-name: Restore original BANA typography and real conflict notice 1193
+name: Restore original BANA typography and TOPIK revisit badges 1193
 on:
   push:
     branches: [main]
@@ -34,14 +34,25 @@ jobs:
            }
            
           '''
-          # Only the real, existing lesson conflict. Do not restore the obsolete Daily receipt warning.
-          anchor="  const status=node('p',issue);status.setAttribute('role','status');panel.append(status);\n"
-          notice="  if(p.e.lesson.conflict===true)panel.append(node('p','這天在兩台裝置安排了不同教材；保留原紀錄，先不把兩份內容算在一起。'));\n"
+          # Reuse the original badge, only when an exact Korean and Chinese pair was passed.
+          badge_helper="""  function bwpTopikReturnLabels(day){
+              const key=(ko,zh)=>JSON.stringify([String(ko||'').normalize('NFC').trim(),String(zh||'').normalize('NFC').trim()]);
+              const entries=window.banaTopikMasteredSenses?.(day)||[];
+              const set=new Set(entries.filter(w=>w?.ko&&w?.zh&&w.zh!=='中文資料尚未同步').map(w=>key(w.ko,w.zh)));
+              return {has:(ko,zh)=>!!ko&&!!zh&&set.has(key(ko,zh))};
+            }
+          """
+          label_anchor="  function drelMount(shell,host){"
+          row_anchor="    const list=els('ol','bwp-list');\n    for(const [ko,zh] of rows){"
+          row_end="if(dailyCover!=='zh')row.append(els('span','bwp-meaning',zh));li.append(row);list.append(li);"
           def patch(s):
            for a,b in [
             ('<meta name="bana-content-version" content="1192">','<meta name="bana-content-version" content="1193">'),
             (STYLE+OVERRIDE,STYLE),
-            (anchor,anchor+notice),
+            (label_anchor,badge_helper+label_anchor),
+            (row_anchor,"    const listTopik=bwpTopikReturnLabels(day);\n"+row_anchor),
+            (row_end,"if(dailyCover!=='zh')row.append(els('span','bwp-meaning',zh));if(listTopik.has(ko,zh))row.append(els('span','bwp-redo','TOPIK 已通過・回訪'));li.append(row);list.append(li);"),
+            ("const listTopik=window.BanaCrossVocabulary.make(window.banaTopikMasteredSenses(bwpLessonDay()));","const listTopik=bwpTopikReturnLabels(bwpLessonDay());"),
            ]:
             assert s.count(a)==1,(a[:110],s.count(a))
             s=s.replace(a,b,1)
@@ -65,7 +76,7 @@ jobs:
            with ZipFile(previous) as before,ZipFile(new) as after:
             assert after.testzip() is None and after.namelist()==names
             assert [n for n in names if before.getinfo(n).CRC!=after.getinfo(n).CRC]==['index.html']
-           m.update(versionCode=1193,version='2026.12.22.1193',bundleUrl=new.name,bytes=new.stat().st_size,sha256=sha256(new.read_bytes()).hexdigest(),notes='恢復原本字體與森林真實教材衝突提示，不改單字、作答或同步。')
+           m.update(versionCode=1193,version='2026.12.22.1193',bundleUrl=new.name,bytes=new.stat().st_size,sha256=sha256(new.read_bytes()).hexdigest(),notes='恢復原本字體與TOPIK 已通過回訪標籤，不改單字、作答或同步。')
            (stage/'latest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
           PY_SRC
           cat > /tmp/restore1193-test.cjs <<'TEST_SRC'
@@ -77,17 +88,19 @@ jobs:
            a.match(html,/@font-face\{font-family:BanaProvidedKorean;/);
            a.match(html,/@font-face\{font-family:BanaProvidedChinese;/);
           });
-          test('forest notices true textbook conflict only; receipt warning not restored',()=>{
-           const source=html.slice(html.indexOf('function renderPanel(panel,p){'),html.indexOf('function renderPanel(panel,p){')+2500);
-           const prefix=source.split('  if(!p.active){')[0];
-           a.ok(prefix.includes("if(p.e.lesson.conflict===true)"));
-           const notice='這天在兩台裝置安排了不同教材；保留原紀錄，先不把兩份內容算在一起。';
-           const rec=[];
-           const mock=()=>({append(){},setAttribute(){},dataset:{}});
-           const panel={querySelector:()=>null,replaceChildren:()=>{rec.length=0},append:x=>{if(x.text)rec.push(x.text)}};
-           const c=vm.createContext({node:(tag,text)=>({...mock(),text}),stamp:()=>'',owner:()=>null,issue:'',panel});
-           vm.runInContext(prefix+'}',c);
-           for(const [flag,expect] of [[true,true],[false,false],[undefined,false]]){c.p={e:{lesson:{conflict:flag}}};vm.runInContext('renderPanel(panel,p)',c);a.equal(rec.includes(notice),expect);}
+          test('TOPIK revisit badge only on verified exact Korean and Chinese pair',()=>{
+           const prefix=html.slice(html.indexOf('  function bwpTopikReturnLabels(day){'),html.indexOf('  function drelMount(shell,host){'));
+           const c=vm.createContext({window:{banaTopikMasteredSenses:()=>[{ko:'가정주부',zh:'家庭主婦'},{ko:'눈',zh:'眼睛'},{ko:'점원',zh:'店員'}]}});
+           vm.runInContext(prefix,c);
+           const s=vm.runInContext("bwpTopikReturnLabels('2026-12-22')",c);
+           a.equal(s.has('가정주부','家庭主婦'),true);
+           a.equal(s.has('주부','家庭主婦'),false);
+           a.equal(s.has('눈','雪'),false);
+           a.equal(s.has('점원','店員'),true);
+           a.equal(s.has('시계','時鐘'),false);
+           const mount=html.slice(html.indexOf('  function drelMount(shell,host){'),html.indexOf('  function draw(moveFocus = false) {',html.indexOf('  function drelMount(shell,host){')));
+           a.ok(mount.includes('const listTopik=bwpTopikReturnLabels(day);'));
+           a.ok(mount.includes("if(listTopik.has(ko,zh))row.append(els('span','bwp-redo','TOPIK 已通過・回訪'))"));
            a.ok(html.includes("if(x?.status==='active')dnewWarning='';"));
           });
           TEST_SRC
@@ -162,5 +175,5 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add index.html desktop.html updates/latest.json updates/bana-web-1193-2026.12.22.1193.zip
-          git commit -m 'Restore original BANA fonts and true textbook conflict notice 1193'
+          git commit -m 'Restore original BANA fonts and TOPIK revisit badges 1193'
           git push origin HEAD:main
