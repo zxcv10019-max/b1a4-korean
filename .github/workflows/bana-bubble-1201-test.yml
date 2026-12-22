@@ -128,7 +128,7 @@ jobs:
           methods='\n'.join([segment('function bubbleClean(row){','function bubblePick('),segment('function bubbleRender(shell,lockedCore=null){','function poolFor('),segment('function bwpEnsureBubbleDay(day,coreIds){','// BANA_DAILY_PRACTICE_DEDUP_1184:'),segment('function bwpMeaningButton(','function bwpMiniExamplesButton('),segment('function drelMount(shell,host){','const drelRefresh=')])
           style=''.join(re.findall(r'<style[^>]*>([\s\S]*?)</style>',src)[-20:])
           stub="""
-          const date=()=> '2026-12-22',drelDay=date(),bwpLessonDay=date,bwpUid=()=> 'u',bwpCarryDay='',bwpAllowed=()=>true,drelAccepted=()=>true,bwpValidDay=()=>true;
+          let now='2026-12-22',bwpCarryDay='';const date=()=>now,drelDay=date(),bwpLessonDay=()=>bwpCarryDay||now,bwpUid=()=> 'u',bwpAllowed=()=>true,drelAccepted=()=>true,bwpValidDay=()=>true;
           const rows=Array.from({length:30},(_,i)=>['일'+String.fromCharCode(0xac00+i),'單字'+i]);
           const bubbleIds=Array.from({length:10},(_,i)=>'연'+String.fromCharCode(0xb098+i)),bubbleSize=10,bubbleAllowed=new Set(bubbleIds),byWord=new Map(bubbleIds.map((ko,i)=>[ko,[ko,'泡泡意思'+i,'오늘 '+ko+'을 봤어요.','例句']]));
           const dailyRelease={id:'receipt',status:'active',words:rows,answers:{ko:[rows[0][0]],zh:[rows[1][0]],missed:[]}};
@@ -137,7 +137,7 @@ jobs:
           let store={days:{},bubbleDays:{},unrelated:{x:1}},saveCalls=0,modelCalls=0,picks=0;
           const clone=x=>JSON.parse(JSON.stringify(x)),load=()=>clone(store),save=d=>{saveCalls++;store=clone(d)};
           const bwpDailyBubbleIds=(d,day,core)=>{picks++;if(core.join()!==rows.map(x=>x[0]).join())throw Error('wrong core, legacy deck accessed');return [...bubbleIds]};
-          const bwpQueue=()=>{},model=()=>{modelCalls++;return [load(),null]},shuffled=x=>[...x],normalize=s=>s.trim();
+          const bwpRestoreBubblePanel=()=>els('details'),bwpQueue=()=>{},model=()=>{modelCalls++;return [load(),null]},shuffled=x=>[...x],normalize=s=>s.trim();
           const dailyCoverButtons=()=>els('div'),bwpTopikReturnLabels=()=>({has:()=>false}),drelTally=(r,list=r.words)=>list.filter(([ko])=>r.answers.ko.includes(ko)).length;
           const bwpBubbleOverlap=()=>{throw Error('old deck overlap evaluated')},currentView=()=>{throw Error('legacy route invoked')};
           const els=(tag,cls='',value=null)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(value!==null)x.textContent=value;return x;};
@@ -156,6 +156,15 @@ jobs:
           let tabs=[...host.querySelectorAll('.bwp-tabs button')];assert(tabs.length===4&&tabs[3].textContent.includes('泡泡'),'fourth tab');
           assert(host.querySelectorAll('.bwp-list li').length===10,'ordinary group size');
           draw();assert(saveCalls===1&&picks===1,'no replacement on redraw');
+          // Never tapped Bubble yesterday. The actual makeup renderer must show exactly
+          // the saved ten in their original order, not call today's picker.
+          const yesterday=clone(store.bubbleDays[date()].ids);now='2026-12-23';bwpCarryDay='2026-12-22';
+          const makeup=els('div');bubbleRender(makeup);
+          assert([...makeup.querySelectorAll('.bwp-list li strong')].map(x=>x.textContent).join('|')===yesterday.join('|'),'next-day makeup exact saved order');
+          assert(saveCalls===1&&picks===1,'makeup does not regenerate');
+          bwpCarryDay='2026-12-21';const missing=els('div');bubbleRender(missing);
+          assert(missing.querySelector('[data-bwp-missing-bubble]')&&saveCalls===1&&picks===1,'no invented missing history');
+          bwpCarryDay='';now='2026-12-22';draw();
           host.querySelector('[data-bwp-bubble-tab]').click();
           assert(host.querySelector('[data-bwp-bubble]'),'actual bubble render');
           assert(host.querySelectorAll('.bwp-list li').length===10,'ten bubble words');
@@ -186,7 +195,7 @@ jobs:
             r=subprocess.run([chrome,'--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--window-size='+str(width)+',640','--user-data-dir='+tmp+'/chrome'+str(width),'--dump-dom',p.as_uri()],capture_output=True,text=True,timeout=60)
             result=re.search(r'<div id="out">([\s\S]*?)</div>',r.stdout)
             assert r.returncode==0 and result and result[1]=='PASS',(width,result[1] if result else r.stderr[-1000:])
-            print('PASS',width,'fourth tab, saved 10, Korean & Chinese persisted independently, locked receipt unchanged')
+            print('PASS',width,'fourth tab, automatic saved 10 incl yesterday exact makeup, no missing history invented, Korean & Chinese persisted independently, locked receipt unchanged')
           TEST_BUBBLE
           cat > /tmp/patch.py <<'FILE_1200_0'
           from pathlib import Path
