@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1190,
-  "version": "2026.12.22.1190",
+  "versionCode": 1191,
+  "version": "2026.12.22.1191",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1190-2026.12.22.1190.zip",
-  "bytes": 52871041,
-  "sha256": "48c7c380297dc12be8792c1e207a3207c0f1d70d56e5eb9a39d348771b1cc93c",
-  "notes": "單字故事支援本機作答待同步；每日新字修正候選，TOPIK 和既有紀錄保留。"
+  "bundleUrl": "bana-web-1191-2026.12.22.1191.zip",
+  "bytes": 52875145,
+  "sha256": "d38b3abe4a8b6a94dbeac2e1c204971ba6952593e42ccc8c12857c026c866a16",
+  "notes": "修正每日新字的同帳號日期核對；單字故事可離線生成並在本機作答，保留 TOPIK 和既有紀錄。"
 }
