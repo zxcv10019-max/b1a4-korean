@@ -6838,7 +6838,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1200">
+<meta name="bana-content-version" content="1201">
 <meta name="bana-content-target" content="web">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -34174,7 +34174,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     },
     enterMini(host, back) {
       if (!host || miniHost === host && host.querySelector('.bwp-shell')) return;
-      bwpCarryDay='';dnewLegacy=false;
+      bwpCarryDay='';dnewLegacy=false;bubbleView=false;bubbleFeedback=null;bwpMeaningState=null;
       miniHost = host;
       miniBack = back;
       host.dataset.bwpMini = 'true';
@@ -34997,8 +34997,8 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     }
     bubbleView=true;bubbleFeedback=null;draw(true);bwpQueue(160);
   }
-  function bubbleRender(shell){
-    const today=bwpLessonDay(),[data,core]=model();
+  function bubbleRender(shell,lockedCore=null){
+    const today=bwpLessonDay(),[data,core]=lockedCore===null?model():[load(),null];
     if(bubbleDate!==today){bubbleDate=today;bubbleFeedback=null;}
     // BANA_BUBBLE_SHOWN_SNAPSHOT_V1: keep the list the first time it is shown, not when the test starts.
     let saved=bubbleClean(data.bubbleDays?.[today]);
@@ -35009,7 +35009,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
         els('p','','不會用新單字代替舊字表。若保有當時的文字清單，可以還原。'),bwpRestoreBubblePanel(today));
       shell.append(note);return;
     }
-    const ids=saved?.ids||bwpDailyBubbleIds(data,today,core.ids);
+    const ids=saved?.ids||bwpDailyBubbleIds(data,today,lockedCore??core?.ids??[]);
     if(ids.length<bubbleSize){shell.append(els('p','','泡泡字表未載入，請重新開啟。'));return;}
     if(!saved){
       saved={ids,passed:[],started:false,queue:[],shownAt:Date.now()};
@@ -35025,13 +35025,13 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       current.bubbleDays={...current.bubbleDays,[today]:next};
       save(current);
     };
-    const back=button('返回每日必背 30 字',()=>{bubbleView=false;bubbleFeedback=null;currentView();draw(true);bwpQueue(100);},'bwp-review');
+    const back=button('返回每日必背 30 字',()=>{bubbleView=false;bubbleFeedback=null;bwpMeaningState=null;if(lockedCore===null)currentView();draw(true);bwpQueue(100);},'bwp-review');
     const bubbleTitle=bwpCarryDay&&miniHost?'補做 '+today.slice(5).replace('-','/')+' 的泡泡默寫':'泡泡用語・10 字';
     stage.append(els('h2','',bubbleTitle),els('p','','已背會 '+row.passed.length+'/10'),back);
     if(today!==date()){
       if(bwpBubbleRestoreNotice?.day===today)stage.append(els('p','',bwpBubbleRestoreNotice.text));
       stage.append(bwpRestoreBubblePanel(today));
-    }else if(bwpBubbleOverlap(data,today,row).replaceable.length){
+    }else if(lockedCore===null&&bwpBubbleOverlap(data,today,row).replaceable.length){
       stage.append(button('換掉尚未通過的重複字',()=>{
         const current=load();
         if(bwpLessonDay()!==date()||!bwpBubbleDedupToday(current))return;
@@ -35203,6 +35203,18 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     if(saved)return saved.ids;
     return bubblePick(day,[...core,...bwpOtherTopikKeys(day),...bwpAlreadyMastered(data,day),...bwpPriorBubble(data,day)]);
   }
+  // BANA_BUBBLE_RESTORE_1201: save the actual daily list when the page is opened,
+  // independently of the ordinary core deck and without replacing any saved list.
+  function bwpEnsureBubbleDay(day,coreIds){
+    const data=load(),saved=bubbleClean(data.bubbleDays?.[day]);
+    if(saved||day!==date()||bwpCarryDay||!Array.isArray(coreIds)||!coreIds.length)return saved;
+    const ids=bwpDailyBubbleIds(data,day,coreIds);
+    if(ids.length!==bubbleSize)return null;
+    const row={ids,passed:[],started:false,queue:[],shownAt:Date.now()};
+    data.bubbleDays={...data.bubbleDays,[day]:row};
+    save(data);bwpQueue(100);
+    return bubbleClean(load().bubbleDays?.[day]);
+  }
   // BANA_DAILY_PRACTICE_DEDUP_1184: collect actual evidence, not merely assigned words.
   function bwpPriorPracticed(data,day){
     if(!bwpValidDay(day))return [];
@@ -35308,7 +35320,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     const n=ids.filter(w=>selected?.recognition?.includes(w)).length;
     const action=button('默寫中文 '+n+'/'+ids.length,()=>{
       const today=bwpLessonDay();
-      bwpMeaningState={day:today,group:core.group,bubble,queue:shuffled(ids),feedback:null};
+      bwpMeaningState={day:today,group:core?.group??0,bubble,queue:shuffled(ids),feedback:null};
       if(bubble){
         const current=load();
         if(!bubbleClean(current.bubbleDays?.[today])){
@@ -35524,7 +35536,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   }
   // BANA_DAILY_CARRY_MINI_V1
   function open(where, due='', stayMini=false) {
-    dnewLegacy=false;
+    dnewLegacy=false;bwpMeaningState=null;
     bwpCarryDay=due&&due<date()&&bwpValidDay(due)?due:'';
     origin = where;
     if(bwpCarryDay){
@@ -35717,6 +35729,8 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   function drelMount(shell,host){
    if(!drelAccepted())return;
    const uid=bwpUid(),day=date(),r=dailyRelease;
+   const lockedCore=r.words.map(([ko])=>ko);
+   const bubbleRow=bwpEnsureBubbleDay(day,lockedCore);
    const view=els('article','bwp-shell');
    view.setAttribute('data-bwp-fixed-daily','');
    const head=els('header','bwp-head'),copy=els('div','bwp-head-copy'),heading=els('h1','','小狐狸的每日單字');
@@ -35738,12 +35752,30 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
    }
    const groups=els('nav','bwp-tabs');groups.setAttribute('aria-label','每日單字三組');
    for(let n=0;n<3;n++){
-    const tab=button('',()=>{dailyReleaseGroup=n;dailyReleaseQuestion=false;dailyReleaseIncorrect=null;draw();},'bwp-tab');
-    tab.setAttribute('aria-pressed',String(n===dailyReleaseGroup));
+    const tab=button('',()=>{dailyReleaseGroup=n;dailyReleaseQuestion=false;dailyReleaseIncorrect=null;bubbleView=false;bubbleFeedback=null;bwpMeaningState=null;draw();},'bwp-tab');
+    tab.setAttribute('aria-pressed',String(n===dailyReleaseGroup&&!bubbleView));
     tab.append(els('b','','第 '+(n+1)+' 組'),els('small','',drelTally(r,r.words.slice(n*10,n*10+10))+'/10'));
     groups.append(tab);
    }
+   const bubbleTab=button('',()=>{bubbleView=true;bubbleFeedback=null;bwpMeaningState=null;dailyReleaseQuestion=false;dailyReleaseIncorrect=null;draw(true);},'bwp-tab');
+   bubbleTab.dataset.bwpBubbleTab='true';bubbleTab.setAttribute('aria-pressed',String(bubbleView));
+   const zhCount=bubbleRow?.recognition?.length||0,koCount=bubbleRow?.passed?.length||0;
+   bubbleTab.setAttribute('aria-label','泡泡 10 字・韓文 '+koCount+'/10、中文 '+zhCount+'/10');
+   bubbleTab.append(els('b','','泡泡'),els('small','',koCount+'/10'));groups.append(bubbleTab);
    view.append(groups);
+   if(bubbleView){
+    view.append(els('p','bwp-sync-status','泡泡 10 字・獨立練習，不佔今日每日及 TOPIK 單字名額。'));
+    if(bwpMeaningState?.bubble&&bwpMeaningState.day===day){
+     const previous=host.querySelector(':scope > .bwp-shell[data-bwp-fixed-daily]:has([data-bwp-meaning])');
+     if(previous){bwpMeaningRender(previous,null);return;}
+     host.replaceChildren(view);bwpMeaningRender(view,null);
+    }else{
+     if(bubbleRow?.ids.length)view.append(bwpMeaningButton(true,bubbleRow.ids));
+     bubbleRender(view,lockedCore);host.replaceChildren(view);
+    }
+    if(window.banaDictationKeyboard){const field=host.querySelector('#bwpBubbleAnswer');if(field)window.banaDictationKeyboard.focus(field);}
+    return;
+   }
    const rows=r.words.slice(dailyReleaseGroup*10,(dailyReleaseGroup+1)*10);
    const md=dailyReleaseMode;
    if(!dailyReleaseQuestion){
@@ -35813,6 +35845,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       if(bwpCrossError)waiting.append(button('再確認一次',()=>{bwpCompareFresh(bwpLessonDay(),true);draw();},'bwp-review'));
       host.replaceChildren(waiting);return;
     }
+    if(!bwpCarryDay&&bwpLessonDay()===date())bwpEnsureBubbleDay(date(),item.ids);
     const done=isComplete(item);
     if(!bubbleView&&(view==='check45'||view==='check15'&&done)&&bwpCheckKeepInput(host,bwpCheckContext(load()),moveFocus)){
       const sync=host.querySelector('[data-bwp-sync]');
