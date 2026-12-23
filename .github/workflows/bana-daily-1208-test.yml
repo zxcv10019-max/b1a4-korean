@@ -925,9 +925,9 @@ jobs:
           # Optional validation check accepts only explicitly reviewed morphology; default untouched.
           swap("function validate(raw,{targets,phase,previous}){","function validate(raw,{targets,phase,previous,reviewFormCheck=formOK}){")
           swap("if(!words[id]||!formOK(form,words[id].term))throw Error","if(!words[id]||!reviewFormCheck(form,words[id].term))throw Error")
-          swap("const targets=rows.map(x=>({term:displayKo(x),definition:x.zh}));","const targets=rows.map(x=>record.source==='daily'&&record.scope==='daily'?reviewCanonical(x):({term:displayKo(x),definition:x.zh}));")
+          swap("const targets=rows.map(x=>({term:displayKo(x),definition:x.zh}));","const targets=rows.map(x=>record.source==='daily'&&(record.scope==='daily'||record.scope==='bubble')?reviewCanonical(x):({term:displayKo(x),definition:x.zh}));")
           swap("if(!story)story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});", """if(!story){
-            if(record.source==='daily'&&record.scope==='daily'){
+            if(record.source==='daily'&&(record.scope==='daily'||record.scope==='bubble')){
              try{story=dailyReviewFallback(record,rows,targets,phase,previous,wide,reviewVariant);}
              catch(e){story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});}
             }else story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});
@@ -954,9 +954,12 @@ jobs:
           곰	animal	熊	곰	동물원에서 큰 @을 봤어요	在動物園看見大熊。
           공책	object	筆記本	공책	@에 새 단어를 써요	在筆記本上寫新單字。
           공항	place	機場	공항	아침 일찍 @에 갔어요	一大早去了機場。
+          괜찮다	adjective	沒關係、還可以	괜찮아요	늦어도 @	晚一點也沒關係。
           교회	place	教會	교회	일요일에 @에 갔어요	星期天去了教會。
           구두	clothes	皮鞋	구두	새 @를 신고 회사에 가요	穿新皮鞋去公司。
           귀여워요	adjective	可愛	귀여워요	작은 강아지가 정말 @	小狗真的很可愛。
+          귀엽다	adjective	可愛	귀여워요	작은 여우 인형이 정말 @	小狐狸玩偶真的很可愛。
+          그냥	time	就只是、沒特別原因	그냥	저는 @ 친구가 보고 싶었어요	我只是想見朋友。
           기다리다	verb	等待	기다려	버스가 올 때까지 여기서 @ 주세요	公車來之前請在這裡等。
           기대하다	emotion	期待	기대해요	다음 콘서트를 정말 @	真的很期待下一場演唱會。
           김치	food	泡菜、辛奇	김치	집에서 @를 담갔어요	在家醃了泡菜。
@@ -973,6 +976,7 @@ jobs:
           누나	family	男生叫的姐姐	누나	저는 @와 저녁을 먹어요	我和姊姊一起吃晚餐。
           눈	nature	雪	눈	겨울에 하얀 @이 내려요	冬天白雪飄落。
           늦다	adjective	遲、晚	늦었어요	버스를 놓쳐서 약속에 @	因為錯過公車，赴約遲到了。
+          다행이다	emotion	幸好、真是萬幸	다행이에요	친구가 무사히 도착해서 @	朋友平安到達，真是萬幸。
           닭	animal	雞	닭	농장에 @이 있어요	農場裡有雞。
           답장	message	回覆、回信	답장	늦게 @을 보내서 미안해요	抱歉這麼晚才回覆。
           대만	country	台灣	대만	저는 @에서 왔어요	我來自台灣。
@@ -983,6 +987,7 @@ jobs:
           동네	place	住家附近、社區	동네	우리 @에 작은 카페가 있어요	我們家附近有家小咖啡店。
           돼지	animal	豬	돼지	농장에서 @를 봤어요	在農場看見豬。
           두부	food	豆腐	두부	찌개에 @를 넣었어요	在湯鍋裡放了豆腐。
+          드디어	time	終於	드디어	@ 일이 다 끝났어요	事情終於都做完了。
           따뜻하다	adjective	溫暖	따뜻해요	오늘 날씨가 정말 @	今天天氣很溫暖。
           라디오	object	收音機	라디오	운전하면서 @를 들어요	開車時聽收音機。
           러시아	country	俄羅斯	러시아	친구는 @에서 왔어요	朋友來自俄羅斯。
@@ -1028,6 +1033,7 @@ jobs:
           여자	person	女子	여자	한 @가 책을 읽고 있어요	一位女子正在看書。
           영국	country	英國	영국	언니가 @에 살아요	姊姊住在英國。
           오	number	五	오	제 번호는 @ 번이에요	我的號碼是五號。
+          오랜만	time	好久不見（隔了一段時間）	오랜만	@에 친구와 만났어요	隔了好一段時間，見到朋友。
           오리	animal	鴨子	오리	연못에서 @가 헤엄쳐요	鴨子在池塘裡游泳。
           오빠	family	女生叫的哥哥	오빠	저는 @에게 책을 빌렸어요	我向哥哥借了書。
           오이	food	小黃瓜	오이	샐러드에 @를 넣었어요	在沙拉裡加了小黃瓜。
@@ -1037,6 +1043,7 @@ jobs:
           우리	pronoun	我們	우리	@는 저녁에 같이 공부해요	我們晚上一起學習。
           우유	food	牛奶	우유	아침마다 @를 마셔요	每天早上喝牛奶。
           우표	object	郵票	우표	편지에 @를 붙였어요	在信上貼了郵票。
+          웃기다	emotion	逗人笑、好笑	웃겨요	이 영상은 정말 @	這支影片真的很好笑。
           응원하다	verb	支持、加油	응원해요	저는 항상 친구를 @	我一直支持朋友。
           의자	object	椅子	의자	@에 앉아서 책을 읽어요	坐在椅子上看書。
           이름	abstract	名字	이름	친구에게 제 @을 알려 줬어요	告訴了朋友我的名字。
@@ -1044,9 +1051,11 @@ jobs:
           인도네시아	country	印尼	인도네시아	친구는 @에서 한국어를 공부해요	朋友在印尼學韓語。
           일본	country	日本	일본	방학에 @에 여행을 가요	假期去日本旅遊。
           입	body	嘴	입	치과에서 @을 크게 벌려요	在牙科張大嘴巴。
+          장난	abstract	玩笑、惡作劇	장난	친구가 가벼운 @을 쳤어요	朋友開了個小玩笑。
           저의 어머니	family	我的母親	저의 어머니	@는 요리를 잘하세요	我的母親很擅長做菜。
           저희	pronoun	我們	저희	@는 여기에서 한국어를 배워요	我們在這裡學韓語。
           젓가락	object	筷子	젓가락	@으로 밥을 먹어요	用筷子吃飯。
+          주말	time	週末	주말	@에 친구와 만나요	週末和朋友見面。
           주스	food	果汁	주스	카페에서 오렌지 @를 마셨어요	在咖啡店喝了柳橙汁。
           중국	country	中國	중국	친구는 @에서 왔어요	朋友來自中國。
           지갑	object	錢包	지갑	가방에서 @을 꺼냈어요	從包包拿出錢包。
@@ -1070,6 +1079,7 @@ jobs:
           토마토	food	番茄	토마토	시장에 가서 @를 샀어요	去市場買了番茄。
           퇴근하다	verb	下班	퇴근해요	오늘은 여섯 시에 @	今天六點下班。
           포장하다	verb	打包、包裝	포장해	이 음식은 @ 주세요	請把這份食物打包。
+          푹	time	充分地（如好好睡、好好休息）	푹	오늘은 집에서 @ 쉬어요	今天在家好好休息。
           프랑스	country	法國	프랑스	친구는 @에서 왔어요	朋友來自法國。
           피곤하다	adjective	疲倦	피곤해요	어젯밤에 잠을 못 자서 @	昨晚沒睡好，所以很累。
           필리핀	country	菲律賓	필리핀	친구는 @에서 왔어요	朋友來自菲律賓。
@@ -1078,6 +1088,7 @@ jobs:
           한국	country	韓國	한국	방학에 @에 가고 싶어요	假期想去韓國。
           형	family	男生叫的哥哥	형	저는 @과 축구를 해요	我和哥哥踢足球。
           호주	country	澳洲	호주	가족이 @에서 살아요	家人住在澳洲。
+          혹시	time	萬一、請問是不是	혹시	@ 내일 시간 있어요	請問你明天有空嗎？
           회사	place	公司	회사	오늘 @에서 일을 해요	今天在公司工作。
           회사원	person	上班族	회사원	저는 서울에서 @으로 일해요	我在首爾做上班族。
           회의	activity	會議	회의	오전에 회사에서 @가 있어요	上午公司有會議。
