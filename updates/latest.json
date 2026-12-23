@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1205,
-  "version": "2026.12.23.1205",
+  "versionCode": 1207,
+  "version": "2026.12.23.1207",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1205-2026.12.23.1205.zip",
-  "bytes": 54422776,
-  "sha256": "b0c051d720eb51912ece6bf46e4ce112be8841f1431534349349d70bc3f6c5bd",
-  "notes": "舊字故事回訪：以已作答的原日詞彙，選日期分組重讀及作答，換情境另存回訪成績，不改原紀錄或同步。手機版面維持原樣。"
+  "bundleUrl": "bana-web-1207-2026.12.23.1207.zip",
+  "bytes": 54426689,
+  "sha256": "7da8d1236c1617fff99f6ef97fa4b664e07502e394889dfa4a97f8e7ad16fd1b",
+  "notes": "大家的韓國語指定 27 詞與兩課名校正；只更新原題庫來源，保留舊新對照與舊作答，其餘欄位不變。"
 }

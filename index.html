@@ -4988,6 +4988,7 @@ async function connectV2(user){
    observeFox(uid,primary);
    window.dispatchEvent(new Event('bana-topik-cloud-auth'));
    await engine.connect(uid);
+   void window.banaApplyTextbookCorrection1207?.();
   }catch(e){
    if(!same())return;
    v2AppReady=false;v2?.close();v2=null;
@@ -4998,6 +4999,40 @@ async function connectV2(user){
  })();
  return record.promise;
 }
+// Source-only compare-and-patch. Never choose a whole local/remote conflict version.
+let textbook1207Work=null;
+window.banaApplyTextbookCorrection1207=async()=>{
+ if(textbook1207Work)return textbook1207Work;
+ const uid=v2Uid(),F=window.BanaTextbookFix;
+ const active=()=>!!uid&&v2Uid()===uid&&navigator.onLine!==false&&canApply();
+ const report=x=>{const p=$('banaSyncPanel');if(p)p.dataset.banaTextbook1207=JSON.stringify(x);return x};
+ if(!F||!active())return report({status:'waiting-for-owner'});
+ textbook1207Work=(async()=>{
+  try{
+   const ref=refs(uid),first=await ref.get({source:'server'});
+   if(!active()||!first.exists||first.metadata?.fromCache!==false||first.metadata?.hasPendingWrites!==false||first.isCurrent?.()!==true)return report({status:'waiting-for-server'});
+   const preliminary=await F.plan(first.data());
+   if(!active())return report({status:'owner-changed'});
+   const result=preliminary.changed?await v2Transaction(async tx=>{
+    if(!active())throw Error('source-owner-changed');
+    const snap=await tx.get(ref);
+    if(!snap.exists||snap.metadata?.fromCache!==false||snap.metadata?.hasPendingWrites!==false||snap.isCurrent?.()!==true)throw Error('source-not-current');
+    const plan=await F.plan(snap.data());
+    // No local snapshot, study history, deck, sync rule or other field is written.
+    if(!active())throw Error('source-owner-changed');
+    if(plan.changed)tx.set(ref,{folders:plan.folders,groups:plan.groups,[F.FIELD]:plan.receipt},{merge:true});
+    return plan;
+   }):preliminary;
+   const checked=await ref.get({source:'server'});
+   if(!active()||!checked.exists||checked.metadata?.fromCache!==false||checked.metadata?.hasPendingWrites!==false||checked.isCurrent?.()!==true)return report({status:'readback-not-current'});
+   const verified=await F.plan(checked.data());
+   if(verified.changed||!F.eq(checked.data()[F.FIELD],result.receipt))return report({status:'source-readback-unconfirmed'});
+   return report({status:'verified',words:verified.receipt.words.length,lessons:verified.receipt.lessons.length,banks:verified.bankCount,vocabulary:verified.count,version:1207});
+  }catch(e){return report({status:'stopped',code:String(e?.code||e?.message||'source-check-failed').slice(0,100)});}
+ })().finally(()=>{textbook1207Work=null});
+ return textbook1207Work;
+};
+
 window.banaSyncV2Readback=async()=>{
  const uid=v2Uid();if(!uid)return {serverVerified:false};
  const snap=await refs(uid).get();return {serverVerified:snap.exists&&snap.isCurrent(),revision:snap.revision,mainApplied:snap.isCurrent()&&engine.signature(snap.data())===engine.signature(engine.local())};
@@ -6838,7 +6873,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1205">
+<meta name="bana-content-version" content="1207">
 <meta name="bana-content-target" content="web">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -7114,6 +7149,78 @@ function plan(doc,uid){
 }
 root.BanaSourceSpellingFix=Object.freeze({old,correct,zh,DAY,FIELD,canonical,samePair,plan,eq});
 })(globalThis);
+</script>
+<script id="bana-textbook-correction-1207">
+// BANA_TEXTBOOK_CORRECTIONS_1207 — source rows only, exact account-specific group fingerprint.
+(function(root){'use strict';
+const specs=[["韓國40音", "韓國40音", "바지", "種子", "씨앗", "種子"], ["韓國40音", "韓國40音", "주수", "果汁", "주스", "果汁"], ["韓國40音", "韓國40音", "아가시", "小姐", "아가씨", "小姐"], ["韓國40音", "韓國40音", "아저시", "先生、大叔", "아저씨", "先生、大叔"], ["韓國40音", "韓國40音", "비써요", "貴", "비싸요", "貴"], ["韓國40音", "韓國40音", "저회", "我們", "저희", "我們"], ["韓國40音", "韓國40音", "지삽", "錢包", "지갑", "錢包"], ["저는 대만 사람입니다 我是台灣人", "國家名稱", "필리필", "菲律賓", "필리핀", "菲律賓"], ["이것은 무엇입니까? 這是什麼?", "包包裡的東西", "얀산", "陽傘", "양산", "陽傘"], ["이것은 무엇입니까? 這是什麼?", "包包裡的東西", "볼팬", "原子筆", "볼펜", "原子筆"], ["이것은 무엇입니까? 這是什麼?", "包包裡的東西", "지우새", "橡皮擦", "지우개", "橡皮擦"], ["이것은 무엇입니까? 這是什麼?", "位置", "오른똑", "右", "오른쪽", "右邊"], ["오늘이 몇 월 며칠립니까? 今天是幾月幾日?", "生字", "한국날", "韓國字節", "한글날", "韓文日"], ["오늘이 몇 월 며칠립니까? 今天是幾月幾日?", "生字", "결혼삭", "婚禮", "결혼식", "婚禮"], ["오늘이 몇 월 며칠립니까? 今天是幾月幾日?", "生字", "시혐", "考試", "시험", "考試"], ["오늘이 몇 월 며칠립니까? 今天是幾月幾日?", "時間詞", "모래", "後天", "모레", "後天"], ["식당에서 저녁을 막습니다. 在餐廳吃晚飯", "生字", "앨볌", "專輯", "앨범", "專輯"], ["식당에서 저녁을 막습니다. 在餐廳吃晚飯", "動詞", "칭소(를) 하다", "打掃", "청소(를) 하다", "打掃"], ["식당에서 저녁을 막습니다. 在餐廳吃晚飯", "餐廳&料理", "삼게탕", "人參雞湯", "삼계탕", "人蔘雞湯"], ["식당에서 저녁을 막습니다. 在餐廳吃晚飯", "餐廳&料理", "떡복이", "辣炒年糕", "떡볶이", "辣炒年糕"], ["식당에서 저녁을 막습니다. 在餐廳吃晚飯", "餐廳&料理", "땀뽕", "炒碼麵", "짬뽕", "海鮮麵"], ["식당에서 저녁을 막습니다. 在餐廳吃晚飯", "飲料&酒", "밀크터", "奶茶", "밀크티", "奶茶"], ["주말에 보통 뭐 해요? 你週末通常都做什麼?", "生字", "헤허지다", "分手", "헤어지다", "分手"], ["주말에 보통 뭐 해요? 你週末通常都做什麼?", "生字", "코미다 영화", "喜劇電影", "코미디 영화", "喜劇電影"], ["주말에 보통 뭐 해요? 你週末通常都做什麼?", "生字", "생잏날", "生日當天", "생일날", "生日當天"], ["사과 한 개에 1000원이에요. 一顆蘋果一千元", "家裡的排行", "외동말", "獨女", "외동딸", "獨生女"], ["사과 한 개에 1000원이에요. 一顆蘋果一千元", "星座", "물명", "水瓶", "물병자리", "水瓶座"]];
+const names=['韓國40音','저는 대만 사람입니다 我是台灣人','이것은 무엇입니까? 這是什麼?','오늘이 몇 월 며칠립니까? 今天是幾月幾日?','식당에서 저녁을 막습니다. 在餐廳吃晚飯','주말에 보통 뭐 해요? 你週末通常都做什麼?','사과 한 개에 1000원이에요. 一顆蘋果一千元'];
+const changedNames={'오늘이 몇 월 며칠립니까? 今天是幾月幾日?':'오늘이 몇 월 며칠입니까? 今天是幾月幾日?','식당에서 저녁을 막습니다. 在餐廳吃晚飯':'식당에서 저녁을 먹습니다. 在餐廳吃晚飯'};
+const FIELD='_banaTextbookCorrections20261223V1', fingerprint='27edf528d1d51bbcbc1552b4b6b3fd84181f6cbde374b03d6113458f6a4f1f19';
+const txt=x=>String(x??'').normalize('NFC').trim(), name=x=>txt(x).replace(/\s+/gu,' ');
+const originName=x=>Object.keys(changedNames).find(k=>name(changedNames[k])===name(x))||name(x);
+const stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
+const eq=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
+const fail=code=>{throw Object.assign(Error(code),{code})};
+const pair=line=>{const t=line.trim();const p=t.includes('\t')?t.split('\t'):t.includes(' - ')?t.split(' - '):t.includes(',')?t.split(','):t.split(/\s{2,}/);return [txt(p[0]),txt(p.slice(1).join(' '))];};
+const split=s=>String(s||'').split(/(\r?\n)/u);
+const count=fs=>fs.reduce((n,f)=>n+split(f.content).filter((l,i)=>i%2===0&&pair(l).every(Boolean)).length,0);
+async function digest(x){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x))),b=>b.toString(16).padStart(2,'0')).join('')}
+function locate(doc){
+ if(!Array.isArray(doc?.folders)||!Array.isArray(doc?.groups)||!Array.isArray(doc?.categories))fail('source-fields-missing');
+ const cats=doc.categories.filter(c=>name(c.name)==='大家的韓國語');if(cats.length!==1)fail('source-book-not-unique');
+ const cat=cats[0],gs=names.map(n=>{const hits=doc.groups.filter(g=>g.categoryId===cat.id&&originName(g.name)===n);if(hits.length!==1)fail('source-lesson-not-unique');return hits[0]});
+ return {cat,gs};
+}
+async function plan(doc,expected=fingerprint){
+ const {cat,gs}=locate(doc);
+ if(await digest([cat.id,...gs.map(g=>g.id)].join('|'))!==expected)fail('source-owner-fingerprint-mismatch');
+ const folders=structuredClone(doc.folders),groups=structuredClone(doc.groups),audit=[],lessonAudit=[];
+ const seen=new Set();
+ for(const[lesson,bankName,old,oldZh,next,nextZh]of specs){
+  const g=gs[names.indexOf(lesson)],matches=folders.flatMap((f,i)=>f.groupId===g.id&&name(f.name)===bankName?[i]:[]);
+  if(matches.length!==1)fail('source-bank-not-unique');
+  const idx=matches[0],f=folders[idx],lines=split(f.content),hits=lines.flatMap((l,i)=>i%2===0&&((eq(pair(l),[old,oldZh]))||(eq(pair(l),[next,nextZh])))?[i]:[]);
+  if(hits.length!==1)fail('source-row-not-unique');
+  const row=hits[0],uniq=idx+'|'+row;if(seen.has(uniq))fail('source-row-duplicate');seen.add(uniq);
+  const current=pair(lines[row]),already=eq(current,[next,nextZh]);
+  if(!already){
+   if(doc[FIELD])fail('source-post-audit-mismatch');
+   // Preserve original separator, newline, whitespace and all unlisted rows.
+   const raw=lines[row],stripped=raw.trimStart(),leading=raw.slice(0,raw.length-stripped.length);
+   if(!stripped.startsWith(old))fail('source-line-format');
+   const rest=stripped.slice(old.length);
+   const sep=rest.match(/^(\t| - |,|\s{2,})/u)?.[0];if(!sep)fail('source-line-format');
+   const rhs=rest.slice(sep.length),trail=rhs.match(/\s*$/u)?.[0]||'';
+   const replacement=leading+next+sep+(nextZh===oldZh?rhs:nextZh+trail);
+   if(!eq(pair(replacement),[next,nextZh]))fail('source-new-pair-mismatch');
+   lines[row]=replacement;f.content=lines.join('');
+   // Keep historic metadata under the old key and copy only if the new key is absent.
+   if(f.cardMeta&&Object.hasOwn(f.cardMeta,old)&&!Object.hasOwn(f.cardMeta,next))f.cardMeta[next]=structuredClone(f.cardMeta[old]);
+  }
+  audit.push({lesson,bank:bankName,source:f.languageFolderId||f.id||f.groupId+'|'+f.name,row:row/2,old:[old,oldZh],next:[next,nextZh]});
+ }
+ for(const [old,next]of Object.entries(changedNames)){
+  const g=gs[names.indexOf(old)],i=groups.findIndex(x=>x.id===g.id);if(i<0)fail('lesson-row-missing');
+  if(name(groups[i].name)!==next){if(doc[FIELD])fail('lesson-post-audit-mismatch');groups[i].name=next;}
+  lessonAudit.push({old,next});
+ }
+ const receipt={schema:1,version:1207,words:audit,lessons:lessonAudit};
+ if(doc[FIELD]&&!eq(doc[FIELD],receipt))fail('source-audit-conflict');
+ if(folders.length!==doc.folders.length||groups.length!==doc.groups.length||count(folders)!==count(doc.folders))fail('source-count-changed');
+ return {folders,groups,receipt,count:count(folders),bankCount:folders.length,changed:!eq(folders,doc.folders)||!eq(groups,doc.groups)||!doc[FIELD]};
+}
+function priorSeen(doc,folderIndex,card,keys){
+ if(!Array.isArray(keys)||!card)return false;
+ const f=doc.folders?.[folderIndex];if(!f)return false;
+ const g=doc.groups?.find(x=>x.id===f.groupId),cat=doc.categories?.find(x=>x.id===g?.categoryId);
+ if(!g||name(cat?.name)!=='大家的韓國語')return false;
+ const hits=specs.filter(r=>r[0]===originName(g.name)&&r[1]===name(f.name)&&r[4]===txt(card.term)&&r[5]===txt(card.definition));
+ return hits.length===1&&keys.includes(hits[0][2]);
+}
+root.BanaTextbookFix=Object.freeze({FIELD,plan,eq,priorSeen,count,locate,digest});
+})(globalThis);
+
 </script>
 <script id="bana-fresh-core-1191">
 (function(root){
@@ -8399,7 +8506,7 @@ function getFlashSeenStats(folderId) {
   const cards = (typeof getCardsByFolderId === "function") ? getCardsByFolderId(fid) : ((typeof getCards === "function") ? getCards() : []);
   const total = cards.length || 0;
   const seen = ensureFlashSeenRecord(fid);
-  const seenCount = total ? cards.filter((c,i)=>seen.includes(getFlashCardKey(c,i))).length : 0;
+  const seenCount = total ? cards.filter((c,i)=>(seen.includes(getFlashCardKey(c,i))||window.BanaTextbookFix?.priorSeen({folders,groups,categories},fid,c,seen))).length : 0;
   const unseenCount = Math.max(0, total - seenCount);
   const completed = total > 0 && seenCount >= total;
   return {total, seenCount, unseenCount, completed};
@@ -13697,7 +13804,7 @@ function getGraduationStats(folderId) {
   const cards = getGraduationCards(fid);
   const total = cards.length || 0;
   const rec = ensureGraduationRecord(fid);
-  const viewedCount = total ? cards.filter((c,i)=>rec.viewed.includes(getCardKey(c,i))).length : 0;
+  const viewedCount = total ? cards.filter((c,i)=>(rec.viewed.includes(getCardKey(c,i))||window.BanaTextbookFix?.priorSeen({folders,groups,categories},fid,c,rec.viewed))).length : 0;
   const flashPercent = total ? Math.round((viewedCount / total) * 100) : 0;
   const testPercent = Math.round(rec.bestTestPercent || 0);
   const matchPercent = rec.matchCompleted ? 100 : 0;
