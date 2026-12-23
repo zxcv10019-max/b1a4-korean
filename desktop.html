@@ -6838,7 +6838,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1202">
+<meta name="bana-content-version" content="1203">
 <meta name="bana-content-target" content="windows">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -23855,7 +23855,8 @@ function tpFoxDrawPreview(d,words,focus){
     muse17Button('muse17-vocab-start',d.quiz?(dictation?'繼續默寫':'繼續認讀'):(dictation?'開始默寫':'開始認讀'),'primary')+'</footer></section>';
   body.querySelector('.tp-fox-nav')?.append(tpWhBtn());
   const storyDate=Date.parse('2026-12-22T00:00:00Z')/86400000;
-  if(muse17WordDay===storyDate&&words.length===30)window.BanaIntegratedStories?.mount(body.querySelector('.tp-fox-notebook'),'topik',storyDate);
+  if(muse17WordDay<muse17Day())window.BanaIntegratedStories?.mountMakeup(body.querySelector('.tp-fox-notebook'),'topik',muse17WordDay,words,'topik');
+  else if(muse17WordDay===storyDate&&words.length===30)window.BanaIntegratedStories?.mount(body.querySelector('.tp-fox-notebook'),'topik',storyDate);
   const redraw=next=>{
     const pane=el('tpMask').querySelector('.tp-dialog'), scroll=pane.scrollTop;
     window.banaTopikPlayer.stopWithin(body);
@@ -27868,6 +27869,7 @@ function tpGroupDraw(focus=false){
     ui=session.dictationUi={page,title,nav,progress,widget,summary};
   }
   const {page,title,nav,progress,widget,summary}=ui;
+  if(session.day<muse17Day())window.BanaIntegratedStories?.mountMakeup(page,'topik',session.day,all,'topik');
   const groupButtons=[];
   for(let i=0;i<Math.ceil(all.length/10);i++){
     const words=all.slice(i*10,i*10+10),count=tpGroupStatus(data,words).count;
@@ -36092,6 +36094,12 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     sync.dataset.bwpSync='1';
     shell.querySelector('.bwp-head')?.append(sync);
     host.replaceChildren(shell);
+    if(bwpCarryDay&&!checks){
+      const historic=load(),stamp=bwpLessonDay(),d=Date.parse(stamp+'T00:00:00Z')/86400000;
+      const saved=historic.days?.[stamp],bubble=bubbleClean(historic.bubbleDays?.[stamp]);
+      const rows=bubbleView?(bubble?.ids||[]).map(ko=>({ko,zh:byWord.get(ko)?.[1]})):(saved?.ids||[]).map(ko=>({ko,zh:details(saved,ko)?.[1]}));
+      window.BanaIntegratedStories?.mountMakeup(shell,'daily',d,rows,bubbleView?'bubble':'daily');
+    }
     summary();
     if(carryQuiz){bwpCarryMount(shell.querySelector('[data-bwp-carry-dictation]'),item,moveFocus);return;}
     if (moveFocus && !window.banaDictationKeyboard.focus(host.querySelector('#bwpCheckAnswer,#bwpResponse,[data-bwp="next"]'))) focus(heading);
@@ -38534,8 +38542,8 @@ function register(s,{day,week,source,rows,blocked=[],reserved=[],dailyBudget=30,
  return slot[source]=bs;
 }
 const lockedKey=(ko,zh)=>key(ko)+'｜'+String(zh??'').normalize('NFC').trim();
-function registerLocked(s,{day,source,rows,frequency={}}){
- if(!tf(day)||!['daily','topik'].includes(source)||!Array.isArray(rows)||rows.length!==30)return [];
+function registerLocked(s,{day,source,rows,frequency={},expected=30}){
+ if(!tf(day)||!['daily','topik'].includes(source)||!Array.isArray(rows)||![10,30].includes(expected)||rows.length!==expected)return [];
  const slot=s.batches[day]??={};
  const prior=slot[source]||[],prefix=day+':'+source+':locked:';
  const existing=prior.filter(b=>b.id.startsWith(prefix));
@@ -38549,13 +38557,13 @@ function registerLocked(s,{day,source,rows,frequency={}}){
  }
  const sorted=ordered(words,day+':'+source+':locked');
  const core=new Set([...sorted].sort((a,b)=>(+frequency[key(b.ko)]||0)-(+frequency[key(a.ko)]||0)).slice(0,10).map(w=>w.id));
- const groups=Array.from({length:5},()=>[]);
+ const groups=Array.from({length:Math.ceil(expected/6)},()=>[]);
  for(const w of sorted){
    const eligible=groups.filter(g=>g.length<6&&!g.some(x=>key(x.ko)===key(w.ko)));
    if(!eligible.length)throw Object.assign(Error('同拼法不同義字無法分到不同故事'),{code:'STORY_LOCKED_DUPLICATE_FORM'});
    eligible.sort((a,b)=>a.length-b.length)[0].push({...w,track:core.has(w.id)?'core':'recognition'});
  }
- if(groups.some(g=>g.length!==6))throw Object.assign(Error('故事分組不足六字'),{code:'STORY_LOCKED_GROUP'});
+ if(groups.some(g=>g.length<1||g.length>6)||groups.flat().length!==expected)throw Object.assign(Error('故事分組不完整'),{code:'STORY_LOCKED_GROUP'});
  const added=groups.map((targets,i)=>({id:prefix+i,targets,first:day,source,stories:{},complete:{},answered:{}}));
  slot[source]=[...prior,...added];return added;
 }
@@ -39230,15 +39238,18 @@ const iso=d=>new Date(d*MS).toISOString().slice(0,10);
 const week=d=>d-(new Date(d*MS).getUTCDay()+6)%7;
 const owner=()=>root.banaDailyMustCloud?.uid?.()||localStorage.getItem('banaSyncOwner')||'device';
 const storage=id=>'bana_story_progress_account_preview_v2:'+encodeURIComponent(id);
+const makeupId=(scope,d)=>owner()+'|makeup|'+scope+'|'+d;
+const isMakeupId=id=>typeof id==='string'&&id.startsWith(owner()+'|makeup|')&&/^(daily|topik|bubble)\|[0-9]+$/.test(id.slice((owner()+'|makeup|').length));
+const isStoryOwner=id=>owner()===id||isMakeupId(id);
 const pendingKey=id=>storage(id)+':pending';
 const pending=id=>{try{return localStorage.getItem(pendingKey(id))==='1';}catch{return false;}};
-const markPending=id=>{if(owner()===id)try{localStorage.setItem(pendingKey(id),'1');}catch{}};
+const markPending=id=>{if(isStoryOwner(id))try{localStorage.setItem(pendingKey(id),'1');}catch{}};
 const storyCode=(e,fallback='STORY_GENERATE')=>/^[A-Z][A-Z0-9_]{2,45}$/.test(e?.code||'')?e.code:fallback;
 let view=null; const inflight=new Map(), attempted=new Set();
 const tag=(t,txt='',className)=>{const n=document.createElement(t);if(txt)n.textContent=txt;if(className)n.className=className;return n;};
 function button(txt,fn,cls=''){const n=tag('button',txt,cls);n.type='button';n.onclick=fn;return n;}
 function load(id){try{const s=JSON.parse(localStorage.getItem(storage(id))||'null');if(s?.v===1&&s.weeks&&s.batches&&s.answers&&s.reading)return s;}catch{}return M.empty();}
-function write(id,s){if(owner()!==id)return false;try{localStorage.setItem(storage(id),JSON.stringify(s));return true;}catch{return false;}}
+function write(id,s){if(!isStoryOwner(id))return false;try{localStorage.setItem(storage(id),JSON.stringify(s));return true;}catch{return false;}}
 // Separate top-level switch: unavailable, stale or off means no new story writes.
 let mainFlow=false,dailyGateEnabled=false;
 const openedDay=new Set();
@@ -39257,6 +39268,7 @@ async function canWriteStories(){
 }
 const account=()=>root.banaStoryAccountProgress;
 async function syncProgress(id,{push=false}={}){
+ if(isMakeupId(id))return false; // No new cloud schema or sync writes for historical practice.
  const t=account(),uid=t?.uid?.();
  if(!uid){if(id!=='device')throw Error('請等原本的帳號同步連線，這一組不會覆寫舊進度。');return false;}
  if(uid!==id||!t.active(id))throw Error('帳號尚未確認，請再試一次。');
@@ -39375,7 +39387,7 @@ function sourceLabel(src){return src==='daily'?'每日單字':'TOPIK 單字';}
 function frame(title,desc){
  const dlg=getDialog();root.BanaStoryAudio?.stopWithin?.(dlg);dlg.replaceChildren();
  const header=tag('header','','bws-head');
- const copy=tag('div');copy.append(tag('small','🌱 '+sourceLabel(view.source)+'・單字故事'),tag('h2',title));copy.lastChild.id='banaStoryHead';
+ const copy=tag('div');const label=view.makeup?iso(view.makeup.date).slice(5).replace('-','/')+' 補做・'+(view.makeup.scope==='bubble'?'泡泡':sourceLabel(view.source)):sourceLabel(view.source);copy.append(tag('small','🌱 '+label+'・單字故事'),tag('h2',title));copy.lastChild.id='banaStoryHead';
  header.append(copy,button('回單字練習',()=>dlg.close()));dlg.append(header);
  const body=tag('div','','bws-body');if(view?.job)body.append(trail(view));if(desc)body.append(tag('p',desc,'bws-muted'));dlg.append(body);
  if(!dlg.open)dlg.showModal();
@@ -39551,7 +39563,7 @@ function show(v){
   if(next)b.append(button('示範 '+name(next),()=>{v.job.phase=next;v.stage='study';v.modeActions={};v.responses={};void start(v);}));
  }else{
   const next=M.due(load(v.id),today(),v.source)[0];
-  if(next)b.append(button('下一組故事',()=>void open(v.source,v.trigger)));
+  if(next)b.append(button('下一組故事',()=>void (v.makeup?openMakeup(v.source,v.trigger,v.makeup.date,v.makeup.rows,v.makeup.scope):open(v.source,v.trigger))));
  }
  b.append(button('回單字練習',()=>getDialog().close()));
 }
@@ -39647,6 +39659,58 @@ function launchDemo(trigger){
  const b={id:'demo',demo:true,first:day,targets,source:'daily',stories:{},answered:{},complete:{}};
  s.batches[day]={daily:[b]};view={source:'daily',trigger,id,job:{batch:b,phase:'D1'},demo:true,state:s,stage:'study',modeActions:{},responses:{}};void start(view);
 }
+// BANA_MAKEUP_STORY_1203: original historical list; isolated per account/date/track.
+function makeupRows(rows,scope){
+ const expected=scope==='bubble'?10:30;
+ if(!Array.isArray(rows)||rows.length!==expected)return [];
+ const clean=rows.map(w=>({ko:String(w?.ko||'').normalize('NFC').trim(),zh:String(w?.zh||'').normalize('NFC').trim()}));
+ return clean.every(w=>w.ko&&w.zh&&w.zh!=='中文資料尚未同步')&&new Set(clean.map(w=>M.lockedKey(w.ko,w.zh))).size===expected?clean:[];
+}
+function makeupSignature(rows){return JSON.stringify(rows.map(w=>[w.ko,w.zh]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));}
+function prepareMakeup(source,d,rows,scope){
+ if(!Number.isInteger(d)||d>=today()||!['daily','topik','bubble'].includes(scope)||source!==(scope==='topik'?'topik':'daily'))
+  throw Object.assign(Error('補做日期或來源不符'),{code:'STORY_MAKEUP_DATE'});
+ rows=makeupRows(rows,scope);
+ if(!rows.length)throw Object.assign(Error('找不到當日完整字表，不會用新字替代'),{code:'STORY_MAKEUP_DECK_MISSING'});
+ const id=makeupId(scope,d),s=load(id);
+ const prior=Object.values(s.batches).flatMap(x=>x[source]||[]);
+ if(prior.length){
+  if(makeupSignature(prior.flatMap(b=>b.targets))!==makeupSignature(rows))
+   throw Object.assign(Error('當日字表有差異，原故事與作答保留'),{code:'STORY_MAKEUP_DECK_CHANGED'});
+ }else{
+  const groups=M.registerLocked(s,{day:today(),source,rows,expected:rows.length,frequency:root.banaCourseP1Topik?.storyFrequency?.()});
+  if(groups.reduce((n,g)=>n+g.targets.length,0)!==rows.length||!write(id,s))
+   throw Object.assign(Error('無法保存當日補做故事'),{code:'STORY_MAKEUP_STORAGE'});
+ }
+ return {id,rows,jobs:M.due(s,today(),source)};
+}
+async function openMakeup(source,trigger,d,rows,scope){
+ const id=makeupId(scope,d),pending={source,trigger,id,makeup:{date:d,rows,scope},stage:'loading',modeActions:{},busy:true};view=pending;
+ frame('補做單字故事','正在讀取這一天保存的字表，與今日進度分開。');
+ try{
+  const result=prepareMakeup(source,d,rows,scope);
+  if(view!==pending||!isStoryOwner(id))return;
+  pending.makeup.rows=result.rows;
+  Object.assign(pending,{job:result.jobs[0],jobs:result.jobs,failedJobs:[],stage:'study',busy:false});
+  if(!pending.job){frame('補做單字故事','今天的補做故事已完成，下一階段按實際練習日期開放。').append(button('回單字練習',()=>getDialog().close()));return;}
+ }catch(e){
+  if(view===pending)frame('暫時無法開啟補做故事',e.message+'・錯誤代碼：'+storyCode(e,'STORY_MAKEUP_OPEN')).append(button('回單字練習',()=>getDialog().close()));
+  return;
+ }
+ await start(pending);
+}
+function mountMakeup(host,source,d,rows,scope){
+ if(!host||!Number.isInteger(d)||d>=today())return;
+ const clean=makeupRows(rows,scope);
+ const old=host.querySelector(':scope > [data-bana-makeup-story]');
+ const stamp=String(d)+'|'+scope+'|'+makeupSignature(clean);
+ if(old?.dataset.makeupStamp===stamp)return;old?.remove();
+ const section=tag('aside','','bsf-entry');section.dataset.banaMakeupStory=scope;section.dataset.makeupStamp=stamp;
+ section.append(tag('b','🌱 補做單字故事・'+iso(d).slice(5).replace('-','/')),
+  tag('p',clean.length?'只用當天保存的 '+clean.length+' 字，最多 6 字一組，補做故事進度獨立保存。':'這天沒有完整原字表，不會另外派新字。'));
+ if(clean.length)section.append(button('讀這天的單字故事',e=>void openMakeup(source,e.currentTarget,d,clean,scope)));
+ host.prepend(section);
+}
 function mount(host,source,d=today()){
  if(!host||d!==today()||host.querySelector(':scope > [data-bana-story-entry]'))return;
  const id=owner(), state=load(id), jobs=M.due(state,d,source);const section=tag('aside','','bsf-entry');
@@ -39695,7 +39759,7 @@ async function receipt(){
  const b=candidates[0],next=Math.max(b.first+1,b.complete.D1+1);
  return {serverVerified:true,wordCount:6,originalEntry:b.source,dayOne:iso(b.complete.D1),dayTwoAvailable:!b.complete.D2&&d>=next,dayTwoOpens:iso(next),dayTwoComplete:Boolean(b.complete.D2),existingProgressChangedByCheck:false};
 }
-root.BanaIntegratedStories=Object.freeze({mount,open,launchDemo,prepare,receipt,todayGate,canWriteStories,captureReading:()=>{const id=owner();scan(id,load(id),today());}});
+root.BanaIntegratedStories=Object.freeze({mount,mountMakeup,open,launchDemo,prepare,receipt,todayGate,canWriteStories,captureReading:()=>{const id=owner();scan(id,load(id),today());}});
 })(window);
 
 </script>

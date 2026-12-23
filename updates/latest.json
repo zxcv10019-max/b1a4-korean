@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1202,
-  "version": "2026.12.23.1202",
+  "versionCode": 1203,
+  "version": "2026.12.23.1203",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1202-2026.12.23.1202.zip",
-  "bytes": 54418410,
-  "sha256": "9fce16be795e3219372ccbccf8d000c37556b436a1dbe5934e8af93948a2ac7b",
-  "notes": "移除跨分類搜尋結果中的角色圖示，讓題庫清單直接顯示。其他頁面、字體、題庫及學習紀錄不變。"
+  "bundleUrl": "bana-web-1203-2026.12.23.1203.zip",
+  "bytes": 54419895,
+  "sha256": "dbe282419f5af97f124ca44927515c904b1d22ad66afffd025fa61dd15a03c76",
+  "notes": "每日、TOPIK 與已保存泡泡補做可使用原日字表讀故事，按實際日期進行跨日練習，進度獨立本機保存，不改今天清單或現有同步。"
 }
