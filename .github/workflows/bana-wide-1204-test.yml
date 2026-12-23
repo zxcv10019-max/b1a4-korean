@@ -87,7 +87,7 @@ jobs:
            return G.shuffleChoices(G.validate({title:'小狐狸本機短篇・'+title,scene,paragraphs,questions:q},{targets,phase,previous}),rng);""")
           # Upgrade only never-answered caches; answered questions and their indices are untouchable.
           swap("if(cached&&(!oldCard||touched))return Promise.resolve(cached);","""const wide=Boolean(root.BanaDesktopWide?.active?.()),wideUpgrade=wide&&cached?.questions?.some(q=>q.choices.length!==4)&&!touched;
-           if(cached&&(!oldCard||touched)&&!wideUpgrade)return Promise.resolve(cached);""")
+           if(!wideUpgrade){if(cached&&(!oldCard||touched))return Promise.resolve(cached);}""")
           swap("if(batch.demo)story=root.BanaStoryDemo.story(phase,phase==='D2'?batch.stories.D1:null);","if(batch.demo)story=wide?root.BanaOfflineLockedStory.generate({targets:storyTargets(batch),phase,previous:phase==='D2'?batch.stories.D1:null,choiceCount:4}):root.BanaStoryDemo.story(phase,phase==='D2'?batch.stories.D1:null);")
           swap("G.generate({targets,phase,previous,request:provider,timeoutMs:12000})","G.generate({targets,phase,previous,request:provider,timeoutMs:12000,choiceCount:wide?4:0})")
           # Two original fallback calls are identical; both are in this single existing branch.
@@ -1301,6 +1301,14 @@ jobs:
           TEST_SRC
           python3 /tmp/stage1198.py .
           npm install --prefix /tmp/bana-playwright playwright-core@1.57.0
+      - name: Validate four options for every supported vocabulary and all four phases
+        run: |
+          set -euo pipefail
+          for f in index desktop; do node /tmp/check-options.cjs "stage-1198/$f.html"; done
+      - name: Verify actual desktop viewport layout and narrow/mobile parity
+        run: |
+          set -euo pipefail
+          node /tmp/test-layout.cjs
       - name: Validate modified application scripts
         run: |
           python3 - <<'PY'
@@ -1472,11 +1480,3 @@ jobs:
           })().catch(e=>{console.error(e);process.exit(1)});
           NODE
           node /tmp/test-makeup-ui.cjs
-      - name: Validate four options for every supported vocabulary and all four phases
-        run: |
-          set -euo pipefail
-          for f in index desktop; do node /tmp/check-options.cjs "stage-1198/$f.html"; done
-      - name: Verify actual desktop viewport layout and narrow/mobile parity
-        run: |
-          set -euo pipefail
-          node /tmp/test-layout.cjs
