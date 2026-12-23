@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1201,
-  "version": "2026.12.22.1201",
+  "versionCode": 1202,
+  "version": "2026.12.23.1202",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1201-2026.12.22.1201.zip",
-  "bytes": 54418398,
-  "sha256": "b4d236e2423deb0faf2319ad8d9d374557d0e1109357d50927d25f06b2cc1949",
-  "notes": "每日單字第四個泡泡 10 字分組恢復，字表自動保存，中文與韓文進度獨立；保留兩軌正式 30 字及既有紀錄。"
+  "bundleUrl": "bana-web-1202-2026.12.23.1202.zip",
+  "bytes": 54418410,
+  "sha256": "9fce16be795e3219372ccbccf8d000c37556b436a1dbe5934e8af93948a2ac7b",
+  "notes": "移除跨分類搜尋結果中的角色圖示，讓題庫清單直接顯示。其他頁面、字體、題庫及學習紀錄不變。"
 }
