@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1207,
-  "version": "2026.12.23.1207",
+  "versionCode": 1208,
+  "version": "2026.12.23.1208",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1207-2026.12.23.1207.zip",
-  "bytes": 54426689,
-  "sha256": "7da8d1236c1617fff99f6ef97fa4b664e07502e394889dfa4a97f8e7ad16fd1b",
-  "notes": "大家的韓國語指定 27 詞與兩課名校正；只更新原題庫來源，保留舊新對照與舊作答，其餘欄位不變。"
+  "bundleUrl": "bana-web-1208-2026.12.23.1208.zip",
+  "bytes": 54441456,
+  "sha256": "fac44bd23a97ff03ccb9555aa71090c5431d842d6c65ea08e1e3d0c234ce2235",
+  "notes": "每日舊字故事擴充實際練習常用詞情境，原字來源與校正拼字對照，獨立每日30字進度；原清單、TOPIK、電腦寬版與既有紀錄不變。"
 }

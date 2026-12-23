@@ -6873,7 +6873,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1207">
+<meta name="bana-content-version" content="1208">
 <meta name="bana-content-target" content="web">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -34235,6 +34235,43 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       return [...(row?.ids||[]).map(ko=>({ko,zh:details(row,ko)[1]})),
         ...(bubble?.ids||[]).map(ko=>({ko,zh:byWord.get(ko)?.[1]}))];
     },
+    dailyReviewContext(day,rows){
+      const uid=bwpUid();if(!uid||!bwpAllowed(uid)||!bwpValidDay(day)||day>=date())return [];
+      const data=load(),rec=data.days?.[day],bubble=bubbleClean(data.bubbleDays?.[day]);
+      const equal=(a,b)=>String(a||'').normalize('NFC').trim()===String(b||'').normalize('NFC').trim();
+      const result=(rows||[]).map(w=>({ko:w.ko,zh:w.zh,example:'',translation:'',kind:'',choices:[]}));
+      const cat=name=>{
+        if(/職業|工作職稱/.test(name))return 'person';
+        if(/家族|家庭成員|親屬|家人/.test(name))return 'family';
+        if(/國家|國籍/.test(name))return 'country';
+        if(/語言/.test(name))return 'language';
+        if(/身體部位|身體器官|人體/.test(name))return 'body';
+        if(/水果|蔬菜|食物|餐點|飲料/.test(name))return 'food';
+        if(/交通工具/.test(name))return 'transport';
+        if(/場所|地點|公共設施/.test(name))return 'place';
+        if(/文具|家具|日用品|家電/.test(name))return 'object';
+        return '';
+      };
+      const pool=poolFor(null);
+      for(const w of result){
+       for(const source of [rec?.custom?.[w.ko],byWord.get(w.ko),pool.textbook.get(w.ko),pool.everyday.get(w.ko),pool.get(w.ko)]){
+        if(source&&equal(source[0],w.ko)&&equal(source[1],w.zh)&&source[2]&&source[3]){w.example=source[2];w.translation=source[3];break;}
+       }
+      }
+      for(const bank of (typeof folders==='undefined'?[]:folders)){
+       const path=[...(window.banaTidyPicker?.pathFor?.(bank)||[]),bank.name].join(' › ');
+       if(/TOPIK|토픽|檢定|模考|備考/i.test(path))continue;
+       const group=parseCards(bank.content),kind=cat(path);
+       for(const w of result){
+        const matches=group.filter(x=>equal(x.term,w.ko)&&equal(x.definition,w.zh));if(matches.length!==1)continue;
+        const meta=bank.cardMeta?.[matches[0].term],ex=Array.isArray(meta?.examples)?meta.examples[0]:null;
+        const kr=String(meta?.example||ex?.kr||ex?.example||''),zh=String(meta?.exampleZh||ex?.zh||ex?.exampleZh||'');
+        if(!w.example&&kr&&zh){w.example=kr;w.translation=zh;}
+        if(kind&&!w.kind){w.kind=kind;w.choices=group.filter(x=>!equal(x.term,w.ko)).map(x=>x.definition);}
+       }
+      }
+      return result;
+    },
     async storyReviewDays(){
       const uid=bwpUid(),cutoff=date(),data=load(),out=[];
       if(uid&&!bwpAllowed(uid))return out;
@@ -34284,8 +34321,8 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       const core=assigned&&isComplete(item);
       const run=core?bwpCheckRun(item.check15,item.ids,bwpShortSize):null;
       return {assigned,core,passed:run?.answers?.length||0,done:!!run&&bwpCheckPassed(run),
-        wordPassed:(item?.passed?.length||0)+(bubbleClean(data?.bubbleDays?.[day])?.passed.length||0),
-        wordGoal:limit+bubbleSize};
+        wordPassed:item?.passed?.length||0,
+        wordGoal:limit};
     },
     courseP1Open(day,{studyOnly=false}={}){
       if(!bwpValidDay(day)||day>date()||day!==date()&&!this.courseP1Status(day).assigned)return false;
@@ -35597,11 +35634,11 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   }
   function progress(passed, day=bwpLessonDay()) {
     const bubblePassed = dailyBubblePassed(day);
-    const total = limit + bubbleSize;
+    const total = limit;
     const allWords = passed === limit && bubblePassed === bubbleSize;
     const pending = day===date()&&bwpRequiredTasks().pending;
     const complete = allWords && !pending;
-    const s = els('span', 'bwp-tag', `已背會 ${passed + bubblePassed}/${total}${pending ? '・有必做測驗' : complete ? '・今日完成 ✓' : ''}`);
+    const s = els('span', 'bwp-tag', `已背會 ${passed}/${total}${pending ? '・有必做測驗' : complete ? '・今日完成 ✓' : ''}`);
     s.dataset.finished = String(complete);
     return s;
   }
@@ -37769,7 +37806,7 @@ function forestSceneDraw(panel,p){
       const head=node('div');head.className='bfs-word-head';head.append(node('strong','單字'));
       const choices=node('div');choices.className='bfs-word-entries';
       for(const [task,title,value,total] of [
-        ['daily-word-study','每日單字',p.e.dw.wordPassed||0,p.e.dw.wordGoal||40],
+        ['daily-word-study','每日單字',p.e.dw.wordPassed||0,30],
         ['topik-word','TOPIK 單字',p.e.tw.passed||0,30]
       ]){
         const entry=node('button');entry.type='button';entry.dataset.wordTask=task;entry.onclick=()=>launch(task,p.day);
@@ -38809,7 +38846,7 @@ function recoverExactMarkers(rows,words){
  }
  return output;
 }
-function validate(raw,{targets,phase,previous}){
+function validate(raw,{targets,phase,previous,reviewFormCheck=formOK}){
  const d=typeof raw==='string'?rawtext(raw):raw;
  if(!['D1','D2','D3','D7'].includes(phase)||!Array.isArray(targets)||targets.length<1||targets.length>6||!Array.isArray(d?.paragraphs)||d.paragraphs.length<3||d.paragraphs.length>5)throw Error('故事須有 3 至 5 句、1 至 6 個目標字');
  const words=targets.map(t=>({term:clean(t.term,70),definition:clean(t.definition,260)}));if(new Set(words.map(w=>norm(w.term))).size!==words.length)throw Error('目標字重複');
@@ -38818,7 +38855,7 @@ function validate(raw,{targets,phase,previous}){
   const kr=clean(p.kr,360),zh=clean(p.zh,300),marks=[];let plain='',at=0;
   for(const m of kr.matchAll(/\{\{(\d+)\|([^{}\n]+)\}\}/gu)){
    const id=Number(m[1]),form=clean(m[2],70);
-   if(!words[id]||!formOK(form,words[id].term))throw Error('標記詞形與目標不符：'+form);
+   if(!words[id]||!reviewFormCheck(form,words[id].term))throw Error('標記詞形與目標不符：'+form);
    if(/[\p{L}\p{N}]/u.test(kr[m.index-1]||''))throw Error('單字標記不可從詞中間開始');
    const tail=kr.slice(m.index+m[0].length);
    if(/^[\p{L}\p{N}]/u.test(tail)&&!/^(?:에게서|한테서|으로|에서|에게|한테|까지|부터|처럼|보다|하고|이랑|이나|입니다|이다|은|는|이|가|을|를|의|에|로|와|과|도|만)(?=$|[\s\p{P}])/u.test(tail))throw Error('標記不可只標較長單字的一部分');
@@ -39923,18 +39960,146 @@ function reviewOriginal(id,rows){
  const match=slots.flatMap(s=>Object.values(s).flat()).find(b=>makeupSignature(b.targets||[])===key);
  return match?.stories?.D7||match?.stories?.D2||match?.stories?.D1||null;
 }
+// BANA_DAILY_OLD_REVIEW_1208
+const reviewedDailyLexicon=[["가끔","time","偶爾","가끔","@ 친구와 영화를 봐요","偶爾跟朋友看電影。"],["가방","object","包包、書包","가방","@에 책을 넣었어요","把書放進包包。"],["가수","person","歌手","가수","좋아하는 @의 콘서트에 갔어요","去了喜歡的歌手的演唱會。"],["가위","object","剪刀","가위","@로 종이를 잘랐어요","用剪刀剪紙。"],["가짜","adjective","假的","가짜","시장에 @ 꽃을 파는 가게가 있어요","市場有賣假花的店。"],["간식","food","點心、零食","간식","점심 후에 @을 먹어요","午餐後吃點心。"],["갑자기","time","突然","갑자기","@ 비가 내려서 우산을 샀어요","突然下雨，所以買了傘。"],["강아지","animal","小狗","강아지","아침에 @와 산책해요","早上和小狗散步。"],["거울","object","鏡子","거울","아침에 @을 보며 머리를 빗어요","早上照鏡子梳頭。"],["고기","food","肉","고기","저녁에 @를 구워 먹어요","晚上烤肉吃。"],["고등학생","person","高中生","고등학생","저는 @ 동생과 같이 공부해요","我和高中生弟妹一起學習。"],["고소하다","adjective","有堅果香、芝麻香","고소해요","참깨 냄새가 정말 @","芝麻的香氣很香醇。"],["고양이","animal","小貓","고양이","작은 @가 소파에서 자요","小貓在沙發上睡覺。"],["고추","food","辣椒","고추","요리에 매운 @를 넣었어요","在料理裡放了辣椒。"],["골목","place","巷子、小巷","골목","학교 뒤 좁은 @을 걸었어요","走過學校後方狹窄的小巷。"],["곰","animal","熊","곰","동물원에서 큰 @을 봤어요","在動物園看見大熊。"],["공책","object","筆記本","공책","@에 새 단어를 써요","在筆記本上寫新單字。"],["공항","place","機場","공항","아침 일찍 @에 갔어요","一大早去了機場。"],["괜찮다","adjective","沒關係、還可以","괜찮아요","늦어도 @","晚一點也沒關係。"],["교회","place","教會","교회","일요일에 @에 갔어요","星期天去了教會。"],["구두","clothes","皮鞋","구두","새 @를 신고 회사에 가요","穿新皮鞋去公司。"],["귀여워요","adjective","可愛","귀여워요","작은 강아지가 정말 @","小狗真的很可愛。"],["귀엽다","adjective","可愛","귀여워요","작은 여우 인형이 정말 @","小狐狸玩偶真的很可愛。"],["그냥","time","就只是、沒特別原因","그냥","저는 @ 친구가 보고 싶었어요","我只是想見朋友。"],["기다리다","verb","等待","기다려","버스가 올 때까지 여기서 @ 주세요","公車來之前請在這裡等。"],["기대하다","emotion","期待","기대해요","다음 콘서트를 정말 @","真的很期待下一場演唱會。"],["김치","food","泡菜、辛奇","김치","집에서 @를 담갔어요","在家醃了泡菜。"],["깜빡하다","verb","一時忘記","깜빡했어요","친구와의 약속을 @","一時忘了和朋友的約定。"],["꼬리","body","尾巴","꼬리","강아지가 @를 흔들어요","小狗搖尾巴。"],["꼬마","person","小孩、小鬼","꼬마","작은 @가 공을 가지고 놀아요","小孩拿著球玩。"],["꽃밭","nature","花園","꽃밭","공원에 예쁜 @이 있어요","公園裡有漂亮的花園。"],["나라","abstract","國家","나라","어느 @에서 왔어요","你來自哪一個國家？"],["나무","nature","樹","나무","집 앞에 큰 @가 있어요","家門前有棵大樹。"],["나비","animal","蝴蝶","나비","꽃 위에 @가 앉았어요","蝴蝶停在花上。"],["남자 친구","person","男朋友","남자 친구","주말에 @와 영화를 봐요","週末跟男朋友看電影。"],["낮","time","白天","낮","@에 공원에서 놀아요","白天在公園玩。"],["노래","activity","歌","노래","친구와 좋아하는 @를 들어요","和朋友聽喜歡的歌。"],["누나","family","男生叫的姐姐","누나","저는 @와 저녁을 먹어요","我和姊姊一起吃晚餐。"],["눈","nature","雪","눈","겨울에 하얀 @이 내려요","冬天白雪飄落。"],["늦다","adjective","遲、晚","늦었어요","버스를 놓쳐서 약속에 @","因為錯過公車，赴約遲到了。"],["다행이다","emotion","幸好、真是萬幸","다행이에요","친구가 무사히 도착해서 @","朋友平安到達，真是萬幸。"],["닭","animal","雞","닭","농장에 @이 있어요","農場裡有雞。"],["답장","message","回覆、回信","답장","늦게 @을 보내서 미안해요","抱歉這麼晚才回覆。"],["대만","country","台灣","대만","저는 @에서 왔어요","我來自台灣。"],["대학생","person","大學生","대학생","저는 @ 친구와 도서관에 가요","我跟大學生朋友去圖書館。"],["더워요","adjective","熱","더워요","오늘은 날씨가 정말 @","今天天氣真的很熱。"],["도착하다","verb","抵達|到達","도착했어요","방금 역에 @","剛剛到達車站。"],["독일","country","德國","독일","내년에 @에 가고 싶어요","明年想去德國。"],["동네","place","住家附近、社區","동네","우리 @에 작은 카페가 있어요","我們家附近有家小咖啡店。"],["돼지","animal","豬","돼지","농장에서 @를 봤어요","在農場看見豬。"],["두부","food","豆腐","두부","찌개에 @를 넣었어요","在湯鍋裡放了豆腐。"],["드디어","time","終於","드디어","@ 일이 다 끝났어요","事情終於都做完了。"],["따뜻하다","adjective","溫暖","따뜻해요","오늘 날씨가 정말 @","今天天氣很溫暖。"],["라디오","object","收音機","라디오","운전하면서 @를 들어요","開車時聽收音機。"],["러시아","country","俄羅斯","러시아","친구는 @에서 왔어요","朋友來自俄羅斯。"],["말","animal","馬","말","농장에서 @을 타 봤어요","在農場試著騎馬。"],["매콤하다","adjective","微辣、帶點辣","매콤해요","이 떡볶이는 조금 @","這份辣炒年糕有點辣。"],["머리띠","clothes","髮箍","머리띠","아침에 예쁜 @를 했어요","早上戴了漂亮的髮箍。"],["모자","clothes","帽子","모자","햇빛이 강해서 @를 썼어요","陽光很強，所以戴了帽子。"],["미국","country","美國","미국","친구는 @에서 공부해요","朋友在美國學習。"],["바나나","food","香蕉","바나나","아침에 @를 먹어요","早上吃香蕉。"],["바쁘다","adjective","忙碌","바빠요","오늘은 회사 일이 많아서 @","今天公司事情很多，很忙。"],["밖","direction","外面","밖","비가 그쳐서 @에 나갔어요","雨停了，所以出門到外面。"],["반갑다","emotion","見到很高興","반가워요","오랜만에 다시 만나서 @","好久不見，再見到你真高興。"],["밤","food","栗子","밤","가을에는 구운 @을 먹어요","秋天吃烤栗子。"],["밥","food","飯","밥","친구와 함께 @을 먹어요","和朋友一起吃飯。"],["배","transport","船","배","@를 타고 섬에 갔어요","搭船去了島上。"],["벌써","time","已經、這麼快就","벌써","시계를 보니 @ 열 시예요","看了時鐘，已經十點了。"],["보고 싶다","emotion","想見、想念","보고 싶어요","멀리 있는 가족이 @","想念遠方的家人。"],["부엌","place","廚房","부엌","@에서 저녁을 준비해요","在廚房準備晚餐。"],["비싸요","adjective","貴","비싸요","이 가방은 너무 @","這個包包太貴了。"],["비행기","transport","飛機","비행기","내일 @를 타고 서울에 가요","明天搭飛機去首爾。"],["빵","food","麵包","빵","아침에 @을 먹었어요","早上吃了麵包。"],["사과","food","蘋果","사과","시장에서 빨간 @를 샀어요","在市場買了紅蘋果。"],["사람","person","人","사람","카페에 @이 많아요","咖啡店裡人很多。"],["사자","animal","獅子","사자","동물원에서 @를 봤어요","在動物園看見獅子。"],["산책","activity","散步（名詞）","산책","저녁에 공원에서 @을 해요","傍晚在公園散步。"],["설레다","emotion","心裡雀躍、怦怦跳","설레요","내일 만날 생각에 @","想到明天要見面就很期待。"],["소식","message","消息、近況","소식","친구에게서 좋은 @을 들었어요","聽到了朋友的好消息。"],["쉬다","verb","休息","쉬어요","오늘은 집에서 좀 @","今天在家休息一下。"],["스웨터","clothes","毛衣","스웨터","날씨가 추워서 @를 입었어요","天氣冷，穿了毛衣。"],["시계","object","鐘","시계","벽에 걸린 @를 봤어요","看了掛在牆上的鐘。"],["신발","clothes","鞋子","신발","집에 들어가기 전에 @을 벗어요","進門前脫鞋。"],["씨앗","nature","種子","씨앗","봄에 화분에 @을 심었어요","春天在花盆裡種下種子。"],["아가씨","person","小姐","아가씨","가게에서 한 @가 물건을 골라요","店裡一位小姐正在挑東西。"],["아까","time","剛才、不久前","아까","@ 공원에서 사진을 찍었어요","剛才在公園拍了照片。"],["아빠","family","爸爸","아빠","저녁에 @와 밥을 먹어요","晚上和爸爸吃飯。"],["아쉽다","emotion","可惜、覺得遺憾","아쉬워요","오늘 시간이 너무 짧아서 @","今天時間太短，覺得可惜。"],["아이","person","孩子","아이","공원에서 @가 뛰어놀아요","孩子在公園跑著玩。"],["아저씨","person","先生、大叔","아저씨","옆집 @가 저에게 인사했어요","隔壁的大叔向我打招呼。"],["야구","activity","棒球","야구","주말에 친구와 @를 해요","週末跟朋友打棒球。"],["어머니","family","母親","어머니","오늘 @에게 꽃을 드려요","今天送花給母親。"],["엄마","family","媽媽","엄마","@에게 전화했어요","打電話給媽媽。"],["여우","animal","狐狸","여우","동물원에서 @를 봤어요","在動物園看見狐狸。"],["여자","person","女子","여자","한 @가 책을 읽고 있어요","一位女子正在看書。"],["영국","country","英國","영국","언니가 @에 살아요","姊姊住在英國。"],["오","number","五","오","제 번호는 @ 번이에요","我的號碼是五號。"],["오랜만","time","好久不見（隔了一段時間）","오랜만","@에 친구와 만났어요","隔了好一段時間，見到朋友。"],["오리","animal","鴨子","오리","연못에서 @가 헤엄쳐요","鴨子在池塘裡游泳。"],["오빠","family","女生叫的哥哥","오빠","저는 @에게 책을 빌렸어요","我向哥哥借了書。"],["오이","food","小黃瓜","오이","샐러드에 @를 넣었어요","在沙拉裡加了小黃瓜。"],["오토바이","transport","摩托車","오토바이","친구는 @를 타고 출근해요","朋友騎摩托車上班。"],["오후","time","下午","오후","@ 세 시에 만나요","下午三點見。"],["옷","clothes","衣服","옷","새 @을 사러 시장에 갔어요","去市場買新衣服。"],["우리","pronoun","我們","우리","@는 저녁에 같이 공부해요","我們晚上一起學習。"],["우유","food","牛奶","우유","아침마다 @를 마셔요","每天早上喝牛奶。"],["우표","object","郵票","우표","편지에 @를 붙였어요","在信上貼了郵票。"],["웃기다","emotion","逗人笑、好笑","웃겨요","이 영상은 정말 @","這支影片真的很好笑。"],["응원하다","verb","支持、加油","응원해요","저는 항상 친구를 @","我一直支持朋友。"],["의자","object","椅子","의자","@에 앉아서 책을 읽어요","坐在椅子上看書。"],["이름","abstract","名字","이름","친구에게 제 @을 알려 줬어요","告訴了朋友我的名字。"],["이분","pronoun","這位","이분","@은 저의 선생님이에요","這位是我的老師。"],["인도네시아","country","印尼","인도네시아","친구는 @에서 한국어를 공부해요","朋友在印尼學韓語。"],["일본","country","日本","일본","방학에 @에 여행을 가요","假期去日本旅遊。"],["입","body","嘴","입","치과에서 @을 크게 벌려요","在牙科張大嘴巴。"],["장난","abstract","玩笑、惡作劇","장난","친구가 가벼운 @을 쳤어요","朋友開了個小玩笑。"],["저의 어머니","family","我的母親","저의 어머니","@는 요리를 잘하세요","我的母親很擅長做菜。"],["저희","pronoun","我們","저희","@는 여기에서 한국어를 배워요","我們在這裡學韓語。"],["젓가락","object","筷子","젓가락","@으로 밥을 먹어요","用筷子吃飯。"],["주말","time","週末","주말","@에 친구와 만나요","週末和朋友見面。"],["주스","food","果汁","주스","카페에서 오렌지 @를 마셨어요","在咖啡店喝了柳橙汁。"],["중국","country","中國","중국","친구는 @에서 왔어요","朋友來自中國。"],["지갑","object","錢包","지갑","가방에서 @을 꺼냈어요","從包包拿出錢包。"],["지하철","transport","捷運","지하철","@을 타고 학교에 가요","搭捷運去學校。"],["직업","abstract","職業","직업","인터뷰에서 @을 물었어요","在訪談中詢問了職業。"],["집","place","家","집","일이 끝나고 @에 돌아왔어요","工作結束後回到家。"],["차","food","茶","차","식사 후에 따뜻한 @를 마셨어요","飯後喝了熱茶。"],["책","object","書","책","도서관에서 @을 빌렸어요","在圖書館借了書。"],["챙기다","verb","帶上、備齊","챙겨요","아침에 가방에 우산을 @","早上把雨傘帶進包包。"],["출근하다","verb","上班（前往公司）","출근해요","매일 아침 일곱 시에 @","每天早上七點去上班。"],["취미","abstract","興趣","취미","제 @는 음악 감상이에요","我的興趣是聽音樂。"],["치마","clothes","裙子","치마","파란 @를 입었어요","穿了藍色的裙子。"],["친구","person","朋友","친구","학교 앞에서 @를 만났어요","在學校前見了朋友。"],["카드","object","卡片","카드","친구에게 생일 @를 썼어요","寫了生日卡片給朋友。"],["캐나다","country","加拿大","캐나다","올여름에 @에 가요","今年夏天去加拿大。"],["커피","food","咖啡","커피","아침에 따뜻한 @를 마셔요","早上喝熱咖啡。"],["케이크","food","蛋糕","케이크","생일에 @를 먹었어요","生日吃了蛋糕。"],["코끼리","animal","大象","코끼리","큰 @가 물을 뿌려요","大象在噴水。"],["태국","country","泰國","태국","친구와 @에 여행을 가요","和朋友去泰國旅行。"],["토끼","animal","兔子","토끼","정원에서 작은 @를 봤어요","在花園看到小兔子。"],["토마토","food","番茄","토마토","시장에 가서 @를 샀어요","去市場買了番茄。"],["퇴근하다","verb","下班","퇴근해요","오늘은 여섯 시에 @","今天六點下班。"],["포장하다","verb","打包、包裝","포장해","이 음식은 @ 주세요","請把這份食物打包。"],["푹","time","充分地（如好好睡、好好休息）","푹","오늘은 집에서 @ 쉬어요","今天在家好好休息。"],["프랑스","country","法國","프랑스","친구는 @에서 왔어요","朋友來自法國。"],["피곤하다","adjective","疲倦","피곤해요","어젯밤에 잠을 못 자서 @","昨晚沒睡好，所以很累。"],["필리핀","country","菲律賓","필리핀","친구는 @에서 왔어요","朋友來自菲律賓。"],["하루","time","一天","하루","오늘도 즐거운 @를 보냈어요","今天也度過了愉快的一天。"],["학생","person","學生","학생","교실에서 @이 공부해요","學生在教室學習。"],["한국","country","韓國","한국","방학에 @에 가고 싶어요","假期想去韓國。"],["형","family","男生叫的哥哥","형","저는 @과 축구를 해요","我和哥哥踢足球。"],["호주","country","澳洲","호주","가족이 @에서 살아요","家人住在澳洲。"],["혹시","time","萬一、請問是不是","혹시","@ 내일 시간 있어요","請問你明天有空嗎？"],["회사","place","公司","회사","오늘 @에서 일을 해요","今天在公司工作。"],["회사원","person","上班族","회사원","저는 서울에서 @으로 일해요","我在首爾做上班族。"],["회의","activity","會議","회의","오전에 회사에서 @가 있어요","上午公司有會議。"]];
+const reviewCorrectionPairs=[['바지','種子','씨앗','種子'],['주수','果汁','주스','果汁'],['아가시','小姐','아가씨','小姐'],['아저시','先生、大叔','아저씨','先生、大叔'],['비써요','貴','비싸요','貴'],['저회','我們','저희','我們'],['지삽','錢包','지갑','錢包'],['필리필','菲律賓','필리핀','菲律賓']];
+function reviewCanonical(x){const r=reviewCorrectionPairs.find(a=>a[0]===x.ko&&a[1]===x.zh);return r?{term:r[2],definition:r[3]}:{term:displayKo(x),definition:x.zh};}
+
+const reviewMeaningParts=x=>[String(x||''),...String(x||'').split(/[；;、，,／/]/u)].map(y=>y.normalize('NFKC').replace(/[\s\p{P}]/gu,'').toLowerCase()).filter(Boolean);
+const reviewNounOptions={
+ activity:['散步','運動','游泳','登山','棒球','足球','開會','聽音樂','看電影','讀書'],
+ animal:['狐狸','鴨子','兔子','獅子','大象','豬','雞','馬','熊','狗','貓','蝴蝶'],
+ nature:['樹','花草','種子','花園','雪','沙子','草地','樹葉'],
+ clothes:['衣服','毛衣','帽子','皮鞋','裙子','鞋子','髮箍','手套','外套'],
+ number:['一','二','三','四','五','六','七','八','九','十'],
+ message:['消息','通知','回覆','信件','簡訊','留言','轉達','報告'],
+ emotion:['期待','失望','可惜','驚訝','安心','擔心','想念','高興','感動'],
+ time:['凌晨','早上','上午','中午','下午','晚上','白天','一天','偶爾','突然','剛才','終於','已經','明天'],
+ direction:['外面','裡面','旁邊','上面','下面','前面','後面'],
+ pronoun:['我們','你們','他們','我','你','他','這位','那位','哪位','那個人'],
+ abstract:['國家','城市','名字','職業','興趣','年齡','地址','國籍'],
+ person:['醫生','郵差','會計師','護理師','警察','律師','工程師','店員','記者','老師','秘書','廚師'],
+ family:['父親','母親','男生叫的姐姐','女生叫的姐姐','男生叫的哥哥','女生叫的哥哥','哥哥','姊姊','弟弟','妹妹','祖父','祖母','叔叔','我的父親','我的姐姐','你的母親'],
+ country:['韓國','日本','中國','美國','英國','法國','德國','加拿大','澳洲'],
+ language:['韓語','英語','中文','日語','法語','德語','西班牙語'],
+ body:['手臂','腳踝','膝蓋','肩膀','鼻子','耳朵','舌頭','牙齒','手指'],
+ food:['麵包','米飯','餃子','蔬菜','麵條','牛奶','豆腐','水果','果汁'],
+ transport:['公車','計程車','地鐵','火車','腳踏車','飛機','汽車','船'],
+ place:['銀行','郵局','車站','學校','圖書館','公園','超市','醫院','餐廳'],
+ object:['書桌','椅子','鉛筆','橡皮擦','剪刀','電視','冰箱','雨傘','電話'],
+ verb:['確認','整理','準備','通知','詢問','保管','歸還','到達'],
+ adjective:['冷','熱','忙碌','安靜','疲倦','乾淨','明亮','方便'],
+ adverb:['偶爾','經常','突然','剛才','立刻','終於','已經','慢慢']
+};
+function reviewCategory(ko,zh){
+ if(/(醫師|醫生|護士|護理師|老師|教師|教授|職員|店員|警察|司機|記者|律師|主婦|工人|工程師|廚師|學生|演員|藝人|歌手|職業|秘書|會計師|運動員|運動選手|模特|公務員|銀行員|農夫|漁夫)/.test(zh))return 'person';
+ if(/(弟弟|妹妹|哥哥|姐姐|姊姊|父親|母親|父母|叔叔|伯伯|祖父|祖母|家人|家庭成員)/.test(zh))return 'family';
+ if(/(國語|英語|韓語|韓文|中文|日語|日文|外語|法語|德語|中國語)/.test(zh))return 'language';
+ if(/^(韓國|日本|中國|美國|英國|法國|德國|加拿大|澳洲|臺灣|台灣|越南|泰國|菲律賓|俄羅斯)$/.test(zh))return 'country';
+ if(/(手臂|腳踝|膝蓋|肩膀|鼻子|耳朵|嘴巴|牙齒|手指|眼睛|頭髮|肚子|身體|脖子)/.test(zh))return 'body';
+ if(/(公車|巴士|計程車|地鐵|火車|腳踏車|飛機|汽車|機車)/.test(zh))return 'transport';
+ if(/(郵局|車站|學校|圖書館|公園|超市|醫院|餐廳|辦公室|銀行|大學|廁所|商店|市場)/.test(zh))return 'place';
+ if(/(水果|蔬菜|米飯|麵包|麵條|牛奶|果汁|豆腐|餃子|食物|飲料|咖啡|蛋糕)/.test(zh))return 'food';
+ if(/(書桌|椅子|鉛筆|橡皮擦|剪刀|電視|冰箱|雨傘|電話|手機|書包|眼鏡|錢包|時鐘|手錶)/.test(zh))return 'object';
+ if(/(偶爾|經常|突然|剛才|立刻|終於|已經|慢慢|平常)/.test(zh))return 'adverb';
+ if(ko.endsWith('다')&&/(可愛|乾淨|明亮|忙碌|疲倦|安靜|舒服|漂亮|方便|冷|熱|好吃|難過|開心)/.test(zh))return 'adjective';
+ if(ko.endsWith('다'))return 'verb';
+ return '';
+}
+function reviewNounExample(ko,zh,cat,variant){
+ if(!/^[가-힣]+(?: [가-힣]+){0,3}$/u.test(ko)||ko.endsWith('다'))return null;
+ const final=(ko.charCodeAt(ko.length-1)-0xac00)%28!==0;
+ const obj=final?'을':'를',sub=final?'이':'가',withP=final?'과':'와',as=final&&((ko.charCodeAt(ko.length-1)-0xac00)%28!==8)?'으로':'로';
+ // The templates only use categories attributable to exact vocabulary meanings.
+ const pairs={
+ person:['친구는 '+ko+as+' 일해요','朋友從事'+zh+'的工作'],
+ family:['주말에 '+ko+withP+' 함께 밥을 먹어요','週末和'+zh+'一起吃飯'],
+ country:['친구는 '+ko+'에서 왔어요','朋友來自'+zh],
+ language:['친구와 '+ko+as+' 이야기해요','和朋友用'+zh+'聊天'],
+ body:['오늘은 '+ko+sub+' 조금 아파요','今天'+zh+'有點痛'],
+ food:['점심에 '+ko+obj+' 주문해요','午餐點了'+zh],
+ transport:['오늘은 '+ko+obj+' 타고 왔어요','今天搭'+zh+'過來'],
+ place:['약속이 있어서 '+ko+'에 가요','因為有約，要去'+zh],
+ object:['집에서 '+ko+obj+' 찾았어요','在家找到了'+zh]
+ };
+ const alternates={
+ person:['어제 '+ko+'에게 이야기를 들었어요','昨天聽'+zh+'說了一些事'],
+ family:['오늘 '+ko+'에게 전화했어요','今天打電話給'+zh],
+ country:['내년에 '+ko+'에 가고 싶어요','明年想去'+zh],
+ language:['요즘 '+ko+obj+' 공부하고 있어요','最近正在學'+zh],
+ body:['운동하고 나서 '+ko+sub+' 아팠어요','運動完'+zh+'有點痛'],
+ food:['집에 '+ko+obj+' 가져왔어요','把'+zh+'帶回家了'],
+ transport:['주말에 '+ko+obj+' 타고 나갔어요','週末搭'+zh+'出門了'],
+ place:['어제 '+ko+'에서 친구를 만났어요','昨天在'+zh+'遇見朋友'],
+ object:['가게에서 '+ko+obj+' 샀어요','在店裡買了'+zh]
+ };
+ return (variant%2===0?alternates[cat]:pairs[cat])||null;
+}
+function dailyReviewFallback(record,rows,targets,phase,previous,wide,variant){
+ const metadata=root.banaDailyWords?.dailyReviewContext?.(iso(record.day),rows)||[];
+ const cap=wide?4:3,entries=targets.map((w,i)=>{
+  const meta=metadata[i]||{},originalParts=reviewMeaningParts(w.definition);
+  const lex=reviewedDailyLexicon.find(z=>z[0]===w.term&&z[2].split('|').some(x=>originalParts.includes(reviewMeaningParts(x)[0])));
+  const cat=lex?.[1]||meta.kind||reviewCategory(w.term,w.definition);
+  let example=String(meta.example||'').trim().replace(/[.!?。！？]+$/u,''),zh=String(meta.translation||'').trim().replace(/[.!?。！？]+$/u,'');
+  const whole=(text)=>{const escaped=w.term;const re=new RegExp('(^|[^가-힣])('+escaped+')(?=(?:(?:에게서|한테서|으로|에서|에게|한테|까지|부터|처럼|은|는|이|가|을|를|의|에|로|와|과|도|만)(?=$|[\\s\\p{P}])|$|[\\s\\p{P}]))','u');const hit=text.match(re);if(hit)return text.slice(0,hit.index+hit[1].length)+'{{'+i+'|'+hit[2]+'}}'+text.slice(hit.index+hit[0].length);
+   const tokens=[...text.matchAll(/[가-힣]+/gu)].filter(m=>G.formOK(m[0],w.term));if(tokens.length===1){const m=tokens[0];return text.slice(0,m.index)+'{{'+i+'|'+m[0]+'}}'+text.slice(m.index+m[0].length);}return '';
+  };
+  let marked=example&&zh&&!/[.!?。！？]\s+[가-힣]/u.test(example)?whole(example):'';
+  let correct=w.definition,approvedForm=null;
+  if(lex){const [,category,senses,form,sentence,translation]=lex;
+   const meaning=senses.split('|').find(x=>originalParts.includes(reviewMeaningParts(x)[0]));
+   if(meaning){correct=meaning;marked=sentence.replace('@','{{'+i+'|'+form+'}}');zh=translation.replace(/[.!?。！？]+$/u,'');approvedForm=form;}
+  }
+  if(!marked){const senses=w.definition.split(/[；;、，,／/]/u).map(x=>x.trim()).filter(Boolean);const pair=senses.length===1?reviewNounExample(w.term,w.definition,cat,variant):null;if(pair){[example,zh]=pair;marked=whole(example);}}
+  if(!marked||!cat)throw Object.assign(Error('原詞缺少可核對的自然句：'+w.term),{code:'STORY_REVIEW_SOURCE_CONTEXT',diagnostic:{targetIndex:i}});
+  const synonymous=[['醫生','醫師'],['護士','護理師'],['老師','教師'],['運動員','運動選手'],['女演員','演員'],['父親','爸爸'],['母親','媽媽'],['姊姊','姐姐'],['祖父','爺爺'],['祖母','奶奶'],['韓語','韓文','韓國語'],['中文','中國語','華語'],['日語','日文'],['英語','英文'],['公車','公共汽車','巴士'],['計程車','出租車'],['地鐵','捷運'],['腳踏車','自行車'],['超市','超級市場'],['郵局','郵政局'],['時鐘','鐘'],['手錶','腕錶']];
+  const good=reviewMeaningParts(correct),choices=[correct],equiv=(a,b)=>a===b||a.includes(b)||b.includes(a)||synonymous.some(set=>set.some(z=>a.includes(z))&&set.some(z=>b.includes(z)));
+  const safe=x=>{const alt=reviewMeaningParts(x);return alt.length&&alt.every(a=>good.every(b=>!equiv(a,b)))&&!choices.some(c=>reviewMeaningParts(c).some(a=>alt.some(b=>equiv(a,b))));};
+  for(const x of [...(reviewNounOptions[cat]||[]),...(meta.choices||[])]){if(typeof x==='string'&&x.length<45&&safe(x))choices.push(x);if(choices.length===cap)break;}
+  if(choices.length!==cap)throw Object.assign(Error('原詞缺少同類唯一選項：'+w.term),{code:'STORY_REVIEW_SOURCE_OPTIONS',diagnostic:{targetIndex:i}});
+  return {marked,zh,choices,approvedForm};
+ });
+ const settings=[
+ ['카페에서 만난 친구들','咖啡店裡聊近況','친구들은 카페에서 만나서 각자의 일상을 이야기했어요.','朋友們在咖啡店見面，聊起各自的日常生活。','친구들은 어디에서 만났어요?',['카페','은행','시장','공원']],
+ ['저녁 단체 채팅','晚上的群組聊天','저녁에 친구들은 단체 채팅방에서 오늘의 일을 이야기했어요.','晚上朋友們在群組聊天室聊今天的事。','친구들은 언제 이야기했어요?',['저녁','아침','점심','새벽']],
+ ['공원에서 나눈 이야기','公園裡聊近況','친구들은 공원에서 만나서 요즘 어떻게 지내는지 이야기했어요.','朋友們在公園見面，聊起最近的生活。','친구들은 어디에서 만났어요?',['공원','병원','학교','도서관']],
+ ['주말 전화 모임','週末的電話聚會','주말에 친구들은 전화로 서로의 일상을 이야기했어요.','週末朋友們在電話中聊各自的生活。','친구들은 어떻게 이야기했어요?',['전화로','편지로','수업에서','식당에서']]
+ ];
+ let idx=(variant-1)%settings.length;
+ if(previous?.scene===settings[idx][0])idx=(idx+1)%settings.length;
+ const [scene,title,kr,zh,prompt,options]=settings[idx],paragraphs=[{kr,zh}],questions=[{kind:'comprehension',prompt,choices:options.slice(0,cap),answer:0,explanation:zh}];
+ let order=targets.map((_,i)=>i);if(order.length>1){let n=variant%order.length;order=[...order.slice(n),...order.slice(0,n)];if(phase==='D2'&&previous?.order?.join()===order.join())order.push(order.shift());}
+ const leads=['민수는 ','유나는 ','지우는 '],names=['敏秀','宥娜','智友'];
+ for(let pos=0;pos<order.length;pos+=2){
+  const a=order[pos],b=order[pos+1],n=pos/2,x=entries[a],y=entries[b];
+  let line=leads[n]+'“'+x.marked+'”라고 했'+(y?'고, 다른 친구는 “'+y.marked+'”라고 말했어요.':'어요.');
+  let trans=names[n]+'說：「'+x.zh+'」'+(y?'，另一位朋友說：「'+y.zh+'」。':'。');
+  paragraphs.push({kr:line,zh:trans});const plain=line.replace(/\{\{\d+\|([^}]+)\}\}/gu,'$1');
+  for(const i of [a,b].filter(Number.isInteger))questions.push({kind:'context',id:i,prompt:plain+'「'+targets[i].term+'」的中文意思是什麼？',choices:entries[i].choices,answer:0,explanation:targets[i].term+'＝'+targets[i].definition});
+ }
+ if(paragraphs.length<3)paragraphs.push({kr:idx%2?'친구들은 다음에도 이야기를 나누기로 했어요.':'친구들은 서로의 이야기를 듣고 웃었어요.',zh:idx%2?'朋友們約好下次再聊天。':'朋友們聽了彼此的故事，都笑了。'});
+ const verified=(form,term)=>G.formOK(form,term)||targets.some((w,i)=>w.term===term&&entries[i].approvedForm===form);
+ return G.shuffleChoices(G.validate({title:'舊字回訪・'+title,scene,paragraphs,questions},{targets,phase,previous,reviewFormCheck:verified}));
+}
+
 async function createReview(id,record,rows){
  if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_REVIEW_ACCOUNT'});
  const key=reviewKey(record.scope,record.day,rows),history=reviewLoad(id),prior=history.filter(x=>x.key===key);
  const previous=prior.at(-1)?.story||reviewOriginal(id,rows);
- const targets=rows.map(x=>({term:displayKo(x),definition:x.zh}));
+ const targets=rows.map(x=>record.source==='daily'&&(record.scope==='daily'||record.scope==='bubble')?reviewCanonical(x):({term:displayKo(x),definition:x.zh}));
  // D2 and D7 use different contexts. Rotate the word order on repeated visits.
  const phase=previous?.phase==='D2'?'D7':'D2',reviewVariant=prior.length+1;
  const wide=Boolean(root.BanaDesktopWide?.active?.());
  let story;
  const hasProvider=typeof getOpenAiKey==='function'&&getOpenAiKey();
  if(hasProvider)try{story=await G.generate({targets,phase,previous,request:provider,timeoutMs:12000,choiceCount:wide?4:0});}catch{}
- if(!story)story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});
+ if(!story){
+  if(record.source==='daily'&&(record.scope==='daily'||record.scope==='bubble')){
+   try{story=dailyReviewFallback(record,rows,targets,phase,previous,wide,reviewVariant);}
+   catch(e){story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});}
+  }else story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});
+ }
  if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_REVIEW_ACCOUNT'});
  if(previous&&story.paragraphs.map(p=>p.plain).join('|')===previous.paragraphs.map(p=>p.plain).join('|'))
   throw Object.assign(Error('新情境和上次相同，未覆寫原故事'),{code:'STORY_REVIEW_SAME'});
