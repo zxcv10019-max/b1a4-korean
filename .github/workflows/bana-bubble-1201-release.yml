@@ -1,0 +1,1197 @@
+name: Verify and release BANA 1201 restored Bubble study tab
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bana-bubble-1201-release.yml']
+permissions:
+  contents: write
+concurrency:
+  group: bana-atomic-content-parity
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage Bubble restore without changing deck or audio
+        run: |
+          set -euo pipefail
+          cat > /tmp/stage1198.py <<'STAGE_BUBBLE'
+          from pathlib import Path
+          from zipfile import ZipFile
+          from hashlib import sha256
+          import sys,json,subprocess,re
+          base=Path(sys.argv[1]);stage=base/'stage-1198';stage.mkdir(exist_ok=True)
+          def patch(path):
+           old=path.read_text();a=re.search(r'<script id="bana-story-offline-audio-1200">[\s\S]*?</script>',old).group(0)
+           subprocess.run([sys.executable,'/tmp/patch1201.py',str(path)],check=True)
+           new=path.read_text();b=re.search(r'<script id="bana-story-offline-audio-1200">[\s\S]*?</script>',new).group(0);assert a==b
+           assert '<meta name="bana-content-version" content="1201">' in new
+          for f in ['index.html','desktop.html']:
+           (stage/f).write_bytes((base/f).read_bytes());patch(stage/f)
+          updates=base/'updates';m=json.loads((updates/'latest.json').read_bytes());previous=updates/m['bundleUrl']
+          assert m['versionCode']==1200 and sha256(previous.read_bytes()).hexdigest()==m['sha256']
+          assert json.loads((base/'bana-story-write.json').read_text())['storyProgressWrite'] is False
+          new=stage/'bana-web-1201-2026.12.22.1201.zip'
+          with ZipFile(previous) as before,ZipFile(new,'w') as after:
+           names=before.namelist();assert len(names)==len(set(names)) and before.testzip() is None
+           for info in before.infolist():
+            b=before.read(info)
+            if info.filename=='index.html':
+             f=stage/'android.html';f.write_bytes(b);patch(f);b=f.read_bytes()
+            after.writestr(info,b)
+          with ZipFile(previous) as before,ZipFile(new) as after:
+           assert after.testzip() is None and after.namelist()==names
+           assert [n for n in names if before.getinfo(n).CRC!=after.getinfo(n).CRC]==['index.html']
+          m.update(versionCode=1201,version='2026.12.22.1201',bundleUrl=new.name,bytes=new.stat().st_size,sha256=sha256(new.read_bytes()).hexdigest(),notes='每日單字第四個泡泡 10 字分組恢復，字表自動保存，中文與韓文進度獨立；保留兩軌正式 30 字及既有紀錄。')
+          (stage/'latest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
+          print(json.dumps(m,ensure_ascii=False))
+          STAGE_BUBBLE
+          cat > /tmp/patch1201.py <<'PATCH_BUBBLE'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1]);s=p.read_text()
+          def swap(a,b):
+           global s
+           assert s.count(a)==1,(a[:120],s.count(a))
+           s=s.replace(a,b,1)
+          swap("function bubbleRender(shell){\n    const today=bwpLessonDay(),[data,core]=model();","function bubbleRender(shell,lockedCore=null){\n    const today=bwpLessonDay(),[data,core]=lockedCore===null?model():[load(),null];")
+          swap("const ids=saved?.ids||bwpDailyBubbleIds(data,today,core.ids);","const ids=saved?.ids||bwpDailyBubbleIds(data,today,lockedCore??core?.ids??[]);")
+          swap("bubbleView=false;bubbleFeedback=null;currentView();draw(true);bwpQueue(100);},'bwp-review');","bubbleView=false;bubbleFeedback=null;bwpMeaningState=null;if(lockedCore===null)currentView();draw(true);bwpQueue(100);},'bwp-review');")
+          swap("}else if(bwpBubbleOverlap(data,today,row).replaceable.length){","}else if(lockedCore===null&&bwpBubbleOverlap(data,today,row).replaceable.length){")
+          swap("  // BANA_DAILY_PRACTICE_DEDUP_1184: collect actual evidence, not merely assigned words.","""  // BANA_BUBBLE_RESTORE_1201: save the actual daily list when the page is opened,
+            // independently of the ordinary core deck and without replacing any saved list.
+            function bwpEnsureBubbleDay(day,coreIds){
+              const data=load(),saved=bubbleClean(data.bubbleDays?.[day]);
+              if(saved||day!==date()||bwpCarryDay||!Array.isArray(coreIds)||!coreIds.length)return saved;
+              const ids=bwpDailyBubbleIds(data,day,coreIds);
+              if(ids.length!==bubbleSize)return null;
+              const row={ids,passed:[],started:false,queue:[],shownAt:Date.now()};
+              data.bubbleDays={...data.bubbleDays,[day]:row};
+              save(data);bwpQueue(100);
+              return bubbleClean(load().bubbleDays?.[day]);
+            }
+            // BANA_DAILY_PRACTICE_DEDUP_1184: collect actual evidence, not merely assigned words.""")
+          swap("bwpMeaningState={day:today,group:core.group,bubble,queue:shuffled(ids),feedback:null};","bwpMeaningState={day:today,group:core?.group??0,bubble,queue:shuffled(ids),feedback:null};")
+          swap("const uid=bwpUid(),day=date(),r=dailyRelease;\n   const view=els('article','bwp-shell');","""const uid=bwpUid(),day=date(),r=dailyRelease;
+             const lockedCore=r.words.map(([ko])=>ko);
+             const bubbleRow=bwpEnsureBubbleDay(day,lockedCore);
+             const view=els('article','bwp-shell');""")
+          swap("""    const tab=button('',()=>{dailyReleaseGroup=n;dailyReleaseQuestion=false;dailyReleaseIncorrect=null;draw();},'bwp-tab');
+              tab.setAttribute('aria-pressed',String(n===dailyReleaseGroup));""","""    const tab=button('',()=>{dailyReleaseGroup=n;dailyReleaseQuestion=false;dailyReleaseIncorrect=null;bubbleView=false;bubbleFeedback=null;bwpMeaningState=null;draw();},'bwp-tab');
+              tab.setAttribute('aria-pressed',String(n===dailyReleaseGroup&&!bubbleView));""")
+          swap("""   view.append(groups);
+             const rows=r.words.slice(dailyReleaseGroup*10,(dailyReleaseGroup+1)*10);""","""   const bubbleTab=button('',()=>{bubbleView=true;bubbleFeedback=null;bwpMeaningState=null;dailyReleaseQuestion=false;dailyReleaseIncorrect=null;draw(true);},'bwp-tab');
+             bubbleTab.dataset.bwpBubbleTab='true';bubbleTab.setAttribute('aria-pressed',String(bubbleView));
+             const zhCount=bubbleRow?.recognition?.length||0,koCount=bubbleRow?.passed?.length||0;
+             bubbleTab.setAttribute('aria-label','泡泡 10 字・韓文 '+koCount+'/10、中文 '+zhCount+'/10');
+             bubbleTab.append(els('b','','泡泡'),els('small','',koCount+'/10'));groups.append(bubbleTab);
+             view.append(groups);
+             if(bubbleView){
+              view.append(els('p','bwp-sync-status','泡泡 10 字・獨立練習，不佔今日每日及 TOPIK 單字名額。'));
+              if(bwpMeaningState?.bubble&&bwpMeaningState.day===day){
+               const previous=host.querySelector(':scope > .bwp-shell[data-bwp-fixed-daily]:has([data-bwp-meaning])');
+               if(previous){bwpMeaningRender(previous,null);return;}
+               host.replaceChildren(view);bwpMeaningRender(view,null);
+              }else{
+               if(bubbleRow?.ids.length)view.append(bwpMeaningButton(true,bubbleRow.ids));
+               bubbleRender(view,lockedCore);host.replaceChildren(view);
+              }
+              if(window.banaDictationKeyboard){const field=host.querySelector('#bwpBubbleAnswer');if(field)window.banaDictationKeyboard.focus(field);}
+              return;
+             }
+             const rows=r.words.slice(dailyReleaseGroup*10,(dailyReleaseGroup+1)*10);""")
+          swap("""    const done=isComplete(item);
+              if(!bubbleView&&""","""    if(!bwpCarryDay&&bwpLessonDay()===date())bwpEnsureBubbleDay(date(),item.ids);
+              const done=isComplete(item);
+              if(!bubbleView&&""")
+          # New entrance stays on the current authoritative deck; selected bubble does
+          # not carry through a fresh open or enterMini.
+          swap("bwpCarryDay='';dnewLegacy=false;\n      miniHost = host;","bwpCarryDay='';dnewLegacy=false;bubbleView=false;bubbleFeedback=null;bwpMeaningState=null;\n      miniHost = host;")
+          swap("    dnewLegacy=false;\n    bwpCarryDay=due","    dnewLegacy=false;bwpMeaningState=null;\n    bwpCarryDay=due")
+          swap('<meta name="bana-content-version" content="1200">','<meta name="bana-content-version" content="1201">')
+          p.write_text(s)
+          PATCH_BUBBLE
+          cat > /tmp/test-bubble.py <<'TEST_BUBBLE'
+          from pathlib import Path
+          import sys,re,tempfile,subprocess,shutil
+          src=Path(sys.argv[1]).read_text()
+          chunks=re.findall(r'<script\b[^>]*>([\s\S]*?)</script>',src)
+          d=next(s for s in chunks if 'function bwpEnsureBubbleDay(' in s)
+          engine=re.search(r'<script id="bana-chinese-meaning-script">([\s\S]*?)</script>',src).group(1)
+          # Test real methods from production closure with mock storage/cloud receipt (never real account writes).
+          def segment(a,b):return d[d.index(a):d.index(b,d.index(a))]
+          methods='\n'.join([segment('function bubbleClean(row){','function bubblePick('),segment('function bubbleRender(shell,lockedCore=null){','function poolFor('),segment('function bwpEnsureBubbleDay(day,coreIds){','// BANA_DAILY_PRACTICE_DEDUP_1184:'),segment('function bwpMeaningButton(','function bwpMiniExamplesButton('),segment('function drelMount(shell,host){','const drelRefresh=')])
+          style=''.join(re.findall(r'<style[^>]*>([\s\S]*?)</style>',src)[-20:])
+          stub="""
+          let now='2026-12-22',bwpCarryDay='';const date=()=>now,drelDay=date(),bwpLessonDay=()=>bwpCarryDay||now,bwpUid=()=> 'u',bwpAllowed=()=>true,drelAccepted=()=>true,bwpValidDay=()=>true;
+          const rows=Array.from({length:30},(_,i)=>['일'+String.fromCharCode(0xac00+i),'單字'+i]);
+          const bubbleIds=Array.from({length:10},(_,i)=>'연'+String.fromCharCode(0xb098+i)),bubbleSize=10,bubbleAllowed=new Set(bubbleIds),byWord=new Map(bubbleIds.map((ko,i)=>[ko,[ko,'泡泡意思'+i,'오늘 '+ko+'을 봤어요.','例句']]));
+          const dailyRelease={id:'receipt',status:'active',words:rows,answers:{ko:[rows[0][0]],zh:[rows[1][0]],missed:[]}};
+          let dailyReleaseGroup=0,dailyReleaseMode='ko',dailyReleaseQuestion=false,dailyReleaseIncorrect=null,dailyReleaseMsg='',dnewLegacy=false;
+          let bubbleView=false,bubbleFeedback=null,bubbleDate='',bwpMeaningState=null,dailyCover='',view='study',miniHost=null,bwpBubbleRestoreNotice=null;
+          let store={days:{},bubbleDays:{},unrelated:{x:1}},saveCalls=0,modelCalls=0,picks=0;
+          const clone=x=>JSON.parse(JSON.stringify(x)),load=()=>clone(store),save=d=>{saveCalls++;store=clone(d)};
+          const bwpDailyBubbleIds=(d,day,core)=>{picks++;if(core.join()!==rows.map(x=>x[0]).join())throw Error('wrong core, legacy deck accessed');return [...bubbleIds]};
+          const bwpRestoreBubblePanel=()=>els('details'),bwpQueue=()=>{},model=()=>{modelCalls++;return [load(),null]},shuffled=x=>[...x],normalize=s=>s.trim();
+          const dailyCoverButtons=()=>els('div'),bwpTopikReturnLabels=()=>({has:()=>false}),drelTally=(r,list=r.words)=>list.filter(([ko])=>r.answers.ko.includes(ko)).length;
+          const bwpBubbleOverlap=()=>{throw Error('old deck overlap evaluated')},currentView=()=>{throw Error('legacy route invoked')};
+          const els=(tag,cls='',value=null)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(value!==null)x.textContent=value;return x;};
+          const button=(value,fn,cls='')=>{const x=els('button',cls,value);x.type='button';x.addEventListener('click',fn);return x;};
+          const art=()=>els('span','','狐狸'),sound=()=>{},goPage=()=>{},miniBack=()=>{},bwpMiniExamplesButton=()=>els('button');
+          window.banaDictationKeyboard={bind(){},next(){},focus(){}};
+          window.BanaIntegratedStories={mount(){}};
+          const host=document.getElementById('host');
+          function draw(){drelMount(null,host);}
+          """
+          check="""
+          function assert(x,m){if(!x)throw Error(m)}
+          const frozen=JSON.stringify(dailyRelease);
+          draw();
+          assert(saveCalls===1&&picks===1&&store.bubbleDays[date()].ids.length===10,'automatic snapshot');
+          let tabs=[...host.querySelectorAll('.bwp-tabs button')];assert(tabs.length===4&&tabs[3].textContent.includes('泡泡'),'fourth tab');
+          assert(host.querySelectorAll('.bwp-list li').length===10,'ordinary group size');
+          draw();assert(saveCalls===1&&picks===1,'no replacement on redraw');
+          // Never tapped Bubble yesterday. The actual makeup renderer must show exactly
+          // the saved ten in their original order, not call today's picker.
+          const yesterday=clone(store.bubbleDays[date()].ids);now='2026-12-23';bwpCarryDay='2026-12-22';
+          const makeup=els('div');bubbleRender(makeup);
+          assert([...makeup.querySelectorAll('.bwp-list li strong')].map(x=>x.textContent).join('|')===yesterday.join('|'),'next-day makeup exact saved order');
+          assert(saveCalls===1&&picks===1,'makeup does not regenerate');
+          bwpCarryDay='2026-12-21';const missing=els('div');bubbleRender(missing);
+          assert(missing.querySelector('[data-bwp-missing-bubble]')&&saveCalls===1&&picks===1,'no invented missing history');
+          bwpCarryDay='';now='2026-12-22';draw();
+          host.querySelector('[data-bwp-bubble-tab]').click();
+          assert(host.querySelector('[data-bwp-bubble]'),'actual bubble render');
+          assert(host.querySelectorAll('.bwp-list li').length===10,'ten bubble words');
+          assert(host.textContent.includes('不佔今日每日及 TOPIK'),'independent label');
+          const start=[...host.querySelectorAll('button')].find(b=>b.textContent==='開始泡泡默寫');start.click();
+          const answer=host.querySelector('#bwpBubbleAnswer');answer.value=bubbleIds[0];answer.closest('form').requestSubmit();
+          assert(store.bubbleDays[date()].passed.includes(bubbleIds[0]),'Korean answer persisted');
+          host.querySelector('[data-bwp-bubble-next]').click();
+          host.querySelector('[data-bwp-meaning-entry="bubble"]').click();
+          const input=host.querySelector('#bwpChineseMeaningInput');assert(input,'Chinese dictation opens');
+          input.value='泡泡意思0';input.closest('form').requestSubmit();
+          assert(store.bubbleDays[date()].recognition.includes(bubbleIds[0]),'Chinese answer persisted');
+          host.querySelector('.bwp-tabs button').click();
+          assert(!host.querySelector('[data-bwp-bubble],[data-bwp-meaning]'),'direct return to locked daily');
+          assert(host.querySelectorAll('.bwp-list li').length===10,'return to original group');
+          assert(JSON.stringify(dailyRelease)===frozen,'no receipt, deck or prior answers changed');
+          assert(JSON.stringify(store.days)==='{}'&&store.unrelated.x===1,'no legacy day or other data changed');
+          const prior=JSON.stringify(store.bubbleDays[date()]);const calls=saveCalls;
+          draw();assert(JSON.stringify(store.bubbleDays[date()])===prior&&saveCalls===calls,'existing bubble record retained');
+          host.querySelector('[data-bwp-bubble-tab]').click();assert(host.querySelector('[data-bwp-bubble-tab]').textContent.includes('1/10'),'progress visible');
+          assert(document.querySelector('.bwp-tabs').getBoundingClientRect().width<=window.innerWidth,'tab fits screen');
+          document.querySelector('#out').textContent='PASS';
+          """
+          with tempfile.TemporaryDirectory() as tmp:
+           p=Path(tmp)/'test.html';p.write_text('<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><style>'+src[src.index('.bwp-tabs{'):src.index('.bwp-tabs{')+95]+'</style><div id=host></div><div id=out></div><script>'+engine+'\n'+stub+'\n'+methods+'\ntry{'+check+'}catch(e){document.querySelector("#out").textContent=e.stack;}</script>')
+           chrome=shutil.which('google-chrome') or shutil.which('chromium')
+           for width in [360,1000]:
+            r=subprocess.run([chrome,'--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--window-size='+str(width)+',640','--user-data-dir='+tmp+'/chrome'+str(width),'--dump-dom',p.as_uri()],capture_output=True,text=True,timeout=60)
+            result=re.search(r'<div id="out">([\s\S]*?)</div>',r.stdout)
+            assert r.returncode==0 and result and result[1]=='PASS',(width,result[1] if result else r.stderr[-1000:])
+            print('PASS',width,'fourth tab, automatic saved 10 incl yesterday exact makeup, no missing history invented, Korean & Chinese persisted independently, locked receipt unchanged')
+          TEST_BUBBLE
+          cat > /tmp/patch.py <<'FILE_1200_0'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1]);s=p.read_text();scene=Path(__file__).with_name('scenes.js').read_text()
+          def swap(a,b):
+           global s
+           assert s.count(a)==1,(a[:100],s.count(a))
+           s=s.replace(a,b,1)
+          swap("const distract={","""const extraRows={
+           아파트:['place','公寓大樓|公寓','친구의 @에 들렀','順道去了朋友的公寓'],
+           주택:['place','住宅','옆 @에 사는 친구를 만났','遇到住在隔壁住宅的朋友'],
+           기숙사:['place','宿舍','수업이 끝나고 @로 돌아왔','下課後回到宿舍'],
+           원룸:['place','套房','이사 갈 @을 알아봤','找了要搬去的套房'],
+           주방:['place','廚房（漢字詞）|廚房','@에서 저녁을 준비했','在廚房準備晚餐'],
+           욕실:['place','浴室','@에서 샤워했','在浴室洗澡'],
+           베란다:['place','陽臺|陽台','@에 빨래를 널었','在陽臺晾衣服'],
+           마당:['place','院子','@에서 강아지와 놀았','在院子和小狗玩'],
+           대문:['object','大門','@을 닫았','關了大門'],
+           방문:['object','房門','@을 조용히 닫았','輕輕關上房門'],
+           복도:['place','走廊','@에서 친구를 만났','在走廊遇到朋友'],
+           건물:['place','建築物','@ 앞에서 기다렸','在建築物前等候'],
+           층:['place','樓層','같은 @에 사는 친구를 만났','遇到住在同一樓層的朋友'],
+           지하:['place','地下','@로 내려갔','走到地下室'],
+           옥상:['place','屋頂平臺|屋頂平台','@에서 바람을 쐬었','在屋頂平台吹風'],
+           주차장:['place','停車場','@에서 차를 찾았','在停車場找到車'],
+           몸:['body','身體','아픈 @을 돌보았','照顧不舒服的身體'],
+           머리:['body','頭|頭髮','@가 아파서 잠깐 쉬었','因頭痛休息了一下'],
+           얼굴:['body','臉','찬물로 @을 씻었','用冷水洗臉'],
+           눈:['body','眼睛','@이 아파서 안과에 갔','眼睛痛所以去了眼科'],
+           코:['body','鼻子','@가 막혀서 숨을 쉬기 힘들었','鼻塞所以難以呼吸'],
+           귀:['body','耳朵','@가 아파서 병원에 갔','耳朵痛所以去醫院'],
+           이:['body','牙齒','밥을 먹고 @를 닦았','吃完飯刷牙'],
+           목:['body','脖子|喉嚨','@이 아파서 따뜻한 물을 마셨','喉嚨痛喝了溫水'],
+           손:['body','手','식사 전에 @을 씻었','飯前洗手'],
+           발:['body','腳','오래 걸어서 @이 아팠','走太久腳痛'],
+           다리:['body','腿','넘어지면서 @를 다쳤','跌倒時傷到腿'],
+           팔:['body','手臂','넘어지면서 @을 다쳤','跌倒時傷到手臂'],
+          };
+          Object.assign(rows,extraRows);
+          const distract={""")
+          swap("function generate({targets,phase,previous,rng=Math.random}){",scene+"\nfunction generate({targets,phase,previous,rng=Math.random}){")
+          swap("if(!config||!Array.isArray(targets)||targets.length!==6)", "if(!config||!Array.isArray(targets)||targets.length<1||targets.length>6)")
+          swap(""" if(phase==='D2'&&previous?.order?.join()===order.join())order=[...order.slice(1),order[0]];
+           const paragraphs=[{kr:start,zh:translation}],plainBy=new Map(),cloze=phase==='D3';
+           for(let p=0;p<3;p++){
+            const a=order[p*2],b=order[p*2+1],x=entries[a],y=entries[b];
+            // Use separate past-tense actions linked by -고. Verbal headwords with
+            // marked finite stems need the same connective/endings outside the marker.
+            const kr=(['그날 ','그리고 ','또 '][p])+clause(x,true)+', '+clause(y,false)+'.';
+            paragraphs.push({kr,zh:x.zh+'，'+y.zh+'。'});plainBy.set(a,strip(kr));plainBy.set(b,strip(kr));
+           }
+           const q=cloze?[]:[{kind:'comprehension',prompt:question,choices:where,answer:0,explanation:'第一句的情境提供答案：'+translation}];""",""" order=order.filter(i=>i<targets.length);
+           if(phase==='D2'&&previous?.order?.join()===order.join()&&order.length>1)order=[...order.slice(1),order[0]];
+           const planned=curated(targets,phase),paragraphs=planned?planned.paragraphs:[{kr:start,zh:translation}],plainBy=new Map(),cloze=phase==='D3';
+           if(planned){
+            title=planned.title;scene=planned.scene;question=planned.prompt;where=planned.choices;
+            for(const p of paragraphs)for(const m of p.kr.matchAll(/\\{\\{(\\d+)\\|[^{}]+\\}\\}/gu))plainBy.set(Number(m[1]),strip(p.kr));
+           }else{
+            // Stage follow-up scenes as a short account of a visit instead of a list of terms.
+            // Individual source clauses remain tied to their reviewed sense.
+            for(let p=0;p<Math.ceil(order.length/2);p++){
+             const a=order[p*2],b=order[p*2+1],x=entries[a],y=entries[b];
+             const lead=(phase==='D2'?['아침 일찍 ','잠시 후 ','저녁 무렵에는 ']:phase==='D7'?['그날 처음에는 ','그 뒤에 ','집에 돌아오기 전에는 ']:['먼저 ','그 뒤에 ','마지막으로 '])[p];
+             const kr=lead+(y?clause(x,true)+', '+clause(y,false):clause(x,false))+'.';
+             paragraphs.push({kr,zh:x.zh+(y?'，'+y.zh:'')+'。'});plainBy.set(a,strip(kr));if(y)plainBy.set(b,strip(kr));
+            }
+            if(paragraphs.length<3){const ending=phase==='D2'?['가족과 함께 저녁을 먹었어요.','和家人一起吃了晚餐。']:phase==='D7'?['다음에는 미리 준비하기로 했어요.','決定下次要事先準備。']:phase==='D3'?['저녁까지 계획한 일을 마쳤어요.','到晚上完成了計畫好的事情。']:med?['집에 돌아가서 잠깐 쉬었어요.','回家後休息了一下。']:['집에 돌아가서 가족과 이야기했어요.','回家後和家人聊了天。'];paragraphs.push({kr:ending[0],zh:ending[1]});}
+           }
+           const comprehension=planned?paragraphs.find(p=>p.kr.includes(where[0]))?.zh||paragraphs[0].zh:translation;
+           const q=cloze?[]:[{kind:'comprehension',prompt:question,choices:where,answer:0,explanation:'故事提供答案：'+comprehension}];""")
+          swap("""   const choices=[options[i],...order.filter(j=>j!==i).map(j=>options[j])].filter((v,j,a)=>a.indexOf(v)===j&&(j===0||!G.formOK(v,w.term))).slice(0,3);""","""   const sameCategory=Object.entries(rows).filter(([ko,row])=>row[0]===x.cat&&ko!==w.term).map(([ko,row])=>row[4]?row[4]+'어요':ko);
+             const choices=[options[i],...order.filter(j=>j!==i).map(j=>options[j]),...sameCategory].filter((v,j,a)=>a.indexOf(v)===j&&(j===0||!G.formOK(v,w.term))).slice(0,3);""")
+          swap("""if(targets.length===6&&['daily','topik'].includes(batch.source)){""","""if(targets.length>=1&&targets.length<=6&&['daily','topik','reading'].includes(batch.source)){""")
+          # old weak generic story re-render only if not touched. Preserve any previously answered story.
+          swap("기록","기록") if False else None
+          swap("""/^(?:dummy)$/""","""/^(?:dummy)$/""") if False else None
+          swap("""/^^/""","""/^^/""") if False else None
+          old="(?:書店裡的字卡|圖書館的單字筆記|車站等車時的字卡|公園座椅上的複習|文具店字卡)"
+          new="(?:書店裡的字卡|圖書館的單字筆記|車站等車時的字卡|公園座椅上的複習|文具店字卡|出門辦事的一天|週末和家人出遊|忙碌的上午|充實的一天|去看醫生|陪家人看診|健康檢查|回想就醫經過)"
+          swap(old,new)
+          # If a specific backlog job is invalid, preserve it and try next available real batch. No empty/placeholder generation.
+          swap("""   const job=M.due(load(id),today(),source)[0];
+             Object.assign(pending,{job,stage:'study',busy:false});""","""   const jobs=M.due(load(id),today(),source);
+             const job=jobs[0];
+             Object.assign(pending,{job,jobs,failedJobs:[],stage:'study',busy:false});""")
+          swap("""  v.failure=e;
+            const b=frame('故事暫時無法產生'""","""  v.failure=e;
+            if(!v.demo&&Array.isArray(v.jobs)){
+             v.failedJobs??=[];v.failedJobs.push({id:v.job.batch.id,phase:v.job.phase,code:storyCode(e),diagnostic:e?.diagnostic||null});
+             // Retain deferred jobs; don't mark them passed or replace their assignment.
+             const available=v.jobs.filter(j=>!v.failedJobs.some(x=>x.id===j.batch.id&&x.phase===j.phase));
+             const next=available.find(j=>j.batch.first===today()&&j.batch.source===v.source&&j.batch.targets.length===6)||available[0];
+             try{const key='bana_story_local_diagnostics_v2',history=JSON.parse(localStorage.getItem(key)||'[]');const x=v.failedJobs.at(-1);history.push({at:Date.now(),source:v.source,group:x.id,phase:x.phase,code:x.code,detail:x.diagnostic});localStorage.setItem(key,JSON.stringify(history.slice(-40)));}catch{}
+             if(next&&v.failedJobs.length<24){v.job=next;return start(v);}
+            }
+            const b=frame('故事暫時無法產生'""")
+          swap("""  b.append(tag('p','錯誤代碼：'+storyCode(e)));""","""  b.append(tag('p','錯誤代碼：'+storyCode(e)+(v.failedJobs?.length?'・已保留 '+v.failedJobs.length+' 組待修正，沒有改動作答。':'')));""")
+          swap(""" b.dataset.stage=v.stage;""",""" b.dataset.stage=v.stage;
+           if(v.failedJobs?.length)b.append(tag('small','先練可使用的故事；'+v.failedJobs.length+' 組待修正（'+[...new Set(v.failedJobs.map(x=>x.code))].join('、')+'），原進度保留。','bws-muted'));""")
+          p.write_text(s)
+          FILE_1200_0
+          cat > /tmp/scenes.js <<'FILE_1200_1'
+          // BANA_NATURAL_SCENES_1200: curated narratives for exact target sets, no synthetic word-card sentences.
+          const storyScenes=[
+           [['이 사람','서울','은행원','동생','엘리베이터','대학교'],'首爾的週末','서울에서 만난 동생',[
+            ['주말에 [[서울]]에 있는 동생의 [[대학교]]에 갔어요.','週末我去了弟妹在首爾就讀的大學。'],
+            ['[[동생]]은 아르바이트를 마치고 저를 만나러 왔어요.','弟妹打完工來找我。'],
+            ['함께 [[엘리베이터]]를 기다리는데 동생이 한 사진을 보여 줬어요.','我們一起等電梯時，弟妹給我看了一張照片。'],
+            ['“[[이 사람]]은 누구예요?”라고 물으니 동생은 친한 [[은행원]]과 같이 일한다고 했어요.','我問「這個人是誰？」弟妹說和熟識的銀行員一起工作。']
+           ],'동생은 무엇을 보여 줬어요?',['사진','지갑','시계']],
+           [['영어','모델','요리','간호사','운동','창문'],'健康的休假日','쉬는 날의 건강 생활',[
+            ['친구는 [[간호사]]로 일하고 쉬는 날에도 아침에 [[운동]]을 해요.','當護士的朋友即使休假也會晨間運動。'],
+            ['집에 돌아와 [[창문]]을 열고 함께 점심 [[요리]]를 하기로 했어요.','回到家後打開窗戶，決定一起做午餐。'],
+            ['친구는 저녁에 옷 가게 [[모델]] 일을 하는 언니와 만나기로 했어요.','朋友約好晚上和當服飾店模特兒的姊姊見面。'],
+            ['언니가 외국에서 일해서 친구는 요즘 [[영어]]도 공부해요.','因為姊姊在國外工作，朋友最近也學英語。']
+           ],'친구는 아침에 무엇을 해요?',['운동','쇼핑','영화 감상']],
+           [['문','사무실','영화 감상','시계','한국어','책상'],'下班學韓文','퇴근 후 공부',[
+            ['오늘은 [[사무실]]의 [[책상]] 위에 서류가 많았어요.','今天辦公室的書桌上有很多文件。'],
+            ['[[시계]]를 보니 벌써 여섯 시여서 서류를 정리하고 [[문]]을 닫았어요.','看了時鐘發現已經六點，因此整理文件並關上門。'],
+            ['퇴근 후에는 친구와 [[한국어]] 모임에 갔어요.','下班後和朋友去了韓語聚會。'],
+            ['오늘 모임에서는 한국 [[영화 감상]]을 하면서 표현을 배웠어요.','今天聚會欣賞韓國電影並學習了表達方式。']
+           ],'퇴근 후에 어디에 갔어요?',['한국어 모임','은행','병원']],
+           [['독서','회사 동료','외국어','여기','음악 감상','연예인'],'午休與同事聊天','점심시간의 대화',[
+            ['점심에 [[회사 동료]]와 조용한 카페에 갔어요.','中午和同事去了一間安靜的咖啡店。'],
+            ['동료가 “[[여기]]에서 [[독서]]를 하기 좋아요.”라고 말했어요.','同事說「這裡很適合閱讀。」'],
+            ['저는 음악을 좋아해서 쉬는 날에는 [[음악 감상]]을 많이 해요.','我喜歡音樂，休假時常常聽音樂。'],
+            ['좋아하는 [[연예인]]의 인터뷰를 이해하고 싶어서 [[외국어]]를 공부해요.','為了聽懂喜歡的藝人的訪談，我學外語。']
+           ],'두 사람은 어디에 갔어요?',['카페','공항','영화관']],
+           [['비서','회계사','의사','이것','중국어','화장실'],'醫院翻譯','병원에서 통역하기',[
+            ['아버지는 [[회계사]]로 일하는데 오늘은 저와 병원에 갔어요.','今天我和當會計師的爸爸去了醫院。'],
+            ['[[의사]]의 [[비서]]가 서류를 가져와서 제게 “[[이것]]을 읽어 주세요.”라고 했어요.','醫生的秘書拿來文件並請我讀這份文件。'],
+            ['아버지가 [[중국어]]로 말해서 제가 설명을 통역했어요.','因為爸爸只說中文，我幫忙翻譯說明。'],
+            ['진료를 기다리는 동안 [[화장실]]에서 손을 씻었어요.','等候看診時，我去廁所洗手。']
+           ],'누가 병원에 함께 갔어요?',['아버지','친구','동생']],
+           [['콧물','배','상처','체온','배탈','물약'],'不舒服的一天','아픈 날 병원에 가기',[
+            ['어제부터 [[콧물]]이 나고 [[배]]도 아팠어요.','昨天起我開始流鼻水，肚子也痛。'],
+            ['[[배탈]]이 난 것 같아서 아침에 병원에 갔어요.','好像腸胃不適，所以早上去了醫院。'],
+            ['간호사가 [[체온]]을 재고 넘어지면서 생긴 팔의 [[상처]]도 살펴봤어요.','護士量了體溫，也檢查了跌倒時手臂留下的傷口。'],
+            ['집에 돌아와 의사가 준 [[물약]]을 먹고 쉬었어요.','回到家後喝了醫生給的藥水並休息。']
+           ],'병원에서 무엇을 쟀어요?',['체온','키','몸무게']],
+           [['기숙사','입원','검사','예약','아파트','치과'],'看牙與探病','치과 진료와 병문안',[
+            ['[[기숙사]]에 사는 친구가 이가 아파서 [[치과]]를 찾아봤어요.','住在宿舍的朋友牙齒痛，所以找了牙科診所。'],
+            ['친구와 함께 [[아파트]] 근처의 병원에 전화해 진료 [[예약]]을 했어요.','和朋友一起打電話到公寓附近的醫院預約看診。'],
+            ['다음 날 치아 [[검사]]를 받았어요.','隔天接受了牙齒檢查。'],
+            ['진료가 끝난 뒤 근처 병원에 [[입원]] 중인 친구도 만나러 갔어요.','看完診後也去探望在附近醫院住院的朋友。']
+           ],'친구는 왜 치과에 가요?',['이가 아파서','눈이 아파서','귀가 아파서']],
+           [['진료','내과','수술','붕대','원룸','체중'],'探望鄰居','이웃의 병원 일정',[
+            ['[[원룸]]에 사는 이웃이 얼마 전 [[수술]]을 받았어요.','住在套房的鄰居最近動了手術。'],
+            ['오늘은 몸이 좋지 않아서 함께 [[내과]]에 갔어요.','今天他身體不舒服，所以一起去內科。'],
+            ['병원에서 [[체중]]을 확인한 뒤 의사의 [[진료]]를 받았어요.','在醫院確認體重後接受醫生看診。'],
+            ['의사는 팔에 감은 [[붕대]]도 확인해 줬어요.','醫生也查看了手臂纏著的繃帶。']
+           ],'이웃은 어디에 살아요?',['원룸','기숙사','호텔']],
+           [['퇴원','안과','주사','마스크','소독약','입'],'陪媽媽看診','엄마와 병원 가기',[
+            ['지난주에 [[퇴원]]을 한 엄마는 오늘 눈이 아프다고 했어요.','上週出院的媽媽今天說眼睛痛。'],
+            ['저는 [[입]]과 코를 가리는 [[마스크]]를 쓰고 엄마와 [[안과]]에 갔어요.','我戴上遮住口鼻的口罩，陪媽媽去眼科。'],
+            ['간호사는 엄마의 팔을 [[소독약]]으로 닦았어요.','護士用消毒藥水擦拭媽媽的手臂。'],
+            ['엄마는 [[주사]]를 맞고 집으로 돌아왔어요.','媽媽打完針就回家了。']
+           ],'엄마는 어디가 아팠어요?',['눈','이','배']],
+           [['약','알약','응급실','치료','주택','키'],'鄰居受傷了','넘어진 이웃 돕기',[
+            ['옆 [[주택]]에 사는 아이는 [[키]]가 큰 형과 축구를 했어요.','住在隔壁住宅的小孩和個子高的哥哥踢足球。'],
+            ['아이가 넘어져 다쳐서 가족은 아이를 [[응급실]]로 데려갔어요.','小孩跌倒受傷，家人帶他去急診室。'],
+            ['의사는 다친 다리를 [[치료]]하고 [[약]]을 줬어요.','醫生治療了受傷的腿並給了藥。'],
+            ['집에 돌아온 아이는 물과 함께 [[알약]]을 먹고 쉬었어요.','回到家的小孩喝水吞下藥丸並休息。']
+           ],'아이는 왜 응급실에 갔어요?',['넘어져서','감기에 걸려서','배가 고파서']]
+          ];
+          function curated(targets,phase){
+           if(phase!=='D1')return null;
+           const byTerm=new Map(targets.map((w,i)=>[w.term,i]));
+           const scene=storyScenes.find(x=>x[0].length===targets.length&&x[0].every(k=>byTerm.has(k)));
+           if(!scene)return null;
+           const [,title,where,lines,prompt,choices]=scene;
+           const paragraphs=lines.map(([kr,zh])=>({kr:kr.replace(/\[\[([^\]]+)\]\]/gu,(_,ko)=>'{{'+byTerm.get(ko)+'|'+ko+'}}'),zh}));
+           return {title,scene:where,paragraphs,prompt,choices};
+          }
+          FILE_1200_1
+          cat > /tmp/genaudio.py <<'FILE_1200_2'
+          from pathlib import Path
+          import sys,re,json,base64,subprocess,hashlib,tempfile
+          import sherpa_onnx as s,numpy as np
+          out=Path(sys.argv[1]);html=Path(sys.argv[2]).read_text();d=Path(sys.argv[3])
+          part=html[html.index('const rows={\n 시계:'):html.index('Object.assign(rows,extraRows);')]
+          words=sorted(set(a or b for a,b in re.findall(r"^\s*(?:'([가-힣 ]+)'|([가-힣]+)):\[",part,re.M)))
+          assert len(words)>=90 and '엘리베이터' in words and '입' in words
+          v=s.OfflineTtsVitsModelConfig(model=str(d/'ko_KO-kss_low.onnx'),tokens=str(d/'tokens.txt'),data_dir=str(d/'espeak-ng-data'),length_scale=1)
+          c=s.OfflineTtsConfig(model=s.OfflineTtsModelConfig(vits=v,num_threads=2,debug=False,provider='cpu'))
+          assert c.validate();tts=s.OfflineTts(c);pack={}
+          with tempfile.TemporaryDirectory() as td:
+           w=Path(td)/'clip.wav';mp=Path(td)/'clip.mp3'
+           for ko in words:
+            for attempt in range(8):
+             text=ko+'.' if (attempt<2 and ko!='이') or len(ko)>1 else ko+',' if attempt<5 else ko+', '+ko
+             a=tts.generate(text,sid=0,speed=.70 if len(ko)==1 else .93)
+             arr=np.asarray(a.samples)
+             if a.sample_rate==22050 and len(arr)>2200 and np.isfinite(arr).all() and np.max(np.abs(arr))>0.025 and np.sqrt(np.mean(arr**2))>0.004:break
+            else:raise ValueError((ko,len(arr)))
+            # Avoid long leading silence in generated speech, but retain onset and ending.
+            active=np.flatnonzero(np.abs(arr)>.008)
+            arr=arr[max(0,int(active[0])-int(.06*a.sample_rate)):min(len(arr),int(active[-1])+int(.12*a.sample_rate))]
+            arr=np.pad(arr,(int(.035*a.sample_rate),int(.1*a.sample_rate)))
+            assert len(arr)/a.sample_rate<4
+            s.write_wave(str(w),arr.tolist(),a.sample_rate)
+            subprocess.run(['ffmpeg','-nostdin','-v','error','-y','-i',str(w),'-codec:a','libmp3lame','-b:a','48k',str(mp)],check=True)
+            b=mp.read_bytes();assert len(b)>1200,(ko,len(b))
+            pack[ko]=base64.b64encode(b).decode()
+            if ko in ['엘리베이터','입','배탈','시계']:print(ko,'duration',round(len(arr)/a.sample_rate,3),'bytes',len(b),'rms',float(np.sqrt(np.mean(arr**2))),flush=True)
+          out.write_text(json.dumps(pack,ensure_ascii=False,separators=(',',':')))
+          print('Verified',len(pack),'non-silent speech clips; bytes',out.stat().st_size)
+          FILE_1200_2
+          cat > /tmp/audio-player.js <<'FILE_1200_3'
+          // BANA_STORY_AUDIO_1200: generated offline from CC0 Mycroft Mimic3 Korean KSS voice.
+          // Source: https://github.com/MycroftAI/mimic3-voices/tree/master/voices/ko_KO/kss_low
+          (function(root){
+           'use strict';
+           const clips=__STORY_MP3_PACK__;
+           let active=null;
+           function stopWithin(host){
+            if(active&&(!host||host.contains(active.button))){const a=active;active=null;a.audio.onended=a.audio.onerror=a.audio.onplaying=null;a.audio.pause();a.button.removeAttribute('aria-busy');}
+            if(host)root.banaTopikPlayer?.stopWithin?.(host);else root.banaTopikPlayer?.stop?.();
+           }
+           function play(word,button,{status}={}){
+            if(!button?.isConnected)return false;
+            stopWithin(null);
+            const key=String(word||'').normalize('NFC').trim(),clip=clips[key];
+            if(!clip)return root.banaTopikPlayer?.play?.(key,button,{status})||false;
+            try{
+             const audio=new Audio('data:audio/mpeg;base64,'+clip);
+             const token={audio,button};active=token;audio.preload='auto';button.setAttribute('aria-busy','true');
+             const say=x=>{if(status?.isConnected)status.textContent=x;};
+             const finish=message=>{if(active!==token)return;active=null;button.removeAttribute('aria-busy');say(message);};
+             audio.onplaying=()=>{if(active===token)say('播放中…');};
+             audio.onended=()=>finish('播放完畢');
+             audio.onerror=()=>finish('無法播放韓文音檔，請再試一次。');
+             say('正在播放韓文…');
+             // Keep the play call synchronous with the user's tap. This is a bundled
+             // MP3, not a system speech voice or a remote synthesis request.
+             const result=audio.play();if(result?.catch)result.catch(()=>finish('裝置未允許播放，請再按一次發音。'));
+             return true;
+            }catch{if(status)status.textContent='無法啟動韓文播放。';return false;}
+           }
+           root.BanaStoryAudio=Object.freeze({play,stopWithin,has:(word)=>Object.hasOwn(clips,word),count:Object.keys(clips).length});
+          })(globalThis);
+          FILE_1200_3
+          cat > /tmp/add-audio.py <<'FILE_1200_4'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1]);s=p.read_text();base=Path(__file__).parent
+          def swap(a,b):
+           global s
+           assert s.count(a)==1,(a[:100],s.count(a))
+           s=s.replace(a,b,1)
+          js=(base/'audio-player.js').read_text().replace('__STORY_MP3_PACK__',(base/'audio.json').read_text())
+          a=s.index('function glossaryButton(v,w,caption,cls){')
+          # insert as a separate script BEFORE integrated IIFE, not in the middle of the story's scope.
+          b=s.rfind('<script>',0,a)
+          assert 'function frame(title,desc)' in s[b:a]
+          s=s[:b]+'<script id="bana-story-offline-audio-1200">\n'+js+'</script>\n'+s[b:]
+          swap("root.banaTopikPlayer?.stopWithin?.(dlg);old?.trigger", "root.BanaStoryAudio?.stopWithin?.(dlg);old?.trigger")
+          swap("const dlg=getDialog();dlg.replaceChildren();","const dlg=getDialog();root.BanaStoryAudio?.stopWithin?.(dlg);dlg.replaceChildren();")
+          swap("root.banaTopikPlayer?.stopWithin?.(prior.panel);","root.BanaStoryAudio?.stopWithin?.(prior.panel);")
+          swap("if(!root.banaTopikPlayer?.play?.(term,audio,{status})&&typeof speakKorean==='function')speakKorean(term);","if(!root.BanaStoryAudio?.play?.(term,audio,{status}))status.textContent='這個詞暫無可使用的韓文語音。';")
+          swap("root.banaTopikPlayer?.stopWithin?.(getDialog());v.glossary","root.BanaStoryAudio?.stopWithin?.(getDialog());v.glossary")
+          swap("root.banaTopikPlayer?.play?.(displayKo(w),play,{status:audio})","root.BanaStoryAudio?.play?.(displayKo(w),play,{status:audio})")
+          p.write_text(s)
+          FILE_1200_4
+          cat > /tmp/groups.cjs <<'FILE_1200_5'
+          require('./model.js');
+          const day=Date.parse('2026-12-22')/86400000;
+          const d=[['시계','鐘、表'],['은행원','銀行員'],['의사','醫生'],['간호사','護士'],['회계사','會計師'],['비서','秘書'],['연예인','藝人'],['모델','模特兒'],['동생','弟弟、妹妹'],['이 사람','這個人'],['회사 동료','同事'],['여기','這裡'],['이것','這個'],['책상','書桌'],['영어','英語'],['한국어','韓語'],['중국어','中文'],['외국어','外語'],['운동','運動'],['영화 감상','看電影'],['음악 감상','聽音樂'],['독서','看書'],['요리','烹飪'],['서울','首爾'],['대학교','大學'],['사무실','辦公室'],['화장실','廁所'],['엘리베리터','電梯'],['문','門'],['창문','窗戶']];
+          const t=[['입','嘴巴'],['배','肚子；船；梨'],['배탈','腸胃不適'],['상처','傷口'],['콧물','鼻水'],['약','藥'],['알약','藥丸'],['물약','藥水'],['주사','注射'],['치료','治療'],['검사','檢查'],['진료','診療'],['수술','手術'],['입원','住院'],['퇴원','出院'],['예약','預約'],['체온','體溫'],['체중','體重'],['키','身高'],['마스크','口罩'],['붕대','繃帶'],['소독약','消毒藥水'],['치과','牙科'],['안과','眼科'],['내과','內科'],['응급실','急診室'],['아파트','公寓大樓'],['주택','住宅'],['기숙사','宿舍'],['원룸','套房']];
+          for(const [source,rows] of [['daily',d],['topik',t]]){const s=BANAStoryModel.empty();const bs=BANAStoryModel.registerLocked(s,{day,source,rows:rows.map(([ko,zh])=>({ko,zh}))});console.log(source, bs.map(b=>b.targets.map(w=>w.ko)))}
+          module.exports={d,t}
+          FILE_1200_5
+          cat > /tmp/test.cjs <<'FILE_1200_6'
+          require('./generator.js');const {d,t}=require('./groups.cjs');const a=require('node:assert/strict');
+          const day=Date.parse('2026-12-22')/86400000;
+          let count=0;
+          for(const [source,rows] of [['daily',d],['topik',t]]){const state=BANAStoryModel.empty();const bs=BANAStoryModel.registerLocked(state,{day,source,rows:rows.map(([ko,zh])=>({ko,zh}))});for(const b of bs){const targets=b.targets.map(w=>({term:w.ko==='엘리베리터'?'엘리베이터':w.ko,definition:w.zh}));let prev;for(const phase of ['D1','D2','D3','D7']){try{const r=BanaOfflineLockedStory.generate({targets,phase,previous:phase==='D2'||phase==='D7'?prev:null,rng:()=>0.6});a.equal(r.order.length,targets.length);if(phase==='D1')console.log(source,b.id,r.title,r.paragraphs.map(p=>p.plain).join(' '));if(phase==='D1'||phase==='D2')prev=r;count++}catch(e){console.error(b.id,phase,e.message,e.diagnostic);throw e;}}}}
+          for(let n=1;n<=5;n++){const targets=t.slice(0,n).map(([term,definition])=>({term,definition}));let prev;for(const phase of ['D1','D2','D3','D7']){const r=BanaOfflineLockedStory.generate({targets,phase,previous:phase==='D2'||phase==='D7'?prev:null});if(phase==='D1'||phase==='D2')prev=r;a.equal(r.order.length,n);count++;}}
+          console.log('PASS',count,'story cases')
+          FILE_1200_6
+          cat > /tmp/route-test.cjs <<'ROUTE_TEST_1200'
+          const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
+          const html=fs.readFileSync(process.argv[2],'utf8'),chunks=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+          const generator=chunks.find(x=>x.includes('root.BanaStoryGenerator='));
+          const ui=chunks.find(x=>x.includes('function ensureStory(id,job)'));
+          const V=vm.createContext({structuredClone,Date,setTimeout,clearTimeout,AbortController,console});
+          vm.runInContext(generator,V);
+          const code=`
+          const root=globalThis,G=root.BanaStoryGenerator;
+          const storyCode=e=>e?.code||'STORY_GENERATE';
+          const today=()=>20809,name=x=>x;
+          let view,shown=null,frames=[],writes=0;
+          const data={batches:{20809:{reading:[],topik:[]}}};
+          const clone=x=>JSON.parse(JSON.stringify(x));
+          const load=()=>data,write=()=>{writes++;return true;},find=(s,id)=>Object.values(s.batches).flatMap(slot=>Object.values(slot).flat()).find(x=>x.id===id);
+          const inflight=new Map(),attempted=new Set(),storyTargets=b=>b.targets.map(w=>({term:w.ko,definition:w.zh})),getOpenAiKey=()=>null,provider=()=>{throw Error('provider should not be called')};
+          const frame=(title,desc)=>{frames.push([title,desc]);return {append(){}}},tag=()=>{},button=()=>{},getDialog=()=>({close(){}}),show=v=>shown=v;
+          const localStorage={data:{},getItem(k){return this.data[k]||null},setItem(k,v){this.data[k]=v}};
+          `+ui.slice(ui.indexOf('function ensureStory(id,job)'),ui.indexOf('function getDialog()'))+ui.slice(ui.indexOf('async function start(v){'),ui.indexOf('function glossaryButton('))+`
+          (async()=>{
+           const good={id:'20809:reading:0',source:'reading',first:20809,targets:[{ko:'입',zh:'嘴巴'},{ko:'배',zh:'肚子；船；梨'}],stories:{},complete:{},answered:{}};
+           data.batches[20809].reading.push(good);
+           const first={batch:good,phase:'D1'},before=JSON.stringify(good.answered);
+           const s=await ensureStory('u',first);if(s.order.length!==2||JSON.stringify(good.answered)!==before)throw Error('partial reading failed');
+           const bad={id:'20808:topik:0',source:'topik',first:20808,targets:[{ko:'없는단어',zh:'未驗證'}],stories:{},complete:{},answered:{}};
+           data.batches[20809].topik.push(bad);
+           const other={id:'20809:topik:locked:0',source:'topik',first:20809,targets:[{ko:'입',zh:'嘴巴'},{ko:'배',zh:'肚子；船；梨'},{ko:'배탈',zh:'腸胃不適'},{ko:'상처',zh:'傷口'},{ko:'콧물',zh:'鼻水'},{ko:'약',zh:'藥'}],stories:{},complete:{},answered:{}};
+           data.batches[20809].topik.push(other);
+           const old=JSON.stringify(bad),oldOther=JSON.stringify(other.answered);
+           view={id:'u',source:'topik',job:{batch:bad,phase:'D1'},jobs:[{batch:bad,phase:'D1'},{batch:other,phase:'D1'}],failedJobs:[]};
+           await start(view);
+           if(!shown||shown.job.batch.id!==other.id||shown.failedJobs[0].code!=='STORY_LOCAL_CONTEXT_UNAVAILABLE')throw Error('fallback route failed');
+           if(JSON.stringify(bad)!==old||JSON.stringify(other.answered)!==oldOther)throw Error('record changed');
+           if(!localStorage.data.bana_story_local_diagnostics_v2)throw Error('missing diagnostic');
+           return 'PASS no provider partial reading, unavailable backlog retained, real next batch opened, existing answers untouched';
+          })()
+          `;
+          vm.runInContext(code,V).then(console.log).catch(e=>{console.error(e);process.exitCode=1});
+          ROUTE_TEST_1200
+          cat > /tmp/audio-playback.cjs <<'PLAYBACK_1200'
+          const fs=require('fs'),a=require('node:assert/strict'),{chromium}=require('/tmp/bana-playwright/node_modules/playwright-core');
+          (async()=>{
+           const browser=await chromium.launch({headless:true,executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--autoplay-policy=no-user-gesture-required','--disable-dev-shm-usage']});
+           try{
+           for(const n of ['index','desktop','android']){
+            const html=fs.readFileSync('stage-1198/'+n+'.html','utf8'),script=html.match(/<script id="bana-story-offline-audio-1200">([\s\S]*?)<\/script>/)[1];
+            for(const width of [360,1000]){
+             const page=await browser.newPage({viewport:{width,height:720},isMobile:width===360,hasTouch:width===360});
+             await page.setContent('<button id="audio">播放</button><p id="status"></p><script>'+script+'</script><script>document.getElementById("audio").onclick=()=>BanaStoryAudio.play(window.testWord,document.getElementById("audio"),{status:document.getElementById("status")});</script>');
+             const count=await page.evaluate(()=>BanaStoryAudio.count);a.ok(count>=90);
+             for(const word of ['엘리베이터','배탈','입']){
+              await page.evaluate(w=>window.testWord=w,word);await page.locator('#audio').click();
+              await page.waitForFunction(()=>document.querySelector('#status').textContent==='播放完畢',{},{timeout:10000});
+              a.equal(await page.locator('#audio').getAttribute('aria-busy'),null);
+             }
+             console.log(n,width,'PASS real browser MP3 playback ended (three words, no speechSynthesis)');
+             await page.close();
+            }
+           } }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          PLAYBACK_1200
+          cat > natural.js <<'NATURAL_JS'
+          // Local context lexicon. Each entry uses a real everyday action; no word-card narration.
+          (function(root){
+          'use strict';
+          const norm=s=>String(s).normalize('NFKC').replace(/[\s\p{P}]/gu,'').toLowerCase();
+          const parts=s=>[s,...String(s).split(/[；;、，,／/]/u)].map(norm).filter(Boolean);
+          const rows={
+           시계:['object','鐘、表|手錶|時鐘','손목의 @를 봤','看了手錶'],
+           은행원:['person','銀行員|銀行職員','은행에서 @에게 돈을 찾는 방법을 물었','在銀行向銀行員詢問提款方法'],
+           의사:['person','醫生|醫師','병원에서 @를 만났','在醫院見了醫生'],
+           간호사:['person','護士|護理師','@가 친절하게 안내해 줬','護士親切地指引了方向'],
+           회계사:['person','會計師','@에게 영수증을 보여 줬','向會計師出示收據'],
+           비서:['person','秘書','@에게 약속 시간을 물었','向秘書詢問約定時間'],
+           연예인:['person','藝人|演藝人員','길에서 유명한 @을 봤','在路上看到知名藝人'],
+           모델:['person','模特兒|模特','옷 가게에서 @의 사진을 봤','在服飾店看了模特兒的照片'],
+           동생:['family','弟弟、妹妹|弟弟|妹妹|弟妹','@과 함께 밥을 먹었','和弟妹一起吃飯'],
+           '이 사람':['person','這個人','친구에게 “@은 누구예요?”라고 물었','問朋友「這個人是誰？」'],
+           '회사 동료':['person','同事|公司同事','@와 점심을 먹었','和公司同事一起吃午餐'],
+           여기:['place','這裡|這兒','“@에서 만나요.”라고 문자했','傳訊息說「在這裡見面」'],
+           이것:['object','這個','친구에게 @을 보여 줬','把這個拿給朋友看'],
+           책상:['object','書桌|桌子','@ 위에 가방을 놓았','把包包放在書桌上'],
+           영어:['language','英語|英文','친구와 @로 인사했','用英語和朋友打招呼'],
+           한국어:['language','韓語|韓文','카페에서 @로 주문했','在咖啡店用韓語點餐'],
+           중국어:['language','中文|中國語|華語','@로 길을 설명했','用中文說明路線'],
+           외국어:['language','外語','친구와 @를 배우기로 했','和朋友約好學習外語'],
+           운동:['activity','運動','공원에서 @을 했','在公園運動'],
+           '영화 감상':['activity','看電影|電影欣賞','저녁에는 @을 즐겼','晚上享受看電影'],
+           '음악 감상':['activity','聽音樂|音樂欣賞','버스에서 @을 즐겼','在公車上聽音樂'],
+           독서:['activity','看書|閱讀|讀書','조용한 곳에서 @를 했','在安靜的地方看書'],
+           요리:['activity','烹飪|料理|做菜','집에서 친구와 @를 했','在家和朋友一起做菜'],
+           서울:['place','首爾','친구와 @에 갔','和朋友去了首爾'],
+           대학교:['place','大學','@ 앞에서 친구를 만났','在大學前面見了朋友'],
+           사무실:['place','辦公室','@에 서류를 가져갔','把文件帶到辦公室'],
+           화장실:['place','廁所|洗手間','@에서 손을 씻었','在廁所洗了手'],
+           엘리베이터:['place','電梯','@를 타고 올라갔','搭電梯上樓'],
+           문:['object','門','친구에게 @을 열어 줬','幫朋友開了門'],
+           창문:['object','窗戶|窗','날씨가 좋아서 @을 열었','因為天氣好而打開窗戶'],
+           입:['body','嘴巴|嘴','@을 크게 벌렸','張大嘴巴'],
+           배:['body','肚子','아픈 @를 살며시 눌렀','輕輕按了疼痛的肚子'],
+           배탈:['health','腸胃不適|拉肚子','@이 나서 병원에 갔','因為腸胃不適去了醫院'],
+           상처:['health','傷口','팔의 @를 깨끗이 씻었','把手臂的傷口洗乾淨'],
+           콧물:['health','鼻水|流鼻水','@이 나서 휴지를 꺼냈','因為流鼻水而拿出衛生紙'],
+           약:['medicine','藥|藥物','식사 후에 @을 먹었','飯後吃了藥'],
+           알약:['medicine','藥丸|錠劑','@을 물과 함께 삼켰','把藥丸和水一起吞下'],
+           물약:['medicine','藥水|液體藥','저녁에 @을 먹었','晚上喝了藥水'],
+           주사:['procedure','注射|打針','진료실에서 @를 맞았','在診療室打了針'],
+           치료:['procedure','治療','팔을 다쳐서 @를 받았','接受了受傷手臂的治療'],
+           검사:['procedure','檢查','병원에서 혈액 @를 받았','在醫院抽血檢查'],
+           진료:['procedure','診療|看診','오전에 @를 받았','上午接受診療'],
+           수술:['procedure','手術','친구에게 @이 잘 끝났다는 소식을 들었','聽朋友說手術順利結束了'],
+           입원:['procedure','住院','가족의 @에 필요한 물건을 챙겼','準備了家人住院需要的物品'],
+           퇴원:['procedure','出院','가족의 @을 도왔','幫助家人出院'],
+           예약:['procedure','預約','전화로 다음 진료 @을 했','打電話預約下次看診'],
+           체온:['body','體溫','간호사가 @을 쟀','護士量了體溫'],
+           체중:['body','體重','병원에서 @을 확인했','在醫院確認了體重'],
+           키:['body','身高','벽 앞에 서서 @를 쟀','站在牆前量了身高'],
+           마스크:['medicine','口罩','외출하기 전에 @를 썼','出門前戴了口罩'],
+           안경:['object','眼鏡','가방에서 @을 꺼냈','從包包拿出眼鏡'],
+           붕대:['medicine','繃帶','상처에 @를 감았','在傷口纏上繃帶'],
+           소독약:['medicine','消毒藥水|消毒藥','@으로 상처를 닦았','用消毒藥水擦拭傷口'],
+           치과:['place','牙科|牙醫診所','이가 아파서 @에 갔','因牙痛去了牙科'],
+           안과:['place','眼科','눈이 아파서 @에 갔','因眼睛痛去了眼科'],
+           내과:['place','內科','배가 아파서 @에 갔','因肚子痛去了內科'],
+           응급실:['place','急診室','친구가 다쳐서 @에 갔','朋友受傷所以去了急診室'],
+           감기:['health','感冒','@에 걸려서 일찍 잤','因為感冒而早睡'],
+           기침:['health','咳嗽','@이 계속 나서 물을 마셨','因為一直咳嗽而喝水'],
+           열:['health','發燒|熱','@이 나서 쉬었','因為發燒而休息'],
+           두통:['health','頭痛','@ 때문에 잠시 쉬었','因為頭痛而休息了一會兒'],
+           병원:['place','醫院','몸이 아파서 @에 갔','身體不舒服所以去了醫院'],
+           약국:['place','藥局|藥房','@에서 약을 샀','在藥局買了藥'],
+           건강:['health','健康','@을 위해 매일 걸었','為了健康每天走路'],
+           집:['place','家|房子','친구의 @에 들렀','順道去了朋友家'],
+           방:['place','房間','@을 정리했','整理了房間'],
+           거실:['place','客廳','@에서 쉬었','在客廳休息'],
+           부엌:['place','廚房','@에서 밥을 만들었','在廚房做了飯'],
+           침실:['place','臥室','@에서 잠을 잤','在臥室睡覺'],
+           계단:['place','樓梯','@을 걸어서 올라갔','走樓梯上去了'],
+           현관:['place','玄關','@에서 신발을 정리했','在玄關整理鞋子'],
+           정원:['place','庭園|花園','@에서 꽃을 봤','在庭園看花'],
+           벽:['object','牆壁|牆','@에 사진을 걸었','把照片掛在牆上'],
+           바닥:['object','地板','@을 깨끗이 닦았','把地板擦乾淨'],
+           천장:['object','天花板','@에 있는 등을 봤','看了天花板上的燈'],
+           지붕:['object','屋頂','비가 내려서 @을 확인했','因為下雨而確認屋頂'],
+           가정주부:['person','家庭主婦','이웃인 @와 이야기를 나눴','和身為家庭主婦的鄰居聊天'],
+           주부:['person','家庭主婦|主婦','친구인 @와 저녁을 준비했','和身為家庭主婦的朋友準備了晚餐'],
+           점원:['person','店員','@에게 물건의 가격을 물었','向店員詢問價格'],
+           변호사:['person','律師','@에게 도움을 요청했','向律師請求幫助'],
+           운동선수:['person','運動員|運動選手','@의 경기를 봤','看了運動員的比賽'],
+           운전기사:['person','司機','@에게 목적지를 말했','向司機說明目的地'],
+           경찰:['person','警察','@에게 길을 물었','向警察問路'],
+           비:['weather','雨','@가 내려서 뛰었','因為下雨而跑了起來'],
+           우산:['object','雨傘','@을 가지고 나갔','帶雨傘出門'],
+           버스:['place','公車|巴士','@를 타고 친구를 만나러 갔','搭公車去找朋友'],
+           약속:['activity','約定|約好|約會','친구와 @을 잡았','跟朋友約好見面'],
+           늦다:['verb','遲到|晚','약속 시간에 @','約定時間到了才遲到','늦었'],
+           연락하다:['verb','聯絡|聯繫','친구에게 먼저 @','先聯絡了朋友','연락했']
+          };
+          const distract={
+           person:['店員','銀行員','醫生','護士','會計師','秘書','律師','警察','模特兒','司機','藝人','運動員'],
+           family:['哥哥','姐姐','父親','母親','祖父母'],
+           object:['書桌','窗戶','門','手錶','眼鏡','書包','雨傘','手機','椅子'],
+           place:['辦公室','學校','醫院','大學','廁所','電梯','樓梯','車站','首爾','牙科','眼科','內科','急診室','廚房'],
+           language:['英語','韓語','中文','日語','法語','德語','外語'],
+           activity:['運動','看電影','聽音樂','讀書','烹飪','旅行','約定','散步'],
+           body:['嘴巴','肚子','身高','體重','體溫','耳朵','鼻子','眼睛','手臂'],
+           health:['感冒','咳嗽','發燒','頭痛','腸胃不適','傷口','鼻水','健康'],
+           medicine:['藥丸','藥水','口罩','繃帶','消毒藥水','眼藥水','軟膏'],
+           procedure:['注射','治療','檢查','診療','手術','住院','出院','預約'],
+           weather:['雨','雪','風','霧'],
+           verb:['回覆訊息','轉達消息','確認收到','遲到','提早抵達','準時抵達','錯過時間']
+          };
+          const cfg={
+           D1:['出門辦事的一天','동네 나들이','아침에 여우는 친구와 동네를 돌아다녔어요.','早上，小狐狸和朋友在附近四處走走。','여우는 친구와 어디를 돌아다녔어요?',['동네','공항','해변'],[2,0,4,1,5,3]],
+           D2:['週末和家人出遊','주말 시내','주말에 여우는 가족과 시내에 나갔어요.','週末，小狐狸和家人去了市區。','여우는 누구와 시내에 나갔어요?',['가족','선생님','회사 동료'],[3,5,1,4,0,2]],
+           D3:['忙碌的上午','아침 일정','아침에 여우는 해야 할 일이 많았어요.','早上，小狐狸有很多事情要做。','',[],[1,3,0,5,2,4]],
+           D7:['充實的一天','저녁 회상','저녁에 여우는 오늘 하루를 떠올렸어요.','晚上，小狐狸回想今天發生的事。','여우는 언제 오늘 하루를 떠올렸어요?',['저녁','새벽','정오'],[4,2,5,0,3,1]]
+          };
+          const clinic={
+           D1:['去看醫生','병원 진료','여우는 병원에서 하루 동안 여러 일을 했어요.','小狐狸在醫院忙了一天。','여우는 어디에서 하루를 보냈어요?',['병원','학교','백화점']],
+           D2:['陪家人看診','가족 병원 방문','여우는 가족이 아파서 함께 큰 병원에 갔어요.','小狐狸的家人不舒服，所以陪家人去了大醫院。','여우는 누구와 병원에 갔어요?',['가족','동료','선생님']],
+           D3:['健康檢查','건강 일정','여우는 건강을 잘 확인하기로 했어요.','小狐狸決定好好確認健康狀況。','',[]],
+           D7:['回想就醫經過','병원 회상','저녁에 여우는 병원에서 있었던 일을 떠올렸어요.','晚上，小狐狸回想在醫院發生的事。','여우는 언제 병원 일을 떠올렸어요?',['저녁','아침','점심']]
+          };
+          function describe(w,i){
+           const row=rows[w.term],glosses=parts(w.definition);
+           if(!row||!row[1].split('|').some(s=>glosses.includes(norm(s))))throw Object.assign(Error('尚未有這個詞義的可靠情境句'),{code:'STORY_LOCAL_CONTEXT_UNAVAILABLE',diagnostic:{targetIndex:i}});
+           const [cat,_,kr,zh,form]=row;const word=form||w.term;
+           return {cat,kr:kr.replace('@','{{'+i+'|'+word+'}}'),zh,word,verb:!!form,index:i,aliases:row[1].split('|').flatMap(parts)};
+          }
+          const clause=(x,first)=>x.verb?x.kr.replace('{{'+x.index+'|'+x.word+'}}','{{'+x.index+'|'+x.word+(first?'고':'어요')+'}}'):x.kr+(first?'고':'어요');
+          const strip=s=>s.replace(/\{\{\d+\|([^}]+)\}\}/gu,'$1');
+          function generate({targets,phase,previous,rng=Math.random}){
+           const G=root.BanaStoryGenerator,config=cfg[phase];
+           if(!config||!Array.isArray(targets)||targets.length!==6)throw Object.assign(Error('無法讀取這一批原字表。'),{code:'STORY_LOCAL_WORDS'});
+           const entries=targets.map(describe),med=entries.filter(x=>['health','medicine','procedure','body'].includes(x.cat)).length>=3;
+           let [title,scene,start,translation,question,where,order]=config;
+           if(med)[title,scene,start,translation,question,where]=clinic[phase];
+           if(phase==='D2'&&previous?.order?.join()===order.join())order=[...order.slice(1),order[0]];
+           const paragraphs=[{kr:start,zh:translation}],plainBy=new Map(),cloze=phase==='D3';
+           for(let p=0;p<3;p++){
+            const a=order[p*2],b=order[p*2+1],x=entries[a],y=entries[b];
+            // Use separate past-tense actions linked by -고. Verbal headwords with
+            // marked finite stems need the same connective/endings outside the marker.
+            const kr=(['그날 ','그리고 ','또 '][p])+clause(x,true)+', '+clause(y,false)+'.';
+            paragraphs.push({kr,zh:x.zh+'，'+y.zh+'。'});plainBy.set(a,strip(kr));plainBy.set(b,strip(kr));
+           }
+           const q=cloze?[]:[{kind:'comprehension',prompt:question,choices:where,answer:0,explanation:'第一句的情境提供答案：'+translation}];
+           for(const i of order){
+            const w=targets[i],x=entries[i],meaning=parts(w.definition);
+            if(cloze){
+             const options=entries.map(y=>y.verb?y.word+'어요':y.word);
+             const choices=[options[i],...order.filter(j=>j!==i).map(j=>options[j])].filter((v,j,a)=>a.indexOf(v)===j&&(j===0||!G.formOK(v,w.term))).slice(0,3);
+             q.push({kind:'blank',id:i,prompt:clause(x,false).replace(/\{\{\d+\|[^}]+\}\}/u,'___')+'.（'+w.definition+'）',choices,answer:0,explanation:w.term+'＝'+w.definition});
+            } else{
+             const correct=w.term==='배'&&meaning.includes(norm('肚子'))?'肚子':w.definition,choices=[correct];
+             // Same-class alternatives, not translations of other unrelated words.
+             for(const z of distract[x.cat]||[]){if(!meaning.includes(norm(z))&&!x.aliases.includes(norm(z))&&!(w.term==='약'&&['藥丸','藥水','眼藥水','軟膏','消毒藥水'].includes(z))&&!choices.some(y=>norm(y)===norm(z)))choices.push(z);if(choices.length===3)break;}
+             if(choices.length<2)throw Object.assign(Error('該詞缺少唯一的同類選項'),{code:'STORY_LOCAL_OPTIONS',diagnostic:{targetIndex:i}});
+             q.push({kind:'context',id:i,prompt:plainBy.get(i)+'「'+w.term+'」的中文意思是什麼？',choices,answer:0,explanation:w.term+'＝'+correct});
+            }
+           }
+           return G.shuffleChoices(G.validate({title:'小狐狸本機短篇・'+title,scene,paragraphs,questions:q},{targets,phase,previous}),rng);
+          }
+          root.BanaOfflineLockedStory=Object.freeze({generate});
+          })(globalThis);
+          NATURAL_JS
+          cat > sourcefix.js <<'SOURCE_FIX_JS'
+          // The exact user-reported typo is a spelling correction, not a synonym
+          // deduplication: preserve historical identity keys and original receipts.
+          (function(root){
+          'use strict';
+          const old='엘리베리터',correct='엘리베이터',zh='電梯',DAY='2026-12-22',FIELD='_banaElevatorSourceFixV1';
+          const key=s=>String(s??'').normalize('NFC').trim();
+          const samePair=(ko,gloss)=>key(ko)===old&&key(gloss)===zh;
+          const canonical=(ko,gloss)=>samePair(ko,gloss)?correct:ko;
+          const pair=line=>{
+           const t=line.trim();const p=t.includes('\t')?t.split('\t'):t.includes(' - ')?t.split(' - '):t.includes(',')?t.split(','):t.split(/\s{2,}/);
+           return [key(p[0]),key(p.slice(1).join(' '))];
+          };
+          const stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
+          const eq=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
+          function plan(doc,uid){
+           const receipt=doc?._banaDailyFreshDec22V1;
+           if(!uid||receipt?.uid!==uid||receipt.day!==DAY||receipt.status!=='active'||!Array.isArray(receipt.words)||receipt.words.length!==30||!receipt.words.some(r=>samePair(r?.[0],r?.[1])))return {status:'not-applicable'};
+           if(!Array.isArray(doc.folders))return {status:'source-not-readable'};
+           if(doc[FIELD])return {status:'already-recorded'};
+           const hits=[];
+           for(const [i,b] of doc.folders.entries())if(typeof b?.content==='string'){
+            const lines=b.content.split(/(\r?\n)/);
+            for(const [j,line] of lines.entries())if(j%2===0&&samePair(...pair(line)))hits.push({i,j,lines});
+           }
+           if(hits.length!==1)return {status:hits.length?'source-ambiguous':'source-not-found',count:hits.length};
+           const {i,j,lines}=hits[0],bank=doc.folders[i];
+           if(lines.some((l,k)=>k%2===0&&pair(l)[0]===correct)||bank.cardMeta?.[correct]!=null)return {status:'source-target-exists'};
+           const before=lines[j],after=before.replace(/^(\s*)엘리베리터(?=\s|,)/u,'$1'+correct);
+           if(before===after||pair(after)[0]!==correct||pair(after)[1]!==zh)return {status:'source-format-unverified'};
+           lines[j]=after;const next={...bank,content:lines.join('')};
+           if(bank.cardMeta?.[old]!=null)next.cardMeta={...bank.cardMeta,[correct]:structuredClone(bank.cardMeta[old])};
+           const folders=doc.folders.slice();folders[i]=next;
+           const audit={uid,day:DAY,source:bank.languageFolderId||bank.id||[bank.groupId||'',bank.subfolderId||'',bank.name||''].join('/'),bankIndex:i,rowIndex:j/2,before,after,old,correct,zh};
+           return {status:'candidate',folders,audit};
+          }
+          root.BanaSourceSpellingFix=Object.freeze({old,correct,zh,DAY,FIELD,canonical,samePair,plan,eq});
+          })(globalThis);
+          SOURCE_FIX_JS
+          cat > sourcecloud.js <<'SOURCE_CLOUD_JS'
+          // Targeted source correction only. Uses the existing UID-scoped logical
+          // transaction. No story sync, deck receipt, or existing answers are edited.
+          let elevatorFixWork=null,elevatorFixState='not-checked';
+          window.banaElevatorSourceStatus=()=>elevatorFixState;
+          window.banaCorrectElevatorSource=async()=>{
+           if(elevatorFixWork)return elevatorFixWork;
+           const F=window.BanaSourceSpellingFix,uid=v2Uid();
+           const now=()=>new Date(Date.now()+28800000).toISOString().slice(0,10);
+           if(!uid||now()<F.DAY)return elevatorFixState='not-applicable';
+           const active=()=>v2Uid()===uid&&now()>=F.DAY&&navigator.onLine!==false&&engine?.ready&&!engine.dirty&&!engine.conflict&&uiState.kind==='synced'&&canApply();
+           if(!active())return elevatorFixState='waiting-for-clean-sync';
+           elevatorFixWork=(async()=>{
+            try{
+             const ref=refs(uid),s=await ref.get({source:'server'});
+             if(!active()||!s.exists||s.metadata?.fromCache!==false||s.metadata?.hasPendingWrites!==false||s.isCurrent?.()!==true)return 'waiting-for-server';
+             const doc=s.data(),p=F.plan(doc,uid);
+             if(p.status==='already-recorded'){
+              const a=doc[F.FIELD],b=doc.folders?.[a.bankIndex];
+              return a.uid===uid&&typeof b?.content==='string'&&b.content.split(/\r?\n/)[a.rowIndex]===a.after?'verified':'record-source-mismatch';
+             }
+             if(p.status!=='candidate')return p.status;
+             // Do not overwrite a device's pending edits: compare the entire bank field
+             // and repeat the same predicate inside the transaction.
+             if(!F.eq(engine.local().folders,doc.folders))return 'local-source-diff';
+             const result=await v2Transaction(async tx=>{
+              if(!active())throw Error('source-owner-or-sync-changed');
+              const fresh=await tx.get(ref),data=fresh.data();
+              if(!fresh.exists||fresh.metadata?.fromCache!==false||fresh.metadata?.hasPendingWrites!==false||fresh.isCurrent?.()!==true||!F.eq(doc.folders,data.folders)||!F.eq(engine.local().folders,data.folders))throw Error('source-revision-changed');
+              const again=F.plan(data,uid);
+              if(again.status!=='candidate'||!F.eq(p.audit,again.audit))throw Error('source-identity-changed');
+              if(!active())throw Error('source-sync-changed');
+              tx.set(ref,{folders:again.folders,[F.FIELD]:again.audit},{merge:true});
+              return again;
+             });
+             const checked=await ref.get({source:'server'}),d=checked.data();
+             if(v2Uid()!==uid||checked.metadata?.fromCache!==false||checked.metadata?.hasPendingWrites!==false||!F.eq(d[F.FIELD],result.audit)||!F.eq(d.folders,result.folders)||!F.eq(d._banaDailyFreshDec22V1,doc._banaDailyFreshDec22V1))return 'source-readback-unconfirmed';
+             return 'verified';
+            }catch(e){return 'source-not-confirmed';}
+           })().then(x=>elevatorFixState=x).finally(()=>{elevatorFixWork=null;window.dispatchEvent(new Event('bana-elevator-source-status'));});
+           return elevatorFixWork;
+          };
+          SOURCE_CLOUD_JS
+          cat > /tmp/test-natural.cjs <<'NATURAL_TEST'
+          const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict'),{test}=require('node:test');
+          const html=fs.readFileSync(process.env.BANA_STORY_CANDIDATE||'stage-1198/desktop.html','utf8');
+          const chunks=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+          const V=vm.createContext({structuredClone});
+          for(const k of ['root.BanaSourceSpellingFix=','root.BanaStoryGenerator=','root.BanaStoryDemo='])vm.runInContext(chunks.find(x=>x.includes(k)),V);
+          const d=[
+          ['시계','鐘、表'],['은행원','銀行員'],['의사','醫生'],['간호사','護士'],['회계사','會計師'],['비서','秘書'],['연예인','藝人'],['모델','模特兒'],['동생','弟弟、妹妹'],['이 사람','這個人'],['회사 동료','同事'],['여기','這裡'],['이것','這個'],['책상','書桌'],['영어','英語'],['한국어','韓語'],['중국어','中文'],['외국어','外語'],['운동','運動'],['영화 감상','看電影'],['음악 감상','聽音樂'],['독서','看書'],['요리','烹飪'],['서울','首爾'],['대학교','大學'],['사무실','辦公室'],['화장실','廁所'],['엘리베리터','電梯'],['문','門'],['창문','窗戶']];
+          const t=[['입','嘴巴'],['배','肚子；船；梨'],['배탈','腸胃不適'],['상처','傷口'],['콧물','鼻水'],['약','藥'],['알약','藥丸'],['물약','藥水'],['주사','注射'],['치료','治療'],['검사','檢查'],['진료','診療'],['수술','手術'],['입원','住院'],['퇴원','出院'],['예약','預約'],['체온','體溫'],['체중','體重'],['키','身高'],['마스크','口罩'],['붕대','繃帶'],['소독약','消毒藥水'],['치과','牙科'],['안과','眼科'],['내과','內科'],['응급실','急診室'],['집','家'],['방','房間'],['거실','客廳'],['부엌','廚房']];
+          const all=[...d,...t];
+          test('Known 60-word vocabulary fixtures make 4 validated natural stages, with source alias retained only in identity',()=>{
+           for(const [src,list] of [['daily',d],['topik',t]]){
+            for(let i=0;i<5;i++){
+             const words=list.slice(i*6,i*6+6).map(([ko,zh])=>({term:V.BanaSourceSpellingFix.canonical(ko,zh),definition:zh}));
+             let prev;
+             for(const phase of ['D1','D2','D3','D7']){
+              const x=V.BanaOfflineLockedStory.generate({targets:words,phase,previous:prev,rng:()=>0.37});
+              a.equal(x.paragraphs.length,4);a.equal(x.order.length,6);
+              a.ok(x.paragraphs.every(p=>!/(낱말 카드|낱말 공책|두 단어|낱말을 읽)/u.test(p.plain)));
+              a.ok(x.questions.every(q=>q.choices[q.answer]&&new Set(q.choices).size===q.choices.length));
+              a.ok(!x.paragraphs.some(p=>p.plain.includes('엘리베리터')));
+              if(phase==='D1') console.log(src,i+1,x.paragraphs.map(p=>p.plain).join(' '));
+              prev=x;
+             }
+            }
+           }
+           a.equal(d[27][0],'엘리베리터');a.equal(V.BanaSourceSpellingFix.canonical('엘리베리터','電梯'),'엘리베이터');
+          });
+          test('Unrecognised offline word meaning is explicit failure, never makes a word-card story',()=>{
+           const words=[...d.slice(0,5),['없는단어','錯誤示例']].map(([term,definition])=>({term,definition}));
+           a.throws(()=>V.BanaOfflineLockedStory.generate({targets:words,phase:'D1'}),e=>e.code==='STORY_LOCAL_CONTEXT_UNAVAILABLE'&&e.diagnostic.targetIndex===5);
+          });
+          test('Source correction touches one exact line in one bank, keeps receipt and old metadata, refuses ambiguous/source mismatch',()=>{
+           const receipt={uid:'u',day:'2026-12-22',status:'active',words:d,answers:{ko:['의사'],zh:[],missed:[]}};
+           const doc={_banaDailyFreshDec22V1:receipt,folders:[{languageFolderId:'f',content:'시계\t鐘、表\n엘리베리터\t電梯\n문\t門',cardMeta:{'엘리베리터':{note:'old'}}},{languageFolderId:'g',content:'문\t門'}],masteryData:{'엘리베리터':7}};
+           const old=JSON.stringify(doc);const p=V.BanaSourceSpellingFix.plan(doc,'u');
+           a.equal(p.status,'candidate');a.equal(p.folders[0].content,'시계\t鐘、表\n엘리베이터\t電梯\n문\t門');a.equal(p.folders[0].cardMeta['엘리베리터'].note,'old');a.equal(p.folders[0].cardMeta['엘리베이터'].note,'old');
+           a.equal(JSON.stringify(doc),old);a.equal(p.audit.source,'f');a.equal(p.audit.rowIndex,1);
+           a.equal(V.BanaSourceSpellingFix.plan({...doc,folders:[...doc.folders,doc.folders[0]]},'u').status,'source-ambiguous');
+           a.equal(V.BanaSourceSpellingFix.plan(doc,'other').status,'not-applicable');
+          });
+          test('Interactive reading UI disappears at quiz; no existing progress rewrite',()=>{
+           a.ok(html.includes("glossaryButton(v,w,m.form,'bsf-mark')"));a.ok(html.includes("glossaryButton(v,w,displayKo(w)+'・'+key,'bsf-chip')"));
+           a.ok(html.includes("if(v.stage!=='study')return;"));a.ok(html.includes("if(phase!=='D3')passages(b,v);"));
+           a.ok(html.includes("if(cached&&(!oldCard||touched))return Promise.resolve(cached)"));
+           a.ok(html.includes("tx.set(ref,{folders:again.folders,[F.FIELD]:again.audit},{merge:true});"));
+          });
+          test('Cloud correction is scoped to same clean verified source, refuses stale or pending, and leaves locked receipts',async()=>{
+           const code=fs.readFileSync('sourcecloud.js','utf8');
+           const mk=(dirty=false,localDiff=false)=>{
+            const receipt={uid:'u',day:'2026-12-22',status:'active',words:d,answers:{ko:['의사'],zh:[],missed:[]}};
+            let doc={_banaDailyFreshDec22V1:receipt,folders:[{languageFolderId:'f',name:'家中',content:'시계\t鐘、表\n엘리베리터\t電梯\n문\t門'}],other:{answer:123}};
+            let writes=0;const old=JSON.stringify(doc),snap=()=>({exists:true,metadata:{fromCache:false,hasPendingWrites:false},isCurrent:()=>true,data:()=>structuredClone(doc)}),ref={get:async()=>snap()};
+            const C=vm.createContext({Date:class extends Date{static now(){return Date.parse('2026-12-22T08:00:00Z');}},navigator:{onLine:true},Event:class{},structuredClone,
+             v2Uid:()=> 'u',refs:()=>ref,canApply:()=>true,engine:{ready:true,dirty,conflict:null,local:()=>({folders:localDiff?[]:doc.folders})},uiState:{kind:'synced'},
+             v2Transaction:fn=>fn({get:async()=>snap(),set:(r,patch,opts)=>{writes++;a.deepEqual(Object.keys(patch).sort(),['_banaElevatorSourceFixV1','folders']);a.equal(opts.merge,true);doc={...doc,...structuredClone(patch)}}})});
+            C.window=C;C.dispatchEvent=()=>{};vm.runInContext(chunks.find(x=>x.includes('root.BanaSourceSpellingFix=')),C);vm.runInContext(code,C);
+            return {C,old,writes:()=>writes,doc:()=>doc};
+           };
+           for(const [dirty,diff,expected] of [[true,false,'waiting-for-clean-sync'],[false,true,'local-source-diff'],[false,false,'verified']]){
+            const t=mk(dirty,diff);a.equal(await t.C.banaCorrectElevatorSource(),expected);
+            if(dirty||diff){a.equal(t.writes(),0);a.equal(JSON.stringify(t.doc()),t.old);}
+            else{a.equal(t.writes(),1);a.equal(t.doc().folders[0].content,'시계\t鐘、表\n엘리베이터\t電梯\n문\t門');a.deepEqual(t.doc().other,{answer:123});a.equal(JSON.stringify(t.doc()._banaDailyFreshDec22V1),JSON.stringify(JSON.parse(t.old)._banaDailyFreshDec22V1));}
+           }
+          });
+          NATURAL_TEST
+          cat > /tmp/fixture1198.py <<'FIXTURE_PY'
+          from pathlib import Path
+          import sys,re,json
+          root=Path(sys.argv[1]);out=Path(sys.argv[2]);out.mkdir(exist_ok=True)
+          for n in ['index','desktop','android']:
+           s=(root/(n+'.html')).read_text()
+           style=re.search(r'<style id="bana-story-flow-style">[\s\S]*?</style>',s).group(0)
+           chunks=re.findall(r'<script\b[^>]*>([\s\S]*?)</script>',s)
+           core=next(x for x in chunks if 'root.BanaStoryGenerator=' in x)
+           alias=next(x for x in chunks if 'root.BanaSourceSpellingFix=' in x)
+           ui=next(x for x in chunks if 'function glossaryButton(v,w,caption,cls)' in x)
+           start=ui.index('function glossaryButton(v,w,caption,cls)')
+           end=ui.index('function drawRecall(',start)
+           helper=ui[start:end]
+           # Same actual show, glossaryButton, drawWords and passages implementations;
+           # use synthetic study data and only stub stateful/account/batch operations.
+           mock="""const root=window;let played='',active;
+           const tag=(t,txt='',cls='')=>{const n=document.createElement(t);if(txt)n.textContent=txt;if(cls)n.className=cls;return n;};
+           const button=(txt,fn,cls='')=>{const n=tag('button',txt,cls);n.type='button';n.onclick=fn;return n;};
+           const getDialog=()=>document.querySelector('#banaStoryFlowDialog');
+           const frame=(t,d)=>{const g=getDialog();g.replaceChildren();g.append(tag('h2',t));const b=tag('div','','bws-body');g.append(b);return b;};
+           const displayKo=w=>root.BanaSourceSpellingFix.canonical(w.ko,w.zh);
+           const name=x=>x;root.banaTopikPlayer={play:(word,button,{status})=>{played=word;status.textContent='播放完畢';return true;},stopWithin:()=>{}};root.BanaStoryAudio=root.banaTopikPlayer;root.banaElevatorSourceStatus=()=> 'not-checked';
+           const M={key:x=>x};function priorEvidence(){return [];}
+           """
+           main="""const words=[['시계','鐘、表'],['은행원','銀行員'],['의사','醫生'],['간호사','護士'],['동생','弟弟、妹妹'],['엘리베리터','電梯']];
+           function init(src){played='';active={demo:true,source:src,stage:'study',job:{batch:{source:src,targets:words.map(([ko,zh],id)=>({ko,zh,id,track:'core'}))},phase:'D1'},story:BanaOfflineLockedStory.generate({targets:words.map(([ko,definition])=>({term:BanaSourceSpellingFix.canonical(ko,definition),definition})),phase:'D1',rng:()=>.3}),responses:{},modeActions:{}};show(active);}
+           function runChecks(){
+            for(const src of ['daily','topik']){
+             init(src);let marks=[...document.querySelectorAll('.bsf-mark')],chips=[...document.querySelectorAll('.bsf-chip')];if(marks.length!==6||chips.length!==6)throw Error('six targets missing');
+             if(document.querySelector('.bsf-glossary')||document.querySelector('.bws-zh'))throw Error('translation leaked before tap');
+             for(const ctl of [...marks,...chips]){
+              ctl.click();let panel=document.querySelector('.bsf-glossary');if(!panel||!panel.textContent.includes('：')||!panel.querySelector('button'))throw Error('glossary did not open');
+              panel.querySelector('button').click();if(!played)throw Error('audio not requested');
+             }
+             let elevator=chips.find(x=>x.textContent.startsWith('엘리베이터'));elevator.click();
+             if(!document.querySelector('.bsf-glossary'))elevator.click();
+             document.querySelector('.bsf-glossary button').click();if(played!=='엘리베이터')throw Error('wrong speech spelling');
+             Array.from(document.querySelectorAll('button')).find(x=>x.textContent.includes('開始作答')).click();
+             if(active.stage!=='quiz'||document.querySelector('.bsf-glossary,.bsf-mark,.bsf-chip,.bws-zh'))throw Error('answers leaked at quiz');
+             if(!document.querySelector('.bsf-questions'))throw Error('quiz missing');
+            }
+            document.querySelector('#result').textContent='PASS';
+           }"""
+           (out/(n+'.html')).write_text('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">'+style+'</head><body><div id="banaStoryFlowDialog"></div><div id="result"></div><script>'+alias+'</script><script>'+core+'</script><script>'+mock+helper+main+'</script></body></html>')
+          FIXTURE_PY
+          cat > /tmp/test1198.cjs <<'TEST_SRC'
+          const a=require('node:assert/strict'),fs=require('node:fs'),{test}=require('node:test');
+          const s=fs.readFileSync(process.env.BANA_STORY_CANDIDATE,'utf8');
+          test('specified Bear font source, desktop-only routing, device fonts on handheld',()=>{
+           a.ok(s.includes('html:not(.bana-android):not(.bana-mobile-device){--bana-chinese-source:BanaProvidedChinese}'));
+           a.ok(s.includes('font-family:BanaProvidedKorean,var(--bana-chinese-source,var(--bana-device-font,system-ui)),sans-serif!important'));
+           const b64=s.match(/@font-face\{font-family:BanaProvidedChinese;src:url\("data:font\/ttf;base64,([^"]+)"\)/)[1];
+           a.equal(require('node:crypto').createHash('sha256').update(Buffer.from(b64,'base64')).digest('hex'),'55202a5aa18079ba03953387893ae4fe25742024dc4552100eab2b35525fa15f');
+          });
+          test('history is exact Korean plus full Chinese; previous practice is not new or automatically mastered',()=>{
+           const vm=require('node:vm'),c=vm.createContext({});
+           const start=s.indexOf("(function(root){'use strict';",s.indexOf('/* BANA_CROSS_VOCAB_1185'));
+           const end=s.indexOf('})(globalThis);',start)+'})(globalThis);'.length;
+           vm.runInContext(s.slice(start,end),c);
+           const V=c.BanaCrossVocabulary, rows=[['동생','弟弟、妹妹'],['의사','醫生'],['간호사','護士'],['눈','眼睛'],['가정주부','家庭主婦']];
+           const records=[{day:1,rows,recognition:['동생'],seen:['의사'],missed:['간호사'],dictation:['눈','가정주부']},{day:2,rows,missed:['간호사']}];
+           const proven=V.make(V.gather(records,2,true)),fresh=V.make(V.gather(records,2,true,true));
+           a.equal(proven.has('의사','醫生'),false);a.equal(proven.has('간호사','護士'),false);
+           a.equal(fresh.has('동생','弟弟、妹妹'),true);a.equal(fresh.has('의사','醫生'),true);a.equal(fresh.has('간호사','護士'),true);
+           a.equal(fresh.has('동생','妹妹'),false);a.equal(fresh.has('눈','雪'),false);a.equal(fresh.has('주부','家庭主婦'),false);
+           a.equal(V.make(V.gather([{day:2,rows,missed:['간호사']}],2,true,true)).has('간호사','護士'),false);
+           a.ok(s.includes('const vocabulary=window.banaNewWordExclusions(iso);'));
+           a.ok(s.includes('const shared=window.banaNewWordExclusions(day), other='));
+           a.ok(s.includes('gather(history,dn,true,true).map'));
+           const receipts=[{uid:'u',status:'active',day:'2026-12-21',words:rows,answers:{ko:['동생'],zh:['의사'],missed:['간호사']}},
+             {uid:'other',status:'active',day:'2026-12-21',words:rows,answers:{ko:['눈']}},{uid:'u',status:'active',day:'2026-12-22',words:rows,answers:{ko:['가정주부']}}];
+           const next=Date.parse('2026-12-22T00:00:00Z')/86400000;
+           const prior=V.make(V.receiptSenses(receipts,'u',next,true));
+           a.equal(prior.size,3);a.equal(prior.has('동생','弟弟、妹妹'),true);a.equal(prior.has('의사','醫生'),true);a.equal(prior.has('간호사','護士'),true);
+           a.equal(prior.has('눈','眼睛'),false);a.equal(prior.has('가정주부','家庭主婦'),false);
+           a.equal(V.make(V.receiptSenses(receipts,'u',next)).has('간호사','護士'),false);
+           a.ok(s.includes('dailyHistory:window.BanaCrossVocabulary.receiptSenses'));
+           a.ok(s.includes('tpWordsVerified.dailyHistory||[]'));
+          });
+          test('TOPIK Chinese skip is an explicit miss; blank submit ignored, mode scores stay separate, cursor advances',()=>{
+           const vm=require('node:vm');
+           const start=s.indexOf('function muse17VocabGrade(answer,verifiedSynonym=false,skipped=false){'),end=s.indexOf('function muse17WeeklyWords(){',start);
+           a.ok(start>0&&end>start);
+           const d={keys:['동생','의사'],passed:[],missed:[],passesByMode:{dictation:[],recognition:[]},pos:0};
+           const ctx=vm.createContext({muse17WordFeedback:null,muse17WordQuestion:{word:'동생'},muse17Store:{wordDays:{1:d}},muse17WordDay:1,muse17WordPool:()=>new Map([['동생',{ko:'동생',zh:'弟弟、妹妹'}],['의사',{ko:'의사',zh:'醫生'}]]),muse17WordState:()=> 'recognition',muse17WordKey:x=>x,muse17ShuffleKeys:()=>d.keys,muse17Write:()=>true,prepRefreshDashboard:()=>{},muse17DrawVocab:()=>{},window:{banaChineseMeaning:{compare:(x,y)=>x===y}}});
+           vm.runInContext(s.slice(start,end)+';globalThis.grade=muse17VocabGrade;',ctx);
+           ctx.grade('');a.equal(d.missed.length,0);a.equal(ctx.muse17WordFeedback,null);
+           ctx.grade('',false,true);a.deepEqual([...d.missed],['동생']);a.equal(d.passed.length,0);a.equal(d.passesByMode.recognition.length,0);a.equal(d.passesByMode.dictation.length,0);a.equal(d.pos,1);a.equal(ctx.muse17WordFeedback.correct,false);a.equal(ctx.muse17WordFeedback.zh,'弟弟、妹妹');
+           a.ok(s.includes('onSkip:()=>muse17VocabGrade("",false,true)'));
+          });
+          test('Daily core and Bubble skip follows the same incorrect retry queue without awarding a pass',()=>{
+           const vm=require('node:vm');
+           const p=s.indexOf('  function bwpMeaningRender(shell,item){'),q=s.indexOf('  function bwpMiniExamplesButton(',p);
+           for(const bubble of [false,true]){
+            const run={day:'2026-12-22',group:0,bubble,queue:['동생','의사'],feedback:null};
+            const row={ids:['동생','의사'],recognition:[]},data={days:{[run.day]:row},bubbleDays:{[run.day]:row}};
+            const ctx=vm.createContext({bwpMeaningState:run,load:()=>data,bwpLessonDay:()=>run.day,bubbleClean:x=>x,groupWords:()=>row.ids,details:()=>['동생','弟弟、妹妹'],byWord:new Map([['동생',['동생','弟弟、妹妹']]]),save:()=>{},bwpQueue:()=>{},draw:()=>{},window:{banaChineseMeaning:{compare:()=>false},banaChineseMeaningInput:{mount:(_p,state)=>ctx.state=state}}});
+            const part={textContent:''};const card={querySelector:()=>part};ctx.shell={querySelector:()=>card};ctx.item=row;
+            vm.runInContext(s.slice(p,q)+';bwpMeaningRender(shell,item);',ctx);
+            a.equal(typeof ctx.state.onSkip,'function');ctx.state.onSkip();
+            a.equal(run.feedback.ok,false);a.equal(run.feedback.word,'동생');a.deepEqual([...run.queue],['의사','동생']);a.equal(row.recognition.length,0);
+           }
+           a.ok(s.includes("onSkip:()=>verify('')"));
+          });
+          TEST_SRC
+          cat > /tmp/browser1198.py <<'PY_SRC'
+          from pathlib import Path
+          import re,sys,subprocess,json,tempfile
+          from html.parser import HTMLParser
+          base=Path(sys.argv[1]);stage=base/'stage-1198'
+          # Build isolated rendering fixtures using the real code's styles, no app scripts/data.
+          native_re=r'html\.bana-android,html\.bana-android body,html\.bana-android body \*\{font-family:[^}]+\}'
+          from zipfile import ZipFile
+          m=json.loads((base/'updates'/'latest.json').read_text());z=ZipFile(base/'updates'/m['bundleUrl'])
+          native=re.search(native_re,z.read('android-app.css').decode()).group(0)
+          htmlbody='<div id="home"><h2 id="homefont">每日單字 시계</h2><button id="homebutton" class="home-action-card">備考森林</button></div><div id="tpFoxCover"><h2 id="topikfont">TOPIK 單字</h2><ol id="tpFoxRows"><li id="topikword">입 嘴巴</li></ol><button id="topikstory" class="bana-story-entry">單字故事</button></div><div id="banaDailyWordsPage"><article class="bwp-shell"><h1 id="dailyfont">每日單字 시계</h1><button id="dailybutton">開始練習</button></article></div><div id="banaStoryFlowDialog"><h2 id="storyfont">單字故事 시계</h2><button id="storybutton">開始故事</button></div><div id="bwsMask"><article class="bws-modal"><h2 id="legacystory">單字故事</h2></article></div><div data-bwp-mini><article class="bwp-shell"><strong id="minifont">每日單字 시계</strong></article></div><div id="output"></div>'
+          script="""<script>const o={};for(const id of ['homefont','homebutton','topikfont','topikword','topikstory','dailyfont','dailybutton','storyfont','storybutton','legacystory','minifont']){let c=getComputedStyle(document.getElementById(id));o[id]=[c.fontFamily,c.fontSize]};document.getElementById('output').textContent=JSON.stringify(o)</script>"""
+          class Styles(HTMLParser):
+           def __init__(self):
+            super().__init__(convert_charrefs=False);self.parts=[];self.active=False
+           def handle_starttag(self,tag,attrs):
+            if tag=='style':self.active=True;self.parts.append('<style>')
+           def handle_data(self,text):
+            if self.active:self.parts.append(text)
+           def handle_endtag(self,tag):
+            if tag=='style' and self.active:self.parts.append('</style>');self.active=False
+          def inspect(payload,android,mobile=False,device=False):
+           parser=Styles();parser.feed(payload);styles=''.join(parser.parts)
+           doc='<html class="'+('bana-android' if android else 'bana-mobile-device' if mobile else '')+'"><head><meta charset="utf-8">'+styles+('<style>'+native+'</style>' if android else '')+('<style>:root{--bana-device-font:BanaDeviceText}</style>' if device else '')+'</head><body>'+htmlbody+script+'</body></html>'
+           with tempfile.TemporaryDirectory() as t:
+            p=Path(t)/'test.html';p.write_text(doc)
+            r=subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-dev-shm-usage','--user-data-dir='+t+'/profile','--dump-dom',p.as_uri()],capture_output=True,text=True,timeout=60)
+            assert r.returncode==0,r.stderr[-1000:]
+            result=re.search(r'<div id="output">(\{[^<]+\})</div>',r.stdout)
+            assert result is not None, r.stdout[-300:]
+            return json.loads(result.group(1))
+          for name in ['index','desktop','android']:
+           old=(base/(name+'.html')).read_text() if name!='android' else z.read('index.html').decode()
+           new=(stage/(name+'.html')).read_text()
+           android=name=='android'
+           before=inspect(old,android);after=inspect(new,android)
+           normal='BanaProvidedKorean, system-ui, sans-serif' if android else 'BanaProvidedKorean, BanaProvidedChinese, sans-serif'
+           for k in after:
+            assert after[k][0]==normal,(name,k,after[k])
+            assert after[k][1]==before[k][1],(name,k,before[k],after[k])
+           print(name,'font computed:',after)
+           mobile=inspect(new,android,mobile=True,device=True)
+           for k in mobile:
+            assert mobile[k][0]=='BanaProvidedKorean, BanaDeviceText, sans-serif',(name,k,mobile[k])
+           print(name,'device font used consistently:',mobile)
+          PY_SRC
+          cat > /tmp/restore1193-test.cjs <<'TEST_SRC'
+          const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict'),{test}=require('node:test');
+          const html=fs.readFileSync(process.env.BANA_STORY_CANDIDATE,'utf8');
+          const css=html.split('<style id="bana-daily-forest-layout-1188">')[1].split('</style>')[0].trim();
+          test('original font inheritance and spacing restored; no new global overrides',()=>{
+           a.equal(css,'[data-bwp-fixed-daily] .bwp-tabs{margin-block:9px}\n[data-bwp-fixed-daily] .bwp-cover-actions{margin-block:7px}');
+           a.match(html,/@font-face\{font-family:BanaProvidedKorean;/);
+           a.match(html,/@font-face\{font-family:BanaProvidedChinese;/);
+          });
+          test('TOPIK revisit badge only on verified exact Korean and Chinese pair',()=>{
+           const prefix=html.slice(html.indexOf('  function bwpTopikReturnLabels(day){'),html.indexOf('  function drelMount(shell,host){'));
+           const c=vm.createContext({window:{banaTopikMasteredSenses:()=>[{ko:'가정주부',zh:'家庭主婦'},{ko:'눈',zh:'眼睛'},{ko:'점원',zh:'店員'}]}});
+           vm.runInContext(prefix,c);
+           const s=vm.runInContext("bwpTopikReturnLabels('2026-12-22')",c);
+           a.equal(s.has('가정주부','家庭主婦'),true);
+           a.equal(s.has('주부','家庭主婦'),false);
+           a.equal(s.has('눈','雪'),false);
+           a.equal(s.has('점원','店員'),true);
+           a.equal(s.has('시계','時鐘'),false);
+           const mount=html.slice(html.indexOf('  function drelMount(shell,host){'),html.indexOf('  function draw(moveFocus = false) {',html.indexOf('  function drelMount(shell,host){')));
+           a.ok(mount.includes('const listTopik=bwpTopikReturnLabels(day);'));
+           a.ok(mount.includes("if(listTopik.has(ko,zh))row.append(els('span','bwp-redo','TOPIK 已通過・回訪'))"));
+           a.ok(html.includes("if(x?.status==='active')dnewWarning='';"));
+          });
+          TEST_SRC
+          cat > /tmp/warning1192-test.cjs <<'TEST_SRC'
+          const fs=require('node:fs'), vm=require('node:vm'), a=require('node:assert/strict'), {test}=require('node:test');
+          const s=fs.readFileSync(process.env.BANA_STORY_CANDIDATE,'utf8');
+          const core=s.split('<script id="bana-fresh-core-1191">')[1].split('</script>')[0];
+          test('maps ignore field order; archive changes, deck order, and missing answer reject',()=>{
+           const v=vm.createContext({TextEncoder});vm.runInContext(core,v);
+           const {acknowledge}=v.BanaDailyFreshCandidate;
+           const r={uid:'x',day:'2026-12-22',id:'x',archive:{core:[{ids:['a','b'],answers:{ko:['a'],zh:[]}}],source:'cloud'},words:[['a','1'],['b','2']],topik:[['c','3']],answers:{ko:['a'],zh:[],missed:[]}};
+           const m={...r,archive:{source:'cloud',core:[{answers:{zh:[],ko:['a']},ids:['a','b']}]}};
+           a.equal(acknowledge(r,m,{correct:true,mode:'ko',word:'a'}),true);
+           a.equal(acknowledge(r,m,{correct:true,mode:'zh',word:'a'}),false);
+           a.equal(acknowledge(r,{...m,words:[...m.words].reverse()}),false);
+           a.equal(acknowledge(r,{...m,archive:{...m.archive,core:[{ids:['b','a'],answers:{zh:[],ko:['a']}}]} }),false);
+           a.equal(acknowledge(r,{...m,id:'other'}),false);
+          });
+          const ui=s.slice(s.indexOf('  let dailyRelease=null'),s.indexOf('  function dnewPending(host)'));
+          async function simulate({recover,earlier}){
+           const v=vm.createContext({Date,window:{BanaDailyFreshCandidate:{DAY:'2026-12-22'}},navigator:{onLine:true},savedLocally:true,bwpBusy:false,bwpAllowed:()=>true,bwpUid:()=> 'u',bwpHost:()=>({isConnected:true}),bwpSlot:()=>'',bwpReadData:()=>null,bwpSnapshot:()=>({days:{}}),byWord:new Map(),draw:()=>{},bwpCarryDay:false,bwpLessonDay:()=> '2026-12-22',date:()=> '2026-12-22'});
+           v.remote={status:'active',words:['locked'],answers:{ko:['a'],zh:[]}};
+           vm.runInContext(ui+`
+           let reads=0,writes=0;
+           window.banaDailyFreshCloud={read:true,run:async()=>{writes++;if(globalThis.earlier)dailyRelease=remote;throw Error('daily-receipt-conflict')}};
+           async function drelGet(){reads++;dailyReleaseUid='u';dailyReleaseDay='2026-12-22';return dailyRelease=reads===2&&globalThis.recover?remote:null;}
+           globalThis.run=async()=>{await dnewPrepare(true);await dnewMake;return {reads,writes,warning:dnewWarning,active:dnewSaved(date()),answerMsg:dailyReleaseMsg}};
+           `,v);
+           Object.assign(v,{recover,earlier});
+           return {r:await v.run(),remote:v.remote};
+          }
+          test('verified receipt wins before or after prepare conflict without changing dataset',async()=>{
+           for(const scenario of [{recover:true},{earlier:true}]){
+            const {r,remote}=await simulate(scenario);
+            a.equal(r.warning,'');a.equal(r.active,remote);a.equal(r.writes,1);a.equal(r.answerMsg,'');
+           }
+          });
+          test('a true unresolved conflict is still a pending warning',async()=>{
+           const {r}=await simulate({});
+           a.match(r.warning,/daily-receipt-conflict/);a.equal(r.active,null);a.equal(r.writes,1);
+          });
+          TEST_SRC
+          python3 /tmp/stage1198.py .
+          npm install --prefix /tmp/bana-playwright playwright-core@1.57.0
+      - name: Validate modified application scripts
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re,subprocess
+          s=Path('stage-1198/desktop.html').read_text()
+          scripts=re.findall(r'<script\b[^>]*>([\s\S]*?)</script>',s)
+          names=['window.banaDailyFreshCloud=','/* BANA_CROSS_VOCAB_1185','window.banaDailyWords = {','root.BanaSourceSpellingFix=','root.BanaOfflineLockedStory=','function glossaryButton(v,w,caption,cls)']
+          for marker in names:
+           hits=[x for x in scripts if marker in x]
+           assert len(hits)==1,(marker,len(hits))
+           p=Path('/tmp/check-script.mjs');p.write_text(hits[0]);subprocess.run(['node','--check',str(p)],check=True)
+          PY
+      - name: Verify actual browser shared fonts across homepage, TOPIK, Daily and Story
+        run: |
+          python3 /tmp/browser1198.py .
+      - name: Browser click test for the existing skip button at phone and desktop widths
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re,subprocess,tempfile
+          for name in ['index','desktop','android']:
+           s=Path('stage-1198/'+name+'.html').read_text()
+           code=re.search(r'<script id="bana-chinese-meaning-script">([\s\S]*?)</script>',s).group(1)
+           styles=next(x for x in re.findall(r'<style\b[^>]*>[\s\S]*?</style>',s) if '.bana-meaning-override' in x)
+           check="""let calls=0;const part=document.querySelector('#part');
+           function next(){mount('의사','醫生')}
+           function mount(word='동생',reference='弟弟、妹妹',feedback=null){window.banaChineseMeaningInput.mount(part,{word,reference,inputId:'answer',feedback,onAnswer:()=>{throw Error('skip submitted')},onSkip:()=>{calls++;mount(word,reference,{ok:false,reference})},onNext:next})}
+           mount();let skip=document.querySelector('.bana-meaning-override:not([hidden])');
+           if(!skip||skip.textContent!=='想不起來'||!skip.getBoundingClientRect().height)throw Error('button hidden');
+           skip.click();
+           if(calls!==1||document.querySelector('[role=status]').textContent!=='不正確。參考答案：弟弟、妹妹'||!skip.hidden)throw Error('wrong result');
+           document.querySelector('form').requestSubmit();
+           if(document.querySelector('.bana-meaning-word').textContent!=='의사')throw Error('next failed');
+           document.querySelector('#out').textContent='PASS';"""
+           for width in [360,1000]:
+            with tempfile.TemporaryDirectory() as d:
+             p=Path(d)/'skip.html';p.write_text('<html lang="zh-Hant"><head>'+styles+'</head><body><div id="part" data-chinese-meaning-widget></div><div id="out"></div><script>'+code+'</script><script>'+check+'</script></body></html>')
+             r=subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--window-size='+str(width)+',640','--user-data-dir='+d+'/profile','--dump-dom',p.as_uri()],capture_output=True,text=True,timeout=60)
+             assert r.returncode==0 and '<div id="out">PASS</div>' in r.stdout,(name,width,r.stderr[-1500:])
+             print(name,width,'skip, reference, next verified')
+          PY
+      - name: Test real story glossaries on both lanes and mobile/desktop widths
+        run: |
+          python3 /tmp/fixture1198.py stage-1198 /tmp/story1198
+          python3 - <<'PY'
+          import tempfile,subprocess
+          from pathlib import Path
+          for n in ['index','desktop','android']:
+           p=Path('/tmp/story1198')/(n+'.html')
+           p.write_text(p.read_text().replace('</body>','<script>runChecks();</script></body>'))
+           for width in [360,1000]:
+            with tempfile.TemporaryDirectory() as d:
+             r=subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--window-size='+str(width)+',720','--user-data-dir='+d+'/profile','--dump-dom',p.as_uri()],capture_output=True,text=True,timeout=60)
+             assert r.returncode==0 and '<div id="result">PASS</div>' in r.stdout,(n,width,r.stderr[-1500:])
+             print(n,width,'both lanes glossary and quiz concealment passed')
+          PY
+      - name: Rerun receipt, vocabulary badges, frozen deck and story sync tests
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin refs/heads/candidate/bana-1191-authority-local-story
+          test "$(git rev-parse FETCH_HEAD)" = "7b78d8163e7940329e7d55cb720321ccc0461649"
+          git archive FETCH_HEAD .github/bana-1191-candidate | tar xf -
+          python3 - <<'PY'
+          from pathlib import Path
+          import ast,json,re
+          p=Path('.github/bana-1191-candidate/story_test.cjs')
+          s=p.read_text()
+          a=Path('/tmp/test-natural.cjs').read_text()
+          def fixture(k):
+           v=ast.literal_eval(re.search(r'const '+k+r'=\[([\s\S]*?)\];',a).group(0).split('=',1)[1][:-1])
+           return json.dumps([{'ko':x[0],'zh':x[1]} for x in v],ensure_ascii=False)
+          s=s.replace("['root.BANAStoryModel=','root.BanaStoryGenerator=','root.BanaStoryDemo=','root.BanaStorySync=']","['root.BANAStoryModel=','root.BanaStoryGenerator=','root.BanaStoryDemo=','root.BanaStorySync=','root.BanaSourceSpellingFix=']")
+          old="const rows=Array.from({length:30},(_,i)=>({ko:'연습'+String.fromCharCode(0xac00+i),zh:'本機字義'+i}));"
+          assert s.count(old)==1
+          s=s.replace(old,'const rows='+fixture('d')+';const topikRows='+fixture('t')+';')
+          old="rows.map(w=>({...w,ko:'시험'+w.ko}))"
+          assert s.count(old)==1
+          s=s.replace(old,'topikRows')
+          # Existing sync tests unchanged; only synthetic non-words in the generation
+          # test are replaced with real contextual vocabulary fixtures.
+          p.write_text(s)
+          PY
+          for target in index desktop android; do
+            export BANA_STORY_CANDIDATE="$GITHUB_WORKSPACE/stage-1198/$target.html"
+            node --test /tmp/test1198.cjs /tmp/test-natural.cjs /tmp/restore1193-test.cjs /tmp/warning1192-test.cjs .github/bana-1191-candidate/story_test.cjs
+          done
+          (cd .github/bana-1191-candidate && node --test test-daily-integration.cjs)
+      - name: Test 1 to 6 target partial and locked story batches across artifacts
+        run: |
+          set -euo pipefail
+          for f in index desktop android; do
+            python3 - "$f" <<'PY'
+          from pathlib import Path
+          import sys
+          s=Path('stage-1198/'+sys.argv[1]+'.html').read_text()
+          a=s.index('/* BANA_STORY_FLOW_MODEL_V1'); b=s.index('</script>',a)
+          Path('/tmp/model.js').write_text(s[a:b])
+          a=s.index("(function(root){'use strict';\nconst clean=");b=s.index('</script>',a)
+          Path('/tmp/generator.js').write_text(s[a:b])
+          PY
+            node /tmp/test.cjs
+            node /tmp/route-test.cjs "stage-1198/$f.html"
+          done
+      - name: Verify real bundled MP3 playback and completion events
+        run: |
+          set -euo pipefail
+          node /tmp/audio-playback.cjs
+      - name: Verify Bubble fourth tab, auto snapshot, Chinese and Korean answers
+        run: |
+          set -euo pipefail
+          for f in index desktop android; do python3 /tmp/test-bubble.py "stage-1198/$f.html"; done
+      - name: Publish only checked artifacts and remove single-use workflow
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp stage-1198/{index.html,desktop.html} .
+          cp stage-1198/{latest.json,bana-web-1201-2026.12.22.1201.zip} updates/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1201-2026.12.22.1201.zip
+          git rm .github/workflows/bana-bubble-1201-release.yml
+          git commit -m 'BANA 1201 restore Bubble tab and automatic snapshot; remove single-use release workflow'
+          git push origin HEAD:main
