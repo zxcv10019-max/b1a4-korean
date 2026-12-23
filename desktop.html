@@ -6838,7 +6838,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1203">
+<meta name="bana-content-version" content="1204">
 <meta name="bana-content-target" content="windows">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -8099,7 +8099,7 @@ root.BanaDailyFreshCandidate=Object.freeze({DAY,FIELD,row,whole,plan,validate,ac
   </div>
   <input type="file" id="excelImportInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleExcelImport(this.files[0])">
 
-  <nav class="bottom-nav">
+  <nav class="bottom-nav"><div class="bw1204-brand" aria-hidden="true"><span></span><b>BANA Forest</b><small>小狐狸的韓文手帳</small></div>
     <button data-tab="home" class="active" onclick="goBottomTab('home')"><span class="bn-ico"><img class="bana-nav-icon-image" src="assets/desktop-media/36ba7a610295591ffafcece6.png" alt="" aria-hidden="true" /></span>首頁</button>
     <button data-tab="libraryHub" onclick="goBottomTab('libraryHub')"><span class="bn-ico"><img class="bana-nav-icon-image" src="assets/desktop-media/bf28a41a12c8d0d7e27563fc.png" alt="" aria-hidden="true" /></span>題庫</button>
     <button data-tab="pinned" onclick="openPinnedShortcut()"><span class="bn-ico" id="pinnedNavIcon"><img class="bana-nav-icon-image" src="assets/desktop-media/0618af6c7944fc2007b9491f.png" alt="" aria-hidden="true" /></span><span id="pinnedNavLabel">捷徑</span></button>
@@ -37553,10 +37553,16 @@ function forestWeekFold(panel,p){
   const sum=node('summary'), heading=node('span');
   heading.append(node('strong','本週進度'),node('small','第 '+w.n+'／'+w.count+' 週 · '+date(w.start)+'–'+date(w.end)));
   sum.append(forestScenePicture('award','bfs-utility-friend'),heading);box.append(sum);
+  const wideWeek=node('div');wideWeek.className='bw1204-week';
+  wideWeek.append(node('small','本週完成 '+done+'/'+goal+' 天'));
+  const wideWeekMeter=node('progress');wideWeekMeter.max=goal;wideWeekMeter.value=done;wideWeek.append(wideWeekMeter,node('small','目標考試：2027/10/17'));
+  heading.append(wideWeek);
   const body=node('article'), focus=node('p');focus.append(node('b','本週重點：'),document.createTextNode(w.topic));
   const meta=node('div');meta.className='bfw-meta';
   for(const [label,value] of [['本週截止',date(w.end)],['TOPIK 考試日',stamp(w.exam)]]){
-    const cell=node('div');cell.append(node('small',label),node('b',value));meta.append(cell);
+    const cell=node('div');cell.append(node('small',label),node('b',value));
+    if(label==='TOPIK 考試日'){cell.lastChild.className='bw1204-old-target';const target=node('b','2027/10/17');target.className='bw1204-new-target';cell.append(target);}
+    meta.append(cell);
   }
   const progress=node('progress');progress.className='bfw-meter';progress.max=goal;progress.value=done;progress.setAttribute('aria-label','本週已完成學習天數');
   const list=node('ul');list.className='bfw-checks';
@@ -37593,6 +37599,11 @@ function forestSceneDraw(panel,p){
   const trail=node('div');trail.className='bfs-trail';trail.setAttribute('role','img');
   trail.setAttribute('aria-label','森林小路：完成 '+completed+'／'+rows.length+' 項');
   const grid=node('div');grid.className='bfs-grid';
+  const wideProgress=node('div');wideProgress.className='bw1204-progress';
+  const completedAvailable=available.filter(([k])=>p.state[k]===true).length;
+  wideProgress.append(node('strong',completedAvailable+'/'+available.length+' 項'));
+  const wideMeter=node('progress');wideMeter.max=Math.max(1,available.length);wideMeter.value=completedAvailable;wideMeter.setAttribute('aria-label','今日核心已完成');
+  wideProgress.append(wideMeter,node('small','沿森林小路完成今日任務'));
   const key=(owner()||'guest')+'|'+p.day;
   const done=rows.filter(([k])=>p.state[k]===true).map(([k])=>k);
   if(forestScenePrior?.key!==key)forestScenePrior={key,done,bloom:[]};
@@ -37648,7 +37659,7 @@ function forestSceneDraw(panel,p){
   }
   const listenMsg=node('div');listenMsg.dataset.banaOlEntry='1';
   listenMsg.setAttribute('role','status');olPaintEntry(listenMsg);
-  day.append(trail,grid,listenMsg);scene.append(day);
+  day.append(wideProgress,trail,grid,listenMsg);scene.append(day);
   const night=node('section');night.className='bfs-night';night.append(forestScenePicture('night','bfs-landscape'));
   const nt=node('div');nt.className='bfs-night-title';
   nt.append(node('strong','☾ 夜色衝刺'),node('small',p.coreDone?'已開放':'完成核心後開放'));night.append(nt);
@@ -38718,10 +38729,10 @@ function shuffleChoices(story,rng=Math.random){
   return {...q,choices:order.map(i=>q.choices[i]),answer:order.indexOf(q.answer)};
  })};
 }
-async function generate({targets,phase,previous,request,timeoutMs=45000,rng=Math.random}){
+async function generate({targets,phase,previous,request,timeoutMs=45000,rng=Math.random,choiceCount=0}){
  if(typeof request!=='function')throw Object.assign(Error('尚未設定原本的 AI 產生器。原練習仍可照常使用。'),{code:'NO_PROVIDER'});
- let prompt=promptFor(targets,phase,previous),timer;const controller=new AbortController();
- const work=async()=>{for(let i=0;i<2;i++){const raw=await request(prompt,{signal:controller.signal,json:true});try{return shuffleChoices(validate(raw,{targets,phase,previous}),rng);}catch(e){if(i)throw e;prompt+='\n上次未過：'+e.message+'。請重新產出整份 JSON。';}}};
+ let prompt=promptFor(targets,phase,previous),timer;if(choiceCount===4)prompt+='\n每一題必須有且只有四個選項、唯一正解。';const controller=new AbortController();
+ const work=async()=>{for(let i=0;i<2;i++){const raw=await request(prompt,{signal:controller.signal,json:true});try{const result=validate(raw,{targets,phase,previous});if(choiceCount===4&&result.questions.some(q=>q.choices.length!==4))throw Error('每題必須四個選項');return shuffleChoices(result,rng);}catch(e){if(i)throw e;prompt+='\n上次未過：'+e.message+'。請重新產出整份 JSON。';}}};
  try{return await Promise.race([work(),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('故事產生逾時，既有練習不受影響。'));},timeoutMs);})]);}finally{clearTimeout(timer);}
 }
 root.BanaStoryGenerator=Object.freeze({generate,validate,promptFor,formOK,shuffleChoices});
@@ -38960,7 +38971,27 @@ function curated(targets,phase){
  return {title,scene:where,paragraphs,prompt,choices};
 }
 
-function generate({targets,phase,previous,rng=Math.random}){
+const wideComprehension={
+ '여우는 친구와 어디를 돌아다녔어요?':['박물관','놀이공원','항구'],
+ '여우는 누구와 시내에 나갔어요?':['이웃','가게 직원','의사'],
+ '여우는 언제 오늘 하루를 떠올렸어요?':['오후','아침','밤중'],
+ '여우는 어디에서 하루를 보냈어요?':['도서관','미술관','기차역'],
+ '여우는 누구와 병원에 갔어요?':['이웃','친구','경찰관'],
+ '여우는 언제 병원 일을 떠올렸어요?':['새벽','오후','정오'],
+ '동생은 무엇을 보여 줬어요?':['책','가방','안경'],
+ '친구는 아침에 무엇을 해요?':['산책','독서','수영'],
+ '퇴근 후에 어디에 갔어요?':['도서관','백화점','공항'],
+ '두 사람은 어디에 갔어요?':['도서관','서점','식당'],
+ '누가 병원에 함께 갔어요?':['어머니','선생님','이웃'],
+ '병원에서 무엇을 쟀어요?':['혈압','맥박','허리둘레'],
+ '친구는 왜 치과에 가요?':['목이 아파서','다리가 아파서','손이 아파서'],
+ '이웃은 어디에 살아요?':['아파트','주택','하숙집'],
+ '엄마는 어디가 아팠어요?':['목','손','무릎'],
+ '아이는 왜 응급실에 갔어요?':['손을 베어서','열이 나서','머리가 아파서']
+};
+const wideZhExtra={medicine:['體溫計','注射器','紗布','棉花棒','護具'],weather:['冰雹','雷','霜'],verb:['通知','詢問','確認','報告']};
+const wideKoExtra={weather:['눈','바람','안개','우박'],family:['형','누나','할머니','삼촌'],verb:['확인했어요','기다렸어요','연락했어요','도착했어요'],medicine:['체온계','주사기','거즈','면봉'],language:['일본어','프랑스어','독일어','스페인어'],activity:['산책','수영','등산','쇼핑'],health:['감기','기침','발열','두통'],procedure:['검사','치료','진료','수술'],person:['학생','교사','회사원','약사'],place:['도서관','은행','시장','공원'],object:['가방','연필','책','전화기'],body:['손','발','팔','무릎']};
+function generate({targets,phase,previous,rng=Math.random,choiceCount=3}){
  const G=root.BanaStoryGenerator,config=cfg[phase];
  if(!config||!Array.isArray(targets)||targets.length<1||targets.length>6)throw Object.assign(Error('無法讀取這一批原字表。'),{code:'STORY_LOCAL_WORDS'});
  const entries=targets.map(describe),med=entries.filter(x=>['health','medicine','procedure','body'].includes(x.cat)).length>=3;
@@ -38984,22 +39015,28 @@ function generate({targets,phase,previous,rng=Math.random}){
   if(paragraphs.length<3){const ending=phase==='D2'?['가족과 함께 저녁을 먹었어요.','和家人一起吃了晚餐。']:phase==='D7'?['다음에는 미리 준비하기로 했어요.','決定下次要事先準備。']:phase==='D3'?['저녁까지 계획한 일을 마쳤어요.','到晚上完成了計畫好的事情。']:med?['집에 돌아가서 잠깐 쉬었어요.','回家後休息了一下。']:['집에 돌아가서 가족과 이야기했어요.','回家後和家人聊了天。'];paragraphs.push({kr:ending[0],zh:ending[1]});}
  }
  const comprehension=planned?paragraphs.find(p=>p.kr.includes(where[0]))?.zh||paragraphs[0].zh:translation;
+ if(choiceCount===4&&!cloze){
+  const extra=(wideComprehension[question]||[]).find(x=>!where.includes(x)&&!paragraphs.some(p=>strip(p.kr).includes(x)));
+  if(!extra)throw Object.assign(Error('故事理解題缺少唯一正解的第四選項'),{code:'STORY_WIDE_CHOICES'});
+  where=[...where,extra];
+ }
  const q=cloze?[]:[{kind:'comprehension',prompt:question,choices:where,answer:0,explanation:'故事提供答案：'+comprehension}];
  for(const i of order){
   const w=targets[i],x=entries[i],meaning=parts(w.definition);
   if(cloze){
    const options=entries.map(y=>y.verb?y.word+'어요':y.word);
    const sameCategory=Object.entries(rows).filter(([ko,row])=>row[0]===x.cat&&ko!==w.term).map(([ko,row])=>row[4]?row[4]+'어요':ko);
-   const choices=[options[i],...order.filter(j=>j!==i).map(j=>options[j]),...sameCategory].filter((v,j,a)=>a.indexOf(v)===j&&(j===0||!G.formOK(v,w.term))).slice(0,3);
+   const choices=[options[i],...order.filter(j=>j!==i).map(j=>options[j]),...sameCategory,...(choiceCount===4?(wideKoExtra[x.cat]||[]):[])].filter((v,j,a)=>a.indexOf(v)===j&&(j===0||!G.formOK(v,w.term))).slice(0,choiceCount);
    q.push({kind:'blank',id:i,prompt:clause(x,false).replace(/\{\{\d+\|[^}]+\}\}/u,'___')+'.（'+w.definition+'）',choices,answer:0,explanation:w.term+'＝'+w.definition});
   } else{
    const correct=w.term==='배'&&meaning.includes(norm('肚子'))?'肚子':w.definition,choices=[correct];
    // Same-class alternatives, not translations of other unrelated words.
-   for(const z of distract[x.cat]||[]){if(!meaning.includes(norm(z))&&!x.aliases.includes(norm(z))&&!(w.term==='약'&&['藥丸','藥水','眼藥水','軟膏','消毒藥水'].includes(z))&&!choices.some(y=>norm(y)===norm(z)))choices.push(z);if(choices.length===3)break;}
+   for(const z of [...(distract[x.cat]||[]),...(choiceCount===4?(wideZhExtra[x.cat]||[]):[])]){if(!meaning.includes(norm(z))&&!x.aliases.includes(norm(z))&&!(w.term==='약'&&['藥丸','藥水','眼藥水','軟膏','消毒藥水'].includes(z))&&!choices.some(y=>norm(y)===norm(z)))choices.push(z);if(choices.length===choiceCount)break;}
    if(choices.length<2)throw Object.assign(Error('該詞缺少唯一的同類選項'),{code:'STORY_LOCAL_OPTIONS',diagnostic:{targetIndex:i}});
    q.push({kind:'context',id:i,prompt:plainBy.get(i)+'「'+w.term+'」的中文意思是什麼？',choices,answer:0,explanation:w.term+'＝'+correct});
   }
  }
+ if(choiceCount===4&&q.some(x=>x.choices.length!==4))throw Object.assign(Error('四選一題目尚缺可靠選項'),{code:'STORY_WIDE_CHOICES'});
  return G.shuffleChoices(G.validate({title:'小狐狸本機短篇・'+title,scene,paragraphs,questions:q},{targets,phase,previous}),rng);
 }
 root.BanaOfflineLockedStory=Object.freeze({generate});
@@ -39353,20 +39390,21 @@ function ensureStory(id,job){
  // exists for that phase. Completed/answered stories remain exactly as saved.
  const oldCard=typeof cached?.title==='string'&&/^小狐狸本機短篇・(?:書店裡的字卡|圖書館的單字筆記|車站等車時的字卡|公園座椅上的複習|文具店字卡|出門辦事的一天|週末和家人出遊|忙碌的上午|充實的一天|去看醫生|陪家人看診|健康檢查|回想就醫經過)$/.test(cached.title);
  const touched=job.batch.complete?.[job.phase]||Object.keys(job.batch.answered?.[job.phase]||{}).length>0;
- if(cached&&(!oldCard||touched))return Promise.resolve(cached);
+ const wide=Boolean(root.BanaDesktopWide?.active?.()),wideUpgrade=wide&&cached?.questions?.some(q=>q.choices.length!==4)&&!touched;
+ if(!wideUpgrade){if(cached&&(!oldCard||touched))return Promise.resolve(cached);}
  if(inflight.has(cacheKey))return inflight.get(cacheKey);
  attempted.add(cacheKey);
  const batch=job.batch,phase=job.phase;
  const task=(async()=>{
    let story;
-   if(batch.demo)story=root.BanaStoryDemo.story(phase,phase==='D2'?batch.stories.D1:null);
+   if(batch.demo)story=wide?root.BanaOfflineLockedStory.generate({targets:storyTargets(batch),phase,previous:phase==='D2'?batch.stories.D1:null,choiceCount:4}):root.BanaStoryDemo.story(phase,phase==='D2'?batch.stories.D1:null);
    else {
     const targets=storyTargets(batch), previous=phase==='D2'?(batch.stories.D1||batch.variants?.D1):phase==='D7'?(batch.stories.D2||batch.variants?.D2):null;
     const canGenerate=typeof getOpenAiKey==='function'&&getOpenAiKey();
     // Local story opening and saving never wait for the independent cloud-write switch.
     if(targets.length>=1&&targets.length<=6&&['daily','topik','reading'].includes(batch.source)){
-     if(canGenerate){try{story=await G.generate({targets,phase,previous,request:provider,timeoutMs:12000});}catch{story=root.BanaOfflineLockedStory.generate({targets,phase,previous});}}else story=root.BanaOfflineLockedStory.generate({targets,phase,previous});
-    }else story=await G.generate({targets,phase,previous,request:canGenerate?provider:undefined});
+     if(canGenerate){try{story=await G.generate({targets,phase,previous,request:provider,timeoutMs:12000,choiceCount:wide?4:0});}catch{story=root.BanaOfflineLockedStory.generate({targets,phase,previous,choiceCount:wide?4:3});}}else story=root.BanaOfflineLockedStory.generate({targets,phase,previous,choiceCount:wide?4:3});
+    }else story=await G.generate({targets,phase,previous,request:canGenerate?provider:undefined,choiceCount:wide?4:0});
    }
    if(!batch.demo){
     const now=load(id),row=find(now,batch.id);if(!row)throw Error('找不到這一批故事，原進度仍保留。');
@@ -39762,6 +39800,152 @@ async function receipt(){
 root.BanaIntegratedStories=Object.freeze({mount,mountMakeup,open,launchDemo,prepare,receipt,todayGate,canWriteStories,captureReading:()=>{const id=owner();scan(id,load(id),today());}});
 })(window);
 
+</script>
+
+<style id="bana-desktop-wide-1204">
+.bw1204-brand,.bw1204-progress,.bw1204-week,.bw1204-new-target{display:none!important}
+@media(min-width:1024px){
+html.bana-wide-desktop{--bw-sidebar:200px;--bw-left:clamp(210px,24%,310px)}
+html.bana-wide-desktop body{margin:0;background:#fbf9ef}
+html.bana-wide-desktop .app{display:block!important;max-width:none!important;width:100%!important;margin:0!important}
+html.bana-wide-desktop .app>.main{width:calc(100% - var(--bw-sidebar))!important;max-width:none!important;margin:0 0 0 var(--bw-sidebar)!important;padding:0 0 28px!important;min-width:0;box-sizing:border-box}
+html.bana-wide-desktop .main>.content{max-width:none!important;width:100%!important;margin:0!important;padding:22px 24px 26px!important;box-sizing:border-box}
+html.bana-wide-desktop .main>.hero{max-width:none!important;width:calc(100% - 48px)!important;margin:20px 24px 0!important}
+html.bana-wide-desktop .bottom-nav{position:fixed!important;left:0!important;right:auto!important;top:0!important;bottom:0!important;transform:none!important;max-width:none!important;width:var(--bw-sidebar)!important;height:100dvh!important;border:0!important;border-right:1px solid #e3d9bf!important;border-radius:0!important;box-shadow:none!important;background:#f6f3e6!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:10px!important;padding:18px 13px!important;overflow-y:auto;overflow-x:hidden}
+html.bana-wide-desktop .bw1204-brand{display:flex!important;align-items:center;justify-content:center;flex-direction:column;gap:3px;color:#617e4b;padding:0 0 18px;border-bottom:1px dashed #d9cfb3;margin-bottom:8px}
+html.bana-wide-desktop .bw1204-brand>span{width:88px;height:88px;background:url("bana-forest-sprites-v1.png") 0 0/300% 200% no-repeat}
+html.bana-wide-desktop .bw1204-brand>b{font-size:21px;font-weight:400}
+html.bana-wide-desktop .bw1204-brand>small{font-size:13px;color:#947b63}
+html.bana-wide-desktop .bottom-nav>button{flex:0 0 auto!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;text-align:left!important;gap:10px!important;width:100%!important;min-height:53px;padding:10px 9px!important;font-size:18px!important;white-space:nowrap!important;letter-spacing:0!important}
+html.bana-wide-desktop .bottom-nav .bn-ico{width:32px!important;height:32px!important;flex:0 0 32px!important;display:grid!important;place-items:center!important}
+html.bana-wide-desktop .bottom-nav .bn-ico img{width:30px!important;height:30px!important;max-width:100%!important;object-fit:contain!important}
+html.bana-wide-desktop .bottom-nav button[data-tab="pinned"] #pinnedNavLabel{font-size:18px!important;white-space:nowrap!important;max-width:100%;overflow:hidden}
+html.bana-wide-desktop .bottom-nav button[data-tab="pinned"] #pinnedNavLabel>span{font-size:18px!important}
+html.bana-wide-desktop #forest,html.bana-wide-desktop #forest>#banaCourseP1Home{width:100%!important;max-width:none!important;margin:0!important;min-width:0;box-sizing:border-box}
+html.bana-wide-desktop #forest>#banaCourseP1Home{padding:18px!important;background:#fffdf5!important}
+html.bana-wide-desktop #forest>#banaCourseP1Home>header h3{font-size:30px!important;line-height:1.35!important}
+html.bana-wide-desktop #forest>#banaCourseP1Home>header p{font-size:16px!important}
+html.bana-wide-desktop #forest #banaCourseP1Home>.bfs-scene{display:grid!important;grid-template-columns:minmax(190px,var(--bw-left)) minmax(0,1fr)!important;grid-template-areas:"day day" "weekly night" "badge night";gap:14px!important;align-items:start}
+html.bana-wide-desktop #forest .bfs-day{grid-area:day;display:grid!important;grid-template-columns:minmax(190px,var(--bw-left)) minmax(0,1fr)!important;grid-template-rows:auto 92px auto auto;gap:10px 16px!important;border:1px solid #ddd0b4;background:#fffdf6!important;padding:14px!important;align-items:stretch;overflow:visible!important}
+html.bana-wide-desktop #forest .bfs-day>.bfs-title{grid-area:1/1/2/2;flex-wrap:wrap!important;align-content:start;justify-content:space-between;gap:5px}
+html.bana-wide-desktop #forest .bfs-day>.bfs-title>strong{font-size:20px!important;line-height:1.45!important;white-space:normal}
+html.bana-wide-desktop #forest .bfs-day>.bfs-title>strong::before{content:"今日進度";display:block;font-size:23px;color:#617c4d;margin-bottom:6px}
+html.bana-wide-desktop #forest .bfs-day>.bfs-title>button{font-size:13px!important;min-height:36px!important;margin:0!important}
+html.bana-wide-desktop #forest .bfs-day>.bfs-landscape{grid-area:2/1/3/2;position:relative!important;inset:auto!important;z-index:0!important;width:100%!important;height:92px!important;object-fit:cover!important;mask-image:none!important;opacity:1!important;border-radius:11px}
+html.bana-wide-desktop #forest .bw1204-progress{grid-area:3/1/4/2;display:grid!important;gap:5px;align-content:start;color:#688750}
+html.bana-wide-desktop #forest .bw1204-progress>strong{font-size:25px!important}
+html.bana-wide-desktop #forest .bw1204-progress>small{font-size:15px!important;color:#88765c}
+html.bana-wide-desktop #forest .bw1204-progress progress,html.bana-wide-desktop #forest .bw1204-week progress{width:100%;height:11px;accent-color:#9cb96d}
+html.bana-wide-desktop #forest .bfs-day>.bfs-trail{grid-area:4/1/5/2;min-height:34px;margin:3px 0!important}
+html.bana-wide-desktop #forest .bfs-day>.bfs-trail span{width:26px;height:26px}
+html.bana-wide-desktop #forest .bfs-day>.bfs-grid{grid-area:1/2/5/3;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:auto repeat(2,minmax(142px,1fr));gap:10px!important;min-width:0}
+html.bana-wide-desktop #forest .bfs-day>.bfs-grid::before{content:"核心練習・白天森林";grid-column:1/-1;display:block;font-size:23px;color:#617c4d;padding:2px 0 4px}
+html.bana-wide-desktop #forest .bfs-grid>.bfs-task{height:144px!important;min-height:144px!important;max-height:none!important;padding:10px!important;gap:5px!important;align-items:center!important;overflow:hidden;min-width:0;box-sizing:border-box}
+html.bana-wide-desktop #forest .bfs-grid .bfs-task>span:first-child{flex:1;min-width:0}
+html.bana-wide-desktop #forest .bfs-grid .bfs-task strong{font-size:23px!important;line-height:1.3!important;white-space:normal!important}
+html.bana-wide-desktop #forest .bfs-grid .bfs-task small{font-size:16px!important;line-height:1.35!important;white-space:normal!important;color:#785d46}
+html.bana-wide-desktop #forest .bfs-grid .bfs-task .bfs-full-mascot{width:clamp(45px,40%,110px)!important;height:auto!important;aspect-ratio:1;max-height:none!important}
+html.bana-wide-desktop #forest .bfs-grid>.bfs-word-pair{grid-template-columns:minmax(0,1fr) clamp(44px,33%,95px)!important;grid-template-rows:minmax(0,1fr)!important;gap:6px!important;align-items:center}
+html.bana-wide-desktop #forest .bfs-word-head{height:auto!important;min-height:0!important;display:grid!important;grid-template-rows:auto auto!important;gap:4px!important}
+html.bana-wide-desktop #forest .bfs-word-entries{height:auto!important;min-height:0!important;display:grid!important;gap:4px!important}
+html.bana-wide-desktop #forest .bfs-grid .bfs-word-entries>button{min-height:38px!important;height:auto!important;max-height:none!important;padding:3px!important;display:grid!important;align-content:center;white-space:normal!important;min-width:0}
+html.bana-wide-desktop #forest .bfs-word-label{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;column-gap:3px!important;min-width:0;font-size:13px!important;line-height:1.4!important;white-space:normal!important}
+html.bana-wide-desktop #forest .bfs-word-label b,html.bana-wide-desktop #forest .bfs-grid .bfs-word-label small{font-size:13px!important;white-space:normal!important;overflow-wrap:anywhere!important}
+html.bana-wide-desktop #forest .bfs-word-arrow{display:inline!important;font-size:15px!important}
+html.bana-wide-desktop #forest .bfs-word-pair>.bfs-full-mascot{width:100%!important;height:auto!important;max-height:none!important}
+html.bana-wide-desktop #forest .bfs-day>[data-bana-ol-entry]{grid-column:2;grid-row:5;min-width:0}
+html.bana-wide-desktop #forest .bfs-week{grid-area:weekly;margin:0!important;min-width:0}
+html.bana-wide-desktop #forest .bfs-award{grid-area:badge;margin:0!important;min-height:88px!important}
+html.bana-wide-desktop #forest .bfs-award .bfs-medal{width:64px!important;height:64px!important;object-fit:contain}
+html.bana-wide-desktop #forest .bfs-award strong{font-size:19px!important}
+html.bana-wide-desktop #forest .bfs-award small{font-size:14px!important}
+html.bana-wide-desktop #forest .bfs-night{grid-area:night;min-height:140px;align-self:start;padding:13px!important}
+html.bana-wide-desktop #forest .bfs-night-title>strong{font-size:23px!important}
+html.bana-wide-desktop #forest .bfs-sprints>button{min-height:68px!important;font-size:18px!important;line-height:1.3!important}
+html.bana-wide-desktop #forest .bfs-sprints>button small{font-size:14px!important}
+html.bana-wide-desktop #forest .bfs-week .bw1204-week{display:grid!important;gap:5px;padding:6px 0;color:#71834f}
+html.bana-wide-desktop #forest .bw1204-week small{font-size:15px!important}
+html.bana-wide-desktop .bw1204-old-target{display:none!important}
+html.bana-wide-desktop .bw1204-new-target{display:inline!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-shell{width:100%!important;max-width:none!important;margin:0 auto!important;padding:18px 20px!important;box-sizing:border-box}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-head h1{font-size:28px!important;text-align:left}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-tabs{gap:10px;margin:12px 0}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-tab{min-height:46px!important;font-size:19px!important;padding:9px 13px!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-intro{min-height:55px;padding:10px 15px!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-intro h2{font-size:21px!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-shell:has(.bwp-list){display:flex!important;flex-direction:column}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-shell:has(.bwp-list)>*{order:5}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-shell:has(.bwp-list)>.bwp-head{order:0}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-shell:has(.bwp-list)>.bwp-tabs{order:1}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-shell:has(.bwp-list)>.bsf-entry{order:2}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-shell:has(.bwp-list)>:is(.bwp-intro,.bwp-cover-actions){order:3}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-shell:has(.bwp-list)>.bwp-list{order:4}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-shell:has(.bwp-list)>.bwp-required{order:10}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-list{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-word{min-width:0;min-height:74px;box-sizing:border-box;padding:10px 13px!important;border-radius:13px!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-word-line{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;flex-wrap:wrap}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-word-line strong{font-size:24px!important;line-height:1.3!important;overflow-wrap:anywhere}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-meaning{font-size:17px!important;line-height:1.45!important;flex-basis:100%;overflow-wrap:anywhere}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-heart{margin-left:auto!important;grid-column:2;grid-row:1/span 2;min-height:44px!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-word-line>strong{grid-column:1;grid-row:1}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-word-line>.bwp-meaning{grid-column:1;grid-row:2}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-word-line>.bwp-redo{grid-column:1/-1;justify-self:start}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-shell .bsf-entry{margin:10px 0!important;padding:12px 16px!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-result,html.bana-wide-desktop #banaDailyWordsPage [data-bwp-meaning]{max-width:1060px!important;margin:0 auto!important;width:100%!important}
+html.bana-wide-desktop #tpMask:has(.tp-fox-notebook) .tp-dialog{width:calc(100vw - var(--bw-sidebar) - 50px)!important;max-width:none!important;margin-left:var(--bw-sidebar)!important}
+html.bana-wide-desktop #tpMask .tp-fox-notebook{max-width:none!important;width:100%!important}
+html.bana-wide-desktop #tpMask .tp-fox-rows{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+html.bana-wide-desktop #tpMask .tp-fox-rows li{grid-template-columns:minmax(0,1fr)!important;min-height:74px!important;padding:10px 12px!important}
+html.bana-wide-desktop #tpMask .tp-fox-rows li b[lang=ko]{font-size:24px!important;line-height:1.3!important;overflow-wrap:anywhere}
+html.bana-wide-desktop #tpMask .tp-fox-rows li .tp-fox-zh{font-size:17px!important;line-height:1.45!important}
+html.bana-wide-desktop #tpMask .tp-fox-cols{display:none!important}
+html.bana-wide-desktop #tpMask .tp-fox-notebook button{font-size:16px!important}
+html.bana-wide-desktop #banaStoryFlowDialog{box-sizing:border-box;width:min(calc(100vw - var(--bw-sidebar) - 44px),1080px)!important;max-width:none!important;max-height:94dvh!important;margin:auto!important;left:var(--bw-sidebar);right:0;inset-inline-start:var(--bw-sidebar)!important;inset-inline-end:0!important}
+html.bana-wide-desktop #banaStoryFlowDialog .bws-body{padding:20px 25px!important;max-width:none!important}
+html.bana-wide-desktop #banaStoryFlowDialog .bws-head{padding:15px 22px!important}
+html.bana-wide-desktop #banaStoryFlowDialog .bws-head h2{font-size:26px!important;white-space:normal!important}
+html.bana-wide-desktop #banaStoryFlowDialog .bws-head button{font-size:17px!important;min-height:40px!important}
+html.bana-wide-desktop #banaStoryFlowDialog .bws-kr{font-size:23px!important;line-height:1.68!important;white-space:normal!important}
+html.bana-wide-desktop #banaStoryFlowDialog .bws-zh{font-size:18px!important;line-height:1.6!important}
+html.bana-wide-desktop #banaStoryFlowDialog .bsf-questions{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:13px}
+html.bana-wide-desktop #banaStoryFlowDialog .bsf-choice{display:grid!important;grid-template-columns:24px minmax(0,1fr)!important;width:100%!important;min-height:48px!important;padding:11px 14px!important;gap:12px!important;text-align:left!important;white-space:normal!important;font-size:21px!important;line-height:1.5!important}
+html.bana-wide-desktop #banaStoryFlowDialog .bsf-choice span{font-size:21px!important;text-align:left!important;writing-mode:horizontal-tb!important;overflow-wrap:anywhere!important}
+html.bana-wide-desktop #banaStoryFlowDialog .bsf-questions legend{font-size:21px!important;line-height:1.5!important}
+html.bana-wide-desktop #banaStoryFlowDialog .bsf-paper{padding:16px 19px!important}
+html.bana-wide-desktop #fabWrap.fab-wrap{bottom:20px!important;right:18px!important}
+}
+@media(min-width:1024px) and (max-width:1150px){
+html.bana-wide-desktop{--bw-sidebar:164px;--bw-left:210px}
+html.bana-wide-desktop .main>.content{padding:16px 15px!important}
+html.bana-wide-desktop #forest>#banaCourseP1Home{padding:10px!important}
+html.bana-wide-desktop #forest .bfs-day{gap:8px!important;padding:9px!important}
+html.bana-wide-desktop #forest .bfs-day>.bfs-grid{gap:6px!important}
+html.bana-wide-desktop #forest .bfs-grid>.bfs-task{padding:6px!important}
+html.bana-wide-desktop #forest .bfs-grid>.bfs-word-pair{grid-template-columns:minmax(0,1fr) 42px!important;gap:3px!important}
+html.bana-wide-desktop #forest .bfs-grid .bfs-task .bfs-full-mascot{width:clamp(32px,34%,60px)!important}
+html.bana-wide-desktop #forest .bfs-grid .bfs-word-pair>.bfs-full-mascot{width:100%!important}
+html.bana-wide-desktop #forest .bfs-word-label{grid-template-columns:minmax(0,1fr) auto!important}
+html.bana-wide-desktop #forest .bfs-word-arrow{display:none!important}
+html.bana-wide-desktop #forest .bfs-word-label b{overflow-wrap:anywhere}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-shell{padding:12px!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-tabs{margin:6px 0!important;gap:8px!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-intro{min-height:44px!important;padding:5px 10px!important;margin:4px 0!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-shell .bsf-entry{margin:4px 0!important;padding:6px 10px!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-cover-actions{margin:4px 0!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-list{gap:6px!important}
+html.bana-wide-desktop #banaDailyWordsPage .bwp-word{min-height:67px!important;padding:6px 10px!important}
+}
+</style>
+<script id="bana-desktop-wide-logic-1204">
+(function(root){'use strict';
+ const html=document.documentElement, mq=matchMedia('(min-width: 1024px)');
+ const active=()=>mq.matches&&!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)&&!html.classList.contains('bana-android')&&!html.classList.contains('bana-mobile-device')&&!html.classList.contains('bana-mini-study');
+ const apply=()=>{const on=active();if(html.classList.contains('bana-wide-desktop')!==on)html.classList.toggle('bana-wide-desktop',on);};
+ root.BanaDesktopWide=Object.freeze({active});
+ mq.addEventListener('change',apply);
+ new MutationObserver(apply).observe(html,{attributes:true,attributeFilter:['class']});
+ apply();
+})(window);
 </script>
 </body>
 </html>
