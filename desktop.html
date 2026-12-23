@@ -6838,7 +6838,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1204">
+<meta name="bana-content-version" content="1205">
 <meta name="bana-content-target" content="windows">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -23857,6 +23857,7 @@ function tpFoxDrawPreview(d,words,focus){
   const storyDate=Date.parse('2026-12-22T00:00:00Z')/86400000;
   if(muse17WordDay<muse17Day())window.BanaIntegratedStories?.mountMakeup(body.querySelector('.tp-fox-notebook'),'topik',muse17WordDay,words,'topik');
   else if(muse17WordDay===storyDate&&words.length===30)window.BanaIntegratedStories?.mount(body.querySelector('.tp-fox-notebook'),'topik',storyDate);
+  window.BanaIntegratedStories?.mountReview?.(body.querySelector('.tp-fox-notebook'),'topik');
   const redraw=next=>{
     const pane=el('tpMask').querySelector('.tp-dialog'), scroll=pane.scrollTop;
     window.banaTopikPlayer.stopWithin(body);
@@ -27528,6 +27529,16 @@ window.banaCourseP1Topik=Object.freeze({
   reviewCount:day=>Object.values(muse17Store.srsReviewDays?.[day]||{}).filter(x=>typeof x==='boolean').length,
   storyRows(day){
     const r=muse17Store.wordDays?.[day];return tdWords(r,muse17WordPool(day)).map(w=>({ko:w.ko,zh:w.zh}));
+  },
+  storyReviewDays(){
+    const out=[],cutoff=muse17Day();
+    for(const [d,r] of Object.entries(muse17Store.wordDays||{})){
+      const day=Number(d);if(!Number.isInteger(day)||day>=cutoff)continue;
+      const evidence=new Set([...(r.passed||[]),...(r.missed||[]),...(r.passesByMode?.dictation||[]),...(r.passesByMode?.recognition||[])]);
+      const rows=tdWords(r,muse17WordPool(day)).filter(w=>evidence.has(w.ko)&&w.ko&&w.zh).map(w=>({ko:w.ko,zh:w.zh}));
+      if(rows.length)out.push({day,scope:'topik',source:'topik',rows});
+    }
+    return out.sort((a,b)=>b.day-a.day);
   },
   storyFrequency(){
     const count=Object.create(null),key=window.BANAStoryModel?.key;
@@ -34117,6 +34128,32 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       return [...(row?.ids||[]).map(ko=>({ko,zh:details(row,ko)[1]})),
         ...(bubble?.ids||[]).map(ko=>({ko,zh:byWord.get(ko)?.[1]}))];
     },
+    async storyReviewDays(){
+      const uid=bwpUid(),cutoff=date(),data=load(),out=[];
+      if(uid&&!bwpAllowed(uid))return out;
+      const stamp=day=>Date.parse(day+'T00:00:00Z')/86400000;
+      const push=(day,scope,rows)=>{if(bwpValidDay(day)&&day<cutoff&&rows.length)out.push({day:stamp(day),scope,source:'daily',rows});};
+      for(const [day,r] of Object.entries(data.days||{})){
+        if(day===drelDay||!r?.ids?.length||day>=cutoff)continue;
+        const evidence=new Set([...(r.passed||[]),...(r.missed||[]),...(r.recognition||[])]);
+        push(day,'daily',r.ids.filter(ko=>evidence.has(ko)).map(ko=>({ko,zh:details(r,ko)?.[1]})));
+      }
+      for(const [day,raw] of Object.entries(data.bubbleDays||{})){
+        const r=bubbleClean(raw);if(!r||day>=cutoff)continue;
+        const evidence=new Set([...(r.passed||[]),...(r.missed||[]),...(r.recognition||[])]);
+        push(day,'bubble',r.ids.filter(ko=>evidence.has(ko)).map(ko=>({ko,zh:byWord.get(ko)?.[1]})));
+      }
+      // Its authoritative fixed receipt is not replaced with the old legacy assignment.
+      if(drelDay<cutoff&&uid&&bwpAllowed(uid)&&drelApi()?.read)try{
+        const r=await drelApi().read(uid,drelDay);
+        if(uid!==bwpUid())return [];
+        if(r?.status==='active'&&Array.isArray(r.words)){
+          const evidence=new Set([...(r.answers?.ko||[]),...(r.answers?.zh||[]),...(r.answers?.missed||[])]);
+          push(drelDay,'daily',r.words.filter(([ko])=>evidence.has(ko)).map(([ko,zh])=>({ko,zh})));
+        }
+      }catch{}
+      return out.sort((a,b)=>b.day-a.day||a.scope.localeCompare(b.scope));
+    },
     storyRows(day){
       if(day===drelDay)return (dnewSaved(day)?.words||[]).map(([ko,zh])=>({ko,zh}));
       if(!bwpValidDay(day))return [];
@@ -35821,6 +35858,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
    }
    host.replaceChildren(view);
    if(day===drelDay&&!dailyReleaseQuestion)window.BanaIntegratedStories?.mount(view,'daily',Date.parse(day+'T00:00:00Z')/86400000);
+   if(!dailyReleaseQuestion)window.BanaIntegratedStories?.mountReview?.(view,'daily');
    if(dailyReleaseQuestion)window.banaDictationKeyboard?.focus(host.querySelector('#bwpDailyReleaseAnswer'));
   }
   const drelRefresh=()=>{if(!document.hidden&&bwpHost()&&drelEligible())drelGet(true).catch(()=>{});};
@@ -36100,6 +36138,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       const rows=bubbleView?(bubble?.ids||[]).map(ko=>({ko,zh:byWord.get(ko)?.[1]})):(saved?.ids||[]).map(ko=>({ko,zh:details(saved,ko)?.[1]}));
       window.BanaIntegratedStories?.mountMakeup(shell,'daily',d,rows,bubbleView?'bubble':'daily');
     }
+    if(!checks&&view==='study'&&!bubbleFeedback&&!feedback)window.BanaIntegratedStories?.mountReview?.(shell,'daily');
     summary();
     if(carryQuiz){bwpCarryMount(shell.querySelector('[data-bwp-carry-dictation]'),item,moveFocus);return;}
     if (moveFocus && !window.banaDictationKeyboard.focus(host.querySelector('#bwpCheckAnswer,#bwpResponse,[data-bwp="next"]'))) focus(heading);
@@ -38991,13 +39030,14 @@ const wideComprehension={
 };
 const wideZhExtra={medicine:['體溫計','注射器','紗布','棉花棒','護具'],weather:['冰雹','雷','霜'],verb:['通知','詢問','確認','報告']};
 const wideKoExtra={weather:['눈','바람','안개','우박'],family:['형','누나','할머니','삼촌'],verb:['확인했어요','기다렸어요','연락했어요','도착했어요'],medicine:['체온계','주사기','거즈','면봉'],language:['일본어','프랑스어','독일어','스페인어'],activity:['산책','수영','등산','쇼핑'],health:['감기','기침','발열','두통'],procedure:['검사','치료','진료','수술'],person:['학생','교사','회사원','약사'],place:['도서관','은행','시장','공원'],object:['가방','연필','책','전화기'],body:['손','발','팔','무릎']};
-function generate({targets,phase,previous,rng=Math.random,choiceCount=3}){
+function generate({targets,phase,previous,rng=Math.random,choiceCount=3,reviewVariant=0}){
  const G=root.BanaStoryGenerator,config=cfg[phase];
  if(!config||!Array.isArray(targets)||targets.length<1||targets.length>6)throw Object.assign(Error('無法讀取這一批原字表。'),{code:'STORY_LOCAL_WORDS'});
  const entries=targets.map(describe),med=entries.filter(x=>['health','medicine','procedure','body'].includes(x.cat)).length>=3;
  let [title,scene,start,translation,question,where,order]=config;
  if(med)[title,scene,start,translation,question,where]=clinic[phase];
  order=order.filter(i=>i<targets.length);
+ if(reviewVariant>0&&order.length>1){const step=reviewVariant%order.length;order=[...order.slice(step),...order.slice(0,step)];}
  if(phase==='D2'&&previous?.order?.join()===order.join()&&order.length>1)order=[...order.slice(1),order[0]];
  const planned=curated(targets,phase),paragraphs=planned?planned.paragraphs:[{kr:start,zh:translation}],plainBy=new Map(),cloze=phase==='D3';
  if(planned){
@@ -39749,6 +39789,105 @@ function mountMakeup(host,source,d,rows,scope){
  if(clean.length)section.append(button('讀這天的單字故事',e=>void openMakeup(source,e.currentTarget,d,clean,scope)));
  host.prepend(section);
 }
+// BANA_OLD_WORD_STORY_REVIEW_1205
+const reviewStorage=id=>'bana_old_word_story_review_v1:'+encodeURIComponent(id);
+function reviewLoad(id){
+ try{const x=JSON.parse(localStorage.getItem(reviewStorage(id))||'[]');return Array.isArray(x)?x:[];}catch{return [];}
+}
+function reviewSave(id,rows){
+ if(owner()!==id)return false;
+ try{localStorage.setItem(reviewStorage(id),JSON.stringify(rows));return true;}catch{return false;}
+}
+function reviewGroups(rows){
+ const groups=[],already=new Set();
+ for(const w of rows||[]){
+  const ko=String(w?.ko||'').normalize('NFC').trim(),zh=String(w?.zh||'').normalize('NFC').trim();
+  if(!ko||!zh||zh==='中文資料尚未同步'||!(/^[가-힣][가-힣\s·-]{0,46}$/u.test(ko)))continue;
+  const k=M.lockedKey(ko,zh);if(already.has(k))continue;already.add(k);
+  let group=groups.find(g=>g.length<6&&!g.some(x=>M.key(x.ko)===M.key(ko)));
+  if(!group){group=[];groups.push(group);}group.push({ko,zh});
+ }
+ return groups;
+}
+function reviewKey(scope,day,rows){return scope+'|'+day+'|'+makeupSignature(rows);}
+function reviewOriginal(id,rows){
+ const key=makeupSignature(rows);
+ const slots=Object.values(load(id).batches);
+ const match=slots.flatMap(s=>Object.values(s).flat()).find(b=>makeupSignature(b.targets||[])===key);
+ return match?.stories?.D7||match?.stories?.D2||match?.stories?.D1||null;
+}
+async function createReview(id,record,rows){
+ if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_REVIEW_ACCOUNT'});
+ const key=reviewKey(record.scope,record.day,rows),history=reviewLoad(id),prior=history.filter(x=>x.key===key);
+ const previous=prior.at(-1)?.story||reviewOriginal(id,rows);
+ const targets=rows.map(x=>({term:displayKo(x),definition:x.zh}));
+ // D2 and D7 use different contexts. Rotate the word order on repeated visits.
+ const phase=previous?.phase==='D2'?'D7':'D2',reviewVariant=prior.length+1;
+ const wide=Boolean(root.BanaDesktopWide?.active?.());
+ let story;
+ const hasProvider=typeof getOpenAiKey==='function'&&getOpenAiKey();
+ if(hasProvider)try{story=await G.generate({targets,phase,previous,request:provider,timeoutMs:12000,choiceCount:wide?4:0});}catch{}
+ if(!story)story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});
+ if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_REVIEW_ACCOUNT'});
+ if(previous&&story.paragraphs.map(p=>p.plain).join('|')===previous.paragraphs.map(p=>p.plain).join('|'))
+  throw Object.assign(Error('新情境和上次相同，未覆寫原故事'),{code:'STORY_REVIEW_SAME'});
+ const attempt={key,scope:record.scope,day:record.day,rows:structuredClone(rows),id:String(Date.now())+'-'+Math.random().toString(36).slice(2),story,createdAt:today(),answers:null};
+ if(!reviewSave(id,[...reviewLoad(id),attempt]))throw Object.assign(Error('無法儲存新的回訪故事，原紀錄未變'),{code:'STORY_REVIEW_STORAGE'});
+ return attempt;
+}
+function mountReview(host,source){
+ if(!host||host.querySelector('[data-bana-old-story-review]'))return;
+ const b=button('舊字故事回訪',e=>void openReviewPicker(source,e.currentTarget),'bws-btn');
+ b.dataset.banaOldStoryReview='1';const entry=host.querySelector('.bsf-entry');if(entry)entry.append(b);else{const head=host.querySelector('.bwp-head,.tp-fox-nav');if(head)head.after(b);else host.prepend(b);}
+}
+async function openReviewPicker(source,trigger){
+ const id=owner(),v={id,source,trigger,review:true,stage:'picker'};view=v;
+ frame('舊字故事回訪','讀取已經作答的歷史單字，不增加新字名額。');
+ let records=[];
+ try{records=source==='topik'?(root.banaCourseP1Topik?.storyReviewDays?.()||[]):(await root.banaDailyWords?.storyReviewDays?.()||[]);}catch{}
+ if(view!==v||owner()!==id)return;
+ const clean=records.map(r=>({...r,groups:reviewGroups(r.rows)})).filter(r=>r.groups.length);
+ const b=frame('舊字故事回訪','先選原練習日期與組別，再換新情境作答；原紀錄不變。');
+ if(!clean.length){b.append(tag('p','目前讀不到已作答的歷史字表；不會用今日新字替代。'));return;}
+ const select=tag('select');select.setAttribute('aria-label','選擇已練過的日期');
+ clean.forEach((r,i)=>{const label=r.scope==='bubble'?'泡泡':r.source==='topik'?'TOPIK 單字':'每日單字';const o=tag('option',iso(r.day)+'・'+label+'・'+r.groups.flat().length+' 字');o.value=String(i);select.append(o);});
+ const list=tag('div','','bsf-chips');
+ const render=()=>{list.replaceChildren();const r=clean[Number(select.value)];r.groups.forEach((g,i)=>{const prior=reviewLoad(id).filter(x=>x.key===reviewKey(r.scope,r.day,g));const resume=prior.at(-1);
+  const box=tag('section','','bsf-paper');box.append(tag('p','第 '+(i+1)+' 組・'+g.length+' 字'+(prior.length?'・已產生 '+prior.length+' 篇':'')));
+  if(resume&&!resume.answers)box.append(button('繼續上次故事',()=>{v.record=r;v.rows=g;v.attempt=resume;v.responses={};drawReview(v);}));
+  box.append(button('產生新故事',()=>void launchReview(v,r,g),'bws-btn primary'));list.append(box);});};
+ select.onchange=render;b.append(select,list);render();
+}
+async function launchReview(v,r,rows){
+ if(view!==v||v.generating||owner()!==v.id)return;v.generating=true;v.record=r;v.rows=rows;
+ frame('正在重新產生故事','這次只使用這組以前練過的字。');
+ try{const attempt=await createReview(v.id,r,rows);if(view!==v)return;v.attempt=attempt;v.responses={};drawReview(v);}
+ catch(e){if(view===v)frame('暫時無法產生舊字故事',e.message+'・錯誤代碼：'+storyCode(e,'STORY_REVIEW_GENERATE')).append(button('選其他舊字組',()=>void openReviewPicker(v.source,v.trigger)));}
+ finally{v.generating=false;}
+}
+function drawReview(v){
+ const r=v.attempt,story=r.story,answered=Array.isArray(r.answers);
+ const b=frame('舊字故事回訪・'+iso(r.day).slice(5).replace('-','/'),'重新讀同一批 '+r.rows.length+' 字；不會改寫原始掌握紀錄。');
+ b.append(tag('h3',story.title));
+ const paper=tag('section','','bws-story bsf-paper');
+ for(const p of story.paragraphs){const kr=tag('p',p.plain,'bws-kr');kr.lang='ko';paper.append(kr);if(answered)paper.append(tag('p',p.zh,'bws-zh'));}
+ b.append(paper);
+ if(answered){
+  const count=story.questions.filter((q,i)=>q.answer===r.answers[i]).length;
+  b.append(tag('h3','這次回訪答對 '+count+'/'+story.questions.length+' 題'));
+  story.questions.forEach((q,i)=>b.append(tag('p',(i+1)+'. '+(r.answers[i]===q.answer?'答對':'答錯')+'・'+q.choices[q.answer]+'。'+q.explanation)));
+  b.append(button('換新情境，再產生一篇',()=>void launchReview(v,v.record,v.rows),'bws-btn primary'),button('選其他舊字組',()=>void openReviewPicker(v.source,v.trigger)));return;
+ }
+ const qwrap=tag('section','','bsf-questions');
+ story.questions.forEach((q,i)=>{const f=tag('fieldset');f.append(tag('legend',(i+1)+'. '+q.prompt));q.choices.forEach((x,j)=>{const l=tag('label','','bsf-choice');const ctl=tag('input');ctl.type='radio';ctl.name='bsf-review-'+i;ctl.checked=v.responses[i]===j;ctl.oninput=()=>v.responses[i]=j;l.append(ctl,tag('span',x));f.append(l);});qwrap.append(f);});
+ const status=tag('p');status.setAttribute('role','status');
+ b.append(qwrap,status,button('交卷後看中文',()=>{
+  if(story.questions.some((q,i)=>!Number.isInteger(v.responses[i]))){status.textContent='先答完全部題目，再交卷。';return;}
+  const answer=story.questions.map((q,i)=>v.responses[i]),history=reviewLoad(v.id);
+  const found=history.find(x=>x.id===r.id);if(!found||found.answers||!reviewSave(v.id,history.map(x=>x.id===r.id?{...x,answers:answer}:x))){status.textContent='本機回訪未儲存，原練習不受影響。';return;}
+  v.attempt={...r,answers:answer};drawReview(v);
+ },'bws-btn primary'));
+}
 function mount(host,source,d=today()){
  if(!host||d!==today()||host.querySelector(':scope > [data-bana-story-entry]'))return;
  const id=owner(), state=load(id), jobs=M.due(state,d,source);const section=tag('aside','','bsf-entry');
@@ -39772,6 +39911,7 @@ function mount(host,source,d=today()){
   const update=()=>{if(!fix.isConnected)return;const x=root.banaElevatorSourceStatus?.();fix.textContent=x==='verified'?'電梯來源詞條已校正：엘리베이터（原答題保留）':'電梯正確拼法：엘리베이터；來源尚待唯一原列與雲端回執確認。';};
   section.append(fix);host.prepend(section);update();window.addEventListener('bana-elevator-source-status',update,{once:true});
  }else host.prepend(section);
+ mountReview(host,source);
  void warm(source,d).then(()=>{
   const k=owner()+'|'+d+'|'+source;
   if(!mainFlow||openedDay.has(k)||!host.isConnected||!host.getClientRects().length||getDialog().open)return;
@@ -39797,7 +39937,7 @@ async function receipt(){
  const b=candidates[0],next=Math.max(b.first+1,b.complete.D1+1);
  return {serverVerified:true,wordCount:6,originalEntry:b.source,dayOne:iso(b.complete.D1),dayTwoAvailable:!b.complete.D2&&d>=next,dayTwoOpens:iso(next),dayTwoComplete:Boolean(b.complete.D2),existingProgressChangedByCheck:false};
 }
-root.BanaIntegratedStories=Object.freeze({mount,mountMakeup,open,launchDemo,prepare,receipt,todayGate,canWriteStories,captureReading:()=>{const id=owner();scan(id,load(id),today());}});
+root.BanaIntegratedStories=Object.freeze({mount,mountMakeup,mountReview,openReviewPicker,open,launchDemo,prepare,receipt,todayGate,canWriteStories,captureReading:()=>{const id=owner();scan(id,load(id),today());}});
 })(window);
 
 </script>
