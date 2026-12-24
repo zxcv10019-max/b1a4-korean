@@ -331,8 +331,8 @@ jobs:
       - name: Publish only the authorized three-client content and remove one-time workflow
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = cf484d94d733bc8c4c3c0457ba1d6b5003c4484f
-          git fetch origin main
+          git fetch --depth=5 origin main
+          test "$(git diff --name-only cf484d94d733bc8c4c3c0457ba1d6b5003c4484f HEAD)" = ".github/workflows/bana-story-library-1212-release.yml"
           test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
           cp stage/index.html index.html
           cp stage/desktop.html desktop.html
