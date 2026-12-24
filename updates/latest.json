@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1212,
-  "version": "2026.12.24.1212",
+  "versionCode": 1213,
+  "version": "2026.12.24.1213",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1212-2026.12.24.1212.zip",
-  "bytes": 54449106,
-  "sha256": "42c8f5a1a6734580a6e106f7a0fdae1e97d5027b333fe6b99bb62918df1efcf1",
-  "notes": "歷史故事：保留並重讀本機原篇、補做與每次回訪；不修改原作答和同步。"
+  "bundleUrl": "bana-web-1213-2026.12.24.1213.zip",
+  "bytes": 54449427,
+  "sha256": "9b07a992c819f4f6c888b6f09b473680d2347e2613617e31db126bc1ea22e8da",
+  "notes": "每日回訪：補齊自然情境與詞義，保留所有既有故事與作答。"
 }
