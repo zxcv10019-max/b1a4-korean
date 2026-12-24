@@ -6873,7 +6873,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1209">
+<meta name="bana-content-version" content="1210">
 <meta name="bana-content-target" content="web">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -7320,6 +7320,26 @@ html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory li small {font
  html:not(.bana-mobile-device):not(.bana-android) #tpMask #tpStudyMock :is(.tp-split-parts,.tp-forest-tickets){grid-template-columns:minmax(0,1fr)!important}
  html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory{width:calc(100vw - 10px)!important;max-height:calc(100dvh - 10px)!important}
 }
+</style>
+
+
+<style id="bana-web-topik-fullpage-1210">
+/* This file is only installed in index.html. App windows and phones retain their own layout. */
+html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock){
+ padding:0!important;align-items:stretch!important;justify-content:stretch!important;background:#fffdf5!important;backdrop-filter:none!important
+}
+html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) .tp-dialog{
+ width:100%!important;height:100dvh!important;max-width:none!important;max-height:100dvh!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:auto!important;background:#fffdf5!important
+}
+html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) .tp-head{border-radius:0!important;padding:14px clamp(14px,3vw,42px)!important}
+html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) #tpBody{width:100%!important;max-width:none!important;box-sizing:border-box;padding:16px clamp(12px,3vw,42px) 30px!important;min-height:calc(100dvh - 70px)}
+html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory[open]{
+ position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff8eb!important;overflow:auto!important
+}
+html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory[open]::backdrop{background:#fff8eb!important}
+html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory .tp-wh-head{padding:14px clamp(14px,3vw,42px)!important}
+html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory .tp-wh-body{padding:16px clamp(12px,3vw,42px) 30px!important;min-width:0!important}
+@media(min-width:1600px){html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory ol{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 </style>
 
 </head>
@@ -25466,6 +25486,10 @@ function tpWhOpen(trigger){
    panel.addEventListener('close',()=>{if(tpWhAtOpen?.isConnected)tpWhAtOpen.focus({preventScroll:true});});
  }
  tpWhAtOpen=trigger;tpWhSelected=null;tpWhVariant=0;
+ if(!document.documentElement.matches('.bana-mobile-device,.bana-android')){
+   const back=panel.querySelector('#tpWhClose');if(back)back.textContent='‹ 回 TOPIK 題庫與紀錄';
+ }
+
  tpWhRender();tpWhPaint(tpWhStatus||'顯示這台已保存的紀錄。');
  if(!panel.open)panel.showModal();
  tpWordsPull().catch(()=>{});
@@ -27931,6 +27955,12 @@ function tpCleanGuide(){
     body.querySelector(':scope > .tp-legacy-course'),body.querySelector(':scope > .tp-note'),body.querySelector(':scope > .tp-reset-day')])
     tpCleanPlace(n,meta);
   body.dataset.topikStudyLayout='1';
+  // BANA_WEB_TOPIK_FULLPAGE_1210: the same exit operation returns to the forest.
+  if(!document.documentElement.matches('.bana-mobile-device,.bana-android')){
+    const back=el('tpMask')?.querySelector('.tp-head [data-tp="close"]');
+    if(back){back.textContent='‹ 回備考森林';back.setAttribute('aria-label','回備考森林');}
+  }
+
 }
 const tpCleanPriorHome=home;
 home=function(){
