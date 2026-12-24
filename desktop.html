@@ -6873,7 +6873,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1211">
+<meta name="bana-content-version" content="1212">
 <meta name="bana-content-target" content="windows">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -39640,6 +39640,11 @@ function ensureStory(id,job){
    }
    if(!batch.demo){
     const now=load(id),row=find(now,batch.id);if(!row)throw Error('找不到這一批故事，原進度仍保留。');
+    const current=row.stories[phase];
+    if(current&&JSON.stringify(current)!==JSON.stringify(story)){
+     if(row.complete?.[phase]||Object.keys(row.answered?.[phase]||{}).length)return current;
+     if(!archiveOriginalStory(id,row,phase,current))throw Error('原篇無法封存，已保留原故事，未替換。');
+    }
     row.stories[phase]=story;if(!write(id,now))throw Error('故事未能儲存，原進度仍保留。');
    }else batch.stories[phase]=story;
    return story;
@@ -40177,10 +40182,109 @@ async function createReview(id,record,rows){
  if(!reviewSave(id,[...reviewLoad(id),attempt]))throw Object.assign(Error('無法儲存新的回訪故事，原紀錄未變'),{code:'STORY_REVIEW_STORAGE'});
  return attempt;
 }
+// BANA_SAVED_STORY_LIBRARY_1212: local read-only reader; old scores and cloud gates unchanged.
+const historyArchiveKey=id=>'bana_story_original_archive_v1:'+encodeURIComponent(id);
+function historyArchiveLoad(id){
+ try{const rows=JSON.parse(localStorage.getItem(historyArchiveKey(id))||'[]');return Array.isArray(rows)?rows:[];}catch{return [];}
+}
+function archiveOriginalStory(id,batch,phase,story){
+ if(!isStoryOwner(id))return false;
+ const uid=owner(),prefix=uid+'|makeup|',scopeInfo=isMakeupId(id)?id.slice(prefix.length).split('|'):null;
+ const scope=scopeInfo?scopeInfo[0]:batch.source,day=scopeInfo?Number(scopeInfo[1]):batch.first;
+ const row={scope,day,kind:scopeInfo?'補做原篇':'原始故事',batchId:batch.id,phase,rows:batch.targets,story,archived:true};
+ const all=historyArchiveLoad(uid);
+ if(all.some(x=>x.scope===scope&&x.day===day&&x.batchId===batch.id&&x.phase===phase&&JSON.stringify(x.story)===JSON.stringify(story)))return true;
+ try{localStorage.setItem(historyArchiveKey(uid),JSON.stringify([...all,row]));return true;}catch{return false;}
+}
+const historyScopeName=scope=>scope==='bubble'?'泡泡':scope==='topik'?'TOPIK 單字':'每日單字';
+const historyPhaseName=phase=>({D1:'第 1 天',D2:'第 2 天',D3:'第 3 天',D7:'第 7 天'})[phase]||phase||'';
+function historyEntries(id,source){
+ if(owner()!==id)return [];
+ const accepts=scope=>source==='topik'?scope==='topik':['daily','bubble'].includes(scope);
+ const result=[],seen=new Set();
+ const add=row=>{
+  if(!accepts(row.scope)||!Number.isInteger(row.day)||!Array.isArray(row.story?.paragraphs)||!row.story.paragraphs.length||!row.story.paragraphs.every(p=>typeof p.plain==='string'||typeof p.kr==='string'))return;
+  const key=JSON.stringify([row.scope,row.day,row.kind,row.batchId,row.phase,row.story,row.reviewId]);
+  if(seen.has(key))return;seen.add(key);result.push(row);
+ };
+ const readState=(state,scopeInfo)=>{
+  for(const [slotDay,slot] of Object.entries(state.batches||{}))for(const [src,groups] of Object.entries(slot||{})){
+   if(!Array.isArray(groups)||scopeInfo&&src!==(scopeInfo.scope==='topik'?'topik':'daily'))continue;
+   for(const batch of groups){
+    const day=scopeInfo?.day??(Number.isInteger(batch.first)?batch.first:Number(slotDay));
+    const scope=scopeInfo?.scope??src;
+    for(const [phase,story] of Object.entries(batch.stories||{})){
+     const answer=batch.answered?.[phase];
+     add({scope,day,kind:scopeInfo?'補做原篇':'原始故事',batchId:batch.id,phase,rows:batch.targets||[],story,completed:!!batch.complete?.[phase]||!!answer?.submitted});
+    }
+   }
+  }
+ };
+ readState(load(id),null);
+ // Only matching account's local makeup keys. No cloud queries, imports, or writes.
+ const prefix=storage(id+'|makeup|');
+ try{for(let i=0;i<localStorage.length;i++){
+  const key=localStorage.key(i);if(!key?.startsWith(prefix))continue;
+  const tail=decodeURIComponent(key.slice(prefix.length)),m=/^(daily|topik|bubble)\|([0-9]+)$/.exec(tail);
+  if(m&&accepts(m[1]))readState(load(makeupId(m[1],Number(m[2]))),{scope:m[1],day:Number(m[2])});
+ }}catch{}
+ for(const row of historyArchiveLoad(id))add(row);
+ const serial=new Map();
+ for(const r of reviewLoad(id)){
+  if(!accepts(r.scope))continue;
+  const group=r.key,number=(serial.get(group)||0)+1;serial.set(group,number);
+  add({scope:r.scope,day:r.day,kind:'回訪故事',reviewId:r.id,number,createdAt:r.createdAt,rows:r.rows||[],story:r.story,completed:Array.isArray(r.answers),
+    score:Array.isArray(r.answers)&&Array.isArray(r.story?.questions)?r.story.questions.filter((q,i)=>q.answer===r.answers[i]).length:null});
+ }
+ return result.sort((a,b)=>b.day-a.day||a.scope.localeCompare(b.scope)||Number(a.kind==='回訪故事')-Number(b.kind==='回訪故事')||String(a.batchId||'').localeCompare(String(b.batchId||''))||String(a.phase||'').localeCompare(String(b.phase||''))||Number(!!b.archived)-Number(!!a.archived)||(a.number||0)-(b.number||0));
+}
+function openStoryHistory(source,trigger,selectedDay=null){
+ const id=owner(),v={id,source,trigger,stage:'history'};view=v;
+ const b=frame('歷史故事','重讀這台裝置已保存的原篇和每次回訪，不計入新字、不修改作答或掌握度。');
+ const rows=historyEntries(id,source);
+ if(!rows.length){b.append(tag('p','這台裝置目前沒有保存的故事原文。其他裝置的故事不會自動同步，也不會用新故事冒充原篇。'));return;}
+ const days=[...new Set(rows.map(x=>x.day))];
+ const select=tag('select');select.setAttribute('aria-label','選擇故事練習日期');
+ for(const d of days){const o=tag('option',iso(d)+'・'+rows.filter(r=>r.day===d).length+' 篇');o.value=String(d);select.append(o);}
+ if(days.includes(selectedDay))select.value=String(selectedDay);
+ const list=tag('section','','bsf-questions');
+ const render=()=>{list.replaceChildren();if(owner()!==id){getDialog().close();return;}
+  for(const row of rows.filter(r=>r.day===Number(select.value))){
+   const box=tag('section','','bsf-paper');
+   const origin=row.kind==='回訪故事'?'回訪第 '+row.number+' 篇':row.kind+'・'+historyPhaseName(row.phase)+(row.archived?'・較早版本':'');
+   box.append(tag('small',historyScopeName(row.scope)+'・'+origin+(row.completed?'・已作答':''),'bws-muted'),
+     tag('h3',row.story.title||'單字故事'),
+     tag('p',(row.rows||[]).map(w=>String(w.ko||w.term||'')).filter(Boolean).join('、'),'bws-kr'));
+   if(Number.isInteger(row.createdAt))box.append(tag('small','產生日期 '+iso(row.createdAt),'bws-muted'));
+   box.append(button('重讀這篇',()=>{if(owner()!==id){getDialog().close();return;}drawStoryHistory(v,row);},'bws-btn primary'));
+   list.append(box);
+  }
+ };
+ select.onchange=render;b.append(select,list);render();
+}
+function drawStoryHistory(v,row){
+ if(owner()!==v.id){getDialog().close();return;}
+ const origin=row.kind==='回訪故事'?'回訪第 '+row.number+' 篇':row.kind+'・'+historyPhaseName(row.phase)+(row.archived?'・較早版本':'');
+ const b=frame(row.story.title||'單字故事',iso(row.day)+'・'+historyScopeName(row.scope)+'・'+origin+'・純閱讀，不更新進度。');
+ const paper=tag('section','','bws-story bsf-paper'),translations=[];
+ for(const p of row.story.paragraphs){
+  const kr=tag('p',p.plain||p.kr,'bws-kr');kr.lang='ko';paper.append(kr);
+  if(typeof p.zh==='string'&&p.zh){const zh=tag('p',p.zh,'bws-zh');zh.hidden=true;translations.push(zh);paper.append(zh);}
+ }
+ let shown=false;
+ const toggle=button('顯示中文',()=>{if(owner()!==v.id){getDialog().close();return;}shown=!shown;for(const t of translations)t.hidden=!shown;toggle.textContent=shown?'隱藏中文':'顯示中文';},'bws-btn');
+ if(translations.length)b.append(toggle);
+ b.append(paper);
+ if(row.score!==null&&Number.isInteger(row.score))b.append(tag('p','原回訪答對 '+row.score+'/'+row.story.questions.length+' 題（保留原分數）'));
+ b.append(button('返回歷史故事',()=>openStoryHistory(v.source,v.trigger,row.day),'bws-btn primary'));
+}
+
 function mountReview(host,source){
  if(!host||host.querySelector('[data-bana-old-story-review]'))return;
  const b=button('舊字故事回訪',e=>void openReviewPicker(source,e.currentTarget),'bws-btn');
- b.dataset.banaOldStoryReview='1';const entry=host.querySelector('.bsf-entry');if(entry)entry.append(b);else{const head=host.querySelector('.bwp-head,.tp-fox-nav');if(head)head.after(b);else host.prepend(b);}
+ b.dataset.banaOldStoryReview='1';
+ const h=button('歷史故事',e=>openStoryHistory(source,e.currentTarget),'bws-btn');h.dataset.banaSavedStoryHistory='1';
+ const entry=host.querySelector('.bsf-entry');if(entry)entry.append(b,h);else{const head=host.querySelector('.bwp-head,.tp-fox-nav');if(head)head.after(b,h);else host.prepend(b,h);}
 }
 async function openReviewPicker(source,trigger){
  const id=owner(),v={id,source,trigger,review:true,stage:'picker'};view=v;
@@ -40190,6 +40294,7 @@ async function openReviewPicker(source,trigger){
  if(view!==v||owner()!==id)return;
  const clean=records.map(r=>({...r,groups:reviewGroups(r.rows)})).filter(r=>r.groups.length);
  const b=frame('舊字故事回訪','先選原練習日期與組別，再換新情境作答；原紀錄不變。');
+ b.append(button('歷史故事',()=>openStoryHistory(source,trigger),'bws-btn'));
  if(!clean.length){b.append(tag('p','目前讀不到已作答的歷史字表；不會用今日新字替代。'));return;}
  const select=tag('select');select.setAttribute('aria-label','選擇已練過的日期');
  clean.forEach((r,i)=>{const label=r.scope==='bubble'?'泡泡':r.source==='topik'?'TOPIK 單字':'每日單字';const o=tag('option',iso(r.day)+'・'+label+'・'+r.groups.flat().length+' 字');o.value=String(i);select.append(o);});
@@ -40218,7 +40323,7 @@ function drawReview(v){
   const count=story.questions.filter((q,i)=>q.answer===r.answers[i]).length;
   b.append(tag('h3','這次回訪答對 '+count+'/'+story.questions.length+' 題'));
   story.questions.forEach((q,i)=>b.append(tag('p',(i+1)+'. '+(r.answers[i]===q.answer?'答對':'答錯')+'・'+q.choices[q.answer]+'。'+q.explanation)));
-  b.append(button('換新情境，再產生一篇',()=>void launchReview(v,v.record,v.rows),'bws-btn primary'),button('選其他舊字組',()=>void openReviewPicker(v.source,v.trigger)));return;
+  b.append(button('換新情境，再產生一篇',()=>void launchReview(v,v.record,v.rows),'bws-btn primary'),button('選其他舊字組',()=>void openReviewPicker(v.source,v.trigger)),button('歷史故事',()=>openStoryHistory(v.source,v.trigger,r.day),'bws-btn'));return;
  }
  const qwrap=tag('section','','bsf-questions');
  story.questions.forEach((q,i)=>{const f=tag('fieldset');f.append(tag('legend',(i+1)+'. '+q.prompt));q.choices.forEach((x,j)=>{const l=tag('label','','bsf-choice');const ctl=tag('input');ctl.type='radio';ctl.name='bsf-review-'+i;ctl.checked=v.responses[i]===j;ctl.oninput=()=>v.responses[i]=j;l.append(ctl,tag('span',x));f.append(l);});qwrap.append(f);});

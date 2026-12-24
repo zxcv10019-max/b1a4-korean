@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1211,
-  "version": "2026.12.24.1211",
+  "versionCode": 1212,
+  "version": "2026.12.24.1212",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1211-2026.12.24.1211.zip",
-  "bytes": 54446824,
-  "sha256": "2ab52bfcbcc16d9eb8e7ab0a1fde4da460608e0122c0c4e72e98b58b0f7e39ff",
-  "notes": "TOPIK 舊字回訪補齊可靠情境與唯一正解；保留網站全頁、Windows 與手機原版面，原字表與既有作答不動。"
+  "bundleUrl": "bana-web-1212-2026.12.24.1212.zip",
+  "bytes": 54449106,
+  "sha256": "42c8f5a1a6734580a6e106f7a0fdae1e97d5027b333fe6b99bb62918df1efcf1",
+  "notes": "歷史故事：保留並重讀本機原篇、補做與每次回訪；不修改原作答和同步。"
 }
