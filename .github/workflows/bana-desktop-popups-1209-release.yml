@@ -1,0 +1,143 @@
+name: Verify and release BANA 1209 readable desktop TOPIK popups
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bana-desktop-popups-1209-release.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Apply desktop-only scoped CSS and check original content preserved
+        run: |
+          set -euo pipefail
+          mkdir -p candidate
+          cp index.html desktop.html candidate/
+          cat > /tmp/patch1209.py <<'PATCH'
+          from pathlib import Path
+          import sys
+          css = r'''
+          <style id="bana-desktop-topik-popups-1209">
+          /* Use the same configured fonts; only desktop typography and geometry change. */
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) {padding:10px!important}
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) .tp-dialog {width:min(1440px,calc(100vw - 20px))!important;max-width:none!important;max-height:calc(100dvh - 20px)!important;box-sizing:border-box;margin:0 auto!important;font-size:18px!important}
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) .tp-head {padding:12px 16px!important;gap:8px!important}
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) .tp-head h2 {font-size:26px!important;line-height:1.35!important;white-space:normal!important}
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) .tp-head small {font-size:14px!important}
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) #tpBody {padding:14px!important;font-size:18px!important;line-height:1.55!important}
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask #tpBody:has(#tpStudyMock) :is(p,li,label,summary,span,small,b,input,select,textarea,td,th) {font-size:16px!important;line-height:1.6!important;overflow-wrap:anywhere}
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask #tpBody:has(#tpStudyMock) :is(h3,h4,.tp-clean-label>b) {font-size:21px!important;line-height:1.4!important}
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask #tpBody:has(#tpStudyMock) :is(.tp-clean-group,#tp17Sources) {margin:9px 0!important;min-width:0!important}
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask #tpBody:has(#tpStudyMock) .tp-clean-label {padding:9px 10px!important}
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask #tpBody:has(#tpStudyMock) button,
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) .tp-head button {font-size:16px!important;line-height:1.4!important;min-height:40px!important;padding:7px 11px!important;white-space:normal!important;overflow-wrap:anywhere}
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask #tpStudyMock :is(.tp-split-parts,.tp-forest-tickets) {gap:12px!important}
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask #tpStudyMock :is(.tp-split-parts,.tp-forest-tickets) article {padding:12px!important;min-width:0!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory {width:min(1280px,calc(100vw - 20px))!important;max-width:none!important;max-height:calc(100dvh - 20px)!important;box-sizing:border-box;font-size:18px!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory .tp-wh-head {padding:12px 14px!important;gap:8px!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory .tp-wh-head h2 {font-size:24px!important;line-height:1.35!important;white-space:normal!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory .tp-wh-head button {font-size:16px!important;min-height:40px!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory .tp-wh-body {padding:12px 14px!important;gap:10px!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory :is(.tp-wh-body p,.tp-wh-body label,.tp-wh-progress span,.tp-wh-status) {font-size:16px!important;line-height:1.55!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory .tp-wh-body select {font-size:18px!important;min-height:42px!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory ol {grid-template-columns:minmax(0,1fr);gap:8px!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory li {padding:10px 12px!important;gap:5px 10px!important;min-width:0!important;font-size:18px!important;line-height:1.5!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory li b[lang=ko] {font-size:24px!important;line-height:1.3!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory li span {font-size:19px!important;line-height:1.5!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory li small {font-size:15px!important;line-height:1.5!important}
+          @media(min-width:700px){
+           html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory ol{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+          }
+          @media(min-width:1024px){
+           html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory ol{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+           html:not(.bana-mobile-device):not(.bana-android) #tpMask #tpStudyPocket>.tp-clean-content{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px!important;align-items:start}
+           html:not(.bana-mobile-device):not(.bana-android) #tpMask #tpStudyPocket>.tp-clean-content>:is(#tpStudyOfficial,#tpStudyRecords,#tpStudySchedule,#tp17Sources){min-width:0!important;margin:0!important}
+          }
+          @media(max-width:600px){
+           html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) {padding:4px!important}
+           html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) .tp-dialog{width:calc(100vw - 8px)!important;max-height:calc(100dvh - 8px)!important}
+           html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) #tpBody{padding:8px!important}
+           html:not(.bana-mobile-device):not(.bana-android) #tpMask #tpStudyMock :is(.tp-split-parts,.tp-forest-tickets){grid-template-columns:minmax(0,1fr)!important}
+           html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory{width:calc(100vw - 10px)!important;max-height:calc(100dvh - 10px)!important}
+          }
+          </style>
+          '''
+          for file in sys.argv[1:]:
+           p=Path(file); s=p.read_text(); assert s.count('<meta name="bana-content-version" content="1208">')==1
+           assert 'bana-desktop-topik-popups-1209' not in s
+           assert s.count('</head>')==1
+           s=s.replace('</head>',css+'\n</head>',1).replace('<meta name="bana-content-version" content="1208">','<meta name="bana-content-version" content="1209">',1)
+           p.write_text(s)
+          PATCH
+          python /tmp/patch1209.py candidate/index.html candidate/desktop.html
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          for n in ['index.html','desktop.html']:
+            old=Path(n).read_text()
+            new=Path('candidate',n).read_text()
+            restored=re.sub(r'\n<style id="bana-desktop-topik-popups-1209">.*?</style>\n\n', '',new,count=1,flags=re.S).replace('<meta name="bana-content-version" content="1209">','<meta name="bana-content-version" content="1208">')
+            assert restored==old,n
+          PY
+      - name: Test actual TOPIK tools and records dialog at desktop and phone sizes
+        run: |
+          set -euo pipefail
+          npm install --no-save playwright
+          npx playwright install chromium
+          cat > test-1209.cjs <<'TEST'
+          const {chromium}=require('playwright');const fs=require('fs');const assert=require('assert');
+          (async()=>{const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+          for(const kind of ['desktop','index']) {
+           for(const [width,height,mobile] of [[381,549,false],[779,868,false],[1440,900,false],[390,780,true]]){
+            const results=[];
+            for(const variant of ['before','candidate']){
+             const file=variant==='before'?kind+'.html':'candidate/'+kind+'.html';
+             const page=await browser.newPage({viewport:{width,height},...(mobile?{isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36'}:{})});
+             await page.route('https://bana.test/**',async route=>{const u=new URL(route.request().url());if(u.pathname==='/'+kind+'.html')await route.fulfill({status:200,contentType:'text/html',body:fs.readFileSync(file)});else await route.abort()});await page.route('https://**/*',r=>r.request().url().startsWith('https://bana.test/')?r.fallback():r.abort());
+             await page.goto('https://bana.test/'+kind+'.html',{waitUntil:'domcontentloaded',timeout:45000});
+             await page.getByRole('button',{name:'備考森林',exact:true}).click({timeout:10000});
+             const entry=page.locator('[aria-label="TOPIK 工具：題庫、模考與紀錄"]');await entry.click({timeout:10000});
+             await page.locator('#tpStudyMock').waitFor({timeout:15000});
+             const sample=await page.evaluate(()=>{const $=s=>document.querySelector(s);const f=s=>parseFloat(getComputedStyle($(s)).fontSize);return {title:f('#tpTitle'),label:f('#tpStudyMock .tp-clean-label b'),text:f('#tpStudyMock p'),w:$('.tp-dialog').getBoundingClientRect().width,scroll:$('.tp-dialog').scrollWidth,client:$('.tp-dialog').clientWidth,desktop:!document.documentElement.classList.contains('bana-mobile-device')}});
+             if(variant==='candidate'&&!mobile&&kind==='desktop')await page.screenshot({path:'tools-'+width+'.png'});
+             await page.locator('#tpStudyRecords > summary').click();
+             await page.getByRole('button',{name:'單字練習紀錄',exact:true}).click();
+             await page.locator('#banaWordHistory[open]').waitFor();
+             // Synthetic history row for isolated visual verification only; production rendering and original click entry exercised.
+             await page.locator('#banaWordHistory .tp-wh-content').evaluate(el=>{const o=document.createElement('ol');for(let i=0;i<30;i++){let l=document.createElement('li');l.innerHTML='<b lang="ko">'+['가족','부모님','아버지','어머니','형','오빠'][i%6]+'</b><span>'+['家人','父母','父親','母親','哥哥（男性稱呼）','哥哥（女性稱呼）'][i%6]+'</span><small>認讀通過 · 默寫通過</small>';o.append(l)}el.append(o)});
+             const history=await page.evaluate(()=>{const $=s=>document.querySelector(s);const f=s=>parseFloat(getComputedStyle($(s)).fontSize);return {korean:f('#banaWordHistory li b'),chinese:f('#banaWordHistory li span'),small:f('#banaWordHistory li small'),columns:getComputedStyle($('#banaWordHistory ol')).gridTemplateColumns.split(' ').length,w:$('#banaWordHistory').getBoundingClientRect().width,scroll:$('#banaWordHistory').scrollWidth,client:$('#banaWordHistory').clientWidth}});
+             if(variant==='candidate'&&!mobile&&kind==='desktop')await page.screenshot({path:'history-'+width+'.png'});
+             results.push({sample,history});await page.close();
+            }
+            if(mobile)assert.deepStrictEqual(results[0],results[1],'mobile changed');
+            else{const x=results[1];assert(x.sample.title>=24&&x.sample.label>=20&&x.sample.text>=16);assert(x.history.korean>=24&&x.history.chinese>=19&&x.history.small>=15);assert(x.history.columns===(width>=1024?3:width>=700?2:1));assert(x.sample.scroll<=x.sample.client+2&&x.history.scroll<=x.history.client+2,'horizontal overflow');}
+            console.log(kind,width,mobile?'phone unchanged':'desktop PASS',JSON.stringify(results[1]));
+           }
+          }await browser.close()})().catch(e=>{console.error(e);process.exit(1)});
+          TEST
+          node test-1209.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-popup-previews
+          path: |
+            tools-*.png
+            history-*.png
+      - name: Publish only verified desktop and website pages; leave Android bundle unchanged
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp candidate/{index.html,desktop.html} .
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html
+          git rm .github/workflows/bana-desktop-popups-1209-release.yml
+          git commit -m 'BANA 1209 desktop TOPIK popups; remove single-use release workflow'
+          git push origin HEAD:main
