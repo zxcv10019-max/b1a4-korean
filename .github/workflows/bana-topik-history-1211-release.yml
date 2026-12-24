@@ -1,0 +1,332 @@
+name: Verify and release BANA 1211 TOPIK historical story fallback
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bana-topik-history-1211-release.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage three artifacts without touching source study data
+        run: |
+          set -euo pipefail
+          mkdir -p stage
+          cp index.html desktop.html stage/
+          unzip -p updates/bana-web-1208-2026.12.23.1208.zip index.html > stage/android.html
+          cat > topik-lex.tsv <<'LEX'
+          가다|verb|去|가요|학교에 @|去學校
+          가방|object|包包|가방|@에 책을 넣었어요|把書放進包包
+          가슴|body|胸部|가슴|의사에게 @이 아프다고 말했어요|告訴醫生胸部痛
+          가족|family|家人|가족|저녁에 @과 밥을 먹어요|晚上和家人吃飯
+          고모|family|姑姑|고모|@가 우리 집에 오셨어요|姑姑來我們家
+          공무원|person|公務員|공무원|언니는 @으로 일해요|姊姊擔任公務員
+          공부하다|verb|學習|공부해요|저녁마다 한국어를 @|每天晚上學韓文
+          공원|place|公園|공원|@에서 산책했어요|在公園散步
+          과일|food|水果|과일|시장에서 신선한 @을 샀어요|在市場買了新鮮水果
+          관광객|person|觀光客|관광객|@이 궁전 앞에서 사진을 찍었어요|觀光客在宮殿前拍照
+          교사|person|教師|교사|@가 학생들에게 한국어를 가르쳐요|教師教學生韓文
+          교수|person|教授|교수|대학교 @가 강의를 해요|大學教授在講課
+          교장|person|校長|교장|학교 @이 학생들에게 인사했어요|校長向學生打招呼
+          군인|person|軍人|군인|형은 @으로 복무하고 있어요|哥哥正在服役當軍人
+          금요일|weekday|星期五|금요일|@에 영화관에 가요|星期五去電影院
+          기자|person|記者|기자|@가 사람들을 인터뷰했어요|記者採訪了人們
+          남자|person|男性|남자|한 @가 문 앞에서 기다려요|一位男性在門前等候
+          남편|family|丈夫|남편|@과 저녁을 먹었어요|和丈夫一起吃晚餐
+          남학생|person|男學生|남학생|@이 교실에서 공부해요|男學生在教室讀書
+          내일|time|明天|내일|@ 친구와 약속이 있어요|明天和朋友有約
+          농부|person|農夫|농부|@가 채소를 재배해요|農夫種植蔬菜
+          누나|family|姊姊（男性稱呼）|누나|저는 남자인데 @와 밥을 먹어요|我是男生，和姊姊一起吃飯
+          눈썹|body|眉毛|눈썹|거울을 보고 @을 다듬었어요|照鏡子整理了眉毛
+          대만|country|臺灣|대만|친구는 @에서 왔어요|朋友來自臺灣
+          도서관|place|圖書館|도서관|@에서 책을 빌렸어요|在圖書館借了書
+          동료|person|同事|동료|회사 @와 점심을 먹어요|和公司同事吃午餐
+          듣다|verb|聽|들어요|버스에서 음악을 @|在公車上聽音樂
+          등|body|背部|등|오래 앉아 있어서 @이 아파요|坐太久，背部痛
+          딸|family|女兒|딸|@과 함께 장을 봤어요|和女兒一起買菜
+          마시다|verb|喝|마셔요|수업 전에 물을 @|上課前喝水
+          만나다|verb|見面|만나요|점심에 친구를 @|中午與朋友見面
+          먹다|verb|吃|먹어요|아침마다 밥을 @|每天早上吃飯
+          목요일|weekday|星期四|목요일|@에 한국어 수업이 있어요|星期四有韓文課
+          무릎|body|膝蓋|무릎|넘어져서 @을 다쳤어요|摔倒傷了膝蓋
+          물|food|水|물|운동하고 @을 마셨어요|運動後喝了水
+          미용사|person|美髮師|미용사|@가 머리를 예쁘게 잘라 줬어요|美髮師把頭髮剪得很好看
+          발가락|body|腳趾|발가락|의자에 @을 부딪쳤어요|腳趾撞到椅子了
+          배우|person|演員|배우|좋아하는 @가 새 영화에 나와요|喜歡的演員演出新電影
+          번역가|person|翻譯家|번역가|@가 한국어 책을 중국어로 번역했어요|翻譯家把韓文書譯成中文
+          보다|verb|看|봐요|주말에 영화를 @|週末看電影
+          부모님|family|父母|부모님|주말에 @에게 전화를 드려요|週末打電話給父母
+          부부|family|夫妻|부부|그 @는 주말마다 산책해요|那對夫妻每週末散步
+          분|number|分鐘|분|버스를 십 @ 기다렸어요|等了十分鐘的公車
+          뼈|body|骨頭|뼈|엑스레이로 다리의 @를 확인했어요|用X光檢查腿部的骨頭
+          사다|verb|買|사요|시장에 가서 과일을 @|去市場買水果
+          사장|person|老闆|사장|가게 @이 손님을 맞았어요|店老闆招呼客人
+          사진|object|照片|사진|여행 중에 @을 많이 찍었어요|旅行時拍了很多照片
+          사촌|family|堂表兄弟姊妹|사촌|@과 함께 사진을 찍었어요|和堂表兄弟姊妹一起拍照
+          삼촌|family|叔叔|삼촌|@에게 전화를 드렸어요|打電話給叔叔
+          생선|food|魚（食材）|생선|저녁에 @을 구워 먹었어요|晚餐烤魚吃
+          선생님|person|老師|선생님|@에게 질문했어요|向老師提問
+          소방관|person|消防員|소방관|@이 불을 껐어요|消防員把火撲滅了
+          손가락|body|手指|손가락|문에 @이 끼었어요|手指被門夾到了
+          손님|person|客人|손님|가게에 @이 들어왔어요|客人走進店裡
+          손톱|body|指甲|손톱|자기 전에 @을 깎았어요|睡前剪了指甲
+          수요일|weekday|星期三|수요일|@에 병원 예약이 있어요|星期三預約了醫院
+          시간|time|時間|시간|오늘은 @이 부족해요|今天時間不夠
+          시장|place|市場|시장|@에서 채소를 샀어요|在市場買蔬菜
+          식당|place|餐廳|식당|@에서 점심을 먹었어요|在餐廳吃午餐
+          쓰다|verb|寫|써요|공책에 이름을 @|在筆記本上寫名字
+          아기|person|嬰兒|아기|@가 잠을 자고 있어요|嬰兒正在睡覺
+          아내|family|妻子|아내|@에게 꽃을 선물했어요|送花給妻子
+          아들|family|兒子|아들|친구의 @이 학교에 다녀요|朋友的兒子在上學
+          아버지|family|父親|아버지|@와 함께 공원에 갔어요|和父親一起去公園
+          아침|time|早上|아침|@에 일찍 일어났어요|早上很早起床
+          안내원|person|服務引導人員|안내원|@이 행사장 입구를 알려 줬어요|服務引導人員告訴我們會場入口的位置
+          야채|food|蔬菜|야채|신선한 @를 씻었어요|洗了新鮮蔬菜
+          약사|person|藥師|약사|@가 약 먹는 방법을 설명했어요|藥師說明服藥方法
+          어깨|body|肩膀|어깨|가방을 오래 메서 @가 아파요|背包背太久，肩膀痛
+          어른|person|成人|어른|@도 안전띠를 매야 해요|成人也必須繫安全帶
+          어린이|person|兒童|어린이|@가 놀이터에서 놀아요|兒童們在遊樂場玩
+          어제|time|昨天|어제|@ 친구와 영화를 봤어요|昨天和朋友看電影
+          언니|family|姊姊（女性稱呼）|언니|저는 여자인데 @와 쇼핑을 해요|我是女生，和姊姊一起逛街
+          없다|verb|沒有|없어요|오늘은 시간이 @|今天沒有時間
+          여자|person|女性|여자|한 @가 버스를 기다려요|一位女性在等公車
+          여학생|person|女學生|여학생|@이 도서관에서 책을 읽어요|女學生在圖書館看書
+          여행객|person|旅客|여행객|공항에 @이 많이 있었어요|機場有很多旅客
+          역|place|車站|역|기차를 타려고 @에 갔어요|為了搭火車去了車站
+          연필|object|鉛筆|연필|@로 그림을 그렸어요|用鉛筆畫了圖
+          오늘|time|今天|오늘|@은 한국어를 공부해요|今天學韓文
+          오다|verb|來|와요|친구가 우리 집에 @|朋友來我家
+          오빠|family|哥哥（女性稱呼）|오빠|저는 여자인데 @와 여행을 가요|我是女生，和哥哥一起旅行
+          외국인|person|外國人|외국인|@이 길을 물어봤어요|外國人問路
+          요리사|person|廚師|요리사|식당의 @가 맛있는 음식을 만들었어요|餐廳的廚師做了美味的食物
+          우체국|place|郵局|우체국|@에서 편지를 보냈어요|在郵局寄信
+          월요일|weekday|星期一|월요일|@에 수업이 시작돼요|星期一開始上課
+          유학생|person|留學生|유학생|@이 한국 대학교에서 공부해요|留學生在韓國大學學習
+          은행|place|銀行|은행|@에서 돈을 찾았어요|在銀行領錢
+          이마|body|額頭|이마|아이의 @에 손을 대 봤어요|摸了摸小孩的額頭
+          이모|family|阿姨（母親的姊妹）|이모|@와 함께 시장에 갔어요|和阿姨一起去市場
+          이웃|person|鄰居|이웃|@과 인사를 나눴어요|和鄰居打了招呼
+          일요일|weekday|星期日|일요일|@에 집에서 쉬어요|星期日在家休息
+          일하다|verb|工作|일해요|평일에 회사에서 @|平日在公司工作
+          읽다|verb|讀|읽어요|도서관에서 책을 @|在圖書館讀書
+          입술|body|嘴唇|입술|추운 날에는 @이 잘 터요|天冷時嘴唇容易裂
+          있다|verb|有|있어요|가방에 책이 @|包包裡有書
+          작가|person|作家|작가|@가 쓴 책을 읽었어요|讀了作家寫的書
+          작다|adjective|小|작아요|이 방은 조금 @|這個房間有點小
+          저녁|time|晚餐|저녁|가족과 @을 먹었어요|和家人吃晚餐
+          전화|object|電話|전화|친구에게 @를 했어요|打電話給朋友
+          점심|time|午餐|점심|친구와 @을 먹어요|和朋友吃午餐
+          좋아하다|verb|喜歡|좋아해요|저는 한국 음악을 @|我喜歡韓國音樂
+          주다|verb|給|줘요|친구에게 선물을 @|送禮物給朋友
+          중학생|person|國中生|중학생|@이 교실에서 공부해요|國中生在教室學習
+          지금|time|現在|지금|@ 집에 가고 있어요|現在正要回家
+          지하철|transport|地鐵|지하철|@을 타고 회사에 갔어요|搭地鐵去公司
+          직원|person|職員|직원|회사 @에게 안내를 받았어요|得到公司職員的指引
+          초등학생|person|小學生|초등학생|@이 학교에 가요|小學生去上學
+          친척|family|親戚|친척|명절에 @을 만나요|節日時與親戚見面
+          크다|adjective|大|커요|새로 산 가방이 아주 @|新買的包包很大
+          택시|transport|計程車|택시|늦어서 @를 탔어요|因為遲到所以搭了計程車
+          턱|body|下巴|턱|넘어지면서 @을 다쳤어요|摔倒時傷到了下巴
+          토요일|weekday|星期六|토요일|@에 시장에 가요|星期六去市場
+          통역사|person|口譯員|통역사|@가 회의에서 말을 통역했어요|口譯員在會議中口譯
+          피|body|血|피|상처에서 @가 나왔어요|傷口流血了
+          피부|body|皮膚|피부|겨울에는 @가 건조해져요|冬天皮膚會變乾燥
+          학교|place|學校|학교|아침에 @에 가요|早上去學校
+          한국인|person|韓國人|한국인|@ 친구에게 한국어를 배워요|向韓國人朋友學韓文
+          할머니|family|奶奶|할머니|@가 맛있는 음식을 만들어 주셨어요|奶奶做了好吃的食物給我們
+          할아버지|family|爺爺|할아버지|주말에 @를 찾아뵀어요|週末去探望爺爺
+          허리|body|腰|허리|무거운 상자를 들다가 @를 다쳤어요|搬重箱子時傷到了腰
+          혀|body|舌頭|혀|뜨거운 차를 마시다가 @를 데었어요|喝熱茶時燙到了舌頭
+          형|family|哥哥（男性稱呼）|형|저는 남자인데 @과 축구를 해요|我是男生，和哥哥一起踢足球
+          화가|person|畫家|화가|@가 아름다운 풍경을 그렸어요|畫家畫了美麗的風景
+          화요일|weekday|星期二|화요일|@에 친구를 만나요|星期二見朋友
+          회사원|person|公司職員|회사원|언니는 @으로 일해요|姊姊是公司職員
+          LEX
+          cat > patch1211.py <<'PATCH'
+          from pathlib import Path
+          import json,sys,re
+          lex=sorted([l.rstrip('\n').split('|') for l in Path('topik-lex.tsv').read_text().splitlines() if l.strip()])
+          assert all(len(r)==6 and r[4].count('@')==1 for r in lex)
+          for f in sys.argv[1:]:
+           p=Path(f);s=p.read_text()
+           def replace(a,b):
+            global s
+            assert s.count(a)==1,(a[:80],s.count(a))
+            s=s.replace(a,b,1)
+           replace('root.BanaOfflineLockedStory=Object.freeze({generate});',"""// Independent verified examples used only by historic review fallback.
+          function reviewContext(w,i){const x=describe(w,i);return {cat:x.cat,marked:clause(x,false),zh:x.zh,approvedForm:x.verb?x.word+'어요':x.word};}
+          root.BanaOfflineLockedStory=Object.freeze({generate,reviewContext});""")
+           replace('const reviewCorrectionPairs=', 'const reviewedTopikLexicon='+json.dumps(lex,ensure_ascii=False,separators=(',',':'))+';\nconst reviewCorrectionPairs=')
+           replace('const metadata=root.banaDailyWords?.dailyReviewContext?.(iso(record.day),rows)||[];',"""const topikReview=record.source==='topik';
+           const metadata=topikReview?[]:(root.banaDailyWords?.dailyReviewContext?.(iso(record.day),rows)||[]);""")
+           replace('const lex=reviewedDailyLexicon.find(z=>z[0]===w.term&&z[2].split(\'|\').some(x=>originalParts.includes(reviewMeaningParts(x)[0])));',"""const lex=(topikReview?[...reviewedTopikLexicon,...reviewedDailyLexicon]:reviewedDailyLexicon).find(z=>z[0]===w.term&&z[2].split('|').some(x=>originalParts.includes(reviewMeaningParts(x)[0])));
+            let offline=null;
+            if(topikReview&&!lex)try{offline=root.BanaOfflineLockedStory.reviewContext(w,i);}catch{}""")
+           replace('const cat=lex?.[1]||meta.kind||reviewCategory(w.term,w.definition);','const cat=lex?.[1]||offline?.cat||meta.kind||reviewCategory(w.term,w.definition);')
+           replace('  if(!marked){const senses=w.definition.split','  if(!marked&&offline){marked=offline.marked;zh=offline.zh;approvedForm=offline.approvedForm;}\n  if(!marked){const senses=w.definition.split')
+           replace("  for(const x of [...(reviewNounOptions[cat]||[]),...(meta.choices||[])])", """  const topikChoices={
+             weekday:['星期一','星期二','星期三','星期四','星期五','星期六','星期日'],
+             health:['感冒','咳嗽','頭痛','發燒','腸胃不適','傷口','鼻水','健康'],
+             medicine:['藥丸','藥水','口罩','繃帶','消毒藥水','眼藥水','軟膏'],
+             procedure:['注射','檢查','診療','治療','手術','住院','出院','預約'],
+             body:['臉','肩膀','手指','手臂','手腕','手掌','指甲','腳趾','背部','腰','胸部','皮膚','嘴唇','舌頭','眉毛','額頭','下巴','骨頭','血','膝蓋','頭','頭髮'],
+             family:['父親','母親','父母','爺爺','奶奶','叔叔','舅舅','姑姑','阿姨','堂表兄弟姊妹','丈夫','妻子','兒子','女兒','夫妻','親戚','哥哥（男性稱呼）','哥哥（女性稱呼）','姊姊（男性稱呼）','姊姊（女性稱呼）'],
+             verb:['吃','喝','看','聽','讀','寫','學習','工作','去','來','見面','買','給','喜歡','賣','借','送','有','沒有'],
+             adjective:['大','小','高','低','長','短','亮','暗','乾淨','寒冷'],
+             time:['今天','昨天','明天','現在','早上','中午','晚上','午餐','晚餐','週末','時間','小時','分鐘'],
+             number:['秒鐘','小時','天','星期','分鐘','個','歲']
+            };
+            let alternatives=topikReview?[...(topikChoices[cat]||[]),...(reviewNounOptions[cat]||[])]:[...(reviewNounOptions[cat]||[])];
+            // Keep generic reference options apart from source/answer aliases on every track.
+            for(const x of [...alternatives,...(meta.choices||[])])""")
+           replace("  }else story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});", """  }else if(record.source==='topik'){
+             try{story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});}
+             catch(e){story=dailyReviewFallback(record,rows,targets,phase,previous,wide,reviewVariant);}
+            }else story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});""")
+           # Track-specific diagnostics; no answer or source record contents are emitted.
+           s,n=re.subn(r'<meta name="bana-content-version" content="(?:1208|1209|1210)">','<meta name="bana-content-version" content="1211">',s,count=1);assert n==1
+           p.write_text(s)
+          PATCH
+          python patch1211.py stage/index.html stage/desktop.html stage/android.html
+          python - <<'PY'
+          from pathlib import Path
+          import re,subprocess
+          for n in ['index','desktop','android']:
+           s=Path('stage/'+n+'.html').read_text()
+           assert '<meta name="bana-content-version" content="1211">' in s
+           assert 'BANA_TEXTBOOK_CORRECTIONS_1207' in s and 'BANA_DAILY_OLD_REVIEW_1208' in s
+           assert ('bana-web-topik-fullpage-1210' in s)==(n=='index')
+           assert ('bana-desktop-topik-popups-1209' in s)==(n!='android')
+           for m in ['root.BanaOfflineLockedStory=Object.freeze','BANA_OLD_WORD_STORY_REVIEW_1205']:
+            hit=[x for x in re.findall(r'<script\b[^>]*>([\s\S]*?)</script>',s) if m in x]
+            assert len(hit)==1
+            Path('/tmp/storycheck.cjs').write_text(hit[0]);subprocess.run(['node','--check','/tmp/storycheck.cjs'],check=True)
+          PY
+      - name: Repeated narrow and wide stories with reviewed public vocabulary
+        run: |
+          set -euo pipefail
+          cat > public-fixtures.txt <<'FIXTURE'
+          작다|小 크다|大 가슴|胸部 눈썹|眉毛 등|背部 무릎|膝蓋
+          발가락|腳趾 뼈|骨頭 손가락|手指 손톱|指甲 어깨|肩膀 이마|額頭
+          입술|嘴唇 턱|下巴 피|血 피부|皮膚 허리|腰 혀|舌頭
+          대만|臺灣 가족|家人 고모|姑姑 남편|丈夫 누나|姊姊（男性稱呼） 딸|女兒
+          부모님|父母 부부|夫妻 사촌|堂表兄弟姊妹 삼촌|叔叔 아내|妻子 아들|兒子
+          아버지|父親 언니|姊姊（女性稱呼） 오빠|哥哥（女性稱呼） 이모|阿姨（母親的姊妹） 친척|親戚 할머니|奶奶
+          할아버지|爺爺 형|哥哥（男性稱呼） 과일|水果 물|水 생선|魚（食材） 야채|蔬菜
+          분|分鐘 가방|包包 사진|照片 연필|鉛筆 전화|電話 공무원|公務員
+          관광객|觀光客 교사|教師 교수|教授 교장|校長 군인|軍人 기자|記者
+          남자|男性 남학생|男學生 농부|農夫 동료|同事 미용사|美髮師 배우|演員
+          번역가|翻譯家 사장|老闆 선생님|老師 소방관|消防員 손님|客人 아기|嬰兒
+          안내원|服務引導人員 약사|藥師 어른|成人 어린이|兒童 여자|女性 여학생|女學生
+          여행객|旅客 외국인|外國人 요리사|廚師 유학생|留學生 이웃|鄰居 작가|作家
+          중학생|國中生 직원|職員 초등학생|小學生 통역사|口譯員 한국인|韓國人 화가|畫家
+          회사원|公司職員 공원|公園 도서관|圖書館 시장|市場 식당|餐廳 역|車站
+          우체국|郵局 은행|銀行 학교|學校 내일|明天 시간|時間 아침|早上
+          어제|昨天 오늘|今天 저녁|晚餐 점심|午餐 지금|現在 지하철|地鐵
+          택시|計程車 가다|去 공부하다|學習 듣다|聽 마시다|喝 만나다|見面
+          먹다|吃 보다|看 사다|買 쓰다|寫 없다|沒有 오다|來
+          일하다|工作 읽다|讀 있다|有 좋아하다|喜歡 주다|給 금요일|星期五
+          목요일|星期四 수요일|星期三 월요일|星期一 일요일|星期日 토요일|星期六 화요일|星期二
+          FIXTURE
+          cat > test-public.cjs <<'TEST'
+          const fs=require('fs'),vm=require('vm');const s=fs.readFileSync(process.argv[2]||'candidate/index.html','utf8');const ctx=vm.createContext({console,structuredClone,TextEncoder,Date,Math});ctx.window=ctx;
+          const scripts=[...s.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
+          for(let marker of ['root.BANAStoryModel=','root.BanaStoryGenerator=','root.BanaOfflineLockedStory=']){const x=scripts.find(x=>x.includes(marker));if(!x)throw Error(marker);vm.runInContext(x,ctx)}
+          const part=s.slice(s.indexOf('const reviewedDailyLexicon='),s.indexOf('async function createReview('));vm.runInContext('const root=globalThis,G=root.BanaStoryGenerator,iso=d=>new Date(d*86400000).toISOString().slice(0,10);const displayKo=x=>x.ko;'+part+';root.reviewFallback=dailyReviewFallback;',ctx);
+          const lists=fs.readFileSync('public-fixtures.txt','utf8').trim().split('\n').map(l=>l.split(' ').map(x=>{let [ko,zh]=x.split('|');return {ko,zh}}));let counts={pass:0,fallback:0,fail:0};let missing=[];
+          function attempt(rows,wide=true,prior=null,phase='D2',variant=1){const targets=rows.map(x=>({term:x.ko,definition:x.zh}));try{return ['pass',ctx.BanaOfflineLockedStory.generate({targets,phase,previous:prior,reviewVariant:variant,choiceCount:wide?4:3})]}catch(e){try{return ['fallback',ctx.reviewFallback({scope:'topik',source:'topik',day:20800},rows,targets,phase,prior,wide,variant)]}catch(e2){return ['fail',e2.message]}}}
+          let groups=0,questions=0,fail=0;
+          for(const wide of (process.argv[2].includes("android")?[false]:[true,false]))for(const l of lists)for(let i=0;i<l.length;i+=6){
+           const rs=l.slice(i,i+6);let prior=null;groups++;
+           for(let t=1;t<=3;t++){
+            const phase=prior?.phase==='D2'?'D7':'D2';const [status,result]=attempt(rs,wide,prior,phase,t);
+            if(status==='fail'){console.log('FAIL',wide,rs.map(r=>r.ko).join(','),t,result);fail++;break;}
+            if(result.questions.some(q=>q.choices.length!==(wide?4:3)||new Set(q.choices).size!==q.choices.length))throw Error('options '+JSON.stringify({wide,terms:rs.map(r=>r.ko),q:result.questions.map(q=>q.choices.length)}));
+            if(result.order.length!==rs.length||prior?.paragraphs.map(p=>p.plain).join('|')===result.paragraphs.map(p=>p.plain).join('|'))throw Error('story');
+            questions+=result.questions.length;prior=result;
+           }
+          }
+          console.log({groups,questions,fail});if(fail)process.exit(1);
+          TEST
+          for n in index desktop android; do node test-public.cjs stage/$n.html; done
+      - name: Actual old-story picker, unique answers, repeated story, and old-progress integrity
+        run: |
+          set -euo pipefail
+          npm install --no-save playwright
+          npx playwright install chromium
+          cat > test-ui.cjs <<'UI'
+          const fs=require('fs'),a=require('node:assert/strict'),{chromium}=require('playwright');
+          (async()=>{
+           const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+           try{
+            for(const n of ['index','desktop','android']){
+             const s=fs.readFileSync('stage/'+n+'.html','utf8'),chunks=[...s.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]);
+             const model=chunks.find(x=>x.includes('BANA_STORY_FLOW_MODEL_V1')),gen=chunks.find(x=>x.includes('root.BanaOfflineLockedStory=Object.freeze')),app=chunks.find(x=>x.includes('BANA_OLD_WORD_STORY_REVIEW_1205'));
+             for(const [scope,pairs] of [['topik',[['손톱','指甲'],['미용사','美髮師'],['내일','明天'],['먹다','吃'],['도서관','圖書館'],['아내','妻子']]],['daily',[['비','雨'],['우산','雨傘'],['버스','公車'],['약속','約定'],['늦다','遲到'],['연락하다','聯絡']]]]){
+             const rows=pairs.map(([ko,zh])=>({ko,zh}));
+             for(const width of [360,1440]){
+              const p=await browser.newPage({viewport:{width,height:820}});
+              const wide=n!=='android'&&width>=1024;
+              const html='<!doctype html><meta charset="utf-8"><main id="host"></main><script>'+model+'</script><script>'+gen+'</script><script>'+app+'</script><script>window.BanaDesktopWide={active:()=>'+wide+'};localStorage.setItem("banaSyncOwner","review-browser");localStorage.setItem("bana_story_progress_account_preview_v2:review-browser",JSON.stringify(BANAStoryModel.empty()));const d=Math.floor((Date.now()+8*3600000)/86400000)-3;window.banaDailyWords={storyReviewDays:async()=>[{day:d,source:"daily",scope:"daily",rows:'+JSON.stringify(rows)+'}]};window.banaCourseP1Topik={storyReviewDays:()=>[{day:d,source:"topik",scope:"topik",rows:'+JSON.stringify(rows)+'}]};BanaIntegratedStories.mountReview(document.querySelector("#host"),'+JSON.stringify(scope)+');</script>';
+              await p.route('https://review.test/',r=>r.fulfill({status:200,contentType:'text/html',body:html}));await p.goto('https://review.test/');
+              const original=await p.evaluate(()=>localStorage.getItem('bana_story_progress_account_preview_v2:review-browser'));
+              await p.getByRole('button',{name:'舊字故事回訪'}).click();
+              await p.getByRole('button',{name:'產生新故事'}).click();
+              await p.getByRole('button',{name:'交卷後看中文'}).waitFor({timeout:15000});
+              let list=await p.evaluate(()=>JSON.parse(localStorage.getItem('bana_old_word_story_review_v1:review-browser')));
+              a.equal(list.length,1);a.equal(list[0].scope,scope);const first=list[0];a.deepEqual(first.rows,rows);
+              for(let i=0;i<first.story.questions.length;i++){a.equal(first.story.questions[i].choices.length,wide?4:3);await p.locator('input[name="bsf-review-'+i+'"]').nth(first.story.questions[i].answer).check();}
+              await p.getByRole('button',{name:'交卷後看中文'}).click();
+              await p.getByRole('button',{name:'換新情境，再產生一篇'}).click();
+              await p.getByRole('button',{name:'交卷後看中文'}).waitFor({timeout:15000});
+              list=await p.evaluate(()=>JSON.parse(localStorage.getItem('bana_old_word_story_review_v1:review-browser')));
+              a.equal(list.length,2);a(list[0].answers);a.equal(list[1].answers,null);a.notEqual(list[0].story.scene,list[1].story.scene);
+              a.equal(await p.evaluate(()=>localStorage.getItem('bana_story_progress_account_preview_v2:review-browser')),original);
+              console.log(n,width,scope,'PASS actual picker, quiz, regenerate; original progress untouched');await p.close();
+             }
+             }
+            }
+           }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          UI
+          node test-ui.cjs
+      - name: Package Android content, verify all other files byte-identical
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,json,zipfile
+          from pathlib import Path
+          old=Path('updates/bana-web-1208-2026.12.23.1208.zip')
+          bundle=Path('stage/bana-web-1211-2026.12.24.1211.zip')
+          with zipfile.ZipFile(old) as source,zipfile.ZipFile(bundle,'w') as output:
+           for i in source.infolist():
+            output.writestr(i,Path('stage/android.html').read_bytes() if i.filename=='index.html' else source.read(i))
+          with zipfile.ZipFile(old) as a,zipfile.ZipFile(bundle) as b:
+           assert a.namelist()==b.namelist()
+           for k in a.namelist():
+            if k!='index.html':assert a.read(k)==b.read(k),k
+           assert b.read('index.html')==Path('stage/android.html').read_bytes()
+          old_manifest=json.loads(Path('updates/latest.json').read_text())
+          manifest={**old_manifest,'versionCode':1211,'version':'2026.12.24.1211','bundleUrl':bundle.name,'bytes':bundle.stat().st_size,'sha256':hashlib.sha256(bundle.read_bytes()).hexdigest(),'notes':'TOPIK 舊字回訪補齊可靠情境與唯一正解；保留網站全頁、Windows 與手機原版面，原字表與既有作答不動。'}
+          Path('stage/latest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
+          print('Android package verified',manifest['bytes'],manifest['sha256'])
+          PY
+      - name: Publish only verified content and remove single-use workflow
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp stage/{index.html,desktop.html} .
+          cp stage/{latest.json,bana-web-1211-2026.12.24.1211.zip} updates/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html desktop.html updates/latest.json updates/bana-web-1211-2026.12.24.1211.zip
+          git rm .github/workflows/bana-topik-history-1211-release.yml
+          git commit -m 'BANA 1211 TOPIK historical story fallback; remove single-use release workflow'
+          git push origin HEAD:main
