@@ -244,7 +244,7 @@ jobs:
             const s=fs.readFileSync(file,'utf8'),chunks=[...s.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]);
             const model=chunks.find(x=>x.includes('BANA_STORY_FLOW_MODEL_V1')),gen=chunks.find(x=>x.includes('root.BanaOfflineLockedStory=Object.freeze'));
             const app=chunks.find(x=>x.includes('BANA_SAVED_STORY_LIBRARY_1212')).replace('root.BanaIntegratedStories=Object.freeze','root.__fixtureEnsureStory=ensureStory;root.BanaIntegratedStories=Object.freeze');
-            for(const [scope,pairs] of [['topik',[['손톱','指甲'],['미용사','美髮師'],['내일','明天'],['먹다','吃'],['도서관','圖書館'],['아내','妻子']]],['daily',[['비','雨'],['우산','雨傘'],['버스','公車'],['약속','約定'],['늦다','遲到'],['연락하다','聯絡']]]])for(const width of [360,1440]){
+            for(const [scope,pairs] of [['topik',[['비','雨'],['우산','雨傘'],['버스','公車'],['약속','約定'],['늦다','遲到'],['연락하다','聯絡']]],['daily',[['비','雨'],['우산','雨傘'],['버스','公車'],['약속','約定'],['늦다','遲到'],['연락하다','聯絡']]]])for(const width of [360,1440]){
              const p=await browser.newPage({viewport:{width,height:820}}),wide=!file.includes('android')&&width>=1024;
              const rows=pairs.map(([ko,zh])=>({ko,zh}));
              const html='<!doctype html><meta charset="utf-8"><main id="host"></main><script>'+model+'</script><script>'+gen+'</script><script>'+app+'</script><script>window.BanaDesktopWide={active:()=>'+wide+'};localStorage.setItem("banaSyncOwner","fixture-owner");window.d=Math.floor((Date.now()+8*3600000)/86400000)-3;window.fixtureRows='+JSON.stringify(rows)+';window.fixtureScope='+JSON.stringify(scope)+';window.banaDailyWords={storyReviewDays:async()=>[{day:d,source:"daily",scope:"daily",rows:fixtureRows}]};window.banaCourseP1Topik={storyReviewDays:()=>[{day:d,source:"topik",scope:"topik",rows:fixtureRows}]}; BanaIntegratedStories.mountReview(document.querySelector("#host"),fixtureScope);</script>';
@@ -255,6 +255,7 @@ jobs:
               story.title='小狐狸本機短篇・書店裡的字卡';
               const state=BANAStoryModel.empty(),batch={id:'fixture-1',first:d,source,targets:rows,stories:{D1:story},complete:{},answered:{}};
               state.batches[d]={[source]:[batch]};
+               const cross=structuredClone(batch);cross.source=source==='daily'?'topik':'daily';cross.stories.D1.title='另一軌不顯示';state.batches[d][cross.source]=[cross];
               localStorage.setItem('bana_story_progress_account_preview_v2:fixture-owner',JSON.stringify(state));
               const makeup=structuredClone(state);makeup.batches[d][source][0].stories.D1.title='補做故事測試';
               localStorage.setItem('bana_story_progress_account_preview_v2:'+encodeURIComponent('fixture-owner|makeup|'+source+'|'+d),JSON.stringify(makeup));
@@ -279,6 +280,7 @@ jobs:
              await p.getByRole('button',{name:'歷史故事',exact:true}).click();
              a.equal(await p.getByRole('button',{name:'重讀這篇',exact:true}).count(),5);
              a.equal(await p.getByText('其他帳號不可讀',{exact:true}).count(),0);
+              a.equal(await p.getByText('另一軌不顯示',{exact:true}).count(),0);
              a.equal(await p.getByText('補做故事測試',{exact:true}).count(),1);
              const old=p.locator('.bsf-paper').filter({has:p.getByRole('heading',{name:original.title,exact:true})});
              await old.getByRole('button',{name:'重讀這篇'}).click();
