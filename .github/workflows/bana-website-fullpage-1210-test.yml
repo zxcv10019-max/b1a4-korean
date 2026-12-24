@@ -1,0 +1,107 @@
+name: Verify BANA 1210 full-page website TOPIK tools and records
+on:
+  push:
+    branches: [candidate/bana-1210-website-fullpage]
+    paths: ['.github/workflows/bana-website-fullpage-1210-test.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage website only; keep original apps and data unchanged
+        run: |
+          set -euo pipefail
+          mkdir -p candidate
+          cp index.html candidate/
+          cat > /tmp/patch1210.py <<'PATCH'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1]);s=p.read_text()
+          css=r'''
+          <style id="bana-web-topik-fullpage-1210">
+          /* This file is only installed in index.html. App windows and phones retain their own layout. */
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock){
+           padding:0!important;align-items:stretch!important;justify-content:stretch!important;background:#fffdf5!important;backdrop-filter:none!important
+          }
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) .tp-dialog{
+           width:100%!important;height:100dvh!important;max-width:none!important;max-height:100dvh!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:auto!important;background:#fffdf5!important
+          }
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) .tp-head{border-radius:0!important;padding:14px clamp(14px,3vw,42px)!important}
+          html:not(.bana-mobile-device):not(.bana-android) #tpMask:has(#tpBody #tpStudyMock) #tpBody{width:100%!important;max-width:none!important;box-sizing:border-box;padding:16px clamp(12px,3vw,42px) 30px!important;min-height:calc(100dvh - 70px)}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory[open]{
+           position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff8eb!important;overflow:auto!important
+          }
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory[open]::backdrop{background:#fff8eb!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory .tp-wh-head{padding:14px clamp(14px,3vw,42px)!important}
+          html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory .tp-wh-body{padding:16px clamp(12px,3vw,42px) 30px!important;min-width:0!important}
+          @media(min-width:1600px){html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory ol{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+          </style>
+          '''
+          assert s.count('</head>')==1 and s.count('<meta name="bana-content-version" content="1209">')==1
+          assert 'BANA_WEB_TOPIK_FULLPAGE_1210' not in s
+          s=s.replace('</head>',css+'\n</head>',1)
+          s=s.replace('<meta name="bana-content-version" content="1209">','<meta name="bana-content-version" content="1210">',1)
+          a="  body.dataset.topikStudyLayout='1';"
+          b=a+"""
+            // BANA_WEB_TOPIK_FULLPAGE_1210: the same exit operation returns to the forest.
+            if(!document.documentElement.matches('.bana-mobile-device,.bana-android')){
+              const back=el('tpMask')?.querySelector('.tp-head [data-tp="close"]');
+              if(back){back.textContent='‹ 回備考森林';back.setAttribute('aria-label','回備考森林');}
+            }
+          """
+          assert s.count(a)==1;s=s.replace(a,b,1)
+          a=" tpWhAtOpen=trigger;tpWhSelected=null;tpWhVariant=0;"
+          b=a+"""
+           if(!document.documentElement.matches('.bana-mobile-device,.bana-android')){
+             const back=panel.querySelector('#tpWhClose');if(back)back.textContent='‹ 回 TOPIK 題庫與紀錄';
+           }
+          """
+          assert s.count(a)==1;s=s.replace(a,b,1)
+          p.write_text(s)
+          PATCH
+          python /tmp/patch1210.py candidate/index.html
+          git diff --exit-code -- desktop.html updates/latest.json
+      - name: Open real tools, history and return; test phone parity
+        run: |
+          set -euo pipefail
+          npm install --no-save playwright
+          npx playwright install chromium
+          cat > test-1210.cjs <<'TEST'
+          const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert');
+          (async()=>{const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+          for(const [w,h,mobile] of [[779,868,false],[1440,900,false],[381,549,false],[390,780,true]]){
+            const snapshots=[];
+            for(const variant of ['before','after']){
+              const page=await browser.newPage({viewport:{width:w,height:h},...(mobile?{isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36'}:{})});
+              const src=fs.readFileSync(variant==='before'?'index.html':'candidate/index.html');
+              await page.route('https://**/*',r=>r.request().url()==='https://bana.test/index.html'?r.fulfill({status:200,contentType:'text/html',body:src}):r.abort());
+              await page.goto('https://bana.test/index.html',{waitUntil:'domcontentloaded',timeout:45000});
+              await page.getByRole('button',{name:'備考森林',exact:true}).click();await page.locator('[aria-label="TOPIK 工具：題庫、模考與紀錄"]').click();
+              await page.locator('#tpStudyMock').waitFor();
+              const tools=await page.evaluate(()=>{const e=document.querySelector('#tpMask .tp-dialog'), r=e.getBoundingClientRect(),s=getComputedStyle(e);return {x:r.x,y:r.y,w:r.width,h:r.height,rad:s.borderRadius,shadow:s.boxShadow,width:innerWidth,height:innerHeight,title:parseFloat(getComputedStyle(document.querySelector('#tpTitle')).fontSize),btn:document.querySelector('#tpMask .tp-head [data-tp="close"]').textContent}});
+              if(variant==='after'&&!mobile){assert.equal(tools.x,0);assert.equal(tools.y,0);assert.equal(tools.w,tools.width);assert.equal(tools.h,tools.height);assert.equal(tools.rad,'0px');assert.equal(tools.shadow,'none');assert.equal(tools.btn,'‹ 回備考森林');await page.screenshot({path:'full-tools-'+w+'.png'});}
+              await page.locator('#tpStudyRecords > summary').click();await page.getByRole('button',{name:'單字練習紀錄',exact:true}).click();await page.locator('#banaWordHistory[open]').waitFor();
+              const history=await page.evaluate(()=>{const e=document.querySelector('#banaWordHistory'),r=e.getBoundingClientRect(),s=getComputedStyle(e);return {x:r.x,y:r.y,w:r.width,h:r.height,rad:s.borderRadius,shadow:s.boxShadow,width:innerWidth,height:innerHeight,btn:document.querySelector('#tpWhClose').textContent}});
+              if(variant==='after'&&!mobile){assert.equal(history.x,0);assert.equal(history.y,0);assert.equal(history.w,history.width);assert.equal(history.h,history.height);assert.equal(history.rad,'0px');assert.equal(history.shadow,'none');assert.equal(history.btn,'‹ 回 TOPIK 題庫與紀錄');await page.screenshot({path:'full-history-'+w+'.png'});}
+              await page.locator('#tpWhClose').click();await page.locator('#banaWordHistory[open]').waitFor({state:'hidden'});await page.locator('#tpStudyMock').waitFor();
+              await page.locator('#tpMask .tp-head [data-tp="close"]').click();await page.locator('#tpMask').waitFor({state:'detached'});await page.locator('#forest').waitFor({state:'visible'});
+              snapshots.push({tools,history});await page.close();
+            }
+            if(mobile)assert.deepStrictEqual(snapshots[0],snapshots[1]);console.log(w,mobile?'PHONE unchanged':'FULL PAGE and back controls PASS',JSON.stringify(snapshots[1]));
+          }
+          await browser.close()})().catch(e=>{console.error(e);process.exit(1)});
+          TEST
+          node test-1210.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: website-fullpage-previews
+          path: |
+            full-tools-*.png
+            full-history-*.png
