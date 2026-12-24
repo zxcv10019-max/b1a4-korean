@@ -48,7 +48,7 @@ jobs:
            };
            const readState=(state,scopeInfo)=>{
             for(const [slotDay,slot] of Object.entries(state.batches||{}))for(const [src,groups] of Object.entries(slot||{})){
-             if(!Array.isArray(groups))continue;
+             if(!Array.isArray(groups)||scopeInfo&&src!==(scopeInfo.scope==='topik'?'topik':'daily'))continue;
              for(const batch of groups){
               const day=scopeInfo?.day??(Number.isInteger(batch.first)?batch.first:Number(slotDay));
               const scope=scopeInfo?.scope??src;
