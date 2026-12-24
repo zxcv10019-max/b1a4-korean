@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1208,
-  "version": "2026.12.23.1208",
+  "versionCode": 1211,
+  "version": "2026.12.24.1211",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1208-2026.12.23.1208.zip",
-  "bytes": 54441456,
-  "sha256": "fac44bd23a97ff03ccb9555aa71090c5431d842d6c65ea08e1e3d0c234ce2235",
-  "notes": "每日舊字故事擴充實際練習常用詞情境，原字來源與校正拼字對照，獨立每日30字進度；原清單、TOPIK、電腦寬版與既有紀錄不變。"
+  "bundleUrl": "bana-web-1211-2026.12.24.1211.zip",
+  "bytes": 54446824,
+  "sha256": "2ab52bfcbcc16d9eb8e7ab0a1fde4da460608e0122c0c4e72e98b58b0f7e39ff",
+  "notes": "TOPIK 舊字回訪補齊可靠情境與唯一正解；保留網站全頁、Windows 與手機原版面，原字表與既有作答不動。"
 }
