@@ -1,0 +1,250 @@
+name: Verify BANA 1213 daily context
+on:
+  push:
+    branches: [candidate/bana-1213-daily-context]
+    paths: ['.github/workflows/bana-daily-context-1213-test.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage three artifacts and add reviewed daily contexts only
+        run: |
+          set -euo pipefail
+          mkdir -p stage
+          cp index.html desktop.html stage/
+          unzip -p updates/bana-web-1212-2026.12.24.1212.zip index.html > stage/android.html
+          cat > patch1213.py <<'PATCH'
+          import sys,json
+          from pathlib import Path
+          rows=[
+            ["모델","person","模特兒|模特|模特兒、模特","모델","언니는 옷 가게의 @로 일해요","姊姊在服飾店當模特兒"],
+            ["동생","family","弟弟、妹妹|弟弟|妹妹|弟妹|弟弟妹妹","동생","저녁에 @과 함께 밥을 먹어요","晚上和弟妹一起吃飯"],
+            ["이 사람","pronoun","這個人|此人|這人|這個人、這位","이 사람","사진 속 @은 제 친구예요","照片裡這個人是我的朋友"],
+            ["회사 동료","person","同事|公司同事|同公司同事|公司同僚","회사 동료","점심에 @와 같이 밥을 먹어요","中午和公司同事一起吃飯"],
+            ["여기","direction","這裡|這裏|這兒|這邊","여기","우리 @에서 잠깐 쉬어요","我們在這裡休息一下吧"],
+            ["식당","place","餐廳|食堂","식당","친구와 @에서 저녁을 먹었어요","和朋友在餐廳吃了晚餐"]
+          ]
+          for name in sys.argv[1:]:
+           p=Path(name);s=p.read_text()
+           def sub(old,new):
+            global s
+            assert s.count(old)==1,(name,old[:100],s.count(old))
+            s=s.replace(old,new,1)
+           # Keep every existing reviewed context unchanged; append only new senses.
+           sub('const reviewedDailyLexicon=[','const reviewedDailyLexicon='+json.dumps(rows,ensure_ascii=False,separators=(',',':'))+'.concat([')
+           # Close concat at the exact declaration boundary.
+           sub(';\nconst reviewedTopikLexicon=',');\nconst reviewedTopikLexicon=')
+           sub("direction:['外面','裡面','旁邊','上面','下面','前面','後面'],","direction:['外面','裡面','旁邊','上面','下面','前面','後面','這裡','那裡','哪裡'],")
+           # Keep primary diagnostic if the secondary offline generator also fails.
+           sub("catch(e){story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});}","catch(e){try{story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});}catch(second){throw e;}}")
+           sub('<meta name="bana-content-version" content="1212">','<meta name="bana-content-version" content="1213">')
+           p.write_text(s)
+          PATCH
+          python patch1213.py stage/index.html stage/desktop.html stage/android.html
+      - name: Daily context and alias regression including unchanged saved stories
+        run: |
+          set -euo pipefail
+          cat > test-context.cjs <<'JS'
+          const fs=require('fs'),vm=require('vm'),a=require('node:assert/strict');
+          function load(f){const s=fs.readFileSync(f,'utf8'),ctx=vm.createContext({console,structuredClone,TextEncoder,Date,Math});ctx.window=ctx;
+          const scripts=[...s.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
+          for(let marker of ['root.BANAStoryModel=','root.BanaStoryGenerator=','root.BanaOfflineLockedStory='])vm.runInContext(scripts.find(x=>x.includes(marker)),ctx);
+          const part=s.slice(s.indexOf('const reviewedDailyLexicon='),s.indexOf('async function createReview('));vm.runInContext('const root=globalThis,G=root.BanaStoryGenerator,iso=d=>new Date(d*86400000).toISOString().slice(0,10);const displayKo=x=>x.ko;'+part+';root.reviewFallback=dailyReviewFallback;',ctx);return ctx}
+          const baseline=load('index.html'),base=[['모델','模特兒'],['동생','弟弟、妹妹'],['이 사람','這個人'],['회사 동료','同事'],['여기','這裡'],['식당','餐廳']];
+          const fixtures=[base,[['식당','食堂'],['여기','這邊'],['이 사람','此人'],['동생','弟弟妹妹'],['회사 동료','公司同事'],['모델','模特']]];
+          function run(c,rs,wide,prior=null,variant=1){const rows=rs.map(([ko,zh])=>({ko,zh}));return c.reviewFallback({scope:'daily',source:'daily',day:20800},rows,rows.map(x=>({term:x.ko,definition:x.zh})),prior?.phase==='D2'?'D7':'D2',prior,wide,variant)}
+          for(const row of base){try{run(baseline,[row],true);console.log('BASE PASS',row[0]);}catch(e){console.log('BASE MISSING',row[0],e.code,e.message)}}
+          for(const f of process.argv.slice(2)){let n=0;const c=load(f);for(const wide of f.includes('android')?[false]:[false,true])for(const rs of fixtures){let previous=null;for(let round=1;round<=3;round++){const st=run(c,rs,wide,previous,round);a.equal(st.questions.length,7);a.equal(st.order.length,6);for(const q of st.questions){a.equal(q.choices.length,wide?4:3);a.equal(new Set(q.choices).size,q.choices.length);a(Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.choices.length)}if(previous)a.notEqual(st.paragraphs.map(p=>p.plain).join('|'),previous.paragraphs.map(p=>p.plain).join('|'));previous=st;n+=st.questions.length;}}console.log(f,'daily context PASS',n)}
+          JS
+          node test-context.cjs stage/index.html stage/desktop.html stage/android.html
+      - name: Repeated narrow and wide stories with reviewed public vocabulary
+        run: |
+          set -euo pipefail
+          cat > public-fixtures.txt <<'FIXTURE'
+          작다|小 크다|大 가슴|胸部 눈썹|眉毛 등|背部 무릎|膝蓋
+          발가락|腳趾 뼈|骨頭 손가락|手指 손톱|指甲 어깨|肩膀 이마|額頭
+          입술|嘴唇 턱|下巴 피|血 피부|皮膚 허리|腰 혀|舌頭
+          대만|臺灣 가족|家人 고모|姑姑 남편|丈夫 누나|姊姊（男性稱呼） 딸|女兒
+          부모님|父母 부부|夫妻 사촌|堂表兄弟姊妹 삼촌|叔叔 아내|妻子 아들|兒子
+          아버지|父親 언니|姊姊（女性稱呼） 오빠|哥哥（女性稱呼） 이모|阿姨（母親的姊妹） 친척|親戚 할머니|奶奶
+          할아버지|爺爺 형|哥哥（男性稱呼） 과일|水果 물|水 생선|魚（食材） 야채|蔬菜
+          분|分鐘 가방|包包 사진|照片 연필|鉛筆 전화|電話 공무원|公務員
+          관광객|觀光客 교사|教師 교수|教授 교장|校長 군인|軍人 기자|記者
+          남자|男性 남학생|男學生 농부|農夫 동료|同事 미용사|美髮師 배우|演員
+          번역가|翻譯家 사장|老闆 선생님|老師 소방관|消防員 손님|客人 아기|嬰兒
+          안내원|服務引導人員 약사|藥師 어른|成人 어린이|兒童 여자|女性 여학생|女學生
+          여행객|旅客 외국인|外國人 요리사|廚師 유학생|留學生 이웃|鄰居 작가|作家
+          중학생|國中生 직원|職員 초등학생|小學生 통역사|口譯員 한국인|韓國人 화가|畫家
+          회사원|公司職員 공원|公園 도서관|圖書館 시장|市場 식당|餐廳 역|車站
+          우체국|郵局 은행|銀行 학교|學校 내일|明天 시간|時間 아침|早上
+          어제|昨天 오늘|今天 저녁|晚餐 점심|午餐 지금|現在 지하철|地鐵
+          택시|計程車 가다|去 공부하다|學習 듣다|聽 마시다|喝 만나다|見面
+          먹다|吃 보다|看 사다|買 쓰다|寫 없다|沒有 오다|來
+          일하다|工作 읽다|讀 있다|有 좋아하다|喜歡 주다|給 금요일|星期五
+          목요일|星期四 수요일|星期三 월요일|星期一 일요일|星期日 토요일|星期六 화요일|星期二
+          FIXTURE
+          cat > test-public.cjs <<'TEST'
+          const fs=require('fs'),vm=require('vm');const s=fs.readFileSync(process.argv[2]||'candidate/index.html','utf8');const ctx=vm.createContext({console,structuredClone,TextEncoder,Date,Math});ctx.window=ctx;
+          const scripts=[...s.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
+          for(let marker of ['root.BANAStoryModel=','root.BanaStoryGenerator=','root.BanaOfflineLockedStory=']){const x=scripts.find(x=>x.includes(marker));if(!x)throw Error(marker);vm.runInContext(x,ctx)}
+          const part=s.slice(s.indexOf('const reviewedDailyLexicon='),s.indexOf('async function createReview('));vm.runInContext('const root=globalThis,G=root.BanaStoryGenerator,iso=d=>new Date(d*86400000).toISOString().slice(0,10);const displayKo=x=>x.ko;'+part+';root.reviewFallback=dailyReviewFallback;',ctx);
+          const lists=fs.readFileSync('public-fixtures.txt','utf8').trim().split('\n').map(l=>l.split(' ').map(x=>{let [ko,zh]=x.split('|');return {ko,zh}}));let counts={pass:0,fallback:0,fail:0};let missing=[];
+          function attempt(rows,wide=true,prior=null,phase='D2',variant=1){const targets=rows.map(x=>({term:x.ko,definition:x.zh}));try{return ['pass',ctx.BanaOfflineLockedStory.generate({targets,phase,previous:prior,reviewVariant:variant,choiceCount:wide?4:3})]}catch(e){try{return ['fallback',ctx.reviewFallback({scope:'topik',source:'topik',day:20800},rows,targets,phase,prior,wide,variant)]}catch(e2){return ['fail',e2.message]}}}
+          let groups=0,questions=0,fail=0;
+          for(const wide of (process.argv[2].includes("android")?[false]:[true,false]))for(const l of lists)for(let i=0;i<l.length;i+=6){
+           const rs=l.slice(i,i+6);let prior=null;groups++;
+           for(let t=1;t<=3;t++){
+            const phase=prior?.phase==='D2'?'D7':'D2';const [status,result]=attempt(rs,wide,prior,phase,t);
+            if(status==='fail'){console.log('FAIL',wide,rs.map(r=>r.ko).join(','),t,result);fail++;break;}
+            if(result.questions.some(q=>q.choices.length!==(wide?4:3)||new Set(q.choices).size!==q.choices.length))throw Error('options '+JSON.stringify({wide,terms:rs.map(r=>r.ko),q:result.questions.map(q=>q.choices.length)}));
+            if(result.order.length!==rs.length||prior?.paragraphs.map(p=>p.plain).join('|')===result.paragraphs.map(p=>p.plain).join('|'))throw Error('story');
+            questions+=result.questions.length;prior=result;
+           }
+          }
+          console.log({groups,questions,fail});if(fail)process.exit(1);
+          TEST
+          for n in index desktop android; do node test-public.cjs stage/$n.html; done
+      - name: Actual old-story picker, unique answers, repeated story, and old-progress integrity
+        run: |
+          set -euo pipefail
+          npm install --no-save playwright
+          npx playwright install chromium
+          cat > test-ui.cjs <<'UI'
+          const fs=require('fs'),a=require('node:assert/strict'),{chromium}=require('playwright');
+          (async()=>{
+           const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+           try{
+            for(const n of ['index','desktop','android']){
+             const s=fs.readFileSync('stage/'+n+'.html','utf8'),chunks=[...s.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]);
+             const model=chunks.find(x=>x.includes('BANA_STORY_FLOW_MODEL_V1')),gen=chunks.find(x=>x.includes('root.BanaOfflineLockedStory=Object.freeze')),app=chunks.find(x=>x.includes('BANA_OLD_WORD_STORY_REVIEW_1205'));
+             for(const [scope,pairs] of [['topik',[['손톱','指甲'],['미용사','美髮師'],['내일','明天'],['먹다','吃'],['도서관','圖書館'],['아내','妻子']]],['daily',[['비','雨'],['우산','雨傘'],['버스','公車'],['약속','約定'],['늦다','遲到'],['연락하다','聯絡']]],['daily',[['모델','模特兒'],['동생','弟弟、妹妹'],['이 사람','這個人'],['회사 동료','同事'],['여기','這裡'],['식당','餐廳']]]]){
+             const rows=pairs.map(([ko,zh])=>({ko,zh}));
+             for(const width of [360,1440]){
+              const p=await browser.newPage({viewport:{width,height:820}});
+              const wide=n!=='android'&&width>=1024;
+              const html='<!doctype html><meta charset="utf-8"><main id="host"></main><script>'+model+'</script><script>'+gen+'</script><script>'+app+'</script><script>window.BanaDesktopWide={active:()=>'+wide+'};localStorage.setItem("banaSyncOwner","review-browser");localStorage.setItem("bana_story_progress_account_preview_v2:review-browser",JSON.stringify(BANAStoryModel.empty()));const d=Math.floor((Date.now()+8*3600000)/86400000)-3;window.banaDailyWords={storyReviewDays:async()=>[{day:d,source:"daily",scope:"daily",rows:'+JSON.stringify(rows)+'}]};window.banaCourseP1Topik={storyReviewDays:()=>[{day:d,source:"topik",scope:"topik",rows:'+JSON.stringify(rows)+'}]};BanaIntegratedStories.mountReview(document.querySelector("#host"),'+JSON.stringify(scope)+');</script>';
+              await p.route('https://review.test/',r=>r.fulfill({status:200,contentType:'text/html',body:html}));await p.goto('https://review.test/');
+              const original=await p.evaluate(()=>localStorage.getItem('bana_story_progress_account_preview_v2:review-browser'));
+              await p.getByRole('button',{name:'舊字故事回訪'}).click();
+              await p.getByRole('button',{name:'產生新故事'}).click();
+              await p.getByRole('button',{name:'交卷後看中文'}).waitFor({timeout:15000});
+              let list=await p.evaluate(()=>JSON.parse(localStorage.getItem('bana_old_word_story_review_v1:review-browser')));
+              a.equal(list.length,1);a.equal(list[0].scope,scope);const first=list[0];a.deepEqual(first.rows,rows);
+              for(let i=0;i<first.story.questions.length;i++){a.equal(first.story.questions[i].choices.length,wide?4:3);await p.locator('input[name="bsf-review-'+i+'"]').nth(first.story.questions[i].answer).check();}
+              await p.getByRole('button',{name:'交卷後看中文'}).click();
+              await p.getByRole('button',{name:'換新情境，再產生一篇'}).click();
+              await p.getByRole('button',{name:'交卷後看中文'}).waitFor({timeout:15000});
+              list=await p.evaluate(()=>JSON.parse(localStorage.getItem('bana_old_word_story_review_v1:review-browser')));
+              a.equal(list.length,2);a(list[0].answers);a.equal(list[1].answers,null);a.notEqual(list[0].story.scene,list[1].story.scene);
+              a.equal(await p.evaluate(()=>localStorage.getItem('bana_story_progress_account_preview_v2:review-browser')),original);
+              console.log(n,width,scope,'PASS actual picker, quiz, regenerate; original progress untouched');await p.close();
+             }
+             }
+            }
+           }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          UI
+          node test-ui.cjs
+      - name: History remains readable after generation, reload and account separation
+        run: |
+          set -euo pipefail
+          cat > test-history.cjs <<'TEST'
+          const fs=require('fs'),a=require('node:assert/strict'),{chromium}=require('playwright');
+          (async()=>{
+           const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage'],...(process.env.CHROMIUM_EXE?{executablePath:process.env.CHROMIUM_EXE}:{})});
+           try{
+           for(const file of process.argv.slice(2)){
+            const s=fs.readFileSync(file,'utf8'),chunks=[...s.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]);
+            const model=chunks.find(x=>x.includes('BANA_STORY_FLOW_MODEL_V1')),gen=chunks.find(x=>x.includes('root.BanaOfflineLockedStory=Object.freeze'));
+            const app=chunks.find(x=>x.includes('BANA_SAVED_STORY_LIBRARY_1212')).replace('root.BanaIntegratedStories=Object.freeze','root.__fixtureEnsureStory=ensureStory;root.BanaIntegratedStories=Object.freeze');
+            for(const [scope,pairs] of [['topik',[['비','雨'],['우산','雨傘'],['버스','公車'],['약속','約定'],['늦다','遲到'],['연락하다','聯絡']]],['daily',[['비','雨'],['우산','雨傘'],['버스','公車'],['약속','約定'],['늦다','遲到'],['연락하다','聯絡']]]])for(const width of [360,1440]){
+             const p=await browser.newPage({viewport:{width,height:820}}),wide=!file.includes('android')&&width>=1024;
+             const rows=pairs.map(([ko,zh])=>({ko,zh}));
+             const html='<!doctype html><meta charset="utf-8"><main id="host"></main><script>'+model+'</script><script>'+gen+'</script><script>'+app+'</script><script>window.BanaDesktopWide={active:()=>'+wide+'};localStorage.setItem("banaSyncOwner","fixture-owner");window.d=Math.floor((Date.now()+8*3600000)/86400000)-3;window.fixtureRows='+JSON.stringify(rows)+';window.fixtureScope='+JSON.stringify(scope)+';window.banaDailyWords={storyReviewDays:async()=>[{day:d,source:"daily",scope:"daily",rows:fixtureRows}]};window.banaCourseP1Topik={storyReviewDays:()=>[{day:d,source:"topik",scope:"topik",rows:fixtureRows}]}; BanaIntegratedStories.mountReview(document.querySelector("#host"),fixtureScope);</script>';
+             await p.route('https://story-library.test/',r=>r.fulfill({status:200,contentType:'text/html',body:html}));await p.goto('https://story-library.test/');
+             const original=await p.evaluate(()=>{
+              const source=fixtureScope,rows=fixtureRows,targets=rows.map(x=>({term:x.ko,definition:x.zh}));
+              const story=BanaOfflineLockedStory.generate({targets,phase:'D1',choiceCount:BanaDesktopWide.active()?4:3});
+              story.title='小狐狸本機短篇・書店裡的字卡';
+              const state=BANAStoryModel.empty(),batch={id:'fixture-1',first:d,source,targets:rows,stories:{D1:story},complete:{},answered:{}};
+              state.batches[d]={[source]:[batch]};
+               const cross=structuredClone(batch);cross.source=source==='daily'?'topik':'daily';cross.stories.D1.title='另一軌不顯示';state.batches[d][cross.source]=[cross];
+              localStorage.setItem('bana_story_progress_account_preview_v2:fixture-owner',JSON.stringify(state));
+              const makeup=structuredClone(state);makeup.batches[d][source][0].stories.D1.title='補做故事測試';
+              localStorage.setItem('bana_story_progress_account_preview_v2:'+encodeURIComponent('fixture-owner|makeup|'+source+'|'+d),JSON.stringify(makeup));
+              const other=structuredClone(state);other.batches[d][source][0].stories.D1.title='其他帳號不可讀';
+              localStorage.setItem('bana_story_progress_account_preview_v2:other-owner',JSON.stringify(other));
+              return story;
+             });
+             await p.evaluate(async()=>{const state=JSON.parse(localStorage.getItem('bana_story_progress_account_preview_v2:fixture-owner')),batch=state.batches[d][fixtureScope][0];await __fixtureEnsureStory('fixture-owner',{batch,phase:'D1'});});
+             const archive=await p.evaluate(()=>JSON.parse(localStorage.getItem('bana_story_original_archive_v1:fixture-owner')));
+             a.equal(archive.length,1);a.deepEqual(archive[0].story,original);
+             await p.getByRole('button',{name:'舊字故事回訪',exact:true}).click();
+             await p.getByRole('button',{name:'產生新故事',exact:true}).click();
+             await p.getByRole('button',{name:'交卷後看中文'}).waitFor({timeout:15000});
+             const first=await p.evaluate(()=>JSON.parse(localStorage.getItem('bana_old_word_story_review_v1:fixture-owner'))[0]);
+             for(let i=0;i<first.story.questions.length;i++)await p.locator('input[name="bsf-review-'+i+'"]').nth(first.story.questions[i].answer).check();
+             await p.getByRole('button',{name:'交卷後看中文'}).click();
+             await p.getByRole('button',{name:'換新情境，再產生一篇'}).click();
+             await p.getByRole('button',{name:'交卷後看中文'}).waitFor({timeout:15000});
+             const snap=async()=>p.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])));
+             const before=await snap();
+             await p.getByRole('button',{name:'回單字練習',exact:true}).click();
+             await p.getByRole('button',{name:'歷史故事',exact:true}).click();
+             a.equal(await p.getByRole('button',{name:'重讀這篇',exact:true}).count(),5);
+             a.equal(await p.getByText('其他帳號不可讀',{exact:true}).count(),0);
+              a.equal(await p.getByText('另一軌不顯示',{exact:true}).count(),0);
+             a.equal(await p.getByText('補做故事測試',{exact:true}).count(),1);
+             const old=p.locator('.bsf-paper').filter({has:p.getByRole('heading',{name:original.title,exact:true})});
+             await old.getByRole('button',{name:'重讀這篇'}).click();
+             a.equal(await p.locator('.bws-story .bws-kr').first().textContent(),original.paragraphs[0].plain);
+             a.equal(await p.locator('.bws-story .bws-zh:visible').count(),0);
+             await p.getByRole('button',{name:'顯示中文'}).click();
+             a.equal(await p.locator('.bws-story .bws-zh:visible').first().textContent(),original.paragraphs[0].zh);
+             await p.getByRole('button',{name:'返回歷史故事'}).click();
+             const firstCard=p.locator('.bsf-paper').filter({hasText:'回訪第 1 篇'});
+             await firstCard.getByRole('button',{name:'重讀這篇'}).click();
+             a.equal(await p.locator('.bws-story .bws-kr').first().textContent(),first.story.paragraphs[0].plain);
+             a.equal(await p.getByText('原回訪答對 '+first.story.questions.length+'/'+first.story.questions.length+' 題（保留原分數）',{exact:true}).count(),1);
+             await p.getByRole('button',{name:'返回歷史故事'}).click();
+             await p.locator('.bsf-paper').filter({hasText:'回訪第 2 篇'}).getByRole('button',{name:'重讀這篇'}).click();
+             a.equal(await snap(),before);
+             await p.reload();await p.getByRole('button',{name:'歷史故事',exact:true}).click();
+             a.equal(await p.getByRole('button',{name:'重讀這篇',exact:true}).count(),5);
+             a.equal(await snap(),before);
+             console.log(file,width,scope,'PASS original archived, makeup, two reviews, translations, original scores, storage unchanged/reload');
+             await p.close();
+            }
+           }
+           }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          TEST
+          node test-history.cjs stage/index.html stage/desktop.html stage/android.html
+      - name: Package Android content, verify all other files byte-identical
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,json,zipfile
+          from pathlib import Path
+          old=Path('updates/bana-web-1212-2026.12.24.1212.zip')
+          bundle=Path('stage/bana-web-1213-2026.12.24.1213.zip')
+          with zipfile.ZipFile(old) as source,zipfile.ZipFile(bundle,'w') as output:
+           for i in source.infolist():
+            output.writestr(i,Path('stage/android.html').read_bytes() if i.filename=='index.html' else source.read(i))
+          with zipfile.ZipFile(old) as a,zipfile.ZipFile(bundle) as b:
+           assert a.namelist()==b.namelist()
+           for k in a.namelist():
+            if k!='index.html':assert a.read(k)==b.read(k),k
+           assert b.read('index.html')==Path('stage/android.html').read_bytes()
+          old_manifest=json.loads(Path('updates/latest.json').read_text())
+          manifest={**old_manifest,'versionCode':1213,'version':'2026.12.24.1213','bundleUrl':bundle.name,'bytes':bundle.stat().st_size,'sha256':hashlib.sha256(bundle.read_bytes()).hexdigest(),'notes':'每日回訪：補齊自然情境與詞義，保留所有既有故事與作答。'}
+          Path('stage/latest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
+          print('Android package verified',manifest['bytes'],manifest['sha256'])
+          PY
