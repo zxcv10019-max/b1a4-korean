@@ -1001,28 +1001,30 @@ jobs:
           vh3FPZjSN1MZnjIVeY4MGDu0xedPxsFAFSMr8mqPGgJ8SwG+2FcQ0+N7e/Yv3pTDdPgLAAA=
           BANK
           base64 -d <<'BANK' | gzip -d > test-ui-reading.cjs
-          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
-          9e1tviAWzKBuYBvmHyD8eYcGDwAA
+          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
           BANK
           python patch1214.py stage/index.html stage/desktop.html stage/android.html
           node test-reading.cjs stage/index.html stage/desktop.html stage/android.html
