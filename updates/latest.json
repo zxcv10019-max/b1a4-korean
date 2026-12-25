@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1213,
-  "version": "2026.12.24.1213",
+  "versionCode": 1214,
+  "version": "2026.12.25.1214",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1213-2026.12.24.1213.zip",
-  "bytes": 54449427,
-  "sha256": "9b07a992c819f4f6c888b6f09b473680d2347e2613617e31db126bc1ea22e8da",
-  "notes": "每日回訪：補齊自然情境與詞義，保留所有既有故事與作答。"
+  "bundleUrl": "bana-web-1214-2026.12.25.1214.zip",
+  "bytes": 54512318,
+  "sha256": "94702605ae25aed81c0ba6db7febdfcf254cc061054f0bed2a4e0c5a8fad7cc8",
+  "notes": "站內閱讀 300 題：每日 10 題輪替，保留原本閱讀紀錄、錯題與其他學習進度。"
 }
