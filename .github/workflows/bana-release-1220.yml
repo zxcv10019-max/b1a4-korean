@@ -52,6 +52,10 @@ jobs:
           node season_integration_test.mjs stage/index.html stage/desktop.html stage/android.html
           export BANA_CHROME="$(command -v google-chrome || command -v chromium || true)"
           node season_ui_browser_test.cjs
+          mkdir -p android
+          unzip -qo updates/bana-web-1219-2026.12.28.1219.zip -d android
+          cp stage/android.html android/tablet-preview.html
+          cp stage/index.html site.html
           node tablet_ui_test.cjs
       - name: Set version and verify exact update package
         run: |
