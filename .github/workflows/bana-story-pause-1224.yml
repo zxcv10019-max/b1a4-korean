@@ -1,0 +1,22 @@
+name: BANA 1224 paused-day old stories
+on:
+  push:
+    branches: ["candidate/bana-1224-story-pause"]
+permissions:
+  contents: read
+jobs:
+  pause:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          mkdir -p stage
+          cp index.html desktop.html stage/
+          unzip -p updates/bana-web-1223-2026.12.28.1223.zip index.html > stage/android.html
+          python qa/story-pause-1224/patch.py stage/index.html stage/desktop.html stage/android.html
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+          node qa/story-pause-1224/test_pause.cjs stage/index.html stage/desktop.html stage/android.html
