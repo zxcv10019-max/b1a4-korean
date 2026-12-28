@@ -1,0 +1,33 @@
+name: Verify 1222 context alias candidate
+on:
+  push:
+    branches: [candidate/bana-1222-alias-context]
+    paths: ['.github/workflows/bana-story-context-1222.yml','qa/story-context-1222/**']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Apply patch to exact 1221 three-platform source
+        run: |
+          set -euo pipefail
+          mkdir -p stage
+          cp index.html desktop.html stage/
+          zipfile="$(find updates -name 'bana-web-1221-*.zip' | head -1)"
+          test -n "$zipfile"
+          unzip -p "$zipfile" index.html > stage/android.html
+          python qa/story-context-1222/patch.py stage/{index,desktop,android}.html
+          for f in stage/*.html; do node qa/story-context-1222/test_context.cjs "$f"; done
+      - name: Verify first-party bulk flow safety
+        run: |
+          git fetch --no-tags --depth=1 origin af59554d406621c88b4596239898472e28ddd8e9
+          git show FETCH_HEAD:qa/story-bulk/test_bulk.cjs > stage/test_bulk.cjs
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+          node stage/test_bulk.cjs stage/{index,desktop,android}.html
