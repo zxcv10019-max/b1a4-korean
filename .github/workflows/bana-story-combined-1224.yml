@@ -1,0 +1,29 @@
+name: BANA combined paused stories and cloud library
+on:
+  push:
+    branches: ["candidate/bana-1224-pause-library-combined"]
+permissions:
+  contents: read
+jobs:
+  combined:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          set -euo pipefail
+          mkdir -p stage qa/story-pause-1224 qa/story-library-cloud
+          cp index.html desktop.html stage/
+          unzip -p updates/bana-web-1223-2026.12.28.1223.zip index.html > stage/android.html
+          git fetch --no-tags --depth=1 origin 9c05909966782baa0c73a32405c1411144f7c919
+          git show FETCH_HEAD:qa/story-pause-1224/patch.py > qa/story-pause-1224/patch.py
+          git fetch --no-tags --depth=1 origin 5db93a9e216064a09de4675529f39975161c9e81
+          for f in library.js patch.py test.cjs; do git show "FETCH_HEAD:qa/story-library-cloud/$f" > "qa/story-library-cloud/$f"; done
+          python qa/story-pause-1224/patch.py stage/index.html stage/desktop.html stage/android.html
+          python qa/story-library-cloud/patch.py stage/index.html stage/desktop.html stage/android.html
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+          node qa/story-pause-combined/test_pause.cjs stage/index.html stage/desktop.html stage/android.html
+          node qa/story-library-cloud/test.cjs stage/index.html stage/desktop.html stage/android.html
