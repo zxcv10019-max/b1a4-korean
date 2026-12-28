@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1217,
-  "version": "2026.12.28.1217",
+  "versionCode": 1218,
+  "version": "2026.12.28.1218",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1217-2026.12.28.1217.zip",
-  "bytes": 54515447,
-  "sha256": "57c8ca32e95ce212aa1c7981d55593a3e247733dd9a62e11b9304be2196c7c43",
-  "notes": "12/29–12/31 兩軌暫停新字，保留既有清單、補做、聽力與閱讀。"
+  "bundleUrl": "bana-web-1218-2026.12.28.1218.zip",
+  "bytes": 54524892,
+  "sha256": "92aa7c5bf60a79dca2b640b94feaa5bdebadf56bded196f4393f39f88ac72c5e",
+  "notes": "12/29–31 暫停新字；1/1 新學期；平日兩軌各30字、週六只複習當週錯字、週日各150與首週各60，舊紀錄封存。"
 }
