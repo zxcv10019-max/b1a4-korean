@@ -1,0 +1,89 @@
+name: Publish BANA 1217 approved year transition pause
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bana-year-pause-1217-release.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify and stage original three platforms
+        run: |
+          set -euo pipefail
+          mkdir -p stage
+          cp index.html desktop.html stage/
+          echo '81f588ac0ecb0329578729d0d13b0dd99106ce203d923d62599ecc14935b4d49  updates/bana-web-1216-2026.12.28.1216.zip' | sha256sum -c -
+          unzip -p updates/bana-web-1216-2026.12.28.1216.zip index.html > stage/android.html
+          base64 -d <<'PATCH' | gzip -d > patch.py
+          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
+          PATCH
+          base64 -d <<'TEST' | gzip -d > stage/test.mjs
+          H4sIAAAAAAACA7VWS2/bRhC++1dsfCHZrqlHEyehQgeypbRuHMu1lAapIxgr7lJiTXGV3aVlVRCQHHopCvSWAG0vPRQ9FH3dcumvKewm/6KzXMpibCVIDgUEm7vznvlmZqPhiAuFQolCwYfISjhlXiit2kpkKMfDIuV4uKAQKZkWXVDNTUkqEQUKGAOeSOATfX8keMCkdOH72JVxFDC76tRWQi6QbbjCKGaIh5rbjVnSV4Pb8OkdWFFC2Yk7UMPYwhZl8kjx0fxIEip4RM2x60xXkFEm/VC6ghF6B7S2J0lga/XYSlV4wwK7ORv8VexE+VN95MAwBmN87CVpHM9qOdU1l35+rB0P3QBUK7ZlLuycsFArAxGNlC/dIVHBwC7dMhcoov5qjyRkrVquXl9TgiQyUhFP1gICEVMiVjfsg0fyUbv7wW3n1qOSEdsoOQeVLigHwyJNtpO5XUPGl8zvzV11N8GYttU5NwVMhZxTnfADC1jW1yrVteoNSGnmW7kCv+KhCtnNC25f2XNHJJXMpg6mzts13jRKssNH5eKhojVCwdBc7UKrU7tw1YBsw6fQ1A+tTrnsZb8vLKd0Y/0qu+ZoL2bn6dfw8m2Ce46/IXO0STfDUSu0iYMXhx4uEjI9MQMVCiz6U0om0psW8+NNIyoBlMTq4pH2kprDbDarZZJBKvxi+OdVoSSKJ75xxgrTJNDlQENom9gekiOGfBSSWDJICqSpVEKb9d36YaO+vfPw8EFrv3H4oNm8C9/tTn2/k2G41fuSBcoFL6J+MkchnsacUM/WoesgcG882oHO40mDTLJr8FBfbvEhZJTdEUwOsvupGgg+Rk0huLChn8FvzRGBKKKpiJI+yqphOTMsyTFbLjQWkWLyosDMWYLfLCOX4SvI2P+03dp19RhJ+lE4sbNIcqTNgUYm7wW1qS4MCOXQctnjlMTzpLmmDEqkTPca1v3vvM651CMMvjo1DbyLVc/orsbPAdC6fg4bHtMCcLqzd/Lmgq5FpmAQRkc5pFYXkIKUV65/zgPS024K9VkafeVn2MJasw/oi2PLma5i64LQAy7o1oCDPmkXxqRUXEA3jIHayDpCg92QevwEYksSJj7p3NvxLAs/TpmYtFkM0OQiw4g9nTmzN+PVmJ6js9DqEOyyZsd6hDYiqSLwvaExpGW8PReQitVIxyDrQcDTROXm04h6Vgg9Zs0cbMy1dUheFhhmccYHoSyFaZblIkz/NxAWCmdGATb/5uyUsVEzE8kcd+cFwZDg+ciEKNzzesBXEKdUV/Ps+19Pn/549uzP09+eW44Bralg2uvF7NJgggmR5XYzI29TCe2qCAbnIRWAhoOuUxhTm/c3N3eah/vNdqe13zysVGF7vGVEGZtbMSOJd+JvLM+7YSomfmnWLjs6neFiQZz8OYHLBR2LVL5Fj/GgcWEJ3DxfAnoK0mz2v24Qn5MWFrMFlBdjNQpt86hYsqHnW5BMHEcwlYoEGXNdLBjl8H/VWa7WIscQAAGXvaxXvSvvYgT3BRkOifCsN6l9+fTv029+OPvju7PnP6Nr6NVP3/7z5OmrZ3+9/P1Jflkp69t/v/7l9MWLN6rJgHJvu93e3v0Y9trDw3v1u837ewCWyrq12PmXRGDhdbZbuwCuekOL7rfyCxC8aqzlzzc35v38obdXb7ehPfUqOlnHZg/BsFIDBM+u4EhiBKMYURYcIUD8gCR9RjEytUewxhI2xkg/IGHel2IYNizR++ycF0HGjpgAPdp9pBd4OkIjWKZM6MqDV7OV/wDJonUNXAsAAA==
+          TEST
+          python patch.py stage/index.html stage/desktop.html stage/android.html
+          cd stage
+          node test.mjs
+          python - <<'PYCODE'
+          import re,pathlib,subprocess
+          for f in ('index.html','desktop.html','android.html'):
+            t=pathlib.Path(f).read_text()
+            for i,s in enumerate(re.findall(r'<script\b[^>]*>(.*?)</script\s*>',t,re.S|re.I)):
+              if any(k in s for k in ('Bana2027Transition',)):
+                p=pathlib.Path(f+'.'+str(i)+'.js');p.write_text(s);subprocess.run(['node','--check',str(p)],check=True);p.unlink()
+            print(f,'syntax PASS')
+          PYCODE
+      - name: Package candidate and preserve every unchanged file
+        run: |
+          set -euo pipefail
+          python - <<'PYCODE'
+          import hashlib,json,zipfile
+          from pathlib import Path
+          old=Path('updates/bana-web-1216-2026.12.28.1216.zip')
+          bundle=Path('stage/bana-web-1217-2026.12.28.1217.zip')
+          with zipfile.ZipFile(old) as source,zipfile.ZipFile(bundle,'w') as output:
+            for i in source.infolist():
+              output.writestr(i,Path('stage/android.html').read_bytes() if i.filename=='index.html' else source.read(i))
+          with zipfile.ZipFile(old) as a,zipfile.ZipFile(bundle) as b:
+            assert a.namelist()==b.namelist()
+            assert b.testzip() is None
+            for k in a.namelist():
+              if k!='index.html':assert a.read(k)==b.read(k),k
+            assert b.read('index.html')==Path('stage/android.html').read_bytes()
+          manifest=json.loads(Path('updates/latest.json').read_text())
+          manifest.update(versionCode=1217,version='2026.12.28.1217',bundleUrl=bundle.name,bytes=bundle.stat().st_size,sha256=hashlib.sha256(bundle.read_bytes()).hexdigest(),notes='12/29–12/31 兩軌暫停新字，保留既有清單、補做、聽力與閱讀。')
+          Path('stage/latest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
+          print('Candidate Android package verified',manifest['bytes'],manifest['sha256'])
+          PYCODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bana-1217-pause-candidate
+          path: |
+            stage/index.html
+            stage/desktop.html
+            stage/bana-web-1217-2026.12.28.1217.zip
+            stage/latest.json
+          retention-days: 5
+      - name: Publish approved 1217 only if main is unchanged
+        run: |
+          set -euo pipefail
+          git fetch --depth=5 origin main
+          test "$(git diff --name-only b5f8ed3cff12f3e4e10936fd314efaeeed905711 HEAD)" = ".github/workflows/bana-year-pause-1217-release.yml"
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp stage/index.html index.html
+          cp stage/desktop.html desktop.html
+          cp stage/bana-web-1217-2026.12.28.1217.zip updates/
+          cp stage/latest.json updates/latest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html desktop.html updates/bana-web-1217-2026.12.28.1217.zip updates/latest.json
+          git rm ".github/workflows/bana-year-pause-1217-release.yml"
+          git commit -m "Publish BANA 1217 approved three-day vocabulary pause"
+          git push origin HEAD:main
+          git rev-parse HEAD
