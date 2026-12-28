@@ -6991,7 +6991,15 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1216">
+<meta name="bana-content-version" content="1217">
+<script id="bana-2027-transition-calendar">
+/* BANA_2027_TRANSITION_1217 — date-scoped guard, existing decks untouched. */
+(function(root){'use strict';
+const iso=d=>typeof d==='number'?new Date(d*86400000).toISOString().slice(0,10):d;
+const pause=d=>iso(d)>='2026-12-29'&&iso(d)<='2026-12-31';
+root.Bana2027Transition=Object.freeze({iso,pause,start:'2027-01-01'});
+})(globalThis);
+</script>
 <meta name="bana-content-target" content="web">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -21194,7 +21202,14 @@ window.addEventListener('bana-topik-cloud-snapshot',ev=>{
 function muse17Vocab(startQuiz=false,mode='full'){
   const day=muse17Day(),iso=banaDistinctDailyDate(day),auth=tpWordsAccount(),model=window.BanaTopikWordReady;
   const days=muse17Store.wordDays ||= {};
-  const old=days[day],guard=typeof tpWhBlocked==='function'?tpWhBlocked():()=>false,held=guard(day);
+  const old=days[day];
+  if(window.Bana2027Transition.pause(iso)&&!old?.keys?.length){
+    const box=el('tpBody');screen='muse17-vocab-paused';
+    if(box)box.innerHTML='<button type="button" data-tp="forest-return">‹ 回備考森林</button><section class="tp17-box" data-year-pause="topik"><b>🦊 TOPIK 單字・暫停新字</b><p>12/29–12/31 不派新字。原有單字與作答仍可在歷史紀錄複習，1/1 重新開始。</p><button type="button" data-tp="word-history">查看舊字紀錄</button></section>';
+    if(box)box.querySelector('[data-tp="word-history"]').onclick=ev=>{ev.stopPropagation();tpWhOpen(ev.currentTarget);};
+    return false;
+  }
+  const guard=typeof tpWhBlocked==='function'?tpWhBlocked():()=>false,held=guard(day);
   const accountGate=Boolean(auth.uid||!auth.resolved);
   const verified=tpWordsVerified?.uid===auth.uid&&tpWordsVerified.today===day&&tpWordsBound(auth.uid,day)?tpWordsVerified:null;
   const keepAssigned=Boolean(old?.keys?.length);
@@ -35662,6 +35677,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   function bwpDailyBubbleIds(data,day,core=[]){
     const saved=bubbleClean(data.bubbleDays?.[day]);
     if(saved)return saved.ids;
+    if(window.Bana2027Transition.pause(day))return [];
     return bubblePick(day,[...core,...bwpOtherTopikKeys(day),...bwpAlreadyMastered(data,day),...bwpPriorBubble(data,day)]);
   }
   // BANA_BUBBLE_RESTORE_1201: save the actual daily list when the page is opened,
@@ -35700,6 +35716,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
   function bwpDraftDailyPool(data,day) {
       const prior = new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
       const previous = data.days[prior], pool = poolFor(previous);
+      if(window.Bana2027Transition.pause(day))return {ids:[],redo:[],custom:{},seen:bwpList(data.seen)};
       // BANA_DAILY_REDO_PRIORITY_V1: unassigned Bubble cannot displace a carried mistake.
       const shared=window.banaNewWordExclusions(day), other=window.BanaCrossVocabulary.make(window.banaTopikAssignedSenses(day));
       const meaning=w=>(pool.textbook.get(w)||pool.everyday.get(w)||byWord.get(w)||pool.get(w))?.[1]||'';
@@ -35757,6 +35774,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
      window.addEventListener(event,()=>{bwpCrossError='';draw();});
   function model(make = false) {
     const data=load(),day=bwpLessonDay();
+    if(make&&!data.days[day]&&window.Bana2027Transition.pause(day))return [data,null];
     if(make&&!data.days[day]&&!bwpCompareFresh(day))return [data,null];
     if(make&&!data.days[day]){
       const {ids,redo,custom,seen}=bwpDraftDailyPool(data,day);
@@ -36303,6 +36321,12 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
     const item=restore();
     if(!item){
       const waiting=els('section','bwp-result');
+      if(window.Bana2027Transition.pause(bwpLessonDay())){
+        waiting.dataset.yearPause='daily';
+        waiting.append(els('h2','','🦊 每日單字・暫停新字'),els('p','','12/29–12/31 不派新字，原有紀錄保留。'),button('回備考森林',()=>miniHost?miniBack?.():goPage('forest'),'bwp-review'));
+        const review=button('舊字故事回訪',e=>window.BanaIntegratedStories?.openReviewPicker('daily',e.currentTarget),'bwp-review');
+        waiting.append(review);host.replaceChildren(waiting);return;
+      }
       waiting.append(els('p','',bwpCrossError||'正在核對每日與 TOPIK 的練習紀錄，不會先派新字。'));
       if(bwpCrossError)waiting.append(button('再確認一次',()=>{bwpCompareFresh(bwpLessonDay(),true);draw();},'bwp-review'));
       host.replaceChildren(waiting);return;
@@ -37426,14 +37450,14 @@ function courseRetryVerified(id,resultId,picked){
 function courseEvidence(d,day,e){
   const pending=courseRetryPending(), currentGrammar=topik.grammarStatus(day,e.lesson.grammar?.id);
   const storyToday=window.BanaIntegratedStories?.todayGate?.(day);
-  const otherCore=storyToday==null?e.dw.done&&e.tw.done:storyToday;
+  const otherCore=window.Bana2027Transition.pause(day)|| (storyToday==null?e.dw.done&&e.tw.done:storyToday);
   const recentlyResolved=Object.values({...map(d.sync.retries),...d.retries}).some(at=>Number.isSafeInteger(at)&&Math.floor((at+8*3600000)/MS)===day);
   const redoEligible=pending.length>0||e.localDue>0||e.due>0||e.redo||recentlyResolved||topik.reviewCount(day)>0;
   return {
-    available:{word:true,grammar:!!currentGrammar||e.grammar,dialogue:e.dialogue,listen:!olNewDay(d,day)||!!olEngine()?.plan(d.start,day),read:true,
+    available:{word:!window.Bana2027Transition.pause(day),grammar:!!currentGrammar||e.grammar,dialogue:e.dialogue,listen:!olNewDay(d,day)||!!olEngine()?.plan(d.start,day),read:true,
       redo:redoEligible},
     grammarPlan:currentGrammar,grammar:e.grammar||currentGrammar?.complete===true,
-    wordDone:otherCore&&(!e.lesson.wordItems.length||e.vocab===e.lesson.wordItems.length),
+    wordDone:otherCore&&(window.Bana2027Transition.pause(day)||!e.lesson.wordItems.length||e.vocab===e.lesson.wordItems.length),
     pending,redo:redoEligible&&pending.length===0&&e.localDue===0&&e.due===0,
     // Sprint weak checks use historic wrong items with known content, even if corrected in the core retry.
     weakRows:topik.retryRows(Math.max(d.start,day-14),day).filter(r=>r.section==='read').filter((r,i,a)=>a.findIndex(q=>q.id===r.id)===i).slice(0,8)
@@ -37860,7 +37884,7 @@ function carryover(d,day){
 function model(d=load()){
   const day=now(),e=evidence(d,day),carry=carryover(d,day);
   if(d.start!==null)Object.assign(e,courseEvidence(d,day,e));
-  const state=statuses(e),missing=reviewDay(day)?[]:rows.map(r=>r[0]).filter(k=>e.available?.[k]&&!state[k]);
+  const state=statuses(e);if(window.Bana2027Transition.pause(day))state.word=false;const missing=reviewDay(day)?[]:rows.map(r=>r[0]).filter(k=>e.available?.[k]&&!state[k]);
   return {day,e,carry,state,missing,review:reviewDay(day),active:d.start!==null,checked:!!courseCheckAt(d,day),
     blocked:carry.length>0||e.localDue>0||e.due>0||e.pending?.length>0};
 }
@@ -38111,8 +38135,9 @@ function forestSceneDraw(panel,p){
       ]){
         const entry=node('button');entry.type='button';entry.dataset.wordTask=task;entry.onclick=()=>launch(task,p.day);
         const caption=node('span');caption.className='bfs-word-label';
-        const count=Math.min(total,Math.max(0,value));
-        const tally=node('small',count+'/'+total);tally.append(node('span',' 字'));tally.lastElementChild.className='bfs-word-unit';
+        const pause=window.Bana2027Transition.pause(p.day);
+        const count=pause?0:Math.min(total,Math.max(0,value));
+        const tally=node('small',pause?'暫停新字':count+'/'+total);tally.append(node('span',' 字'));tally.lastElementChild.className='bfs-word-unit';
         caption.append(node('b',title),tally);
         const meter=node('progress');meter.max=total;meter.value=count;meter.setAttribute('aria-hidden','true');
         const arrow=node('span','›');arrow.className='bfs-word-arrow';arrow.setAttribute('aria-hidden','true');
@@ -38120,7 +38145,7 @@ function forestSceneDraw(panel,p){
         if(task==='daily-word-study'){
           const iso=stamp(p.day),onlyReceipt=iso===window.BanaDailyFreshCandidate.DAY;
           if(onlyReceipt){tally.textContent='等待核對';meter.removeAttribute('value');}
-          window.BanaFixedDaily?.progress(iso).then(r=>{
+          if(!pause)window.BanaFixedDaily?.progress(iso).then(r=>{
             if(!r||!entry.isConnected)return;
             if(onlyReceipt)tally.textContent=r.passed+'/'+r.total+' 字';
             else tally.firstChild.nodeValue=r.passed+'/'+r.total;
@@ -38227,8 +38252,10 @@ function renderPanel(panel,p){
   }
   const list=node('ol');
   const e=p.e;
+  const paused=window.Bana2027Transition.pause(p.day);
+  if(paused)panel.append(node('p','12/29–12/31 暫停新字；舊紀錄與補做入口保留。聽力每日 5 題、閱讀每日 10 題照常。'));
   const notes={
-    word:'TOPIK 默寫 '+(e.tw.passed||0)+'/30・每日必背：'+(e.dw.done?'抽考已通過':e.dw.core?'待完成 15 字抽考':'待練原有字表與抽考')+
+    word:paused?'本日不派新字；可回訪舊字。':'TOPIK 默寫 '+(e.tw.passed||0)+'/30・每日必背：'+(e.dw.done?'抽考已通過':e.dw.core?'待完成 15 字抽考':'待練原有字表與抽考')+
       '・當課測驗 '+e.vocab+'/'+e.lesson.wordItems.length+(e.lesson.wordItems.length?'':'（沒有已配對的當課單字）'),
     grammar:e.grammarPlan?(e.grammarPlan.title||e.grammarPlan.name||'今日文法')+'・本日既有測驗；五級達標待 P2':'本日沒有可完成的既有測驗；待 P2（不計入今日必做）',
     dialogue:(e.lesson.dialogs.length?'第 '+e.lesson.lesson+' 課・'+e.lesson.dialogs.length+' 則':'沒有已配對的當課對話')+'・'+(e.dialogue?'已有達標紀錄':'待 P2：四種練習尚未開放（不計入今日必做）'),
@@ -38243,9 +38270,9 @@ function renderPanel(panel,p){
     li.dataset.eligible=String(e.available?.[kind]===true);
     li.append(node('b',(p.state[kind]?'✓ ':'')+labels[kind]+'・'+(mins?mins+' 分':'含在上述')),node('p',notes[kind]));
     if(kind==='word'){
-      actionRow(li,'topik-word',p.day,'TOPIK 30 字');
+      actionRow(li,'topik-word',p.day,paused?'TOPIK 舊字':'TOPIK 30 字');
       actionRow(li,'daily-word',p.day,'每日必背測驗');
-      if(e.lesson.wordItems.length)actionRow(li,'textbook',p.day,'考第 '+e.lesson.lesson+' 課單字');
+      if(!paused&&e.lesson.wordItems.length)actionRow(li,'textbook',p.day,'考第 '+e.lesson.lesson+' 課單字');
     }
     if(kind==='grammar'&&e.grammarPlan)actionRow(li,kind,p.day,'做今日既有文法測驗');
     if(kind==='listen'||kind==='read')actionRow(li,kind,p.day,kind==='listen'?(p.state[kind]?'查看這回聽力':'開始／繼續站內聽力 5 題'):(p.state[kind]?'再練一回':'開始／繼續作答'));

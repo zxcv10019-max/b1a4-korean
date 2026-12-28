@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1216,
-  "version": "2026.12.28.1216",
+  "versionCode": 1217,
+  "version": "2026.12.28.1217",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1216-2026.12.28.1216.zip",
-  "bytes": 54515006,
-  "sha256": "81f588ac0ecb0329578729d0d13b0dd99106ce203d923d62599ecc14935b4d49",
-  "notes": "新增 12/24 每日單字與 12/25 TOPIK 單字的缺日補做入口，僅為未建立清單補派，既有作答與清單不改。"
+  "bundleUrl": "bana-web-1217-2026.12.28.1217.zip",
+  "bytes": 54515447,
+  "sha256": "57c8ca32e95ce212aa1c7981d55593a3e247733dd9a62e11b9304be2196c7c43",
+  "notes": "12/29–12/31 兩軌暫停新字，保留既有清單、補做、聽力與閱讀。"
 }
