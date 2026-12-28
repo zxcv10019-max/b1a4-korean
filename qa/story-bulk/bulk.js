@@ -4,6 +4,19 @@ let bulkRunning=null;
 const batchHasAnswer=(batch,phase)=>!!batch.complete?.[phase]||Object.keys(batch.answered?.[phase]||{}).length>0;
 const pairKey=w=>JSON.stringify([String(w?.ko||'').normalize('NFC').trim(),String(w?.zh||'').normalize('NFC').trim()]);
 const validAssigned=w=>!!w?.ko&&!!w?.zh&&w.zh!=='中文資料尚未同步'&&/^[가-힣][가-힣\s·-]{0,46}$/u.test(w.ko);
+function bulkAssertLocal(id){
+ if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_BULK_ACCOUNT'});
+ const ours=[storage(id),reviewStorage(id),historyArchiveKey(id)],prefix=storage(id+'|makeup|');
+ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(prefix)&&/^(daily|topik|bubble)\|[0-9]+$/.test(decodeURIComponent(k.slice(prefix.length))))ours.push(k);}
+ for(const k of ours){
+  const raw=localStorage.getItem(k);if(raw==null)continue;
+  try{
+   const parsed=JSON.parse(raw);
+   if(k===reviewStorage(id)||k===historyArchiveKey(id)){if(!Array.isArray(parsed))throw Error('bad');}
+   else if(parsed?.v!==1||!parsed.weeks||!parsed.batches||!parsed.answers||!parsed.reading)throw Error('bad');
+  }catch{throw Object.assign(Error('本機故事資料未能讀取，已保留原檔'),{code:'STORY_BULK_LOCAL_INVALID'});}
+ }
+}
 function bulkCollect(id,records,d){
  const skipped=[],jobs=[],errors=[],coverage=new Map(),groups=new Set(),counted=new Set();
  const recordKey=(scope,day)=>scope+'|'+day;
@@ -98,7 +111,7 @@ async function bulkSources(id,d){
  return {records,errors};
 }
 async function bulkGenerateItem(id,item){
- if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_BULK_ACCOUNT'});
+ bulkAssertLocal(id);
  if(item.kind==='original'){
   const batch=find(load(item.id),item.batchId);if(!batch)throw Object.assign(Error('原故事組已不存在'),{code:'STORY_BULK_GROUP_MISSING'});
   if(batch.stories?.[item.phase])return {skipped:true};
@@ -134,7 +147,8 @@ function openBulk(trigger){
   controls.replaceChildren(button('停止（已完成會保留）',()=>{token.cancel=true;}));
   const report={success:[],skipped:[],errors:[],remaining:0};
   try{
-   const d=today(),sources=await bulkSources(id,d);if(owner()!==id||token.cancel||view!==v)return;
+   bulkAssertLocal(id);const d=today(),sources=await bulkSources(id,d);if(owner()!==id||token.cancel||view!==v)return;
+   bulkAssertLocal(id);
    for(const source of ['daily','topik']){
     const saved=sources.records.some(x=>x.scope===source&&x.day===d&&x.rows?.length&&!x.error&&!x.reviewOnly);
     if(saved&&!token.cancel&&owner()===id)try{prepare(source,d);}catch(e){report.errors.push({scope:source,day:d,kind:'record',rows:[],code:storyCode(e,'STORY_TODAY_GROUP_UNAVAILABLE')});}
