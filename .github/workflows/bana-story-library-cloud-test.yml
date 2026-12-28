@@ -1,0 +1,28 @@
+name: Isolated story library cloud candidate
+on:
+  push:
+    branches: [candidate/bana-story-library-cloud-v1]
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare exact 1223 variants
+        run: |
+          mkdir -p stage
+          cp index.html desktop.html stage/
+          echo "aaedc8e4b68ffd7a3c3dcccc1a45d85839e41ba82201fb7b571332983360b20b  updates/bana-web-1223-2026.12.28.1223.zip" | sha256sum -c -
+          unzip -p updates/bana-web-1223-2026.12.28.1223.zip index.html > stage/android.html
+          python qa/story-library-cloud/patch.py stage/index.html stage/desktop.html stage/android.html
+      - name: Install isolated test browser
+        run: |
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+      - name: Actual shard and history button test without production access
+        run: node qa/story-library-cloud/test.cjs stage/index.html stage/desktop.html stage/android.html
