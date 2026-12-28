@@ -5818,6 +5818,12 @@ window.banaDailyFreshCloud=(()=>{
   const state=await topikState(doc);server(s,uid,day);
   return C.validate(doc[F],uid,day,state.topik);
  }
+ async function readStoryAssigned(uid,day){
+  guard(uid,day);const snap=await refs(uid).get({source:'server'}),doc=server(snap,uid,day);
+  if(doc[F]==null)return null;
+  const r=C.validate(doc[F],uid,day,doc[F].topik);server(snap,uid,day);
+  return r.words.map(([ko,zh])=>({ko,zh}));
+ }
  async function run(uid,day,kind,proof,source,answer,active){
   const ensure=()=>{guard(uid,day,true);if(!active())fail('workspace-not-ready');};
   const result=await v2Transaction(async(tx)=>{
@@ -5858,7 +5864,7 @@ window.banaDailyFreshCloud=(()=>{
    }catch{}
   },()=>{});
  }
- return Object.freeze({read,run,watch});
+ return Object.freeze({read,run,watch,readStoryAssigned});
 })();
 // Targeted source correction only. Uses the existing UID-scoped logical
 // transaction. No story sync, deck receipt, or existing answers are edited.
@@ -7134,7 +7140,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1219">
+<meta name="bana-content-version" content="1220">
 <script id="bana-2027-season-core">/* BANA_2027_SEASON — pure calendar & source planning. Existing records have no role in the new epoch. */
 (function(root){'use strict';
  const START=Date.UTC(2027,0,1)/86400000, MS=86400000;
@@ -28212,6 +28218,31 @@ window.banaCourseP1Topik=Object.freeze({
   storyRows(day){
     const r=muse17Store.wordDays?.[day];return tdWords(r,muse17WordPool(day)).map(w=>({ko:w.ko,zh:w.zh}));
   },
+  storyAssignedDays(){
+    const out=[],cutoff=muse17Day(),auth=tpWordsAccount(),uid=auth.uid,blocked=tpWhBlocked(),candidates=new Map();
+    const code='STORY_TOPIK_ACCOUNT_PENDING';
+    if(!auth.resolved||uid&&(!tpWordsBound(uid,cutoff)||!tpAutoEligible(uid))||!uid&&localStorage.getItem('banaSyncOwner'))
+      return [{day:cutoff,scope:'topik',source:'topik',rows:[],error:code}];
+    const add=(day,list)=>{
+      if(!Number.isInteger(day)||day>cutoff||blocked(day)||!Array.isArray(list)||!list.length)return;
+      const rows=list.map(w=>Array.isArray(w)?{ko:w[0],zh:w[1]}:w),key=JSON.stringify(rows.map(w=>[String(w?.ko||'').normalize('NFC').trim(),String(w?.zh||'').normalize('NFC').trim()]));
+      const variants=candidates.get(day)||new Map();variants.set(key,rows);candidates.set(day,variants);
+    };
+    for(const [d,r] of Object.entries(muse17Store.wordDays||{})){
+      const day=Number(d);if(!r?.keys?.length||!Number.isInteger(day)||day>cutoff||blocked(day))continue;
+      const pool=muse17WordPool(day),saved=new Map((r.topikSyncRowsV1||[]).filter(x=>Array.isArray(x)));
+      add(day,r.keys.map(ko=>({ko,zh:saved.get(ko)||pool.get(ko)?.zh||''})));
+    }
+    if(uid&&tpAutoEligible(uid)){
+      for(const r of [...tpWhCloudRows,...(tpWordsVerified?.uid===uid&&tpWordsVerified?.today===cutoff?tpWordsVerified.history||[]:[])])add(r.day,r.rows);
+      if(tpWordsVerified?.uid===uid&&tpWordsVerified?.today===cutoff&&tpWordsVerified?.winner)add(cutoff,tpWordsVerified.winner.rows);
+    }
+    for(const [day,variants] of candidates){
+      if(variants.size!==1)out.push({day,scope:'topik',source:'topik',rows:[],error:'STORY_TOPIK_ASSIGNED_CONFLICT'});
+      else out.push({day,scope:'topik',source:'topik',rows:variants.values().next().value});
+    }
+    return out;
+  },
   storyReviewDays(){
     const out=[],cutoff=muse17Day();
     for(const [d,r] of Object.entries(muse17Store.wordDays||{})){
@@ -34878,6 +34909,33 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       }
       return result;
     },
+    async storyAssignedDays(){
+      const uid=bwpUid(),cutoff=date(),data=load(),out=[];
+      const stamp=day=>Date.parse(day+'T00:00:00Z')/86400000;
+      const push=(day,scope,rows)=>{if(/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<=cutoff&&Array.isArray(rows)&&rows.length)out.push({day:stamp(day),scope,source:'daily',rows});};
+      if(uid&&!bwpAllowed(uid)||!uid&&localStorage.getItem('banaSyncOwner'))
+        return [{day:stamp(cutoff),scope:'daily',source:'daily',rows:[],error:'STORY_DAILY_ACCOUNT_PENDING'}];
+      for(const [day,r] of Object.entries(data.days||{})){
+        if(day===drelDay||!r?.ids?.length||day>cutoff)continue;
+        push(day,'daily',r.ids.map(ko=>({ko,zh:details(r,ko)?.[1]})));
+      }
+      for(const [day,raw] of Object.entries(data.bubbleDays||{})){
+        const r=bubbleClean(raw);if(!r||day>cutoff)continue;
+        push(day,'bubble',r.ids.map(ko=>({ko,zh:byWord.get(ko)?.[1]})));
+      }
+      if(drelDay<=cutoff){
+        const saved=dnewSaved(drelDay);
+        if(saved?.words?.length===30)push(drelDay,'daily',saved.words.map(([ko,zh])=>({ko,zh})));
+        else if(uid&&bwpAllowed(uid)&&window.banaDailyFreshCloud?.readStoryAssigned)try{
+          const rows=await window.banaDailyFreshCloud.readStoryAssigned(uid,drelDay);
+          if(uid!==bwpUid())return [];
+          if(rows?.length)push(drelDay,'daily',rows);
+          else if(data.days?.[drelDay]?.ids?.length)out.push({day:stamp(drelDay),scope:'daily',source:'daily',rows:[],error:'STORY_DAILY_RECEIPT_MISSING'});
+        }catch{out.push({day:stamp(drelDay),scope:'daily',source:'daily',rows:[],error:'STORY_DAILY_RECEIPT_UNAVAILABLE'});}
+        else if(data.days?.[drelDay]?.ids?.length)out.push({day:stamp(drelDay),scope:'daily',source:'daily',rows:[],error:'STORY_DAILY_RECEIPT_UNAVAILABLE'});
+      }
+      return out;
+    },
     async storyReviewDays(){
       const uid=bwpUid(),cutoff=date(),data=load(),out=[];
       if(uid&&!bwpAllowed(uid))return out;
@@ -40280,9 +40338,10 @@ const displayKo=w=>root.BanaSourceSpellingFix?.canonical(w.ko,w.zh)??w.ko;
 function storyTargets(batch){return batch.targets.map(w=>({term:displayKo(w),definition:w.zh}));}
 function find(s,id){return Object.values(s.batches).flatMap(x=>Object.values(x).flat()).find(b=>b.id===id);}
 function provider(prompt,options){return callAI(prompt,options);}
-function ensureStory(id,job){
+function ensureStory(id,job,{onlyMissing=false,localOnly=false}={}){
  const cacheKey=id+'|'+job.batch.id+'|'+job.phase;
  const cached=job.batch.stories[job.phase];
+ if(onlyMissing&&cached)return Promise.resolve(cached);
  // An old word-card template may be regenerated only before any answer
  // exists for that phase. Completed/answered stories remain exactly as saved.
  const oldCard=typeof cached?.title==='string'&&/^小狐狸本機短篇・(?:書店裡的字卡|圖書館的單字筆記|車站等車時的字卡|公園座椅上的複習|文具店字卡|出門辦事的一天|週末和家人出遊|忙碌的上午|充實的一天|去看醫生|陪家人看診|健康檢查|回想就醫經過)$/.test(cached.title);
@@ -40297,15 +40356,18 @@ function ensureStory(id,job){
    if(batch.demo)story=wide?root.BanaOfflineLockedStory.generate({targets:storyTargets(batch),phase,previous:phase==='D2'?batch.stories.D1:null,choiceCount:4}):root.BanaStoryDemo.story(phase,phase==='D2'?batch.stories.D1:null);
    else {
     const targets=storyTargets(batch), previous=phase==='D2'?(batch.stories.D1||batch.variants?.D1):phase==='D7'?(batch.stories.D2||batch.variants?.D2):null;
-    const canGenerate=typeof getOpenAiKey==='function'&&getOpenAiKey();
+    const canGenerate=!localOnly&&typeof getOpenAiKey==='function'&&getOpenAiKey();
     // Local story opening and saving never wait for the independent cloud-write switch.
     if(targets.length>=1&&targets.length<=6&&['daily','topik','reading'].includes(batch.source)){
-     if(canGenerate){try{story=await G.generate({targets,phase,previous,request:provider,timeoutMs:12000,choiceCount:wide?4:0});}catch{story=root.BanaOfflineLockedStory.generate({targets,phase,previous,choiceCount:wide?4:3});}}else story=root.BanaOfflineLockedStory.generate({targets,phase,previous,choiceCount:wide?4:3});
+     if(canGenerate){try{story=await G.generate({targets,phase,previous,request:provider,timeoutMs:12000,choiceCount:wide?4:0});}catch{story=root.BanaOfflineLockedStory.generate({targets,phase,previous,choiceCount:wide?4:3});}}
+     else try{story=root.BanaOfflineLockedStory.generate({targets,phase,previous,choiceCount:wide?4:3});}
+     catch(e){if(!localOnly||phase==='D3'||batch.source==='reading')throw e;story=dailyReviewFallback({source:batch.source,scope:batch.source,day:batch.first},batch.targets,targets,phase,previous,wide,1);}
     }else story=await G.generate({targets,phase,previous,request:canGenerate?provider:undefined,choiceCount:wide?4:0});
    }
    if(!batch.demo){
     const now=load(id),row=find(now,batch.id);if(!row)throw Error('找不到這一批故事，原進度仍保留。');
     const current=row.stories[phase];
+    if(onlyMissing&&(current||row.complete?.[phase]||Object.keys(row.answered?.[phase]||{}).length)){if(current)return current;throw Object.assign(Error('已作答但原篇不存在，不覆寫'),{code:'STORY_ANSWER_WITHOUT_ORIGINAL'});}
     if(current&&JSON.stringify(current)!==JSON.stringify(story)){
      if(row.complete?.[phase]||Object.keys(row.answered?.[phase]||{}).length)return current;
      if(!archiveOriginalStory(id,row,phase,current))throw Error('原篇無法封存，已保留原故事，未替換。');
@@ -40649,6 +40711,7 @@ function mountMakeup(host,source,d,rows,scope){
  section.append(tag('b','🌱 補做單字故事・'+iso(d).slice(5).replace('-','/')),
   tag('p',clean.length?'只用當天保存的 '+clean.length+' 字，最多 6 字一組，補做故事進度獨立保存。':'這天沒有完整原字表，不會另外派新字。'));
  if(clean.length)section.append(button('讀這天的單字故事',e=>void openMakeup(source,e.currentTarget,d,clean,scope)));
+ section.append(button('一鍵產生全部故事',e=>openBulk(e.currentTarget),'bws-btn'));
  host.prepend(section);
 }
 // BANA_OLD_WORD_STORY_REVIEW_1205
@@ -40817,19 +40880,20 @@ function dailyReviewFallback(record,rows,targets,phase,previous,wide,variant){
  }
  if(paragraphs.length<3)paragraphs.push({kr:idx%2?'친구들은 다음에도 이야기를 나누기로 했어요.':'친구들은 서로의 이야기를 듣고 웃었어요.',zh:idx%2?'朋友們約好下次再聊天。':'朋友們聽了彼此的故事，都笑了。'});
  const verified=(form,term)=>G.formOK(form,term)||targets.some((w,i)=>w.term===term&&entries[i].approvedForm===form);
- return G.shuffleChoices(G.validate({title:'舊字回訪・'+title,scene,paragraphs,questions},{targets,phase,previous,reviewFormCheck:verified}));
+ return G.shuffleChoices(G.validate({title:(phase==='D1'?'單字故事・':'舊字回訪・')+title,scene,paragraphs,questions},{targets,phase,previous,reviewFormCheck:verified}));
 }
 
-async function createReview(id,record,rows){
+async function createReview(id,record,rows,{onlyMissing=false,localOnly=false,initial=false}={}){
  if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_REVIEW_ACCOUNT'});
  const key=reviewKey(record.scope,record.day,rows),history=reviewLoad(id),prior=history.filter(x=>x.key===key);
- const previous=prior.at(-1)?.story||reviewOriginal(id,rows);
+ if(onlyMissing&&prior.some(x=>x.story))return prior.find(x=>x.story);
+ const previous=initial?null:prior.at(-1)?.story||reviewOriginal(id,rows);
  const targets=rows.map(x=>record.source==='daily'&&(record.scope==='daily'||record.scope==='bubble')?reviewCanonical(x):({term:displayKo(x),definition:x.zh}));
  // D2 and D7 use different contexts. Rotate the word order on repeated visits.
- const phase=previous?.phase==='D2'?'D7':'D2',reviewVariant=prior.length+1;
+ const phase=initial?'D1':previous?.phase==='D2'?'D7':'D2',reviewVariant=prior.length+1;
  const wide=Boolean(root.BanaDesktopWide?.active?.());
  let story;
- const hasProvider=typeof getOpenAiKey==='function'&&getOpenAiKey();
+ const hasProvider=!localOnly&&typeof getOpenAiKey==='function'&&getOpenAiKey();
  if(hasProvider)try{story=await G.generate({targets,phase,previous,request:provider,timeoutMs:12000,choiceCount:wide?4:0});}catch{}
  if(!story){
   if(record.source==='daily'&&(record.scope==='daily'||record.scope==='bubble')){
@@ -40841,9 +40905,10 @@ async function createReview(id,record,rows){
   }else story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});
  }
  if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_REVIEW_ACCOUNT'});
+ if(onlyMissing){const already=reviewLoad(id).find(x=>x.key===key&&x.story);if(already)return already;}
  if(previous&&story.paragraphs.map(p=>p.plain).join('|')===previous.paragraphs.map(p=>p.plain).join('|'))
   throw Object.assign(Error('新情境和上次相同，未覆寫原故事'),{code:'STORY_REVIEW_SAME'});
- const attempt={key,scope:record.scope,day:record.day,rows:structuredClone(rows),id:String(Date.now())+'-'+Math.random().toString(36).slice(2),story,createdAt:today(),answers:null};
+ const attempt={key,scope:record.scope,day:record.day,rows:structuredClone(rows),id:String(Date.now())+'-'+Math.random().toString(36).slice(2),story,createdAt:today(),answers:null,...(initial?{bulk:true}:{} )};
  if(!reviewSave(id,[...reviewLoad(id),attempt]))throw Object.assign(Error('無法儲存新的回訪故事，原紀錄未變'),{code:'STORY_REVIEW_STORAGE'});
  return attempt;
 }
@@ -40898,14 +40963,198 @@ function historyEntries(id,source){
  for(const r of reviewLoad(id)){
   if(!accepts(r.scope))continue;
   const group=r.key,number=(serial.get(group)||0)+1;serial.set(group,number);
-  add({scope:r.scope,day:r.day,kind:'回訪故事',reviewId:r.id,number,createdAt:r.createdAt,rows:r.rows||[],story:r.story,completed:Array.isArray(r.answers),
+  add({scope:r.scope,day:r.day,kind:r.bulk?'補產故事':'回訪故事',phase:r.bulk?'D1':undefined,reviewId:r.id,number,createdAt:r.createdAt,rows:r.rows||[],story:r.story,completed:Array.isArray(r.answers),
     score:Array.isArray(r.answers)&&Array.isArray(r.story?.questions)?r.story.questions.filter((q,i)=>q.answer===r.answers[i]).length:null});
  }
  return result.sort((a,b)=>b.day-a.day||a.scope.localeCompare(b.scope)||Number(a.kind==='回訪故事')-Number(b.kind==='回訪故事')||String(a.batchId||'').localeCompare(String(b.batchId||''))||String(a.phase||'').localeCompare(String(b.phase||''))||Number(!!b.archived)-Number(!!a.archived)||(a.number||0)-(b.number||0));
 }
+// BANA_STORY_BULK_MISSING: generate only missing, already assigned groups,
+// locally and serially. This path cannot submit grades or enable cloud writes.
+let bulkRunning=null;
+const batchHasAnswer=(batch,phase)=>!!batch.complete?.[phase]||Object.keys(batch.answered?.[phase]||{}).length>0;
+const pairKey=w=>JSON.stringify([String(w?.ko||'').normalize('NFC').trim(),String(w?.zh||'').normalize('NFC').trim()]);
+const validAssigned=w=>!!w?.ko&&!!w?.zh&&w.zh!=='中文資料尚未同步'&&/^[가-힣][가-힣\s·-]{0,46}$/u.test(w.ko);
+function bulkGroups(rows){
+ const groups=[],seen=new Set();
+ for(const w of rows){
+  if(!validAssigned(w)||seen.has(pairKey(w)))continue;seen.add(pairKey(w));
+  let g=groups.find(x=>x.length<6&&!x.some(y=>M.key(y.ko)===M.key(w.ko)));
+  if(!g){g=[];groups.push(g);}g.push(w);
+ }
+ return groups;
+}
+function bulkAssertLocal(id){
+ if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_BULK_ACCOUNT'});
+ const ours=[storage(id),reviewStorage(id),historyArchiveKey(id)],prefix=storage(id+'|makeup|');
+ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(prefix)&&/^(daily|topik|bubble)\|[0-9]+$/.test(decodeURIComponent(k.slice(prefix.length))))ours.push(k);}
+ for(const k of ours){
+  const raw=localStorage.getItem(k);if(raw==null)continue;
+  try{
+   const parsed=JSON.parse(raw);
+   if(k===reviewStorage(id)||k===historyArchiveKey(id)){if(!Array.isArray(parsed))throw Error('bad');}
+   else if(parsed?.v!==1||!['weeks','batches','answers','reading'].every(k=>parsed[k]&&typeof parsed[k]==='object'&&!Array.isArray(parsed[k])))throw Error('bad');
+  }catch{throw Object.assign(Error('本機故事資料未能讀取，已保留原檔'),{code:'STORY_BULK_LOCAL_INVALID'});}
+ }
+}
+function bulkCollect(id,records,d){
+ const skipped=[],jobs=[],errors=[],coverage=new Map(),groups=new Set(),counted=new Set();
+ const recordKey=(scope,day)=>scope+'|'+day;
+ const mark=(scope,day,rows)=>{const k=recordKey(scope,day),set=coverage.get(k)||new Set();for(const w of rows||[])set.add(pairKey(w));coverage.set(k,set);};
+ const history=[...historyEntries(id,'daily'),...historyEntries(id,'topik')];
+ const histKeys=new Set(history.filter(x=>x.kind==='原始故事'||x.kind==='補做原篇').map(x=>JSON.stringify([x.scope,x.day,x.phase,makeupSignature(x.rows||[])])));
+ for(const r of history) mark(r.scope,r.day,r.rows);
+ const loadScope=(sid,scopeInfo)=>{
+  const state=load(sid),ids=new Map();
+  for(const slot of Object.values(state.batches||{}))for(const src of ['daily','topik']){
+   if(!Array.isArray(slot?.[src]))continue;
+   for(const b of slot[src])if(typeof b?.id==='string')ids.set(b.id,(ids.get(b.id)||0)+1);
+  }
+  for(const [slotDay,slot] of Object.entries(state.batches||{}))for(const [src,rows] of Object.entries(slot||{})){
+   if(!['daily','topik'].includes(src)||!Array.isArray(rows))continue;
+   if(scopeInfo&&src!==(scopeInfo.scope==='topik'?'topik':'daily'))continue;
+   for(const batch of rows){
+    if(!batch||typeof batch!=='object')continue;
+    const day=scopeInfo?.day??batch.first,scope=scopeInfo?.scope??src;
+    if(!Number.isInteger(day)||day>d||!Array.isArray(batch.targets)||!batch.targets.length)continue;
+    mark(scope,day,batch.targets);
+    const group=JSON.stringify([sid,batch.id]);
+    if(groups.has(group))continue;groups.add(group);
+    const info={scope,day,id:sid,batchId:batch.id,rows:batch.targets};
+    if(typeof batch.id!=='string'||ids.get(batch.id)!==1||!batch.stories||!batch.complete||!batch.answered||!Number.isInteger(batch.first)){
+      errors.push({...info,kind:'original',phase:'D1',key:group+'|conflict',code:'STORY_BULK_GROUP_CONFLICT'});continue;
+    }
+    const stages=Object.keys(M.offsets),i=stages.findIndex(p=>!batch.complete[p]),phase=stages[i];
+    const scheduled=i<0?Infinity:Math.max(batch.first+M.offsets[phase],i?(batch.complete[stages[i-1]]||0)+1:0);
+    const phases=new Set(['D1',...(scheduled<=d?[phase]:[])]);
+    for(const phase of phases){
+     const item={...info,kind:'original',phase,key:group+'|'+phase};
+     const oldStory=batch.stories?.[phase]||histKeys.has(JSON.stringify([scope,day,phase,makeupSignature(batch.targets)]));
+     if(oldStory){skipped.push(item);counted.add(JSON.stringify([scope,day,phase,makeupSignature(batch.targets)]));continue;}
+     if(batchHasAnswer(batch,phase)){errors.push({...item,code:'STORY_ANSWER_WITHOUT_ORIGINAL'});continue;}
+     jobs.push(item);
+    }
+   }
+  }
+ };
+ loadScope(id,null);
+ const prefix=storage(id+'|makeup|');
+ try{for(let i=0;i<localStorage.length;i++){
+  const key=localStorage.key(i);if(!key?.startsWith(prefix))continue;
+  const m=/^(daily|topik|bubble)\|([0-9]+)$/.exec(decodeURIComponent(key.slice(prefix.length)));
+  if(m)loadScope(makeupId(m[1],Number(m[2])),{scope:m[1],day:Number(m[2])});
+ }}catch{}
+ for(const r of history){
+  const key=JSON.stringify([r.scope,r.day,r.phase||'review',makeupSignature(r.rows||[])]);
+  if(counted.has(key))continue;counted.add(key);skipped.push({scope:r.scope,day:r.day,rows:r.rows||[],kind:'saved',key});
+ }
+ const seen=new Set();
+ for(const r of records){
+  if(!Number.isInteger(r.day)||r.day>d||!['daily','bubble','topik'].includes(r.scope)||!Array.isArray(r.rows))continue;
+  const scope=r.scope,day=r.day;
+  if(r.error){errors.push({scope,day,kind:'record',key:recordKey(scope,day)+'|error',code:r.error,rows:[]});continue;}
+  const raw=r.rows.map(w=>({ko:String(w?.ko||'').normalize('NFC').trim(),zh:String(w?.zh||'').normalize('NFC').trim()}));
+  if(raw.some(w=>!validAssigned(w)))errors.push({scope,day,kind:'record',key:recordKey(scope,day)+'|invalid',code:'STORY_ASSIGNED_WORD_UNAVAILABLE',rows:raw.filter(w=>!validAssigned(w))});
+  // Group the full saved row order first so failed groups stay stable after
+  // successful groups are excluded on retry.
+  const chunks=bulkGroups(raw),signature=recordKey(scope,day)+'|'+makeupSignature(raw);
+  if(seen.has(signature))continue;seen.add(signature);
+  chunks.forEach((chunk,index)=>{
+   const covered=coverage.get(recordKey(scope,day))||new Set();
+   const left=chunk.filter(w=>!covered.has(pairKey(w)));
+   const item={scope,day,kind:'supplement',index:index+1,rows:left,source:scope==='topik'?'topik':'daily',key:reviewKey(scope,day,left)};
+   if(!left.length)return;
+   const existing=reviewLoad(id).some(x=>x.key===item.key&&x.story);
+   if(existing){skipped.push(item);mark(scope,day,left);return;}
+   jobs.push(item);mark(scope,day,left);
+  });
+ }
+ return {jobs,skipped,errors};
+}
+async function bulkSources(id,d){
+ const records=[],errors=[];
+ for(const source of ['daily','topik']){
+  if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_BULK_ACCOUNT'});
+  try{
+   const api=source==='daily'?root.banaDailyWords:root.banaCourseP1Topik;
+   if(!api?.storyAssignedDays)throw Error('missing-source');
+   let timeout;try{
+    const rows=await Promise.race([Promise.resolve(api.storyAssignedDays()),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Object.assign(Error('原清單讀取逾時'),{code:'STORY_ASSIGNED_DAYS_TIMEOUT'})),10000);})]);
+    records.push(...rows);
+   }finally{clearTimeout(timeout);}
+  }catch(e){errors.push({scope:source,day:d,kind:'record',key:source+'|source',code:storyCode(e,'STORY_ASSIGNED_DAYS_UNAVAILABLE'),rows:[]});}
+ }
+ if(root.Bana2027Season?.current?.(d)&&root.Bana2027UI?.ready?.())for(const source of ['daily','topik']){
+  const rows=root.Bana2027UI.reviewRows?.(source,d)||[];
+  if(rows.length)records.push({day:d,scope:source,source,reviewOnly:true,rows:rows.map(([ko,zh])=>({ko,zh}))});
+ }
+ return {records,errors};
+}
+async function bulkGenerateItem(id,item){
+ bulkAssertLocal(id);
+ if(item.kind==='original'){
+  const batch=find(load(item.id),item.batchId);if(!batch)throw Object.assign(Error('原故事組已不存在'),{code:'STORY_BULK_GROUP_MISSING'});
+  if(batch.stories?.[item.phase])return {skipped:true};
+  if(batchHasAnswer(batch,item.phase))throw Object.assign(Error('已作答但未保存原篇'),{code:'STORY_ANSWER_WITHOUT_ORIGINAL'});
+  const story=await ensureStory(item.id,{batch,phase:item.phase},{onlyMissing:true,localOnly:true});
+  if(!find(load(item.id),item.batchId)?.stories?.[item.phase])throw Object.assign(Error('故事未儲存'),{code:'STORY_BULK_STORAGE'});
+  return {story};
+ }
+ const existing=reviewLoad(id).find(x=>x.key===item.key&&x.story);
+ if(existing)return {skipped:true};
+ const attempt=await createReview(id,item,item.rows,{onlyMissing:true,localOnly:true,initial:true});
+ if(!reviewLoad(id).some(x=>x.key===item.key&&x.story))throw Object.assign(Error('故事未儲存'),{code:'STORY_BULK_STORAGE'});
+ return {story:attempt.story,attempt};
+}
+function bulkLabel(x){return iso(x.day)+'・'+historyScopeName(x.scope)+(x.kind==='original'?'・'+historyPhaseName(x.phase):x.index?'・第 '+x.index+' 組':'・原清單')+(x.rows?.length?'・'+x.rows.map(w=>w.ko).filter(Boolean).join('、'):'');}
+function openBulk(trigger){
+ const id=owner(),v={id,source:'daily',trigger,stage:'bulk'};view=v;
+ const b=frame('一鍵產生全部故事','只處理目前帳號已保存的每日、TOPIK 與泡泡字表（含補做）。已有故事照常保留；不新增單字、不代作答、不開啟故事同步。');
+ const previous=bulkRunning;
+ const status=tag('p','正在讀取已保存的原練習日期。','bws-muted');status.setAttribute('role','status');b.append(status);
+ const controls=tag('div','','bsf-chips'),result=tag('section','','bsf-questions');b.append(controls,result);
+ const showResults=(report)=>{
+  if(view!==v)return;
+  if(owner()!==id){status.textContent='帳號已切換，已停止；原故事保留。';result.replaceChildren();controls.replaceChildren(button('返回',()=>getDialog().close()));return;}
+  status.textContent=(report.stopped?'已停止・':'')+'已產生 '+report.success.length+' 組・已有故事 '+report.skipped.length+' 組・失敗 '+report.errors.length+' 組・尚未處理 '+report.remaining+' 組';
+  result.replaceChildren();
+  for(const x of report.errors){const row=tag('section','','bsf-paper');row.append(tag('b',bulkLabel(x)),tag('p','錯誤代碼：'+x.code));if(x.message)row.append(tag('small',x.message));result.append(row);}
+  for(const x of report.success){const row=tag('section','','bsf-paper');row.append(tag('small',bulkLabel(x),'bws-muted'),tag('b',x.story?.title||'單字故事'));row.append(button('閱讀這組',()=>openStoryHistory(x.scope==='topik'?'topik':'daily',trigger,x.day)));result.append(row);}
+ };
+ const run=async()=>{
+  if(bulkRunning||view!==v||owner()!==id)return;
+  let settle;const token={cancel:false,done:new Promise(r=>settle=r)};bulkRunning=token;
+  controls.replaceChildren(button('停止（已完成會保留）',()=>{token.cancel=true;}));
+  const report={success:[],skipped:[],errors:[],remaining:0};
+  try{
+   bulkAssertLocal(id);const d=today(),sources=await bulkSources(id,d);if(owner()!==id||token.cancel||view!==v)return;
+   bulkAssertLocal(id);
+   for(const source of ['daily','topik']){
+    const saved=sources.records.some(x=>x.scope===source&&x.day===d&&x.rows?.length&&!x.error&&!x.reviewOnly);
+    if(saved&&!token.cancel&&owner()===id)try{prepare(source,d);}catch(e){report.errors.push({scope:source,day:d,kind:'record',rows:[],code:storyCode(e,'STORY_TODAY_GROUP_UNAVAILABLE')});}
+   }
+   const plan=bulkCollect(id,sources.records,d);report.skipped.push(...plan.skipped);report.errors.push(...sources.errors,...plan.errors);
+   report.remaining=plan.jobs.length;showResults(report);
+   for(const item of plan.jobs){
+    if(token.cancel||view!==v||owner()!==id)break;
+    try{const x=await bulkGenerateItem(id,item);if(x.skipped)report.skipped.push(item);else report.success.push({...item,story:x.story});}
+    catch(e){report.errors.push({...item,code:storyCode(e,'STORY_BULK_GENERATE'),message:String(e?.message||'').slice(0,180)});}
+    report.remaining--;showResults(report);
+    await new Promise(r=>setTimeout(r,0));
+   }
+  }catch(e){report.errors.push({scope:'daily',day:today(),kind:'record',rows:[],code:storyCode(e,'STORY_BULK_LOCAL')});}
+  finally{
+   if(bulkRunning===token)bulkRunning=null;settle();
+   report.stopped=token.cancel||owner()!==id;
+   if(view===v){showResults(report);if(owner()!==id)return;controls.replaceChildren(button('再檢查並只補剩餘故事',run,'bws-btn primary'),button('每日歷史故事',()=>openStoryHistory('daily',trigger)),button('TOPIK 歷史故事',()=>openStoryHistory('topik',trigger)));if(!report.stopped&&!report.success.length&&!report.skipped.length&&!report.errors.length)result.append(tag('p','目前沒有已保存的原字表可以產生。沒有重新派字。'));}
+  }
+ };
+ if(previous){previous.cancel=true;status.textContent='正在等上一輪安全結束，已產生的故事會保留。';void previous.done.then(()=>{if(view===v&&owner()===id)void run();});}else void run();
+}
+
 function openStoryHistory(source,trigger,selectedDay=null){
  const id=owner(),v={id,source,trigger,stage:'history'};view=v;
  const b=frame('歷史故事','重讀這台裝置已保存的原篇和每次回訪，不計入新字、不修改作答或掌握度。');
+ b.append(button('一鍵產生全部故事',e=>openBulk(e.currentTarget),'bws-btn primary'));
  const rows=historyEntries(id,source);
  if(!rows.length){b.append(tag('p','這台裝置目前沒有保存的故事原文。其他裝置的故事不會自動同步，也不會用新故事冒充原篇。'));return;}
  const days=[...new Set(rows.map(x=>x.day))];
@@ -40957,6 +41206,7 @@ function openSeasonReview(source,trigger,d,rows){
  const v={id,source,trigger,review:true,stage:'picker',seasonReview:{d,rows}};view=v;
  const r={day:root.Bana2027Season.day(d),scope:source,source,rows:groups.flat()};
  const b=frame('2027 週期故事複習','只用這一軌當日複習字，每篇最多 6 個，不會改寫舊作答。');
+ b.append(button('一鍵產生全部故事',e=>openBulk(e.currentTarget),'bws-btn primary'));
  groups.forEach((g,i)=>{const prior=reviewLoad(id).filter(x=>x.key===reviewKey(r.scope,r.day,g));const resume=prior.at(-1);
    const sec=tag('section','','bsf-paper');sec.append(tag('p','第 '+(i+1)+' 組・'+g.length+' 字'));
    if(resume&&!resume.answers)sec.append(button('繼續上次故事',()=>{v.record=r;v.rows=g;v.attempt=resume;v.responses={};drawReview(v);}));
@@ -40970,7 +41220,7 @@ async function openReviewPicker(source,trigger){
  if(view!==v||owner()!==id)return;
  const clean=records.map(r=>({...r,groups:reviewGroups(r.rows)})).filter(r=>r.groups.length);
  const b=frame('舊字故事回訪','先選原練習日期與組別，再換新情境作答；原紀錄不變。');
- b.append(button('歷史故事',()=>openStoryHistory(source,trigger),'bws-btn'));
+ b.append(button('歷史故事',()=>openStoryHistory(source,trigger),'bws-btn'),button('一鍵產生全部故事',e=>openBulk(e.currentTarget),'bws-btn primary'));
  if(!clean.length){b.append(tag('p','目前讀不到已作答的歷史字表；不會用今日新字替代。'));return;}
  const select=tag('select');select.setAttribute('aria-label','選擇已練過的日期');
  clean.forEach((r,i)=>{const label=r.scope==='bubble'?'泡泡':r.source==='topik'?'TOPIK 單字':'每日單字';const o=tag('option',iso(r.day)+'・'+label+'・'+r.groups.flat().length+' 字');o.value=String(i);select.append(o);});
@@ -41016,7 +41266,7 @@ function mount(host,source,d=today()){
  const id=owner(), state=load(id), jobs=M.due(state,d,source);const section=tag('aside','','bsf-entry');
  section.dataset.banaStoryEntry=source;
  section.append(tag('b','🌱 單字故事'),tag('p', jobs.length?'今天可做 '+jobs.length+' 組・同日答對不列入跨日掌握。':'使用這一頁原有單字安排故事與到期複習。'));
- section.append(button('接著讀單字故事',e=>void open(source,e.currentTarget)));
+ section.append(button('接著讀單字故事',e=>void open(source,e.currentTarget)),button('一鍵產生全部故事',e=>openBulk(e.currentTarget),'bws-btn'));
  if(!jobs.length)section.append(button('看六字流程示範',e=>launchDemo(e.currentTarget)));
  if(!root.Bana2027Season.current(d))for(const [k,title] of [['cycle60','三天 60 字故事抽考'],['week150','一週 150 字故事抽考']]){
   if(M.assessment(state,d,k))section.append(button(title,e=>void openAssessment(k,source,e.currentTarget)));
@@ -41060,7 +41310,7 @@ async function receipt(){
  const b=candidates[0],next=Math.max(b.first+1,b.complete.D1+1);
  return {serverVerified:true,wordCount:6,originalEntry:b.source,dayOne:iso(b.complete.D1),dayTwoAvailable:!b.complete.D2&&d>=next,dayTwoOpens:iso(next),dayTwoComplete:Boolean(b.complete.D2),existingProgressChangedByCheck:false};
 }
-root.BanaIntegratedStories=Object.freeze({mount,mountMakeup,mountReview,openSeasonReview,openReviewPicker,open,launchDemo,prepare,receipt,todayGate,canWriteStories,captureReading:()=>{const id=owner();scan(id,load(id),today());}});
+root.BanaIntegratedStories=Object.freeze({mount,mountMakeup,mountReview,openSeasonReview,openReviewPicker,openBulk,open,launchDemo,prepare,receipt,todayGate,canWriteStories,captureReading:()=>{const id=owner();scan(id,load(id),today());}});
 })(window);
 
 </script>

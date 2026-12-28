@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1219,
-  "version": "2026.12.28.1219",
+  "versionCode": 1220,
+  "version": "2026.12.28.1220",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1219-2026.12.28.1219.zip",
-  "bytes": 54530579,
-  "sha256": "b66668dc98ed269d75ff558d358e59624bb1ed8f9fc32e665b5f32bbd297da7d",
-  "notes": "Android 平板橫直向適配電腦寬版；手機原版、網站與 Windows 版面、元旦排程及原紀錄不變。"
+  "bundleUrl": "bana-web-1220-2026.12.28.1220.zip",
+  "bytes": 54535516,
+  "sha256": "8b716feb100f20541560dd4549f9f7f8de858e934daa7957d17c0291ba19345d",
+  "notes": "一鍵產生全部已派單字故事；保留既有故事與作答，缺少才補產，可停止與續跑，仍先存本機。"
 }
