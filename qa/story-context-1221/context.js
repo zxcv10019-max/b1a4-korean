@@ -6,7 +6,7 @@ const reviewedContext1221=[
 ['월요일','weekday','星期一|週一|周一|禮拜一','월요일','@에 새 수업이 시작해요','星期一開始新的課程'],
 ['일요일','weekday','星期日|星期天|週日|周日|禮拜日|禮拜天','일요일','@에는 가족과 시간을 보내요','星期日和家人一起度過時間'],
 ['덕분','cause','多虧|多虧（某人或某事）|托福|託福|幸虧|托～的福|託～的福|多虧某人|多虧某人的幫忙','덕분','친구 @에 길을 쉽게 찾았어요','多虧朋友，很容易就找到了路'],
-['모레','time','後天','모레','@에 친구가 집에 와요','後天朋友要來家裡'],
+['모레','time','後天','모레','@ 친구가 집에 와요','後天朋友要來家裡'],
 ['점심','time','中午|正午','점심','@에 달력을 확인했어요','中午確認了日曆'],
 ['점심','meal','午餐|中餐|午飯','점심','친구와 @을 먹었어요','和朋友吃了午餐'],
 ['목소리','sound','嗓音|聲音|人聲|說話聲','목소리','전화로 친구의 @를 들었어요','透過電話聽到了朋友的聲音'],
@@ -18,9 +18,9 @@ const reviewedContext1221=[
 ['수요일','weekday','星期三|週三|周三|禮拜三','수요일','@에 도서관에 갔어요','星期三去了圖書館'],
 ['금요일','weekday','星期五|週五|周五|禮拜五','금요일','@에 친구를 만나요','星期五見朋友'],
 ['토요일','weekday','星期六|週六|周六|禮拜六','토요일','@에 시장에 갈 거예요','星期六要去市場'],
-['어제','time','昨天','어제','@에 비가 왔어요','昨天下了雨'],
+['어제','time','昨天','어제','@ 비가 왔어요','昨天下了雨'],
 ['오늘','time','今天','오늘','@은 날씨가 좋아요','今天天氣很好'],
-['내일','time','明天','내일','@에 학교에 가요','明天去學校'],
+['내일','time','明天','내일','@ 학교에 가요','明天去學校'],
 ['저녁','meal','晚餐|晚飯','저녁','가족과 @을 먹어요','和家人吃晚餐'],
 ['저녁','time','晚上|傍晚','저녁','@에 산책을 해요','晚上散步'],
 ['새벽','time','凌晨|黎明','새벽','@에 일어났어요','凌晨起床了'],
@@ -41,7 +41,7 @@ const reviewedContext1221=[
 ['씨앗','object','種子','씨앗','화분에 @을 심었어요','在花盆裡種下種子'],
 ['주스','drink','果汁','주스','아침에 @를 마셨어요','早上喝了果汁'],
 ['지갑','object','錢包|皮夾','지갑','가방에서 @을 꺼냈어요','從包包拿出錢包'],
-['앨범','object','專輯|相簿','앨범','친구에게 @을 보여 줬어요','給朋友看了相簿'],
+['앨범','object','相簿','앨범','친구에게 @을 보여 줬어요','給朋友看了相簿'],['앨범','object','專輯','앨범','가수의 새 @을 샀어요','買了歌手的新專輯'],
 ['삼계탕','food','人蔘雞湯|人參雞湯','삼계탕','식당에서 @을 먹었어요','在餐廳吃了人參雞湯'],
 ['떡볶이','food','辣炒年糕','떡볶이','친구와 @를 나눠 먹었어요','和朋友一起分著吃辣炒年糕'],
 ['짬뽕','food','海鮮麵|辣海鮮麵','짬뽕','식당에서 @을 주문했어요','在餐廳點了海鮮麵'],
@@ -91,4 +91,41 @@ function stockContext1221(w,i){
  const hit=contextMark1221(text,term,i);if(!hit)return null;
  const options=sourceCatalog1221.filter(r=>r[5]===topic&&r[4]===cat&&r[0]!==term).map(r=>r[1]);
  return{...hit,zh:translation.trim().replace(/[.!?。！？]+$/u,''),approvedForm:hit.form,cat,options};
+}
+
+function coherentCalendar1221(targets,entries,phase,previous,cap){
+ if(phase!=='D1'||previous||targets.length!==6)return null;
+ const map=new Map(targets.map((w,i)=>[w.term,i]));
+ const has=words=>words.every(w=>map.has(w));
+ const mark=w=>'{{'+map.get(w)+'|'+w+'}}';
+ const sense=(w,aliases)=>reviewMeaningParts(targets[map.get(w)].definition).some(x=>aliases.includes(x));
+ let lines,scene,title,prompt,choices,explanation;
+ if(has(['아침','목요일','덕분','모레','월요일','일요일'])){
+  const meal=sense('아침',['早餐','早飯']),morning=sense('아침',['早上','早晨','清晨']);if(!meal&&!morning)return null;
+  lines=[
+   [mark('월요일')+(meal?'에 '+mark('아침')+'을 먹고': ' '+mark('아침')+'에')+' 친구에게 전화했어요.',meal?'星期一吃過早餐後打電話給朋友。':'星期一早上打電話給朋友。'],
+   ['친구는 '+mark('모레')+' 말고 '+mark('목요일')+'에 만나자고 했어요.','朋友提議不要後天，改星期四見面。'],
+   [mark('일요일')+'에는 가족 모임이 있어서 시간이 없대요.','朋友說星期日要家庭聚會而沒有時間。'],
+   ['친구 '+mark('덕분')+'에 이번 주 약속을 정할 수 있었어요.','多虧朋友，順利約好了這星期見面的時間。']
+  ];
+  scene='친구와 약속 잡기';title='和朋友安排見面時間';prompt='친구와 언제 만나기로 했어요?';choices=['목요일','수요일','월요일','일요일'];explanation='朋友提議星期四見面。';
+ }else if(has(['점심','목소리','어린이날','결혼식','생일','요일'])){
+  const meal=sense('점심',['午餐','中餐','午飯']),noon=sense('점심',['中午','正午']);if(!meal&&!noon)return null;
+  lines=[
+   [(meal?mark('점심')+'을 먹고':mark('점심')+'에')+' 달력에서 오늘 날짜와 '+mark('요일')+'을 확인했어요.',meal?'吃過午餐後，在日曆上確認今天的日期和星期幾。':'中午看日曆確認了今天的日期和星期幾。'],
+   ['친구에게 전화했는데 '+mark('목소리')+'가 정말 밝았어요.','打電話給朋友，朋友的聲音聽起來很開朗。'],
+   ['친구는 '+mark('어린이날')+'에 조카 '+mark('생일')+'을 축하하러 간다고 했어요.','朋友說兒童節要去幫姪子慶生。'],
+   ['다음 주말에는 사촌의 '+mark('결혼식')+'에 함께 가기로 했어요.','約好下個週末一起去參加堂表親的婚禮。']
+  ];
+  scene='달력을 보며 일정 확인하기';title='看日曆安排聚會';prompt='친구는 어린이날에 무엇을 하러 가요?';choices=['조카 생일을 축하하러','결혼식에 참석하러','병원에 진료받으러','학교에 공부하러'];explanation='朋友說兒童節要去幫姪子慶生。';
+ }else return null;
+ // These are two audited, coherent D1 passages; all answer meanings derive from the locked row.
+ const paragraphs=lines.map(([kr,zh])=>({kr,zh}));
+ const questions=[{kind:'comprehension',prompt,choices:choices.slice(0,cap),answer:0,explanation}];
+ for(const [i,w] of targets.entries()){
+  const p=paragraphs.find(p=>p.kr.includes('{{'+i+'|'));if(!p)return null;
+  const plain=p.kr.replace(/\{\{\d+\|([^}]+)\}\}/gu,'$1');
+  questions.push({kind:'context',id:i,prompt:plain+'「'+w.term+'」的中文意思是什麼？',choices:entries[i].choices,answer:0,explanation:w.term+'＝'+w.definition});
+ }
+ return G.shuffleChoices(G.validate({title:'單字故事・'+title,scene,paragraphs,questions},{targets,phase,previous}));
 }
