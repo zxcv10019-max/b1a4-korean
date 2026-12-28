@@ -48,7 +48,11 @@ def patch(s):
         s=s.replace(old,new)
     s=replace(s,'if(!marked){const senses=w.definition.split', "if(!marked&&!stock&&!offline&&!lex&&!meta.example&&reviewedContext1221.some(x=>x[0]===w.term))throw Object.assign(Error('原詞釋義未核對：'+w.term),{code:'STORY_REVIEW_SOURCE_CONTEXT',diagnostic:{targetIndex:i}});\n  if(!marked){const senses=w.definition.split")
     s=replace(s,' });\n const settings=['," });\n const coherent=coherentCalendar1221(targets,entries,phase,previous,cap);if(coherent)return coherent;\n const settings=[")
-    s=replace(s,'const wide=Boolean(root.BanaDesktopWide?.active?.()),wideUpgrade=', 'const wide=localOnly||Boolean(root.BanaDesktopWide?.active?.()),wideUpgrade=')
+    if 'const wide=Boolean(root.BanaDesktopWide?.active?.()),wideUpgrade=' in s:
+        s=replace(s,'const wide=Boolean(root.BanaDesktopWide?.active?.()),wideUpgrade=', 'const wide=localOnly||Boolean(root.BanaDesktopWide?.active?.()),wideUpgrade=')
+    else:
+        s=replace(s,'else try{story=root.BanaOfflineLockedStory.generate({targets,phase,previous});}', 'else try{story=root.BanaOfflineLockedStory.generate({targets,phase,previous,choiceCount:localOnly?4:3});}')
+        s=replace(s,'batch.targets,targets,phase,previous,false,1);','batch.targets,targets,phase,previous,localOnly,1);')
     # Four choices for missing bulk generation, irrespective of viewport.
     start=s.index('async function createReview(id,record,rows,')
     end=s.index('// BANA_SAVED_STORY_LIBRARY_1212',start)
