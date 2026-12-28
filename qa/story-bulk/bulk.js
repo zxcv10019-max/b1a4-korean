@@ -4,6 +4,15 @@ let bulkRunning=null;
 const batchHasAnswer=(batch,phase)=>!!batch.complete?.[phase]||Object.keys(batch.answered?.[phase]||{}).length>0;
 const pairKey=w=>JSON.stringify([String(w?.ko||'').normalize('NFC').trim(),String(w?.zh||'').normalize('NFC').trim()]);
 const validAssigned=w=>!!w?.ko&&!!w?.zh&&w.zh!=='中文資料尚未同步'&&/^[가-힣][가-힣\s·-]{0,46}$/u.test(w.ko);
+function bulkGroups(rows){
+ const groups=[],seen=new Set();
+ for(const w of rows){
+  if(!validAssigned(w)||seen.has(pairKey(w)))continue;seen.add(pairKey(w));
+  let g=groups.find(x=>x.length<6&&!x.some(y=>M.key(y.ko)===M.key(w.ko)));
+  if(!g){g=[];groups.push(g);}g.push(w);
+ }
+ return groups;
+}
 function bulkAssertLocal(id){
  if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_BULK_ACCOUNT'});
  const ours=[storage(id),reviewStorage(id),historyArchiveKey(id)],prefix=storage(id+'|makeup|');
@@ -13,7 +22,7 @@ function bulkAssertLocal(id){
   try{
    const parsed=JSON.parse(raw);
    if(k===reviewStorage(id)||k===historyArchiveKey(id)){if(!Array.isArray(parsed))throw Error('bad');}
-   else if(parsed?.v!==1||!parsed.weeks||!parsed.batches||!parsed.answers||!parsed.reading)throw Error('bad');
+   else if(parsed?.v!==1||!['weeks','batches','answers','reading'].every(k=>parsed[k]&&typeof parsed[k]==='object'&&!Array.isArray(parsed[k])))throw Error('bad');
   }catch{throw Object.assign(Error('本機故事資料未能讀取，已保留原檔'),{code:'STORY_BULK_LOCAL_INVALID'});}
  }
 }
@@ -77,7 +86,7 @@ function bulkCollect(id,records,d){
   if(raw.some(w=>!validAssigned(w)))errors.push({scope,day,kind:'record',key:recordKey(scope,day)+'|invalid',code:'STORY_ASSIGNED_WORD_UNAVAILABLE',rows:raw.filter(w=>!validAssigned(w))});
   // Group the full saved row order first so failed groups stay stable after
   // successful groups are excluded on retry.
-  const chunks=reviewGroups(raw),signature=recordKey(scope,day)+'|'+makeupSignature(raw);
+  const chunks=bulkGroups(raw),signature=recordKey(scope,day)+'|'+makeupSignature(raw);
   if(seen.has(signature))continue;seen.add(signature);
   chunks.forEach((chunk,index)=>{
    const covered=coverage.get(recordKey(scope,day))||new Set();
