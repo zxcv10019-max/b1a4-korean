@@ -1,0 +1,50 @@
+name: Verify 1221 story context candidate
+on:
+  push:
+    branches: [candidate/bana-1221-context-coverage]
+    paths: ['.github/workflows/bana-story-context-1221.yml','qa/story-context-1221/**']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage local candidate from actual 1220
+        run: |
+          set -euo pipefail
+          mkdir -p stage
+          cp index.html desktop.html stage/
+          zipfile="$(find updates -name 'bana-web-1220-*.zip' | head -1)"
+          test -n "$zipfile"
+          unzip -p "$zipfile" index.html > stage/android.html
+          python qa/story-context-1221/patch.py stage/{index,desktop,android}.html
+          python - <<'PY'
+          import re, subprocess
+          from pathlib import Path
+          for f in Path('stage').glob('*.html'):
+           for i,m in enumerate(re.finditer(r'<script\b[^>]*>(.*?)</script>',f.read_text(),re.S)):
+            if not m[1].strip():continue
+            if re.search(r'<script[^>]*type=["\'](?:application/json|importmap)',m[0]):continue
+            tmp=Path('stage/check.js');tmp.write_text(m[1])
+            if subprocess.run(['node','--check',str(tmp)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode:
+             print(f,'syntax failed',i);raise SystemExit(1)
+           print(f,'syntax PASS')
+          PY
+      - name: Exact reported group coverage and public vocabulary regressions
+        run: |
+          for f in stage/*.html; do
+            echo "$f"
+            node qa/story-context-1221/test_context.cjs "$f"
+          done
+      - name: Re-run actual bulk flow and prior safety regressions
+        run: |
+          git fetch --no-tags --depth=1 origin af59554d406621c88b4596239898472e28ddd8e9
+          git show FETCH_HEAD:qa/story-bulk/test_bulk.cjs > stage/test_bulk.cjs
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+          node stage/test_bulk.cjs stage/{index,desktop,android}.html
