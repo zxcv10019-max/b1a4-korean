@@ -46,8 +46,8 @@ def patch(s):
         new='에게서|한테서|에서는|에는|에도|으로는|로는|부터는|까지는|에게는|으로|에서|에게|한테|께서|께|까지|부터|처럼|보다|하고|이랑|이나|입니다|이다|이에요|예요|이었어요|였어요|이라고|라고|이라서|라서|이면|라면|인데요|인데|인가요|인가|인지|은|는|이|가|을|를|의|에|로|와|과|도|만'
         if old not in s: raise ValueError('marker boundary anchor')
         s=s.replace(old,new)
-    s=replace(s,'if(!marked){const senses=w.definition.split', "if(!marked&&!stock&&!offline&&!lex&&!meta.example&&reviewedContext1221.some(x=>x[0]===w.term))throw Object.assign(Error('原詞釋義未核對：'+w.term),{code:'STORY_REVIEW_SOURCE_CONTEXT',diagnostic:{targetIndex:i}});\\n  if(!marked){const senses=w.definition.split")
-    s=replace(s,' });\n const settings=['," });\\n const coherent=coherentCalendar1221(targets,entries,phase,previous,cap);if(coherent)return coherent;\\n const settings=[")
+    s=replace(s,'if(!marked){const senses=w.definition.split', "if(!marked&&!stock&&!offline&&!lex&&!meta.example&&reviewedContext1221.some(x=>x[0]===w.term))throw Object.assign(Error('原詞釋義未核對：'+w.term),{code:'STORY_REVIEW_SOURCE_CONTEXT',diagnostic:{targetIndex:i}});\n  if(!marked){const senses=w.definition.split")
+    s=replace(s,' });\n const settings=['," });\n const coherent=coherentCalendar1221(targets,entries,phase,previous,cap);if(coherent)return coherent;\n const settings=[")
     s=replace(s,'const wide=Boolean(root.BanaDesktopWide?.active?.()),wideUpgrade=', 'const wide=localOnly||Boolean(root.BanaDesktopWide?.active?.()),wideUpgrade=')
     # Four choices for missing bulk generation, irrespective of viewport.
     start=s.index('async function createReview(id,record,rows,')
