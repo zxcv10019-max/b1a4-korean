@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1222,
-  "version": "2026.12.28.1222",
+  "versionCode": 1223,
+  "version": "2026.12.28.1223",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1222-2026.12.28.1222.zip",
-  "bytes": 54591081,
-  "sha256": "e4bc371cfafe1957e7451d2ad9161326ad010ae00d1e815c773b0b75822e3398",
-  "notes": "擴充已核對的韓中詞義對照及日期寫法，保留既有故事、單字、進度與作答。"
+  "bundleUrl": "bana-web-1223-2026.12.28.1223.zip",
+  "bytes": 54596833,
+  "sha256": "aaedc8e4b68ffd7a3c3dcccc1a45d85839e41ba82201fb7b571332983360b20b",
+  "notes": "補足已核對的歷史詞組自然情境與四選一例句，保留既有故事及作答。"
 }
