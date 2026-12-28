@@ -30,3 +30,8 @@ for(const alias of ['星期４','星期4','礼拜四','禮拜4','周4','週四�
 for(const alias of ['星期６','禮拜6','礼拜六','週六（土曜日）','土曜日'])check([['토요일',alias]]);
 for(const falseGloss of ['星期五','星期四／星期五','四個星期','四星期','星期四的早上','木材','木曜日（星期五）'])assert.throws(()=>check([['목요일',falseGloss]]));
 console.log('PASS precise weekday aliases and contradictory wrong-date rejection');
+
+for(const [term,alias] of [['아침','早飯（名詞）'],['점심','午間'],['목소리','說話的聲音'],['덕분','多虧某人或某事'],['모레','明天的下一天'],['요일','禮拜幾'],['결혼식','結婚的典禮'],['어린이날','儿童节'],['생일','生辰'],['볼펜','球珠筆'],['운전기사','駕駛員（N）'],['양산','太陽傘'],['한국어','韓國語（名詞）'],['필리핀','菲律賓共和國'],['토요일','星期六（土）'],['목요일','星期四（Thursday）'],['목요일','星期四（四）']])check([[term,alias]]);
+for(const alias of ['星期四（土）','星期四（Friday）','星期四（五）','星期四（木曜日）／星期五'])assert.throws(()=>check([['목요일',alias]]));
+assert.throws(()=>check([['아침','電車（名詞）']]));
+console.log('PASS term-scoped variants, source annotations and contradictory date rejection');
