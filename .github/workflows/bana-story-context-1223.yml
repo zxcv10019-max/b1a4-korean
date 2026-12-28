@@ -1,0 +1,33 @@
+name: Verify reported story groups 1223
+on:
+  push:
+    branches: [candidate/bana-1223-reported-context]
+    paths: ['.github/workflows/bana-story-context-1223.yml','qa/story-context-1223/**']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage exact 1222 and apply patch
+        run: |
+          set -euo pipefail
+          mkdir -p stage
+          echo 'e4bc371cfafe1957e7451d2ad9161326ad010ae00d1e815c773b0b75822e3398  updates/bana-web-1222-2026.12.28.1222.zip' | sha256sum -c -
+          cp index.html desktop.html stage/
+          unzip -p updates/bana-web-1222-2026.12.28.1222.zip index.html > stage/android.html
+          python qa/story-context-1223/patch.py stage/{index,desktop,android}.html
+          git fetch --no-tags --depth=1 origin c6df1e147eabbeacfa209d6bf34c1eceabf046d3
+          git show FETCH_HEAD:qa/story-context-1222/test_context.cjs > stage/test_stock.cjs
+          for f in stage/*.html; do node qa/story-context-1223/test_reported.cjs "$f"; node stage/test_stock.cjs "$f"; done
+      - name: Test actual bulk button in browser
+        run: |
+          set -euo pipefail
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+          node qa/story-context-1223/test_browser.cjs stage/{index,desktop,android}.html
