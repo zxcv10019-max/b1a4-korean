@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1220,
-  "version": "2026.12.28.1220",
+  "versionCode": 1221,
+  "version": "2026.12.28.1221",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1220-2026.12.28.1220.zip",
-  "bytes": 54535516,
-  "sha256": "8b716feb100f20541560dd4549f9f7f8de858e934daa7957d17c0291ba19345d",
-  "notes": "一鍵產生全部已派單字故事；保留既有故事與作答，缺少才補產，可停止與續跑，仍先存本機。"
+  "bundleUrl": "bana-web-1221-2026.12.28.1221.zip",
+  "bytes": 54588399,
+  "sha256": "6b6f11418e53c23b2d3f3102cb6c63faa8d3aea990a2bbf4b70f4017daf4ebd0",
+  "notes": "修正故事情境讀取與詞義校驗；補足內建例句、四選一及一鍵失敗診斷，保留既有故事與作答。"
 }
