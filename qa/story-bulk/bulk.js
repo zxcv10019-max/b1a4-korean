@@ -12,19 +12,28 @@ function bulkCollect(id,records,d){
  const histKeys=new Set(history.filter(x=>x.kind==='原始故事'||x.kind==='補做原篇').map(x=>JSON.stringify([x.scope,x.day,x.phase,makeupSignature(x.rows||[])])));
  for(const r of history) mark(r.scope,r.day,r.rows);
  const loadScope=(sid,scopeInfo)=>{
-  const state=load(sid),dueMap=new Map(['daily','topik'].flatMap(src=>M.due(state,d,src).map(x=>[x.batch.id,x])));
+  const state=load(sid),ids=new Map();
+  for(const slot of Object.values(state.batches||{}))for(const src of ['daily','topik']){
+   if(!Array.isArray(slot?.[src]))continue;
+   for(const b of slot[src])if(typeof b?.id==='string')ids.set(b.id,(ids.get(b.id)||0)+1);
+  }
   for(const [slotDay,slot] of Object.entries(state.batches||{}))for(const [src,rows] of Object.entries(slot||{})){
    if(!['daily','topik'].includes(src)||!Array.isArray(rows))continue;
    if(scopeInfo&&src!==(scopeInfo.scope==='topik'?'topik':'daily'))continue;
    for(const batch of rows){
+    if(!batch||typeof batch!=='object')continue;
     const day=scopeInfo?.day??batch.first,scope=scopeInfo?.scope??src;
     if(!Number.isInteger(day)||day>d||!Array.isArray(batch.targets)||!batch.targets.length)continue;
     mark(scope,day,batch.targets);
     const group=JSON.stringify([sid,batch.id]);
     if(groups.has(group))continue;groups.add(group);
     const info={scope,day,id:sid,batchId:batch.id,rows:batch.targets};
-    const due=dueMap.get(batch.id);
-    const phases=new Set(['D1',...(due?.phase?[due.phase]:[])]);
+    if(typeof batch.id!=='string'||ids.get(batch.id)!==1||!batch.stories||!batch.complete||!batch.answered||!Number.isInteger(batch.first)){
+      errors.push({...info,kind:'original',phase:'D1',key:group+'|conflict',code:'STORY_BULK_GROUP_CONFLICT'});continue;
+    }
+    const stages=Object.keys(M.offsets),i=stages.findIndex(p=>!batch.complete[p]),phase=stages[i];
+    const scheduled=i<0?Infinity:Math.max(batch.first+M.offsets[phase],i?(batch.complete[stages[i-1]]||0)+1:0);
+    const phases=new Set(['D1',...(scheduled<=d?[phase]:[])]);
     for(const phase of phases){
      const item={...info,kind:'original',phase,key:group+'|'+phase};
      const oldStory=batch.stories?.[phase]||histKeys.has(JSON.stringify([scope,day,phase,makeupSignature(batch.targets)]));
