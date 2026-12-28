@@ -1,0 +1,47 @@
+name: Verify BANA missing story bulk flow
+on:
+  push:
+    branches: [candidate/bana-story-bulk]
+    paths: ['.github/workflows/bana-story-bulk-test.yml','qa/story-bulk/**']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage and inspect both 1218 and tablet 1219
+        run: |
+          set -euo pipefail
+          mkdir -p stage/1218 stage/1219
+          cp index.html desktop.html stage/1218/
+          unzip -p updates/bana-web-1218-2026.12.28.1218.zip index.html > stage/1218/android.html
+          git fetch --no-tags --depth=1 origin f903f83f9009bb512fea5fb3f1cc5c362fddecd6
+          git show FETCH_HEAD:index.html > stage/1219/index.html
+          git show FETCH_HEAD:desktop.html > stage/1219/desktop.html
+          zipfile="$(git ls-tree -r --name-only FETCH_HEAD updates/ | grep '/bana-web-1219-.*\.zip$' | head -1)"
+          test -n "$zipfile"
+          git show "FETCH_HEAD:$zipfile" > stage/1219/base.zip
+          unzip -p stage/1219/base.zip index.html > stage/1219/android.html
+          python qa/story-bulk/patch_bulk.py stage/{1218,1219}/{index,desktop,android}.html
+          python - <<'PY'
+          import re, subprocess
+          from pathlib import Path
+          for f in Path('stage').glob('*/*.html'):
+           for i,m in enumerate(re.finditer(r'<script\b[^>]*>(.*?)</script>',f.read_text(),re.S)):
+            if not m[1].strip():continue
+            if re.search(r'<script[^>]*type=["\'](?:application/json|importmap)',m[0]):continue
+            tmp=Path('stage/check.js');tmp.write_text(m[1])
+            if subprocess.run(['node','--check',str(tmp)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode:
+             print(f,'script syntax failed',i);raise SystemExit(1)
+           print(f,'syntax PASS')
+          PY
+      - name: Test real integrated story DOM on all platforms
+        run: |
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+          node qa/story-bulk/test_bulk.cjs stage/{1218,1219}/{index,desktop,android}.html
