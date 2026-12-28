@@ -1,6 +1,45 @@
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/strict');
+
+async function verifySourceReaders(html,file){
+ const topStart=html.indexOf('  storyAssignedDays(){'),topEnd=html.indexOf('  storyReviewDays(){',topStart);
+ const dailyStart=html.indexOf('    async storyAssignedDays(){'),dailyEnd=html.indexOf('    async storyReviewDays(){',dailyStart);
+ assert(topStart>=0&&topEnd>topStart&&dailyStart>=0&&dailyEnd>dailyStart);
+ const tm=html.slice(topStart,topEnd),dm=html.slice(dailyStart,dailyEnd);
+ const D=20815,A=[['가방','包包'],['책','書']],B=[['가방','書包'],['책','書']];
+ const topFn=new Function('muse17Day','tpWordsAccount','tpWhBlocked','tpWordsBound','tpAutoEligible','localStorage','muse17Store','muse17WordPool','tpWhCloudRows','tpWordsVerified','return ({'+tm+'}).storyAssignedDays()');
+ const storage={getItem:()=> 'qa'};
+ const top=(cloud,bound=true)=>topFn(()=>D,()=>({uid:'qa',resolved:true}),()=>()=>false,()=>bound,()=>bound,storage,
+  {wordDays:{[D-1]:{keys:A.map(x=>x[0]),topikSyncRowsV1:A},[D+1]:{keys:B.map(x=>x[0]),topikSyncRowsV1:B}}},
+  ()=>new Map(),cloud,{uid:'qa',today:D,history:[]});
+ assert.deepEqual(top([{day:D-1,rows:A}]),[{day:D-1,scope:'topik',source:'topik',rows:A.map(([ko,zh])=>({ko,zh}))}]);
+ assert.equal(top([{day:D-1,rows:B}])[0].error,'STORY_TOPIK_ASSIGNED_CONFLICT');
+ assert.equal(top([],false)[0].error,'STORY_TOPIK_ACCOUNT_PENDING');
+ const dailyFn=new Function('bwpUid','date','load','bwpAllowed','localStorage','drelDay','details','bubbleClean','byWord','dnewSaved','window','return ({'+dm+'}).storyAssignedDays()');
+ const received=[];
+ const daily=await dailyFn(()=> 'qa',()=> '2026-12-28',()=>({days:{'2026-12-21':{ids:['동생']},'2026-12-22':{ids:['가방']},'2026-12-29':{ids:['책']}},bubbleDays:{'2026-12-20':{ids:['친구']}}}),()=>true,storage,'2026-12-22',
+  (r,ko)=>[ko,'弟弟、妹妹'],x=>x,new Map([['친구',['친구','朋友']]]),()=>null,{banaDailyFreshCloud:{readStoryAssigned:async(uid,day)=>{received.push([uid,day]);return [{ko:'의사',zh:'醫生'}];}}});
+ assert.deepEqual(received,[['qa','2026-12-22']]);
+ assert.equal(daily.length,3);assert(daily.some(x=>x.rows[0].ko==='의사'));assert(!daily.some(x=>x.rows[0].ko==='가방'||x.rows[0].ko==='책'));
+ // Exact active receipt, historical guard and server metadata: real original
+ // validation function, synthetic owner, one narrow readonly read only.
+ const fp=html.indexOf('window.banaDailyFreshCloud=(()=>{'),guard=html.indexOf(' function guard(uid,day,mutate=false){',fp),end=html.indexOf(' async function topikState(doc){',guard);
+ const rp=html.indexOf(' async function readStoryAssigned(uid,day){',fp),rend=html.indexOf(' async function run(',rp);
+ assert(fp>=0&&guard>fp&&end>guard&&rp>fp&&rend>rp);
+ const cp=html.indexOf('root.BanaDailyFreshCandidate=Object.freeze'),cs=html.lastIndexOf('<script',cp),ce=html.indexOf('</script>',cp);
+ const C=new Function(html.slice(html.indexOf('>',cs)+1,ce)+';return globalThis.BanaDailyFreshCandidate;')();
+ const rows=base=>Array.from({length:30},(_,i)=>[String.fromCharCode(base+i),'詞'+i]);
+ const receipt=C.plan({uid:'qa',day:'2026-12-22',revision:'a'.repeat(64),topik:rows(0xac00),pool:rows(0xb000),history:[],archive:{core:[],source:'server-no-day-row'}});
+ let reads=0;
+ const read=new Function('v2Uid','D','now','fail','refs','F','C',html.slice(guard,end)+html.slice(rp,rend)+';return readStoryAssigned("qa","2026-12-22")');
+ const snapshot={exists:true,metadata:{fromCache:false,hasPendingWrites:false},isCurrent:()=>true,revision:'a'.repeat(64),data:()=>({[C.FIELD]:receipt})};
+ const args=[()=> 'qa','2026-12-22',()=> '2026-12-28',e=>{throw Error(e);},uid=>({get:async options=>{assert.equal(uid,'qa');assert.equal(options.source,'server');reads++;return snapshot;}}),C.FIELD,C];
+ assert.deepEqual(await read(...args),receipt.words.map(([ko,zh])=>({ko,zh})));assert.equal(reads,1);
+ await assert.rejects(read(()=> 'different',...args.slice(1)));assert.equal(reads,1);
+ console.log('PASS actual source readers: historical original receipt, owner, exact same deck, conflict and future date',file);
+}
+
 async function run(file){
- const html=fs.readFileSync(file,'utf8');
+ const html=fs.readFileSync(file,'utf8');await verifySourceReaders(html,file);
  const scriptFor=needle=>{const p=html.indexOf(needle);assert(p>=0);const i=html.lastIndexOf('<script',p),j=html.indexOf('</script>',p);return html.slice(html.indexOf('>',i)+1,j);};
  const model=scriptFor('root.BANAStoryModel=Object.freeze'),generator=scriptFor('root.BanaOfflineLockedStory=Object.freeze'),integrated=scriptFor('root.BanaIntegratedStories=Object.freeze');
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
