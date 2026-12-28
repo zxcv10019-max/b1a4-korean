@@ -21,5 +21,7 @@ for(const pairs of [pairs1,pairs2])for(const source of ['daily','topik']){
 let passed=0,failed=0,errors={},reason={};for(const row of root.stock){try{check([row.slice(0,2)]);passed++}catch(e){failed++;const why=/오늘은 .*에 대해 배워|이곳은 .*예요|이것은 .*예요|단어를 배워/u.test(row[2])?'generic-source':!root.stockContext({term:row[0],definition:row[1]},0)?'marker-not-verified':!row[4]&&!root.reviewCategory(row[0],row[1])?'no-category':'other';reason[why]=(reason[why]||0)+1;errors[e.code||e.message]=(errors[e.code||e.message]||0)+1}}
 console.log(JSON.stringify({stock:root.stock.length,passed,failed,errors,reason}));
 assert.throws(()=>check([['아침','汽車']]));
-assert(passed>=1500,'expected at least 1500 public-stock exact-sense rows covered');
+assert.equal(passed,1650,'all published-stock individual exact-sense rows must be covered');
 assert.equal(passed+failed,1650);
+
+let groupPass=0,groupFail=0,groupReasons={};for(let i=0;i<root.stock.length;i+=6){const rows=root.stock.slice(i,i+6);if(new Set(rows.map(r=>r[0])).size!==rows.length){groupFail++;groupReasons['duplicate-term']=(groupReasons['duplicate-term']||0)+1;continue;}try{check(rows.map(r=>r.slice(0,2)));groupPass++;}catch(e){groupFail++;groupReasons[e.code||e.message]=(groupReasons[e.code||e.message]||0)+1;}}console.log(JSON.stringify({groupPass,groupFail,groupReasons}));assert(groupPass>=270);
