@@ -6051,6 +6051,124 @@ window.banaTopikWordHistoryCloud={
     }
   }
 };
+
+// BANA_MISSING_DAY_MAKEUP_1216: exactly the two skipped dates requested.
+// No auto-deck or score creation when opening the history or forest.
+window.BanaMissingDay1216=Object.freeze((()=>{
+ const dates=Object.freeze({daily:'2026-12-24',topik:'2026-12-25'});
+ const iso=d=>new Date(d*86400000).toISOString().slice(0,10);
+ const dayOf=x=>Date.parse(x+'T00:00:00Z')/86400000;
+ const txt=x=>typeof x==='string'?x.normalize('NFC').trim():'';
+ const pair=(a,b)=>JSON.stringify([txt(a),txt(b)]);
+ const valid=(track,day,today)=>Object.hasOwn(dates,track)&&Number.isInteger(day)&&Number.isInteger(today)&&iso(day)===dates[track]&&day<today&&day>=today-14;
+ const typo=new Set(['은전기가','은정기가','엘리베리터']);
+ function choose(stock,dailySources,topikRows,receiptRows,extra=[]){
+   const rejected=new Set(),unknown=new Set();
+   const add=(ko,zh)=>{
+     ko=txt(ko);zh=txt(zh);if(!ko)return;
+     if(zh&&zh!=='中文資料尚未同步')rejected.add(pair(ko,zh));else unknown.add(ko);
+   };
+   const lookup=new Map();
+   for(const row of extra)if(Array.isArray(row)&&txt(row[0])&&txt(row[1])) {
+     const k=txt(row[0]),val=txt(row[1]);
+     if(!lookup.has(k))lookup.set(k,new Set());lookup.get(k).add(val);
+   }
+   for(const src of dailySources){
+     for(const variants of Object.values(src?.days||{}))for(const row of Array.isArray(variants)?variants:[variants]) {
+       for(const ko of row?.ids||[]){
+         const saved=row.custom?.[ko]; if(Array.isArray(saved)&&txt(saved[0])===txt(ko)&&txt(saved[1]))add(ko,saved[1]);
+         else {const found=lookup.get(txt(ko));if(found?.size===1)add(ko,[...found][0]);else add(ko,'');}
+       }
+     }
+     for(const raw of Object.values(src?.bubbleDays||{}))for(const ko of raw?.ids||[]){
+       const found=lookup.get(txt(ko));if(found?.size===1)add(ko,[...found][0]);else add(ko,'');
+     }
+   }
+   for(const r of topikRows)for(const row of r?.rows||[])if(Array.isArray(row))add(...row.slice(0,2));
+   for(const r of receiptRows)for(const row of r?.words||[])if(Array.isArray(row))add(...row.slice(0,2));
+   const used=new Set(), result=[];
+   for(const raw of stock){
+     if(!Array.isArray(raw))continue;
+     const ko=txt(raw[0]),zh=txt(raw[1]);
+     if(!/^[가-힣]+(?: [가-힣]+){0,3}$/u.test(ko)||ko.length>24||!/[\u3400-\u9fff]/u.test(zh)||zh.length>100||typo.has(ko)||unknown.has(ko)||rejected.has(pair(ko,zh))||used.has(ko))continue;
+     result.push([ko,zh,txt(raw[2]).slice(0,220),txt(raw[3]).slice(0,220)]);used.add(ko);
+     if(result.length===30)break;
+   }
+   if(result.length!==30)throw Error('makeup-insufficient-unique');
+   return result;
+ }
+ const dailyRow=cards=>({ids:cards.map(x=>x[0]),redo:[],queues:[[],[],[]],passed:[],missed:[],started:[false,false,false],group:0,custom:Object.fromEntries(cards.map(x=>[x[0],x]))});
+ const topikRow=(day,cards)=>({v:1,day,rows:cards.map(x=>x.slice(0,2)),recognition:[],dictation:[],missed:[],seen:[],wrong:[],retrySeen:[],retryStarted:false,quiz:true,mode:'dictation',cursor:null});
+ return {dates,iso,dayOf,valid,choose,dailyRow,topikRow};
+})());
+
+// BANA_MISSING_DAY_MAKEUP_CLOUD_1216: append one date in an existing field;
+// all other fields, dates, grades, and account rules stay unchanged.
+window.banaMissingDay1216Cloud={
+ async create(uid,track,day,today,args,active){
+   const M=window.BanaMissingDay1216,api=window.BanaTopikTodaySync,date=M.iso(day);
+   const allowed=()=>v2Uid()===uid&&active()&&today===Math.floor((Date.now()+8*3600000)/86400000)&&M.valid(track,day,today);
+   if(!allowed())throw Error('makeup-account-date');
+   const unpack=async doc=>{
+     const [daily,bubble,check,misses,cycle,history,compact]=await Promise.all([
+       topikReviewUnpack(doc[dailyMustCloudField]),topikReviewUnpack(doc[dailyMustBubbleField]),
+       topikReviewUnpack(doc[dailyMustCheck15Field]),topikReviewUnpack(doc[dailyMustCheckMissesField]),
+       topikReviewUnpack(doc[dailyMustCheck60Field]),topikWordArchiveRead(doc),
+       doc[topikPackedField]?topikUnpack(doc[topikPackedField]):null
+     ]);
+     if(daily.days!=null&&(!daily.days||typeof daily.days!=='object'||Array.isArray(daily.days)))throw Error('makeup-history-format');
+     const topik=[...history,api.decodeStored(doc[topikTodayField]),api.decodeStored(compact?.words)].filter(Boolean);
+     const receipts=[doc._banaDailyReallocationV1,doc._banaDailyFreshDec22V1].filter(r=>r?.uid===uid&&r.status==='active');
+     return {daily,bubble,check,misses,cycle,history,topik,receipts};
+   };
+   const sameKeys=(x,y)=>JSON.stringify(x?.ids)===JSON.stringify(y?.ids);
+   function existing(s){
+     if(track==='daily'){
+       const rows=s.daily.days?.[date];if(rows!=null){
+         if(!Array.isArray(rows)||!rows.length||rows.some(r=>!Array.isArray(r.ids)||r.ids.length!==30))throw Error('makeup-history-format');
+         if(rows.length!==1)throw Error('makeup-existing-conflict');
+         // Decode associated historical check records before returning previous deck.
+         return bwpCloudCheckAttach({days:{[date]:[structuredClone(rows[0])]}},s.check,s.misses,s.cycle).days[date][0];
+       }
+       if(s.check?.[date]||s.misses?.[date]||s.cycle?.[date]||s.receipts.some(r=>r.day===date))throw Error('makeup-existing-evidence');
+       return null;
+     }
+     const rows=s.topik.filter(r=>r.day===day);
+     if(!rows.length)return null;
+     if(rows.some(r=>!api.same(r,rows[0])))throw Error('makeup-existing-conflict');
+     return rows.reduce((a,b)=>api.merge(day,a,b));
+   }
+   const row=await v2Transaction(async tx=>{
+     if(!allowed())throw Error('makeup-account-date');
+     const ref=refs(uid),snap=await tx.get(ref);
+     if(!allowed()||!snap.exists)throw Error('makeup-cloud-unavailable');
+     const s=await unpack(snap.data());
+     const old=existing(s);if(old)return old;
+     const stock=track==='daily'?args.dailyStock:args.topikStock;
+     const cards=M.choose(stock,[{...s.daily,bubbleDays:s.bubble},args.localDaily], [...s.topik,...args.localTopik],s.receipts,[...args.dailyStock,...args.topikStock]);
+     if(!allowed())throw Error('makeup-account-date');
+     if(track==='daily'){
+       const newRow=M.dailyRow(cards),next={...s.daily,days:{...s.daily.days,[date]:[newRow]}};
+       const packed=await topikReviewPack(next);if(packed.length>96000)throw Error('makeup-capacity');
+       if(!allowed())throw Error('makeup-account-date');
+       tx.set(ref,{[dailyMustCloudField]:packed},{merge:true});return newRow;
+     }
+     const newRow=api.normalize(M.topikRow(day,cards));
+     if(s.history.length>=28)throw Error('makeup-capacity');
+     const packed=await topikWordArchiveEncode([...s.history,newRow]);
+     if(!allowed())throw Error('makeup-account-date');
+     tx.set(ref,{[topikWordArchiveField]:packed},{merge:true});return newRow;
+   });
+   // Read back the one exact date after the committed transaction. No speculative UI state.
+   if(!allowed())throw Error('makeup-account-date');
+   const snap=await refs(uid).get({source:'server'});
+   if(!allowed()||!snap.exists||snap.metadata.fromCache||snap.metadata.hasPendingWrites)throw Error('makeup-readback');
+   const confirmed=existing(await unpack(snap.data()));
+   if(!confirmed||(track==='daily'?!sameKeys(row,confirmed)||JSON.stringify(row.custom||{})!==JSON.stringify(confirmed.custom||{}):!api.same(row,confirmed)))throw Error('makeup-readback');
+   return confirmed;
+ }
+};
+
 // BANA_TOPIK_WORD_HISTORY_TRANSPORT_END
 /* Executed inside the existing Firebase connector only after Firebase initialized. */
 const foxProgressField='_banaFoxPassedWordsV1';
@@ -6873,7 +6991,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1214">
+<meta name="bana-content-version" content="1216">
 <meta name="bana-content-target" content="windows">
 <style id="bana-forest-visual-v2">
 /* Isolated, no selectors outside the TOPIK task/feedback components. */
@@ -25450,6 +25568,18 @@ function tpWhRender(){
    (selected.recognition.includes(ko)?'認讀通過':'')+(selected.recognition.includes(ko)&&selected.dictation.includes(ko)?' · ':'')+
    (selected.dictation.includes(ko)?'默寫通過':selected.missed.includes(ko)?'待複習':'')+'</small></li>').join('')+'</ol>':
    (tpWordsBusy?'<p>正在核對同一帳號的單字紀錄，請稍等。</p>':'<p>目前還沒有可回看的單字紀錄。若是在另一台練習，請先讓那台用同一個 Google 帳號開啟新版並連線。</p>');
+
+ const missingDay=window.BanaMissingDay1216?.dayOf(window.BanaMissingDay1216.dates.topik);
+ if(window.BanaMissingDay1216?.valid('topik',missingDay,today)&&!muse17Store.wordDays?.[missingDay]?.keys?.length&&!records.some(r=>r.day===missingDay)){
+   const wrap=document.createElement('div'),b=document.createElement('button'),status=document.createElement('p');
+   b.type='button';b.textContent='12/25 TOPIK・補做未派字表';
+   status.setAttribute('role','status');wrap.append(b,status);
+   b.onclick=async()=>{b.disabled=true;status.textContent='正在核對雲端字表…';
+     try{if(!await window.banaCourseP1Topik.missingMakeup('topik',missingDay))throw Error('makeup-storage');panel.close();}
+     catch(e){status.textContent='未覆蓋原紀錄，錯誤代碼：'+String(e?.message||'makeup-cloud-unavailable');b.disabled=false;}};
+   holder.prepend(wrap);
+ }
+
  const select=el('tpWhDate'),alt=el('tpWhVariant');
  if(select)select.onchange=()=>{tpWhSelected=Number(select.value);tpWhVariant=0;tpWhRender();};
  if(alt)alt.onchange=()=>{tpWhVariant=Number(alt.value);tpWhRender();};
@@ -27785,6 +27915,34 @@ window.banaCourseP1Topik=Object.freeze({
   wrongOpen(){
     if(!el('tpMask'))open();
     prepRouteStart('tp-space-open',{dataset:{}});
+  },
+
+  async missingMakeup(track,day){
+    const M=window.BanaMissingDay1216,today=muse17Day(),iso=M.iso(day),uid=tpWordsAccount().uid;
+    if(!M.valid(track,day,today))throw Error('makeup-account-date');
+    // If any local deck exists, resume it rather than replace it.
+    if(track==='daily'&&window.banaDailyWords?.courseP1Status(iso).assigned)return window.banaDailyWords.courseP1Open(iso,{studyOnly:true});
+    if(track==='topik'&&muse17Store.wordDays?.[day]?.keys?.length)return this.wordOpen(day);
+    const active=()=>tpWordsBound(uid,today)&&tpAutoEligible(uid)&&window.banaDailyMustCloud?.uid()===uid&&!tpWhBlocked()(day);
+    if(!uid||!active()||navigator.onLine===false)throw Error('makeup-cloud-unavailable');
+    const source=window.banaDailyWords.makeupSource();
+    const pool=muse17WordPool(today),topikStock=[...pool.values()].map(w=>[w.ko,w.zh]);
+    const localTopik=Object.entries(muse17Store.wordDays||{}).map(([d,r])=>{
+      const lookup=muse17WordPool(Number(d));
+      return {day:Number(d),rows:(r?.keys||[]).map(ko=>[ko,lookup.get(ko)?.zh||''])};
+    }).concat(tpWhLocal(today,true),tpWhSavedVariants(today));
+    const row=await window.banaMissingDay1216Cloud.create(uid,track,day,today,{dailyStock:source.stock,topikStock,localDaily:source.local,localTopik},active);
+    if(!active())throw Error('makeup-account-date');
+    if(track==='daily'){
+      window.banaTopik?.close?.(false);
+      if(!window.banaDailyWords.installMakeup(iso,row))throw Error('makeup-local-conflict');
+      return true;
+    }
+    const old=muse17Store.wordDays?.[day],api=window.BanaTopikTodaySync;
+    if(old?.keys?.length&&!api.same(api.fromLocal(day,old,muse17WordPool(day)),row))throw Error('makeup-local-conflict');
+    if(!tpWhApply([row],today))throw Error('makeup-storage');
+    if(!this.wordOpen(day))throw Error('makeup-storage');
+    tpWhQueue(100,true);return true;
   },
   wordOpen(day,mode){
     if(!el('tpMask'))open();
@@ -34395,6 +34553,25 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
         wordPassed:item?.passed?.length||0,
         wordGoal:limit};
     },
+
+    makeupSource(){
+      const data=load(),pool=poolFor(null);
+      const keys=[...new Set([...pool.textbook.keys(),...pool.everyday.keys(),...byWord.keys()])];
+      const stock=keys.map(w=>pool.textbook.get(w)||pool.everyday.get(w)||byWord.get(w)||pool.get(w)).filter(Boolean);
+      const days={};for(const [day,row] of Object.entries(data.days||{}))days[day]=[row,...bwpList(data.dailyMustAlternates?.[day])];
+      return {stock,local:{days,bubbleDays:data.bubbleDays||{}}};
+    },
+    installMakeup(day,row){
+      const data=load(),old=data.days[day];
+      const cleaned=bwpCleanRow(row);if(!cleaned||!bwpValidDay(day)||day>=date())return false;
+      if(old){if(bwpDeck(old)!==bwpDeck(cleaned))return false;}
+      else{
+        const next={...data,days:{...data.days,[day]:{...row,group:0}}};
+        if(!bwpRemember(bwpSlot(),next))return false;
+        bwpQueue(120);
+      }
+      return this.courseP1Open(day,{studyOnly:true});
+    },
     courseP1Open(day,{studyOnly=false}={}){
       if(!bwpValidDay(day)||day>date()||day!==date()&&!this.courseP1Status(day).assigned)return false;
       // BANA_DAILY_RETURN_FOREST_1175
@@ -37604,6 +37781,26 @@ async function olOpen(day,handoff=null){
 }
 
 const statuses=e=>({word:e.wordDone,grammar:e.grammar,dialogue:e.dialogue,listen:!!e.listen,read:!!e.read,redo:e.redo});
+
+function MISSING_DAY_SECTION_1216(p){
+  const M=window.BanaMissingDay1216, d=load();if(!M)return null;
+  const tasks=Object.entries(M.dates).map(([track,iso])=>({track,iso,day:M.dayOf(iso)})).filter(x=>M.valid(x.track,x.day,p.day)&&x.day>=d.start&&!reviewDay(x.day)&&
+    !(x.track==='daily'?window.banaDailyWords?.courseP1Status(x.iso).assigned:topik.wordStatus(x.day).assigned));
+  if(!tasks.length)return null;
+  const section=node('section');section.dataset.courseP1Carry='1';section.dataset.missingMakeup1216='1';
+  section.append(node('h4','補未派單字'),node('p','當日未建立字表，先確認雲端；沒有原清單才補 30 字，不算今日新字。'));
+  const list=node('ul'),status=node('p');status.setAttribute('role','status');
+  for(const x of tasks){
+    const li=node('li'),b=btn(short(x.day)+'・'+(x.track==='daily'?'每日單字':'TOPIK 單字')+' 補做','makeup-missing-'+x.track,async()=>{
+      b.disabled=true;status.textContent='正在核對同一帳號原題組…';
+      try{if(!await topik.missingMakeup(x.track,x.day))throw Error('makeup-storage');status.textContent='已讀回當日字表';}
+      catch(err){status.textContent='無法確認補做字表，未覆蓋原紀錄。'+(err?.message==='makeup-insufficient-unique'?'可用不重複單字不足 30。':'錯誤代碼：'+String(err?.message||'makeup-cloud-unavailable'));b.disabled=false;}
+    });
+    li.append(b);list.append(li);
+  }
+  section.append(list,status);return section;
+}
+
 function carryover(d,day){
   if(d.start===null||day<=d.start)return [];
   // Always surface yesterday; retain explicitly scheduled older work, without generating a new TOPIK word list for skipped dates.
@@ -37611,14 +37808,16 @@ function carryover(d,day){
     .sort((a,b)=>a===day-1?-1:b===day-1?1:a-b);
   const ordinary=new Set(dates);
   const wordDates=(topik.wordCarryDates?.(day)||[]).filter(x=>Number.isSafeInteger(x)&&x>=d.start&&x<day&&!reviewDay(x));
-  const all=[...new Set([...dates,...wordDates])].sort((a,b)=>a===day-1?-1:b===day-1?1:a-b);
+  const recoveredDaily=window.BanaMissingDay1216?.dayOf(window.BanaMissingDay1216.dates.daily);
+  const recovered=Number.isInteger(recoveredDaily)&&recoveredDaily>=d.start&&recoveredDaily<day&&window.banaDailyWords?.courseP1Status(stamp(recoveredDaily)).assigned?[recoveredDaily]:[];
+  const all=[...new Set([...dates,...wordDates,...recovered])].sort((a,b)=>a===day-1?-1:b===day-1?1:a-b);
   return all.flatMap(x=>{
     const e=evidence(d,x), parts=[], w=e.tw;
     if(w.assigned&&w.total){
       if(w.passed<w.assignedCount)parts.push('topik-word-ko');
       if(w.recognition<w.assignedCount)parts.push('topik-word-zh');
     }
-    if(!ordinary.has(x))return parts.map(task=>({day:x,task}));
+    if(!ordinary.has(x)){if(recovered.includes(x)&&e.dw.assigned&&!e.dw.done)parts.push('daily-word');return parts.map(task=>({day:x,task}));}
     if(e.dw.assigned&&!e.dw.done)parts.push('daily-word');
     // P2/P3 and lesson vocabulary are course-scoped until their day-level evidence exists.
     // Do not block with a phantom new-vocabulary list or an unavailable module.
@@ -37971,6 +38170,12 @@ function renderPanel(panel,p){
     }
     carry.append(list);panel.append(carry);
   }
+
+  // Existing carryover is untouched. Missing dates need an explicit entry,
+  // unlike the old carryover logic which only surfaced existing decks.
+  const makeup=MISSING_DAY_SECTION_1216(p);
+  if(makeup)panel.append(makeup);
+
   const redo=node('section');redo.dataset.courseP1Due='1';
   redo.append(node('h4','錯題與到期複習'));
   if(p.blocked)redo.append(node('p','可先做其他科，未完成的補進度和到期複習仍須做完才能打卡。'));

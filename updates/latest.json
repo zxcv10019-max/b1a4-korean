@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1214,
-  "version": "2026.12.25.1214",
+  "versionCode": 1216,
+  "version": "2026.12.28.1216",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1214-2026.12.25.1214.zip",
-  "bytes": 54512318,
-  "sha256": "94702605ae25aed81c0ba6db7febdfcf254cc061054f0bed2a4e0c5a8fad7cc8",
-  "notes": "站內閱讀 300 題：每日 10 題輪替，保留原本閱讀紀錄、錯題與其他學習進度。"
+  "bundleUrl": "bana-web-1216-2026.12.28.1216.zip",
+  "bytes": 54515006,
+  "sha256": "81f588ac0ecb0329578729d0d13b0dd99106ce203d923d62599ecc14935b4d49",
+  "notes": "新增 12/24 每日單字與 12/25 TOPIK 單字的缺日補做入口，僅為未建立清單補派，既有作答與清單不改。"
 }
