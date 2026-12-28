@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1218,
-  "version": "2026.12.28.1218",
+  "versionCode": 1219,
+  "version": "2026.12.28.1219",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1218-2026.12.28.1218.zip",
-  "bytes": 54524892,
-  "sha256": "92aa7c5bf60a79dca2b640b94feaa5bdebadf56bded196f4393f39f88ac72c5e",
-  "notes": "12/29–31 暫停新字；1/1 新學期；平日兩軌各30字、週六只複習當週錯字、週日各150與首週各60，舊紀錄封存。"
+  "bundleUrl": "bana-web-1219-2026.12.28.1219.zip",
+  "bytes": 54530579,
+  "sha256": "b66668dc98ed269d75ff558d358e59624bb1ed8f9fc32e665b5f32bbd297da7d",
+  "notes": "Android 平板橫直向適配電腦寬版；手機原版、網站與 Windows 版面、元旦排程及原紀錄不變。"
 }
