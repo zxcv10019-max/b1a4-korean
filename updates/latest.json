@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1221,
-  "version": "2026.12.28.1221",
+  "versionCode": 1222,
+  "version": "2026.12.28.1222",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1221-2026.12.28.1221.zip",
-  "bytes": 54588399,
-  "sha256": "6b6f11418e53c23b2d3f3102cb6c63faa8d3aea990a2bbf4b70f4017daf4ebd0",
-  "notes": "修正故事情境讀取與詞義校驗；補足內建例句、四選一及一鍵失敗診斷，保留既有故事與作答。"
+  "bundleUrl": "bana-web-1222-2026.12.28.1222.zip",
+  "bytes": 54591081,
+  "sha256": "e4bc371cfafe1957e7451d2ad9161326ad010ae00d1e815c773b0b75822e3398",
+  "notes": "擴充已核對的韓中詞義對照及日期寫法，保留既有故事、單字、進度與作答。"
 }
