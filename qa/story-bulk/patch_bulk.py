@@ -23,13 +23,14 @@ def patch(s):
  s=once(s,' return Object.freeze({read,run,watch});\n})();\n// Targeted source correction only.', ' return Object.freeze({read,run,watch,readStoryAssigned});\n})();\n// Targeted source correction only.')
  anchor='  storyReviewDays(){\n    const out=[],cutoff=muse17Day();'
  s=once(s,anchor,'''  storyAssignedDays(){
-    const out=[],cutoff=muse17Day(),auth=tpWordsAccount(),uid=auth.uid,blocked=tpWhBlocked();
+    const out=[],cutoff=muse17Day(),auth=tpWordsAccount(),uid=auth.uid,blocked=tpWhBlocked(),candidates=new Map();
     const code='STORY_TOPIK_ACCOUNT_PENDING';
-    if(!auth.resolved||uid&&!tpWordsBound(uid,cutoff)||!uid&&localStorage.getItem('banaSyncOwner'))
+    if(!auth.resolved||uid&&(!tpWordsBound(uid,cutoff)||!tpAutoEligible(uid))||!uid&&localStorage.getItem('banaSyncOwner'))
       return [{day:cutoff,scope:'topik',source:'topik',rows:[],error:code}];
     const add=(day,list)=>{
       if(!Number.isInteger(day)||day>cutoff||blocked(day)||!Array.isArray(list)||!list.length)return;
-      out.push({day,scope:'topik',source:'topik',rows:list.map(w=>Array.isArray(w)?{ko:w[0],zh:w[1]}:w)});
+      const rows=list.map(w=>Array.isArray(w)?{ko:w[0],zh:w[1]}:w),key=JSON.stringify(rows.map(w=>[String(w?.ko||'').normalize('NFC').trim(),String(w?.zh||'').normalize('NFC').trim()]));
+      const variants=candidates.get(day)||new Map();variants.set(key,rows);candidates.set(day,variants);
     };
     for(const [d,r] of Object.entries(muse17Store.wordDays||{})){
       const day=Number(d);if(!r?.keys?.length||!Number.isInteger(day)||day>cutoff||blocked(day))continue;
@@ -37,8 +38,12 @@ def patch(s):
       add(day,r.keys.map(ko=>({ko,zh:saved.get(ko)||pool.get(ko)?.zh||''})));
     }
     if(uid&&tpAutoEligible(uid)){
-      for(const r of [...tpWhCloudRows,...(tpWordsVerified?.uid===uid&&tpWordsVerified?.today===cutoff?tpWordsVerified.history||[]:[]),...tpWhSavedVariants(cutoff)])add(r.day,r.rows);
+      for(const r of [...tpWhCloudRows,...(tpWordsVerified?.uid===uid&&tpWordsVerified?.today===cutoff?tpWordsVerified.history||[]:[])])add(r.day,r.rows);
       if(tpWordsVerified?.uid===uid&&tpWordsVerified?.today===cutoff&&tpWordsVerified?.winner)add(cutoff,tpWordsVerified.winner.rows);
+    }
+    for(const [day,variants] of candidates){
+      if(variants.size!==1)out.push({day,scope:'topik',source:'topik',rows:[],error:'STORY_TOPIK_ASSIGNED_CONFLICT'});
+      else out.push({day,scope:'topik',source:'topik',rows:variants.values().next().value});
     }
     return out;
   },
