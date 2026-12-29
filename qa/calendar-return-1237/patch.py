@@ -89,7 +89,7 @@ function frame(title,desc){""")
  rep("v.stage='history-reading';v.glossary=null;","v.stage='history-reading';v.glossary=null;if(v.calendarOwner===v.id)v.calendarDay=row.day;")
  rep("button('返回歷史故事',()=>openStoryHistory(v.source,v.trigger,row.day)","button('返回歷史故事',()=>openStoryHistory(v.source,v.trigger,row.day,false,v.calendarOwner===v.id)")
  # Read just the selected legacy date; ordinary story bulk callers still get every historical date.
- rep("async storyAssignedDays(){\n      const uid=bwpUid(),cutoff=date(),data=load(),out=[];","async storyAssignedDays(selectedDay=null){\n      const uid=bwpUid(),cutoff=date(),data=load(),out=[];")
+ rep("async storyAssignedDays(){\n      const uid=bwpUid(),cutoff=date(),data=load(),out=[];","async storyAssignedDays(){\n      const selectedDay=arguments[0]??null;\n      const uid=bwpUid(),cutoff=date(),data=load(),out=[];")
  rep("if(day===drelDay||!r?.ids?.length||day>cutoff)continue;","if(day===drelDay||!r?.ids?.length||day>cutoff||(selectedDay!==null&&day!==selectedDay))continue;")
  rep("const r=bubbleClean(raw);if(!r||day>cutoff)continue;","const r=bubbleClean(raw);if(!r||day>cutoff||(selectedDay!==null&&day!==selectedDay))continue;")
  rep("if(drelDay<=cutoff){","if(drelDay<=cutoff&&(selectedDay===null||selectedDay===drelDay)){")
