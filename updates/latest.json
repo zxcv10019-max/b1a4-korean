@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1233,
-  "version": "2026.12.29.1233",
+  "versionCode": 1234,
+  "version": "2026.12.29.1234",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1233-2026.12.29.1233.zip",
-  "bytes": 54723621,
-  "sha256": "7f16acf75f4a8fe86ef0ce3b209a3c2e7247f8c18b4616debd3337b6f30c90eb",
-  "notes": "補齊偶像短劇情境；原句文法只用粉紅底線，點擊顯示原始課本文法筆記；既有故事與成績保留。"
+  "bundleUrl": "bana-web-1234-2026.12.29.1234.zip",
+  "bytes": 54728792,
+  "sha256": "4e5da0c9e3ea683508b2c1771747dfcebe6244abc74405f8b5ccaf6056177ebd",
+  "notes": "備考森林新增故事小日曆，週六杏色、週日粉色；依實際通過紀錄蓋爪印、補做按日期整合；既有作答及同步規則不變。"
 }

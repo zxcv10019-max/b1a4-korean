@@ -7145,7 +7145,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1233">
+<meta name="bana-content-version" content="1234">
 <style id="bana-idol-episodes-1231">
  #banaStoryFlowDialog .idol-frame-1231{position:relative;display:flex;flex-direction:column;align-items:stretch;width:100%;margin:8px 0 14px}
  #banaStoryFlowDialog .idol-perch-1231{display:block;position:relative;z-index:1;object-fit:contain;width:min(100%,540px);height:auto;margin:0 auto -30px;pointer-events:none}
@@ -38344,7 +38344,7 @@ function MISSING_DAY_SECTION_1216(p){
       try{if(!await topik.missingMakeup(x.track,x.day))throw Error('makeup-storage');status.textContent='已讀回當日字表';}
       catch(err){status.textContent='無法確認補做字表，未覆蓋原紀錄。'+(err?.message==='makeup-insufficient-unique'?'可用不重複單字不足 30。':'錯誤代碼：'+String(err?.message||'makeup-cloud-unavailable'));b.disabled=false;}
     });
-    li.append(b);list.append(li);
+    li.dataset.calendarDay=String(x.day);li.append(b);list.append(li);
   }
   section.append(list,status);return section;
 }
@@ -38578,6 +38578,101 @@ function forestWeekFold(panel,p){
   body.append(focus,node('p','本週完成 '+done+'／'+goal+' 天'),progress,meta,node('strong','備考檢查點'),list,outline);
   box.append(body);return box;
 }
+// BANA_FOREST_CALENDAR_1234 — one calendar in the Forest, existing carry actions moved, not recreated.
+function forestCalendarMonth1234(day,offset=0){
+ const date=new Date(day*86400000),first=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+offset,1)),last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0));
+ return {year:first.getUTCFullYear(),month:first.getUTCMonth()+1,first:Math.floor(first.getTime()/86400000),last:Math.floor(last.getTime()/86400000),pad:first.getUTCDay()};
+}
+function forestCalendarReview1234(day,today){
+ if(day>today||!window.Bana2027Season.current(day)||!window.Bana2027Season.vocabularyWeekend(day)||!window.Bana2027UI.ready())return null;
+ const tracks=['daily','topik'].map(x=>window.Bana2027UI.stats(x,day));
+ if(tracks.some(x=>x.new!==0))return null; // The approved first Saturday exception is not changed.
+ const passed=tracks.every(x=>x.review>0&&x.passed===x.review),started=tracks.some(x=>x.passed>0);
+ return {status:passed?'passed':started?'growing':'unread',tracks};
+}
+const forestCalendarOwner1234=new WeakMap();
+function forestCalendar1234(panel,p,oldScene=null){
+ if(panel.id!=='banaCourseP1Home'||!p.active||!ready())return null;
+ if(forestCalendarOwner1234.get(panel)!==owner()){forestCalendarOwner1234.set(panel,owner());delete panel.dataset.bfcOffset;delete panel.dataset.bfcSelected;}
+ const sections=[...panel.querySelectorAll(':scope > [data-course-p1-carry]'),...oldScene?.querySelectorAll('.bfc-carry-host > [data-course-p1-carry]')||[]],byDay=new Map();
+ for(const sec of sections)for(const li of sec.querySelectorAll('li[data-calendar-day]')){
+  const d=Number(li.dataset.calendarDay);if(!Number.isInteger(d))continue;const arr=byDay.get(d)||[];arr.push(li);byDay.set(d,arr);
+ }
+ const box=node('section');box.className='bfc-calendar';box.setAttribute('aria-label','我的故事小日曆');
+ const cap=node('header');cap.className='bfc-head';const title=node('div');title.append(node('h3','🌸 我的故事小日曆'),node('p','今天的小小努力，都是森林的養分 ♡'));const fox=node('span');fox.className='bfc-fox';fox.setAttribute('aria-hidden','true');cap.append(title,fox);box.append(cap);
+ const monthbar=node('div');monthbar.className='bfc-monthbar';
+ const prior=node('button','‹'),next=node('button','›'),monthLabel=node('strong');for(const b of [prior,next])b.type='button';prior.setAttribute('aria-label','上個月');next.setAttribute('aria-label','下個月');monthbar.append(prior,monthLabel,next);box.append(monthbar);
+ const icon=kind=>{const s=node('span');s.className='bfc-icon bfc-'+kind;s.setAttribute('aria-hidden','true');return s;};
+ const legend=node('div');legend.className='bfc-legend';
+ for(const [kind,label] of [['passed','通過'],['growing','進行中'],['unread','未讀']]){const s=node('span');s.append(icon(kind),node('span',label));legend.append(s);}box.append(legend);
+ const pending=node('div');pending.className='bfc-pending';box.append(pending);
+ const grid=node('div');grid.className='bfc-grid';box.append(grid);
+ const hint=node('p','♡ 點圓圈日期，開啟當天故事與待補任務。');hint.className='bfc-hint';box.append(hint);
+ const detail=node('section');detail.className='bfc-detail';detail.hidden=true;box.append(detail);
+ const carryHost=node('div');carryHost.className='bfc-carry-host';carryHost.hidden=true;detail.append(carryHost);
+ for(const sec of sections){sec.hidden=true;carryHost.append(sec);}
+ let offset=Math.max(-120,Math.min(0,Number(panel.dataset.bfcOffset)||0)),selected=Number(panel.dataset.bfcSelected)||null;
+ const captured=owner();
+ function valid(){return box.isConnected&&owner()===captured&&ready();}
+ function choose(day){
+  if(!valid()||day>p.day)return;
+  selected=selected===day?null:day;panel.dataset.bfcSelected=String(selected||'');paint();
+  if(selected!==null)detail.scrollIntoView({block:'nearest',behavior:'auto'});
+ }
+ function openPastReview(day,track){
+  if(!valid())return;
+  const host=detail.querySelector('.bfc-review-host');if(!host)return;
+  void window.Bana2027UI.openReview(host,track,day);
+ }
+ function paint(){
+  const m=forestCalendarMonth1234(p.day,offset),summary=window.BanaIntegratedStories?.calendarSummary?.(m.first,m.last)||{};
+  monthLabel.textContent=m.year+' 年 '+m.month+' 月';next.disabled=offset>=0;prior.disabled=offset<=-120;
+  pending.replaceChildren();
+  if(byDay.size){const dates=[...byDay.keys()].sort((a,b)=>b-a),n=[...byDay.values()].reduce((a,x)=>a+x.length,0);const quick=node('button','有 '+dates.length+' 天待補・'+n+' 項 ›');quick.className='bfc-makeup-link';quick.type='button';quick.onclick=()=>{if(!valid())return;const current=dates.indexOf(selected),target=dates[(current+1)%dates.length],nowMonth=forestCalendarMonth1234(p.day),targetMonth=forestCalendarMonth1234(target);offset=(targetMonth.year-nowMonth.year)*12+targetMonth.month-nowMonth.month;panel.dataset.bfcOffset=String(offset);selected=target;panel.dataset.bfcSelected=String(target);paint();detail.scrollIntoView({block:'nearest',behavior:'auto'});};pending.append(quick);}
+  grid.replaceChildren();
+  for(const [i,x] of [...'日一二三四五六'].entries()){const h=node('span',x);h.className='bfc-weekday';h.dataset.weekend=i===0?'sun':i===6?'sat':'no';grid.append(h);}
+  for(let i=0;i<m.pad;i++){const blank=node('span');blank.className='bfc-blank';grid.append(blank);}
+  for(let day=m.first;day<=m.last;day++){
+   const weekday=new Date(day*86400000).getUTCDay(),weekend=weekday===0?'sun':weekday===6?'sat':'no',review=forestCalendarReview1234(day,p.day),raw=summary[day];
+   let status=review?.status||raw?.status||'unread';
+   const carry=byDay.get(day)||[];
+   if(day>p.day)status='unread';
+   const b=node('button');b.type='button';b.className='bfc-date';b.dataset.day=String(day);b.dataset.weekend=weekend;b.dataset.state=status;b.disabled=day>p.day;
+   b.setAttribute('aria-label',stamp(day)+'・'+(status==='passed'?'通過':status==='growing'?'進行中':'未讀')+(carry.length?'・待補 '+carry.length+' 項':''));
+   b.setAttribute('aria-pressed',String(day===selected));if(day===p.day)b.setAttribute('aria-current','date');
+   const circle=node('span');circle.className='bfc-circle';circle.append(node('b',String(new Date(day*86400000).getUTCDate())));if(status!=='unread')circle.append(icon(status));b.append(circle);
+   if(weekend!=='no'){const badge=node('small',weekend==='sun'?'複習':day===window.Bana2027Season.START+1?'首週':'錯字');badge.className='bfc-weekend';b.append(badge);}
+   if(carry.length){const dot=node('small',String(carry.length));dot.className='bfc-dot';dot.setAttribute('aria-label','待補 '+carry.length+' 項');circle.append(dot);}
+   b.onclick=()=>choose(day);grid.append(b);
+  }
+  if(selected===null||selected<m.first||selected>m.last||selected>p.day){detail.hidden=true;return;}
+  detail.hidden=false;
+  for(const child of [...detail.children])if(child!==carryHost)child.remove();
+  const header=node('header');header.className='bfc-detail-head';header.append(node('strong',stamp(selected)+'・學習與故事'));const close=node('button','收起');close.type='button';close.onclick=()=>{selected=null;delete panel.dataset.bfcSelected;paint();};header.append(close);detail.prepend(header);
+  const date=selected,weekend=window.Bana2027Season.current(date)&&window.Bana2027Season.vocabularyWeekend(date),stats=summary[date],review=forestCalendarReview1234(date,p.day);
+  const actions=node('div');actions.className='bfc-actions';const reviewHost=node('div');reviewHost.className='bfc-review-host';
+  for(const [idx,track,label] of [[0,'daily','每日單字'],[1,'topik','TOPIK 單字']]){
+   const count=stats?.[track];const b=node('button',label+'故事'+(count?.saved?'・'+count.saved+' 組':''));b.type='button';b.onclick=()=>{if(valid())window.BanaIntegratedStories?.calendarOpen?.(track,b,date);};actions.append(b);
+   if(review?.tracks[idx]?.review>0){const x=review.tracks[idx],r=node('button',label+'複習 '+x.passed+'/'+x.review);r.type='button';r.onclick=()=>openPastReview(date,track);actions.append(r);}
+   if(date===p.day&&!weekend&&!window.Bana2027Transition?.pause(date)&&!count?.complete){const r=node('button',label+'・接續今日故事');r.type='button';r.onclick=()=>{if(valid())window.BanaIntegratedStories?.open?.(track,r);};actions.append(r);}
+   if(date<p.day&&!weekend&&(!count?.complete)){const r=node('button',label+'・補故事');r.type='button';r.onclick=()=>{if(valid())window.BanaIntegratedStories?.calendarMakeup?.(track,r,date);};actions.append(r);}
+  }
+  if(weekend)actions.append(node('small','週末不新增故事；歷史故事仍可重讀。'));
+  detail.append(actions,reviewHost);
+  let count=0;
+  for(const sec of sections){let n=0;for(const li of sec.querySelectorAll('li[data-calendar-day]')){li.hidden=Number(li.dataset.calendarDay)!==date;if(!li.hidden)n++;}sec.hidden=!n;count+=n;}
+  carryHost.hidden=!count;
+  if(count)detail.append(carryHost);
+  const note=node('p',count?'待補 '+count+' 項，沿用原本任務與作答。':stats?.status==='passed'?'當天已保存的故事通過紀錄已核對。':'目前沒有此日其他待補任務。');note.className='bfc-detail-note';detail.append(note);
+ }
+ prior.onclick=()=>{if(!valid())return;offset--;panel.dataset.bfcOffset=String(offset);selected=null;delete panel.dataset.bfcSelected;paint();};
+ next.onclick=()=>{if(!valid()||offset===0)return;offset++;panel.dataset.bfcOffset=String(offset);selected=null;delete panel.dataset.bfcSelected;paint();};
+ box.bfcRefresh=()=>{if(valid()&&!box.querySelector('.bfc-review-host .bwp-shell'))paint();};
+ paint();return box;
+}
+
+window.addEventListener('bana-story-calendar-refresh',()=>{if(document.getElementById('banaStoryFlowDialog')?.open)return;document.querySelector('#forest.active .bfc-calendar')?.bfcRefresh?.();});
+
 function forestSceneDraw(panel,p){
   const old=panel.querySelector(':scope > .bfs-scene');
   if(!p.active||p.review){old?.remove();return;}
@@ -38666,6 +38761,7 @@ function forestSceneDraw(panel,p){
   const listenMsg=node('div');listenMsg.dataset.banaOlEntry='1';
   listenMsg.setAttribute('role','status');olPaintEntry(listenMsg);
   day.append(wideProgress,trail,grid,listenMsg);scene.append(day);
+  const calendar=forestCalendar1234(panel,p,old);if(calendar)scene.append(calendar);
   const night=node('section');night.className='bfs-night';night.append(forestScenePicture('night','bfs-landscape'));
   const nt=node('div');nt.className='bfs-night-title';
   nt.append(node('strong','☾ 夜色衝刺'),node('small',p.coreDone?'已開放':'完成核心後開放'));night.append(nt);
@@ -38724,6 +38820,7 @@ function renderPanel(panel,p){
       if(firstSaturday&&window.Bana2027UI.stats(track,p.day).new===30)card.append(btn('開始單字練習',track==='daily'?'daily-word-study':'topik-word',()=>launch(track==='daily'?'daily-word-study':'topik-word',p.day)));
     }
     panel.append(wrap,node('p','週末不安排故事、聽力、閱讀、文法或對話；到期短考順延至平日，原紀錄不變。'));
+    const calendar=forestCalendar1234(panel,p);if(calendar)panel.append(calendar);
     return;
   }
   if(p.carry.length){
@@ -38732,7 +38829,7 @@ function renderPanel(panel,p){
     carry.append(title,node('p','可先開今天的練習。下列項目補完前不能打卡；補單字只接續原本那份。'));
     const list=node('ul');
     for(const x of p.carry){
-      const li=node('li');actionRow(li,x.task,x.day,short(x.day)+'・'+taskName[x.task]);list.append(li);
+      const li=node('li');li.dataset.calendarDay=String(x.day);actionRow(li,x.task,x.day,short(x.day)+'・'+taskName[x.task]);list.append(li);
     }
     carry.append(list);panel.append(carry);
   }
@@ -38758,6 +38855,7 @@ function renderPanel(panel,p){
     const stories=node('div');
     stories.append(btn('到期故事・每日單字','story-daily',()=>window.BanaIntegratedStories?.open('daily',stories)),
       btn('到期故事・TOPIK 單字','story-topik',()=>window.BanaIntegratedStories?.open('topik',stories)));
+    const calendar=forestCalendar1234(panel,p);if(calendar)panel.append(calendar);
     panel.append(stories,forestTopikTools());
     return;
   }
@@ -40777,7 +40875,7 @@ function ensureStory(id,job,{onlyMissing=false,localOnly=false}={}){
 function getDialog(){
  let dlg=document.getElementById('banaStoryFlowDialog');
  if(!dlg){dlg=tag('dialog','');dlg.id='banaStoryFlowDialog';dlg.setAttribute('aria-labelledby','banaStoryHead');document.body.append(dlg);
-  dlg.addEventListener('close',()=>{const old=view;view=null;root.BanaStoryAudio?.stopWithin?.(dlg);old?.trigger?.focus({preventScroll:true});});
+  dlg.addEventListener('close',()=>{const old=view;view=null;root.BanaStoryAudio?.stopWithin?.(dlg);old?.trigger?.focus({preventScroll:true});if(typeof Event==='function')root.dispatchEvent?.(new Event('bana-story-calendar-refresh'));});
  }
  return dlg;
 }
@@ -42151,6 +42249,7 @@ async function syncLibrary(id){
    if(!libraryOwner(id)||libraryJob!==token)return false;
    libraryCache={id,archive:result.archive};
    const restored=restoreLibrary1230(id,result.archive);
+   if(typeof Event==='function')root.dispatchEvent?.(new Event('bana-story-calendar-refresh'));
    const all=Object.values(result.archive.stories),shorts=all.filter(r=>String(r.story?.title||'').startsWith('短考・')).length,total=all.length-shorts,receipts=Object.keys(result.archive.receipts).length;
    const text=result.enabled&&!result.pending
     ?'雲端已核對：'+total+' 篇故事、'+(shorts?shorts+' 組短考、':'')+receipts+' 筆作答。'+(result.skipped?'另有 '+result.skipped+' 筆格式未核對，保留本機。':'')
@@ -42385,12 +42484,16 @@ function openStoryHistory(source,trigger,selectedDay=null,afterSync=false){
  const rows=visibleStoryRows1227(historyEntries(id,source)).filter(row=>{if(row.kind!=='原始故事'||row.phase!=='D1'||row.day<Date.UTC(2027,0,1)/86400000||!row.batchId)return true;const batch=find(load(id),row.batchId);return !batch||Number.isInteger(batch.complete?.D1)||idolReady1231(load(id),batch);});
  if(!rows.length){b.append(tag('p','目前沒有可讀的保存故事。同步後將顯示同一帳號的原篇，不會用新故事冒充。'));return;}
  const days=[...new Set(rows.map(x=>x.day))];
+ if(Number.isInteger(selectedDay)&&!days.includes(selectedDay))days.push(selectedDay);
+ days.sort((a,b)=>b-a);
  const select=tag('select');select.setAttribute('aria-label','選擇故事練習日期');
  for(const d of days){const o=tag('option',iso(d)+'・'+rows.filter(r=>r.day===d).length+' 篇');o.value=String(d);select.append(o);}
  if(days.includes(selectedDay))select.value=String(selectedDay);
  const list=tag('section','','bsf-questions');
  const render=()=>{list.replaceChildren();if(owner()!==id){getDialog().close();return;}
-  for(const row of orderedHistory1232(rows.filter(r=>r.day===Number(select.value)))){
+  const chosen=orderedHistory1232(rows.filter(r=>r.day===Number(select.value)));
+  if(!chosen.length)list.append(tag('p','這一天沒有保存的可讀故事；不會跳到其他日期。'));
+  for(const row of chosen){
    const box=tag('section','','bsf-paper');
    const origin=row.kind==='回訪故事'?(row.number?'回訪第 '+row.number+' 篇':'回訪故事'):row.kind+'・'+historyPhaseName(row.phase)+(row.archived?'・較早版本':'');
    box.append(tag('small',historyScopeName(row.scope)+'・'+origin+(row.completed?'・已作答':'')+(row.cloudVerified?'・雲端核對':''),'bws-muted'),
@@ -42543,6 +42646,103 @@ function weekdayJobs1230(s,d,source){
  const jobs=M.due(s,d,source);
  return root.Bana2027Season.current(d)?jobs.filter(j=>j.batch.source===source&&j.batch.first>=root.Bana2027Season.START&&(j.phase!=='D1'||j.batch.first===d)):jobs;
 }
+// BANA_STORY_CALENDAR_1234 — read-only existing story and receipt evidence.
+function calendarPair1234(w,scope){
+ const row={ko:String(w?.ko??w?.term??'').normalize('NFC').trim(),zh:String(w?.zh??w?.definition??'').normalize('NFC').trim()};
+ if(!row.ko||!row.zh||row.zh==='中文資料尚未同步')return '';
+ const v=scope==='topik'?{term:displayKo(row),definition:row.zh}:reviewCanonical(row);
+ return JSON.stringify([v.term,v.definition]);
+}
+function calendarPass1234(row){
+ if(!Array.isArray(row.story?.questions)||!row.story.questions.length)return false;
+ return (row.answerReceipts||[]).some(r=>Array.isArray(r.responses)&&r.responses.length===row.story.questions.length&&r.responses.every((a,i)=>Number.isInteger(a)&&a===row.story.questions[i].answer));
+}
+function calendarEvidence1234(rows){
+ const days=new Map();
+ for(const row of rows){
+  if(!Number.isInteger(row.day)||!['daily','bubble','topik'].includes(row.scope)||row.phase&&row.phase!=='D1'||String(row.story?.title||'').startsWith('短考・'))continue;
+  const track=row.scope==='topik'?'topik':'daily',day=days.get(row.day)||{daily:new Map(),topik:new Map()};
+  const pairs=(row.rows||[]).map(w=>calendarPair1234(w,row.scope)).filter(Boolean).sort();
+  if(!pairs.length)continue;
+  const key=JSON.stringify(pairs),old=day[track].get(key)||{pairs,passed:false,started:false};
+  old.passed||=calendarPass1234(row);old.started||=old.passed||!!row.completed||!!row.answerReceipts?.length;
+  day[track].set(key,old);days.set(row.day,day);
+ }
+ return days;
+}
+function calendarEvidenceSummary1234(groups,expected){
+ const entries=[...(groups||new Map()).values()],pass=new Set(entries.filter(x=>x.passed).flatMap(x=>x.pairs)),started=entries.some(x=>x.started);
+ const known=new Set((expected||[]).filter(Boolean));
+ return {saved:entries.length,passedGroups:entries.filter(x=>x.passed).length,started,complete:known.size>0&&[...known].every(k=>pass.has(k))};
+}
+// Cache only in-memory under the exact owner. No local or cloud write.
+let calendarMemo1234=null;
+function calendarSummary1234(startDay,endDay){
+ const id=owner(),cache=libraryOwner(id)&&libraryCache?.id===id?libraryCache.archive:null;
+ // A signed-out account must never display the previous account's saved activity.
+ if(id!=='device'&&(root.banaDailyMustCloud?.uid?.()!==id||localStorage.getItem('banaSyncOwner')!==id))return {};
+ const ks=[storage(id),reviewStorage(id),historyArchiveKey(id)],prefix=storage(id+'|makeup|');
+ try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(prefix))ks.push(k);}}catch{}
+ const fp=ks.sort().map(k=>[k,localStorage.getItem(k)]);
+ const same=calendarMemo1234?.id===id&&calendarMemo1234.archive===cache&&fp.length===calendarMemo1234.fp.length&&fp.every(([k,v],i)=>k===calendarMemo1234.fp[i][0]&&v===calendarMemo1234.fp[i][1]);
+ if(!same){
+  const hist=[...historyEntries(id,'daily'),...historyEntries(id,'topik')];
+  const partial=new Map();
+  for(const [k] of fp){if(!k.startsWith(prefix))continue;
+   const match=/^(daily|topik|bubble)\|([0-9]+)$/.exec(decodeURIComponent(k.slice(prefix.length)));if(!match)continue;
+   const scope=match[1],day=Number(match[2]),track=scope==='topik'?'topik':'daily';
+   const state=load(makeupId(scope,day)),active=Object.values(state.batches||{}).flatMap(x=>x[track]||[]).some(b=>!b.demo&&Object.keys(b.answered?.D1||{}).length);
+   if(active){const pair=partial.get(day)||{};pair[track]=true;partial.set(day,pair);}
+  }
+  calendarMemo1234={id,archive:cache,fp,groups:calendarEvidence1234(hist),state:load(id),partial};
+ }
+ const out={};
+ for(let d=startDay;d<=endDay&&d<=today();d++){
+  const groups=calendarMemo1234.groups.get(d),slot=calendarMemo1234.state.batches[d]||{};
+  if(!groups&&!calendarMemo1234.partial.has(d)&&!Object.values(slot).some(x=>Array.isArray(x)&&x.some(b=>!b.demo)))continue;
+  const trackStats={};
+  for(const source of ['daily','topik']){
+   const entries=groups?.[source],attempted=(slot[source]||[]).some(b=>!b.demo&&Object.keys(b.answered?.D1||{}).length>0);
+   let assigned=[];
+   // Fetch exact saved source only when there is a plausible complete track.
+   if(entries&&[...entries.values()].some(x=>x.passed)){
+    if(root.Bana2027Season.current(d)&&root.Bana2027UI?.ready?.())assigned=(root.Bana2027UI.cards(source,d)||[]).map(([ko,zh])=>({ko,zh}));
+    else if(!root.Bana2027Season.current(d))assigned=getRows(source,d);
+   }
+   const summary=calendarEvidenceSummary1234(entries,assigned.map(w=>calendarPair1234(w,source)));
+   summary.started||=attempted||Boolean(calendarMemo1234.partial.get(d)?.[source]);trackStats[source]=summary;
+  }
+  out[d]={...trackStats,status:trackStats.daily.complete&&trackStats.topik.complete?'passed':trackStats.daily.started||trackStats.topik.started?'growing':'unread'};
+ }
+ return out;
+}
+async function calendarMakeup1234(source,trigger,d){
+ const id=owner();if(!Number.isInteger(d)||d>=today())return;
+ const pending={id,source,trigger,stage:'calendar-makeup'};view=pending;
+ const b=frame(iso(d)+'・補做單字故事','只讀同一天已保存的字表，不會重新排新字或覆寫舊答案。');
+ b.append(tag('p','正在查核原題組…'));
+ try{
+  const data=await bulkSources(id,today());
+  if(view!==pending||owner()!==id)return;
+  const list=data.records.filter(r=>r.source===source&&r.day===d&&!r.error&&makeupRows(r.rows,r.scope).length);
+  const exact=new Map();
+  for(const r of list){const old=exact.get(r.scope);if(!old)exact.set(r.scope,r);else if(!old.conflict&&makeupSignature(old.rows)!==makeupSignature(r.rows))exact.set(r.scope,{conflict:true});}
+  const body=frame(iso(d)+'・補做單字故事','接續原本題組；不計入今天的新字名額。');
+  let found=0;
+  for(const r of exact.values()){if(r.conflict)continue;found++;body.append(button(historyScopeName(r.scope)+'・補做故事',e=>void openMakeup(source,trigger,d,r.rows,r.scope),'bws-btn primary'));}
+  if(!found)body.append(tag('p','當日沒有可核對的完整原字表，請從日曆中既有補做任務接續；沒有重新派字。'));
+ }catch{if(view===pending)frame(iso(d)+'・補做故事','原題組尚未確認，沒有改動紀錄。');}
+}
+function calendarOpen1234(source,trigger,d){
+ if(!Number.isInteger(d)||d>today()||!['daily','topik'].includes(source))return;
+ const id=owner(),rows=visibleStoryRows1227(historyEntries(id,source)).filter(r=>r.day===d);
+ if(rows.length){openStoryHistory(source,trigger,d,true);return;}
+ const v={id,source,trigger,stage:'calendar-empty'};view=v;
+ const body=frame(iso(d)+'・'+sourceLabel(source),'這天尚未保存可讀的故事，不會顯示其他日期的故事。');
+ if(d===today()&&!root.Bana2027Season.vocabularyWeekend(d)&&!root.Bana2027Transition?.pause(d))body.append(button('開始今日故事',()=>void open(source,trigger),'bws-btn primary'));
+ else if(d<today()&&!root.Bana2027Season.vocabularyWeekend(d))body.append(button('接續這天的補做故事',()=>void calendarMakeup1234(source,trigger,d),'bws-btn primary'));
+}
+
 function storyStats1230(source,d=today()){
  const id=owner(),s=load(id),slot=s.batches[d]?.[source]||[],current=slot.filter(b=>b.id.startsWith(d+':'+source+':locked:'));
  const assigned=current.reduce((n,b)=>n+b.targets.length,0);
@@ -42569,11 +42769,61 @@ async function receipt(){
  const b=candidates[0],next=Math.max(b.first+1,b.complete.D1+1);
  return {serverVerified:true,wordCount:6,originalEntry:b.source,dayOne:iso(b.complete.D1),dayTwoAvailable:!b.complete.D2&&d>=next,dayTwoOpens:iso(next),dayTwoComplete:Boolean(b.complete.D2),existingProgressChangedByCheck:false};
 }
-root.BanaIntegratedStories=Object.freeze({storyStats:storyStats1230,mount,mountMakeup,mountReview,openSeasonReview,openReviewPicker,openBulk,open,launchDemo,prepare,receipt,todayGate,canWriteStories,canWriteStoryLibrary,syncLibrary,captureReading:()=>{const id=owner();scan(id,load(id),today());}});
+root.BanaIntegratedStories=Object.freeze({calendarSummary:calendarSummary1234,calendarOpen:calendarOpen1234,calendarMakeup:calendarMakeup1234,storyStats:storyStats1230,mount,mountMakeup,mountReview,openSeasonReview,openReviewPicker,openBulk,open,launchDemo,prepare,receipt,todayGate,canWriteStories,canWriteStoryLibrary,syncLibrary,captureReading:()=>{const id=owner();scan(id,load(id),today());}});
 })(window);
 
 </script>
 
+<style id="bana-forest-calendar-1234">
+/* BANA_FOREST_CALENDAR_1234: existing cream forest and original font, scoped to new panel. */
+#forest .bfc-calendar{position:relative;isolation:isolate;box-sizing:border-box;width:100%;min-width:0;padding:14px 12px 12px;background:radial-gradient(circle at 12px 16px,#e9e1c8 0 1px,transparent 1.4px) 0 0/30px 32px,#fffdf4;color:#465d41;border:1.5px solid #d8e2c8;border-radius:22px;box-shadow:0 3px 0 #e7e8d9;grid-column:1/-1;grid-area:calendar}
+#forest .bfc-head{display:flex;justify-content:space-between;align-items:center;gap:4px;min-height:54px}
+#forest .bfc-head h3{font-size:clamp(16px,4vw,23px);margin:0;color:#4d6747;line-height:1.4}
+#forest .bfc-head p{font-size:12px;margin:3px 0 0;color:#788b6b;line-height:1.4}
+#forest .bfc-fox{display:block;width:66px;aspect-ratio:3/4;flex:none;transform:translateY(-5px);background-image:var(--bana-friends);background-size:400% 100%;background-position:0 0;background-repeat:no-repeat}
+#forest .bfc-monthbar{display:grid;grid-template-columns:42px 1fr 42px;gap:5px;align-items:center;margin:5px 0;text-align:center}
+#forest .bfc-monthbar strong{font-size:19px;color:#435b3f}
+#forest .bfc-monthbar button,#forest .bfc-detail-head button{display:grid;place-items:center;min-width:0;min-height:36px;padding:3px;border:1px solid #c9d7ba;border-radius:16px;background:#eff3e4;color:#728e64;box-shadow:none;font-size:22px;cursor:pointer}
+#forest .bfc-monthbar button:disabled{opacity:.44;cursor:default}
+#forest .bfc-legend{display:flex;justify-content:flex-start;gap:6px;align-items:center;margin:8px 0 4px;flex-wrap:wrap}
+#forest .bfc-legend>span{display:flex;align-items:center;gap:5px;border:1px solid #dce5d2;background:#f4f6e9;border-radius:999px;padding:4px 8px;color:#658259;font-size:12px;white-space:nowrap}
+#forest .bfc-legend>span:first-child{background:#e8f2db}
+#forest .bfc-icon{display:inline-block;width:14px;height:14px;flex:none;background-color:currentColor}
+#forest .bfc-passed{mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black'%3E%3Cellipse cx='5' cy='9' rx='2.5' ry='3.3' transform='rotate(-20 5 9)'/%3E%3Cellipse cx='10' cy='5' rx='2.7' ry='3.2'/%3E%3Cellipse cx='16' cy='5.7' rx='2.5' ry='3.2'/%3E%3Cellipse cx='20' cy='10' rx='2.4' ry='3.1' transform='rotate(30 20 10)'/%3E%3Cpath d='M5.5 17c0-3 3.7-6.2 6.5-6.2s6.5 3.2 6.5 6.2c0 2.2-1 4.2-3.8 4.2-1.6 0-2-1.1-2.7-1.1s-1.1 1.1-2.7 1.1c-2.8 0-3.8-2-3.8-4.2z'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
+#forest .bfc-growing{mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' d='M12 21V10M7 21h10'/%3E%3Cellipse cx='7' cy='7' rx='6' ry='4' transform='rotate(23 7 7)' fill='black'/%3E%3Cellipse cx='17' cy='6' rx='6' ry='4' transform='rotate(-27 17 6)' fill='black'/%3E%3C/svg%3E") center/contain no-repeat}
+#forest .bfc-unread{border:2px solid #b4c6aa;border-radius:50%;background:transparent}
+#forest .bfc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:start;gap:3px 1px;border-top:1px solid #e5e8d5;padding-top:6px;margin-top:5px}
+#forest .bfc-weekday{text-align:center;font-size:13px;color:#71866a;font-weight:750;border-radius:14px;line-height:23px}
+#forest .bfc-weekday[data-weekend=sun]{color:#b47990;background:#f8e2eb}
+#forest .bfc-weekday[data-weekend=sat]{color:#bc9259;background:#f8ebd5}
+#forest .bfc-date{--bfc-ring:#a4bf93;--bfc-fill:#e9f2d9;--bfc-ink:#5e8857;--bfc-paper:#fffdf4;position:relative;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:1px;min-width:0;width:100%;min-height:49px;padding:3px 0;background:none;border:0;border-radius:10px;box-shadow:none;cursor:pointer;color:var(--bfc-ink)}
+#forest .bfc-date[data-weekend=sun]{--bfc-ring:#e0a9bc;--bfc-fill:#f9e5ed;--bfc-ink:#a46b85;--bfc-paper:#fff7f9}
+#forest .bfc-date[data-weekend=sat]{--bfc-ring:#dec094;--bfc-fill:#fff0d6;--bfc-ink:#ad8655;--bfc-paper:#fffaf0}
+#forest .bfc-circle{position:relative;width:clamp(33px,9vw,48px);max-width:100%;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border-radius:50%;border:1.5px solid var(--bfc-ring);background:var(--bfc-paper);line-height:1.04}
+#forest .bfc-circle b{font-size:15px;line-height:1.08;font-weight:650}
+#forest .bfc-date[data-state=passed] .bfc-circle,#forest .bfc-date[data-state=growing] .bfc-circle{background:var(--bfc-fill)}
+#forest .bfc-circle .bfc-icon{width:12px;height:12px}
+#forest .bfc-weekend{display:block;background:var(--bfc-fill);color:var(--bfc-ink);padding:0 4px;border-radius:10px;font-size:10px;white-space:nowrap;line-height:14px}
+#forest .bfc-date[aria-pressed=true] .bfc-circle,#forest .bfc-date:focus-visible .bfc-circle{outline:2px solid #667f5b;outline-offset:2px}
+#forest .bfc-date[aria-current=date] .bfc-circle{box-shadow:0 0 0 2px #e8dcb4}
+#forest .bfc-date:disabled{opacity:.66;cursor:default}
+#forest .bfc-dot{position:absolute;right:-4px;top:-5px;min-width:13px;height:13px;background:#c47881;color:#fff;border-radius:50%;font-size:9px;font-weight:700;line-height:13px;text-align:center}
+#forest .bfc-makeup-link{border:1px solid #eed0d8;color:#aa6578;background:#fff0f3;border-radius:12px;padding:6px 9px;min-height:34px;font:inherit;font-size:12px;box-shadow:none;cursor:pointer}
+#forest .bfc-hint,#forest .bfc-detail-note{font-size:12px;color:#788f69;margin:4px 0;line-height:1.5}
+#forest .bfc-detail{border-top:1px dashed #cedcc4;margin-top:8px;padding:8px 0 0}
+#forest .bfc-detail-head{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#forest .bfc-detail-head button{font-size:12px;padding:4px 9px;min-height:32px}
+#forest .bfc-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+#forest .bfc-actions button{min-height:42px;text-align:left;border:1px solid #cbdabd;background:#edf5e3;color:#4d6f46;border-radius:13px;box-shadow:none;font:inherit;font-size:13px;padding:6px 8px}
+#forest .bfc-carry-host [data-course-p1-carry]{padding:7px;border:1px solid #ead6b9;border-radius:12px;background:#fff7e6}
+#forest .bfc-carry-host [data-course-p1-carry] h4{font-size:14px;margin:4px 0}
+#forest .bfc-carry-host li[hidden],#forest .bfc-carry-host [hidden],#forest .bfc-detail[hidden],#forest .bfc-carry-host[hidden]{display:none!important}
+#forest .bfc-carry-host ul{margin:4px 0;padding-left:1.2em}
+#forest .bfc-carry-host li{margin:3px 0}
+#forest .bfc-carry-host li button{min-height:42px}
+@media(min-width:1024px){html.bana-wide-desktop #forest #banaCourseP1Home>.bfs-scene:has(>.bfc-calendar){grid-template-areas:"day day" "calendar calendar" "weekly night" "badge night"!important}#forest .bfc-calendar{max-width:none;padding:15px 24px}#forest .bfc-grid{max-width:780px;margin-inline:auto;gap:4px 8px}#forest .bfc-monthbar,#forest .bfc-legend{max-width:780px;margin-inline:auto}#forest .bfc-circle{width:48px}#forest .bfc-date{min-height:70px}#forest .bfc-circle b{font-size:19px}#forest .bfc-circle .bfc-icon{width:16px;height:16px}#forest .bfc-weekend{font-size:12px;line-height:16px}#forest .bfc-head p{font-size:15px}}
+
+</style>
 <style id="bana-desktop-wide-1204">
 .bw1204-brand,.bw1204-progress,.bw1204-week,.bw1204-new-target{display:none!important}
 @media(min-width:1024px){
