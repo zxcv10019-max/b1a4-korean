@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1223,
-  "version": "2026.12.28.1223",
+  "versionCode": 1224,
+  "version": "2026.12.29.1224",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1223-2026.12.28.1223.zip",
-  "bytes": 54596833,
-  "sha256": "aaedc8e4b68ffd7a3c3dcccc1a45d85839e41ba82201fb7b571332983360b20b",
-  "notes": "補足已核對的歷史詞組自然情境與四選一例句，保留既有故事及作答。"
+  "bundleUrl": "bana-web-1224-2026.12.29.1224.zip",
+  "bytes": 54601907,
+  "sha256": "262abafaf737b5aa403d6f94df92c2accfdd064ca82d546bbbf2c304ea40d9cd",
+  "notes": "停派及複習日保留每日與TOPIK舊字故事入口，啟用同帳號故事與作答獨立雲端保存，既有進度不變。"
 }

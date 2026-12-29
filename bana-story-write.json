@@ -2,5 +2,6 @@
   "schema": 1,
   "storyProgressWrite": false,
   "storyMainFlow": false,
-  "storyDailyGate": false
+  "storyDailyGate": false,
+  "storyLibraryWrite": true
 }
