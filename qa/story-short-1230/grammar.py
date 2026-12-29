@@ -208,7 +208,7 @@ async function syncLibrary(id){""")
  const id=owner(),s=load(id),slot=s.batches[d]?.[source]||[],current=slot.filter(b=>b.id.startsWith(d+':'+source+':locked:'));
  const assigned=current.reduce((n,b)=>n+b.targets.length,0);
  const learned=current.filter(b=>Number.isInteger(b.complete.D1)).reduce((n,b)=>n+b.targets.length,0);
- const mastered=Object.values(s.batches).flatMap(slot=>slot[source]||[]).filter(b=>b.first>=root.Bana2027Season.START).flatMap(b=>b.targets).filter(w=>M.status(s,w).mastered).length;
+ const mastered=Object.values(s.batches).flatMap(slot=>slot[source]||[]).filter(b=>b.first>=root.Bana2027Season.START&&b.targets.length&&M.status(s,b.targets[0]).mastered).reduce((n,b)=>n+b.targets.length,0);
  const due=M.due(s,d,source).filter(j=>j.batch.first>=root.Bana2027Season.START);
  return {assigned,learned,mastered,full:due.filter(j=>j.phase==='D1').length,short:due.filter(j=>shortPhase1230(j.phase)).length};
 }
@@ -224,7 +224,7 @@ function todayGate(d){""")
   if((!mainFlow&&!localSeason)||openedDay.has(k)||!host.isConnected||!host.getClientRects().length||getDialog().open)return;
   if(localSeason&&!M.due(load(id),d,source).some(j=>j.batch.first>=root.Bana2027Season.START))return;""")
  swap("   const total=Object.keys(result.archive.stories).length,receipts=Object.keys(result.archive.receipts).length;","   const all=Object.values(result.archive.stories),shorts=all.filter(r=>String(r.story?.title||'').startsWith('短考・')).length,total=all.length-shorts,receipts=Object.keys(result.archive.receipts).length;")
- swap("?'雲端已核對：'+total+' 篇故事、'+receipts+' 筆作答。'","?'雲端已核對：'+total+' 篇故事、'+shorts+' 組短考、'+receipts+' 筆作答。'")
+ swap("?'雲端已核對：'+total+' 篇故事、'+receipts+' 筆作答。'","?'雲端已核對：'+total+' 篇故事、'+(shorts?shorts+' 組短考、':'')+receipts+' 筆作答。'")
  # Never let an obvious repeating mechanical dialogue be published as a new weekday story.
  swap("   if(phase==='D2'&&new Set(story.questions","   if(phase==='D1'&&batch.first>=Date.UTC(2027,0,1)/86400000&&storyTemplate1227(story))throw Object.assign(Error('這組缺少連貫生活情境，未以重複例句冒充故事。'),{code:'STORY_NATURAL_CONTEXT_REQUIRED'});\n   if(phase==='D2'&&new Set(story.questions")
  # At most five new full stories per track today. Older unfinished full stories remain available for catch-up, not today's new quota.
