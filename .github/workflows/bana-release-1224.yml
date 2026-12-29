@@ -37,6 +37,17 @@ jobs:
           git show FETCH_HEAD:qa/story-pause-combined/test_pause.cjs > qa/story-pause-combined/test_pause.cjs
           python qa/story-pause-1224/patch.py stage/index.html stage/desktop.html stage/android.html
           python qa/story-library-cloud/patch.py stage/index.html stage/desktop.html stage/android.html
+          # Maintain compatibility with partial initialization and legacy story adapters.
+          python - <<'FIX'
+          from pathlib import Path
+          for p in Path('stage').glob('*.html'):
+           s=p.read_text()
+           a='root.BanaIntegratedStories?.mountReview(host,track);'
+           assert s.count(a)==1,p
+           s=s.replace(a,"if(typeof root.BanaIntegratedStories?.mountReview==='function') root.BanaIntegratedStories.mountReview(host,track); else if(typeof root.BanaIntegratedStories?.openReviewPicker==='function') host.append(button('舊字故事回訪',e=>root.BanaIntegratedStories.openReviewPicker(track,e.currentTarget)));")
+           s=s.replace('window.BanaIntegratedStories?.mountReview(', 'window.BanaIntegratedStories?.mountReview?.(')
+           p.write_text(s)
+          FIX
           python - <<'PY'
           import re, subprocess
           from pathlib import Path
