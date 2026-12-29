@@ -11,7 +11,8 @@ for f in sys.argv[1:]:
   assert s.count(a)==1,(a[:150],s.count(a))
   s=s.replace(a,b,1)
  # Place within original stylesheet context. Keep original font and styles unchanged.
- swap('<style id="bana-desktop-wide-1204">','<style id="bana-forest-calendar-1234">\n'+style+'\n</style>\n<style id="bana-desktop-wide-1204">')
+ anchor='<style id="bana-desktop-wide-1204">' if '<style id="bana-desktop-wide-1204">' in s else '</head>'
+ swap(anchor,'<style id="bana-forest-calendar-1234">\n'+style+'\n</style>\n'+anchor)
  swap('function storyStats1230(source,d=today()){',cs+'\nfunction storyStats1230(source,d=today()){')
  swap('root.BanaIntegratedStories=Object.freeze({storyStats:storyStats1230,','root.BanaIntegratedStories=Object.freeze({calendarSummary:calendarSummary1234,calendarOpen:calendarOpen1234,calendarMakeup:calendarMakeup1234,storyStats:storyStats1230,')
  swap(" const days=[...new Set(rows.map(x=>x.day))];\n const select=tag('select');"," const days=[...new Set(rows.map(x=>x.day))];\n if(Number.isInteger(selectedDay)&&!days.includes(selectedDay))days.push(selectedDay);\n days.sort((a,b)=>b-a);\n const select=tag('select');")
@@ -26,3 +27,4 @@ for f in sys.argv[1:]:
  swap("    panel.append(wrap,node('p','週末不安排故事、聽力、閱讀、文法或對話；到期短考順延至平日，原紀錄不變。'));\n    return;","    panel.append(wrap,node('p','週末不安排故事、聽力、閱讀、文法或對話；到期短考順延至平日，原紀錄不變。'));\n    const calendar=forestCalendar1234(panel,p);if(calendar)panel.append(calendar);\n    return;")
  swap("    panel.append(stories,forestTopikTools());\n    return;","    const calendar=forestCalendar1234(panel,p);if(calendar)panel.append(calendar);\n    panel.append(stories,forestTopikTools());\n    return;")
  p.write_text(s)
+
