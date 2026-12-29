@@ -7145,7 +7145,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1235">
+<meta name="bana-content-version" content="1236">
 <style id="bana-idol-episodes-1231">
  #banaStoryFlowDialog .idol-frame-1231{position:relative;display:flex;flex-direction:column;align-items:stretch;width:100%;margin:8px 0 14px}
  #banaStoryFlowDialog .idol-perch-1231{display:block;position:relative;z-index:1;object-fit:contain;width:min(100%,540px);height:auto;margin:0 auto -30px;pointer-events:none}
@@ -38481,7 +38481,7 @@ function forestTopikTools(){
   b.setAttribute('aria-label','TOPIK 工具：題庫、模考與紀錄');
   return b;
 }
-function forestDecorateDetails(panel,p,list,check){
+function forestDecorateDetails(panel,p,list){
   panel.classList.add('bfs-unified');
   const drawer=node('section');drawer.className='bfs-detail-drawer';drawer.hidden=true;
   drawer.setAttribute('aria-label','任務資訊');
@@ -38504,11 +38504,6 @@ function forestDecorateDetails(panel,p,list,check){
       if(s.textContent.includes('待 P3'))s.textContent='跨題庫排程待 P3，不計入今日必做。';
     }
   }
-  const why=panel.querySelector('[data-course-p1-missing]');
-  const wrap=node('section');wrap.className='bfs-check-in';
-  const head=node('h4','森林打卡');head.prepend(forestScenePicture('award','bfs-utility-friend'));
-  if(check.disabled&&!p.checked)why.prepend(document.createTextNode('尚未開放打卡。'));
-  check.before(wrap);wrap.append(head,why,check,panel.lastElementChild);
   const rail=node('div');rail.className='bfs-utility-rail';options.before(rail);
   const due=panel.querySelector('[data-course-p1-due]');
   if(due){
@@ -38518,10 +38513,9 @@ function forestDecorateDetails(panel,p,list,check){
     sum.append(forestScenePicture('redo','bfs-utility-friend'),node('span','到期複習'),node('small',qty?qty+' 字到期':n?n+' 題待重做':p.e.due?'有待複習':'無待複習'));
     due.classList.remove('bfs-utility');details.append(sum,due);rail.append(details);
   }
-  const fold=node('details');fold.className='bfs-check-in bfs-utility-fold';
-  const sum=node('summary');
-  sum.append(forestScenePicture('award','bfs-utility-friend'),node('span','森林打卡'),node('small',p.checked?'已打卡':check.disabled?'未解鎖':'可打卡'));
-  wrap.classList.remove('bfs-check-in');fold.append(sum,wrap);rail.append(fold);
+  const status=node('div');status.className='bfs-compact-status';
+  for(const item of panel.querySelectorAll(':scope > [data-course-p1-sync],:scope > [data-forest-pause1236],:scope > [data-forest-status1236]'))status.append(item);
+  options.after(status);
   if(panel.dataset.bfsExpanded&&forestShowDetails(panel,panel.dataset.bfsExpanded)){}
 }
 
@@ -38530,7 +38524,7 @@ function forestWeekFold(panel,p){
   const w=topik.forestWeek?.(p.day);
   if(!w)return null;
   const date=day=>stamp(day).slice(5).split('-').map(x=>Number(x)).join('/');
-  const d=load(),goal=6,done=Array.from({length:w.end-w.start+1},(_,i)=>w.start+i).filter(day=>day<=p.day&&courseStamped(d,day)).length;
+  const d=load(),goal=Math.max(1,w.end-w.start+1),summary=window.BanaIntegratedStories?.calendarSummary?.(w.start,Math.min(w.end,p.day))||{},done=Array.from({length:w.end-w.start+1},(_,i)=>w.start+i).filter(day=>day<=p.day&&(courseStamped(d,day)||(forestCalendarReview1234(day,p.day)?.status||summary[day]?.status)==='passed')).length;
   const box=node('details');box.className='bfs-week';box.open=panel.dataset.forestWeekOpen==='1';
   box.ontoggle=()=>{if(box.isConnected)panel.dataset.forestWeekOpen=box.open?'1':'0';};
   const sum=node('summary'), heading=node('span');
@@ -38652,6 +38646,7 @@ function forestCalendar1234(panel,p,oldScene=null){
 
 window.addEventListener('bana-story-calendar-refresh',()=>{if(document.getElementById('banaStoryFlowDialog')?.open)return;document.querySelector('#forest.active .bfc-calendar')?.bfcRefresh?.();});
 
+// BANA_FOREST_COMPACT_1236 — calendar-only completion display; no manual check-in or award cards.
 function forestSceneDraw(panel,p){
   const old=panel.querySelector(':scope > .bfs-scene');
   if(!p.active||p.review){old?.remove();return;}
@@ -38741,49 +38736,18 @@ function forestSceneDraw(panel,p){
   listenMsg.setAttribute('role','status');olPaintEntry(listenMsg);
   day.append(wideProgress,trail,grid,listenMsg);scene.append(day);
   const calendar=forestCalendar1234(panel,p,old);if(calendar)scene.append(calendar);
-  const night=node('section');night.className='bfs-night';night.append(forestScenePicture('night','bfs-landscape'));
-  const nt=node('div');nt.className='bfs-night-title';
-  nt.append(node('strong','☾ 夜色衝刺'),node('small',p.coreDone?'已開放':'完成核心後開放'));night.append(nt);
-  const ng=node('div');ng.className='bfs-sprints';
-  for(const [k,label] of [['dictation','聽寫'],['reading','閱讀限時'],['weak','弱點清零']]){
-    const b=node('button');b.type='button';
-    const proof=p.sprintState?.[k]===true;
-    b.append(node('span',label),node('small',proof?'✓ 完成':!p.coreDone?'未解鎖':p.sprintState?.available?.[k]===false?'未開放':'查看任務'));
-    b.disabled=!p.coreDone;
-    b.addEventListener('click',()=>{
-      const target=panel.querySelector('[data-course-p1-sprint]');
-      const action=target?.querySelector('[data-course-p1-action="sprint"]');
-      if(action){action.click();target.querySelector('[data-course-p1-sprint-pane]:not([hidden])')?.scrollIntoView({block:'start'});}
-    });
-    ng.append(b);
-  }
-  night.append(ng);scene.append(night);
-  const badge=node('div');badge.className='bfs-award';
-  const counted=Boolean(p.checked&&p.coreDone&&p.sprintDone&&courseStamped(load(),p.day));
-  badge.dataset.earned=String(counted);
-  const message=node('span');
-  message.append(node('strong',counted?'✦ 今日完成！':'今日森林徽章'),node('small',counted?'森林徽章已點亮':'完成今日清單後點亮'));
-  badge.append(forestScenePicture('award','bfs-medal'),message,node('span','✦ ✿ ✦'));
-  scene.append(badge);
   const weekly=forestWeekFold(panel,p);if(weekly)scene.append(weekly);
   if(old)old.replaceWith(scene);else panel.insertBefore(scene,panel.firstElementChild?.nextSibling||null);
 }
 
 function renderPanel(panel,p){
-  const sprint=panel.querySelector('[data-course-p1-sprint-pane]');
-  if(sprint&&!sprint.hidden&&p.coreDone&&sprint.dataset.day===String(p.day)&&sprint.dataset.owner===(owner()||'')){
-    const control=panel.querySelector('[data-course-p1-action=check-in]');
-    if(control)courseCheckSet(control,p);
-    forestSceneDraw(panel,p);
-    return;
-  }
   panel.replaceChildren();
   const header=node('header');header.append(node('h3','小狐狸的備考森林'),node('p',stamp(p.day)+'・'+(p.review?'第 7 天：複習與補進度':'每日核心 60 分鐘')));
   panel.append(header);
   if(owner()){const status=node('small',p1SyncNotice||'同步候選版・完成狀態以實際作答為準。');status.dataset.courseP1Sync='1';panel.append(status);}
-  const status=node('p',issue);status.setAttribute('role','status');panel.append(status);
+  const status=node('p',issue);status.dataset.forestStatus1236='1';status.setAttribute('role','status');panel.append(status);
   if(!p.active){
-    panel.append(node('p','首次啟用後會顯示核心六項與衝刺三項。要做站內逐題聽力，請從這份清單的 TOPIK 聽力進入；原有題庫及紀錄不變。'),
+    panel.append(node('p','首次啟用後會顯示核心六項與故事日曆。要做站內逐題聽力，請從這份清單的 TOPIK 聽力進入；原有題庫及紀錄不變。'),
       btn('啟用每日清單','activate',()=>{const d=load();if(d.start===null){d.start=now();textbook(d,d.start,true);store(d);}render();}));
     panel.append(forestTopikTools());
     return;
@@ -38805,7 +38769,7 @@ function renderPanel(panel,p){
   if(p.carry.length){
     const carry=node('section');carry.dataset.courseP1Carry='1';
     const title=node('h4',p.carry.some(x=>x.day===p.day-1)?'補昨天的':'補先前未完成的');
-    carry.append(title,node('p','可先開今天的練習。下列項目補完前不能打卡；補單字只接續原本那份。'));
+    carry.append(title,node('p','可先開今天的練習；補單字只接續原本那份。'));
     const list=node('ul');
     for(const x of p.carry){
       const li=node('li');li.dataset.calendarDay=String(x.day);actionRow(li,x.task,x.day,short(x.day)+'・'+taskName[x.task]);list.append(li);
@@ -38820,7 +38784,7 @@ function renderPanel(panel,p){
 
   const redo=node('section');redo.dataset.courseP1Due='1';
   redo.append(node('h4','錯題與到期複習'));
-  if(p.blocked)redo.append(node('p','可先做其他科，未完成的補進度和到期複習仍須做完才能打卡。'));
+  if(p.blocked)redo.append(node('p','可先做其他科，待補進度與到期複習仍可接續。'));
   const total=p.e.localDue;
   redo.append(node('p',total?'TOPIK 舊字到期 '+total+' 字。':'TOPIK 舊字沒有到期待複習。'));
   if(total)redo.append(btn('做到期 TOPIK 舊字','srs',()=>topik.wrongOpen()));
@@ -38843,7 +38807,7 @@ function renderPanel(panel,p){
   const paused=window.Bana2027Transition.pause(p.day);
   const season=window.Bana2027Season.current(p.day);
   if(season){const reviews=node('section');reviews.dataset.season2027Review='1';reviews.append(node('h4','2027 新學期・認讀與故事複習'));window.Bana2027UI.status(reviews,'daily',p.day);window.Bana2027UI.status(reviews,'topik',p.day);if(window.Bana2027UI.ready())reviews.append(btn('下載 2026 封存紀錄','archive-2026',()=>window.Bana2027UI.exportArchive()));panel.append(reviews);}
-  if(paused)panel.append(node('p','12/29–12/31 暫停新字；舊紀錄與補做入口保留。聽力每日 5 題、閱讀每日 10 題照常。'));
+  if(paused){const notice=node('small','12/29–31 暫停新字・聽力每日 5 題、閱讀每日 10 題照常');notice.dataset.forestPause1236='1';panel.append(notice);}
   const notes={
     word:season?'兩軌新字、認讀與故事分開計算。':paused?'本日不派新字；可回訪舊字。':'TOPIK 默寫 '+(e.tw.passed||0)+'/30・每日必背：'+(e.dw.done?'抽考已通過':e.dw.core?'待完成 15 字抽考':'待練原有字表與抽考')+
       '・當課測驗 '+e.vocab+'/'+e.lesson.wordItems.length+(e.lesson.wordItems.length?'':'（沒有已配對的當課單字）'),
@@ -38870,17 +38834,8 @@ function renderPanel(panel,p){
     list.append(li);
   }
   panel.append(list);
-  const why=node('p',p.missing.length?'今日必做還差：'+p.missing.map(k=>labels[k]).join('、'):'今日可做的核心任務已完成。未開放的項目不計入。');
-  why.dataset.courseP1Missing='1';panel.append(why);
-  const check=btn('', 'check-in',courseCheckIn);
-  courseCheckSet(check,p);
-  const sprintPanel=courseSprintPanel(p);sprintPanel.hidden=!p.coreDone;
-  panel.append(check,sprintPanel);
-  const canStamp=p.coreDone&&p.sprintDone;
-  const streak=courseStreak(p);
-  panel.append(node('p','連續 '+streak+' 個完成日。每日核心與已開放的衝刺任務都完成才計；複習日不打斷。'));
   forestSceneDraw(panel,p);
-  forestDecorateDetails(panel,p,list,check);
+  forestDecorateDetails(panel,p,list);
 }
 function render(){
   const home=by('forest'), station=by('topik17Plan');
@@ -42977,5 +42932,18 @@ html.bana-wide-desktop #banaDailyWordsPage .bwp-word{min-height:67px!important;p
  apply();
 })(window);
 </script>
+<style id="bana-forest-compact-1236">
+/* The whole scene is three rows, not the old named night/badge tracks. */
+html.bana-wide-desktop #forest #banaCourseP1Home>.bfs-scene:has(>.bfc-calendar),
+html.bana-tablet-wide #forest #banaCourseP1Home>.bfs-scene:has(>.bfc-calendar){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"day" "calendar" "weekly"!important;grid-template-rows:auto auto auto!important;grid-auto-rows:auto!important}
+#forest #banaCourseP1Home>.bfs-scene>.bfs-week{grid-area:weekly;min-width:0;width:100%;box-sizing:border-box}
+html:not(.bana-wide-desktop):not(.bana-tablet-wide) #forest #banaCourseP1Home>.bfs-scene>.bfs-week{grid-area:auto!important}
+.bfs-unified .bfs-utility-rail{grid-template-columns:minmax(0,1fr);gap:0}
+.bfs-unified .bfs-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:5px 0 2px}
+.bfs-unified .bfs-options>button{min-width:0;min-height:42px;width:100%;margin:0;white-space:normal}
+.bfs-compact-status{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0 2px;color:#786e59;line-height:1.45;min-width:0}
+.bfs-compact-status>small,.bfs-compact-status>p{margin:0;font-size:inherit;overflow-wrap:anywhere}
+.bfs-compact-status>[data-forest-status1236]:empty{display:none}
+</style>
 </body>
 </html>
