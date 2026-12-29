@@ -40,7 +40,7 @@ async function run(file){
  assert.equal(await dlg.locator('fieldset').count(),2);
  const proof=await page.evaluate(()=>{
   const {batch,state,first}=fixture,w=batch.targets[0],status=()=>BANAStoryModel.status(state,w);
-  batch.complete.D1=first;const learned=status();batch.complete.D2=first+1;batch.complete.D3=first+2;const before=status();batch.complete.D7=first+6;const done=status();batch.complete.D7=first+2;const invalid=status();
+  batch.complete.D1=first;const learned=status();batch.complete.D2=first+1;batch.complete.D3=first+2;const before=status();batch.complete.D7=first+7;const done=status();batch.complete.D7=first+2;const invalid=status();
   return [learned.learned,learned.mastered,before.mastered,done.mastered,invalid.mastered];
  });
  assert.deepEqual(proof,[true,false,false,true,false]);
