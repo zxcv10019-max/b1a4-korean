@@ -92,7 +92,7 @@ function renderReadableParagraph(p,v,targets,marked){""")
  swap(" return {dates,zh,listen,context,mastered:w.track==='core'?dates.length>=3:zh&&listen&&context};",""" if(w.first>=Date.UTC(2027,0,1)/86400000){
   const batches=Object.values(s.batches||{}).flatMap(slot=>Object.values(slot).flat()).filter(b=>!b.demo&&b.first===w.first&&b.targets?.some(t=>t.id===w.id&&t.source===w.source));
   const learned=batches.some(b=>Number.isInteger(b.complete?.D1));
-  const mastered=batches.some(b=>{const x=b.complete||{};return ['D1','D2','D3','D7'].every((k,i,a)=>Number.isInteger(x[k])&&x[k]>=b.first+offsets[k]&&(!i||x[k]>x[a[i-1]]));});
+  const mastered=batches.some(b=>{const x=b.complete||{};return ['D1','D2','D3','D7'].every((k,i,a)=>Number.isInteger(x[k])&&x[k]>=b.first+offsets[k]&&![0,6].includes(new Date(x[k]*86400000).getUTCDay())&&(!i||x[k]>x[a[i-1]]));});
   return {dates,zh,listen,context,learned,mastered};
  }
  return {dates,zh,listen,context,mastered:w.track==='core'?dates.length>=3:zh&&listen&&context};""")
@@ -159,7 +159,7 @@ function renderReadableParagraph(p,v,targets,marked){""")
  # Restore new-season completed phases from already-authorized story-library receipts; no existing schema or rule writes.
  swap("async function syncLibrary(id){","""function restoreLibrary1230(id,archive){
  if(!libraryOwner(id)||!root.Bana2027Season?.current(today())||!root.Bana2027UI?.ready?.())return {changed:false,conflicts:0};
- const s=load(id),start=root.Bana2027Season.START,phases=['D1','D2','D3','D7'],same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const s=load(id),start=root.Bana2027Season.START,phases=['D1','D2','D3','D7'],stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x),same=(a,b)=>stable(a)===stable(b);
  const entries=Object.entries(archive?.stories||{}),receipts=Object.values(archive?.receipts||{});let changed=false,conflicts=0;
  const rowsKey=rows=>JSON.stringify((rows||[]).map(w=>[String(w.ko||w.term||'').normalize('NFC').trim(),String(w.zh||w.definition||'').normalize('NFC').trim()]));
  for(const phase of phases){
