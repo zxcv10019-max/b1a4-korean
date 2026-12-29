@@ -22,7 +22,7 @@ async function run(file){
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
  const page=await browser.newPage({viewport:{width:file.includes('android')?360:1440,height:900}});
- const css=cut(s,'<style id="bana-forest-calendar-1234">','<style id="bana-desktop-wide-1204">').replace(/<\/?style[^>]*>/g,'');
+ const css=cut(s,'<style id="bana-forest-calendar-1234">','</style>').replace(/<\/?style[^>]*>/g,'');
  await page.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;background:#faf7ee;font:16px sans-serif}button{font:inherit}'+css+'</style><section id="forest"><section id="banaCourseP1Home"><div class="bfs-day">六科</div><section data-course-p1-carry><h4>補昨天</h4><ul><li data-calendar-day="'+D('2027-01-03')+'"><button id="oldA">每日單字</button></li><li data-calendar-day="'+D('2026-12-24')+'"><button id="oldB">TOPIK</button></li></ul></section><section data-course-p1-carry data-missing-makeup1216><h4>補未派單字</h4><ul><li data-calendar-day="'+D('2026-12-24')+'"><button id="oldC">原始缺字</button></li></ul><p role="status"></p></section><section class="bfs-night">夜色衝刺</section></section></section>');
  await page.evaluate(({d,dec,sun})=>{
   window.node=(tag,label)=>{const n=document.createElement(tag);if(label!==undefined)n.textContent=label;return n};window.ready=()=>true;window.owner=()=>'qa';window.stamp=d=>new Date(d*86400000).toISOString().slice(0,10);window.events=[];
