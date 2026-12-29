@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1234,
-  "version": "2026.12.29.1234",
+  "versionCode": 1235,
+  "version": "2026.12.29.1235",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1234-2026.12.29.1234.zip",
-  "bytes": 54728792,
-  "sha256": "4e5da0c9e3ea683508b2c1771747dfcebe6244abc74405f8b5ccaf6056177ebd",
-  "notes": "備考森林新增故事小日曆，週六杏色、週日粉色；依實際通過紀錄蓋爪印、補做按日期整合；既有作答及同步規則不變。"
+  "bundleUrl": "bana-web-1235-2026.12.29.1235.zip",
+  "bytes": 54728934,
+  "sha256": "ff0c683487cd88b3b14859b11667e20b15f77b5a674ac1b7405505210a61b143",
+  "notes": "修正手機、平板及電腦森林日曆排版；原六科卡、寬版、補做、紀錄及同步設定不變。"
 }

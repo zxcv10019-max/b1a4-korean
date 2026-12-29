@@ -7145,7 +7145,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1234">
+<meta name="bana-content-version" content="1235">
 <style id="bana-idol-episodes-1231">
  #banaStoryFlowDialog .idol-frame-1231{position:relative;display:flex;flex-direction:column;align-items:stretch;width:100%;margin:8px 0 14px}
  #banaStoryFlowDialog .idol-perch-1231{display:block;position:relative;z-index:1;object-fit:contain;width:min(100%,540px);height:auto;margin:0 auto -30px;pointer-events:none}
@@ -42773,7 +42773,7 @@ root.BanaIntegratedStories=Object.freeze({calendarSummary:calendarSummary1234,ca
 
 <style id="bana-forest-calendar-1234">
 /* BANA_FOREST_CALENDAR_1234: existing cream forest and original font, scoped to new panel. */
-#forest .bfc-calendar{position:relative;isolation:isolate;box-sizing:border-box;width:100%;min-width:0;padding:14px 12px 12px;background:radial-gradient(circle at 12px 16px,#e9e1c8 0 1px,transparent 1.4px) 0 0/30px 32px,#fffdf4;color:#465d41;border:1.5px solid #d8e2c8;border-radius:22px;box-shadow:0 3px 0 #e7e8d9;grid-column:1/-1;grid-area:calendar}
+#forest .bfc-calendar{position:relative;isolation:isolate;box-sizing:border-box;width:100%;min-width:0;padding:14px 12px 12px;background:radial-gradient(circle at 12px 16px,#e9e1c8 0 1px,transparent 1.4px) 0 0/30px 32px,#fffdf4;color:#465d41;border:1.5px solid #d8e2c8;border-radius:22px;box-shadow:0 3px 0 #e7e8d9;grid-column:1/-1}
 #forest .bfc-head{display:flex;justify-content:space-between;align-items:center;gap:4px;min-height:54px}
 #forest .bfc-head h3{font-size:clamp(16px,4vw,23px);margin:0;color:#4d6747;line-height:1.4}
 #forest .bfc-head p{font-size:12px;margin:3px 0 0;color:#788b6b;line-height:1.4}
@@ -42818,8 +42818,19 @@ root.BanaIntegratedStories=Object.freeze({calendarSummary:calendarSummary1234,ca
 #forest .bfc-carry-host ul{margin:4px 0;padding-left:1.2em}
 #forest .bfc-carry-host li{margin:3px 0}
 #forest .bfc-carry-host li button{min-height:42px}
-@media(min-width:1024px){html.bana-wide-desktop #forest #banaCourseP1Home>.bfs-scene:has(>.bfc-calendar){grid-template-areas:"day day" "calendar calendar" "weekly night" "badge night"!important}#forest .bfc-calendar{max-width:none;padding:15px 24px}#forest .bfc-grid{max-width:780px;margin-inline:auto;gap:4px 8px}#forest .bfc-monthbar,#forest .bfc-legend{max-width:780px;margin-inline:auto}#forest .bfc-circle{width:48px}#forest .bfc-date{min-height:70px}#forest .bfc-circle b{font-size:19px}#forest .bfc-circle .bfc-icon{width:16px;height:16px}#forest .bfc-weekend{font-size:12px;line-height:16px}#forest .bfc-head p{font-size:15px}}
+@media(min-width:1024px){html.bana-wide-desktop #forest #banaCourseP1Home>.bfs-scene:has(>.bfc-calendar){grid-template-areas:"day day" "calendar calendar" "weekly night" "badge night"!important}html.bana-wide-desktop #forest #banaCourseP1Home>.bfs-scene>.bfc-calendar{grid-area:calendar}#forest .bfc-calendar{max-width:none;padding:15px 24px}#forest .bfc-grid{max-width:780px;margin-inline:auto;gap:4px 8px}#forest .bfc-monthbar,#forest .bfc-legend{max-width:780px;margin-inline:auto}#forest .bfc-circle{width:48px}#forest .bfc-date{min-height:70px}#forest .bfc-circle b{font-size:19px}#forest .bfc-circle .bfc-icon{width:16px;height:16px}#forest .bfc-weekend{font-size:12px;line-height:16px}#forest .bfc-head p{font-size:15px}}
 
+
+/* BANA_FOREST_CALENDAR_LAYOUT_1235 — all existing mobile rows remain in the original single-column flow. */
+html:not(.bana-wide-desktop):not(.bana-tablet-wide) #forest #banaCourseP1Home>.bfs-scene:has(>.bfc-calendar){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:none!important;grid-auto-flow:row!important}
+html:not(.bana-wide-desktop):not(.bana-tablet-wide) #forest #banaCourseP1Home>.bfs-scene:has(>.bfc-calendar)>*{grid-area:auto!important;grid-column:1/-1!important;min-width:0}
+@media(min-width:600px){
+ html.bana-tablet-wide #forest #banaCourseP1Home>.bfs-scene:has(>.bfc-calendar){grid-template-areas:"day day" "calendar calendar" "weekly night" "badge night"!important}
+ html.bana-tablet-wide #forest #banaCourseP1Home>.bfs-scene>.bfc-calendar{grid-area:calendar}
+}
+@media(min-width:600px) and (max-width:1100px){
+ html.bana-tablet-wide #forest #banaCourseP1Home>.bfs-scene:has(>.bfc-calendar){grid-template-areas:"day" "calendar" "night" "weekly" "badge"!important}
+}
 </style>
 <style id="bana-desktop-wide-1204">
 .bw1204-brand,.bw1204-progress,.bw1204-week,.bw1204-new-target{display:none!important}
