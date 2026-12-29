@@ -10,6 +10,25 @@ async function run(file){
  await page.evaluate(()=>{window.banaDailyMustCloud={uid:()=> 'qa'};window.banaDailyWords={previousMastered:()=>[],storyPriorAttempts:()=>[]};window.banaCourseP1Topik={storyPriorAttempts:()=>[]};window.BanaStoryAudio={stopWithin:()=>{}};window.Bana2027Season={current:()=>false};});
  for(const content of [model,gen,offline,demo,app])await page.addScriptTag({content});
  await page.evaluate(({rows})=>{window.fixtureRows=rows;window.fixture=(phase,source)=>{const story=BanaStoryDemo.story(phase,null,()=>.47),targets=fixtureRows.map(([ko,zh],i)=>({ko,zh,id:ko,track:'recognition',first:20815,source}));const batch={id:'fixture-'+source,source,first:20815,targets,stories:{[phase]:story},answered:{},complete:{}};return {id:'qa',source,demo:true,job:{batch,phase},story,responses:{},modeActions:{},stage:phase==='D1'?'study':'quiz'};};},{rows});
+ await page.addScriptTag({content:scriptFor(s,'root.Bana2027Season=Object.freeze')});
+ const planChecks=await page.evaluate(()=>{
+  const S=Bana2027Season,D=S.day,first=D('2027-01-01'),friday=D('2027-01-08'),sat=D('2027-01-09'),sun=D('2027-01-10'),mon=D('2027-01-11');
+  const state=BANAStoryModel.empty(),batch=fixture('D1','daily').job.batch;batch.first=friday;batch.complete={D1:friday};
+  state.batches[friday]={daily:[batch]};
+  const d=BANAStoryModel.due;return [S.vocabularyWeekend(first),S.vocabularyWeekend(first+1),S.vocabularyWeekend(sun),d(state,sat,'daily').length,d(state,sun,'daily').length,d(state,mon,'daily')[0]?.phase];
+ });
+ assert.deepEqual(planChecks,[false,true,true,0,0,'D2']);
+ const rf=s.slice(s.indexOf('function renderPanel(panel,p){'),s.indexOf('function render(){',s.indexOf('function renderPanel(panel,p){')));
+ await page.evaluate(rf=>{
+   window.Bana2027UI={status(host,track){const p=document.createElement('p');p.textContent=track+'認讀';host.append(p)},stats(){return {new:0,review:150,passed:0}}};
+   const scope=new Function('panel','p','const node=(t,l)=>{const e=document.createElement(t);if(l!==undefined)e.textContent=l;return e};const stamp=d=>Bana2027Season.iso(d);const owner=()=>null;const issue="";'+rf+';renderPanel(panel,p);');
+   const div=document.createElement('div');div.id='testWeekendForest';document.body.append(div);scope(div,{day:Bana2027Season.day('2027-01-10'),active:true,vocabularyWeekend:true,review:false});
+ },rf);
+ assert.equal(await page.locator('#testWeekendForest [data-season2027-weekend]').count(),1);
+ assert.equal(await page.locator('#testWeekendForest h4').count(),3);
+ assert.equal(await page.locator('#testWeekendForest [data-course-p1-item],#testWeekendForest [data-course-p1-sprint],#testWeekendForest [data-course-p1-due]').count(),0);
+ assert.equal(await page.locator('#testWeekendForest button').count(),0);
+ await page.locator('#testWeekendForest').evaluate(e=>e.remove());
  const dlg=page.locator('#banaStoryFlowDialog');
  for(const source of ['daily','topik']){
   await page.evaluate(source=>{window.v=fixture('D1',source);qa.show(v)},source);
