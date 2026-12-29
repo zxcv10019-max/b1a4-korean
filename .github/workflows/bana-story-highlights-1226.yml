@@ -1,0 +1,36 @@
+name: BANA 1226 story reading highlights
+on:
+  push:
+    branches: [candidate/bana-1226-story-highlights]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          set -euo pipefail
+          mkdir -p stage qa/story-context-1223 qa/story-pause-combined qa/story-library-cloud
+          cp index.html desktop.html stage/
+          unzip -p updates/bana-web-1224-2026.12.29.1224.zip index.html > stage/android.html
+          python qa/story-highlights-1226/patch.py stage/index.html stage/desktop.html stage/android.html
+          git fetch --no-tags --depth=1 origin 9987f3fc46440eb06c614ab0bc389d7b5d8b56d2
+          for f in test_reported.cjs test_browser.cjs; do git show "FETCH_HEAD:qa/story-context-1223/$f" > "qa/story-context-1223/$f"; done
+          git fetch --no-tags --depth=1 origin c6df1e147eabbeacfa209d6bf34c1eceabf046d3
+          git show FETCH_HEAD:qa/story-context-1222/test_context.cjs > stage/test_stock.cjs
+          git fetch --no-tags --depth=1 origin 4c2970ccd00203a6ff64f5e6a73a8f7c644f8f99
+          git show FETCH_HEAD:qa/story-pause-combined/test_pause.cjs > qa/story-pause-combined/test_pause.cjs
+          git fetch --no-tags --depth=1 origin 5db93a9e216064a09de4675529f39975161c9e81
+          git show FETCH_HEAD:qa/story-library-cloud/test.cjs > qa/story-library-cloud/test.cjs
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+          node qa/story-highlights-1226/test.cjs stage/index.html stage/desktop.html stage/android.html
+          for f in stage/*.html; do node qa/story-context-1223/test_reported.cjs "$f"; node stage/test_stock.cjs "$f"; done
+          node qa/story-context-1223/test_browser.cjs stage/index.html stage/desktop.html stage/android.html
+          node qa/story-pause-combined/test_pause.cjs stage/index.html stage/desktop.html stage/android.html
+          node qa/story-library-cloud/test.cjs stage/index.html stage/desktop.html stage/android.html
