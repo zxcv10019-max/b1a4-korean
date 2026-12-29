@@ -1,0 +1,33 @@
+name: BANA 1225 Windows story display opacity
+on:
+  push:
+    branches: [candidate/bana-1225-story-opacity]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          set -euo pipefail
+          mkdir -p stage
+          cp desktop.html stage/desktop.html
+          python qa/story-opacity-1225/patch.py stage/desktop.html
+          node desktop-transparent/test-opacity.cjs
+          node desktop-transparent/test-study-window.cjs
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+          node qa/story-opacity-1225/test.cjs stage/desktop.html
+          python - <<'PY'
+          import re,subprocess
+          from pathlib import Path
+          s=Path('stage/desktop.html').read_text()
+          for i,m in enumerate(re.finditer(r'<script\b[^>]*>(.*?)</script>',s,re.S)):
+           if not m[1].strip() or re.search(r'<script[^>]*type=["\'](?:application/json|importmap)',m[0]):continue
+           p=Path('stage/check.js');p.write_text(m[1]);subprocess.run(['node','--check',str(p)],check=True)
+          print('All scripts syntax PASS')
+          PY
