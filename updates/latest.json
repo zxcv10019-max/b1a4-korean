@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1231,
-  "version": "2026.12.29.1231",
+  "versionCode": 1232,
+  "version": "2026.12.29.1232",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1231-2026.12.29.1231.zip",
-  "bytes": 54720775,
-  "sha256": "b556e5ceebbe3be48cf84dc9c7881d55b82b0f525b3967336eacd018fa44aaba",
-  "notes": "偶像短劇五句、三隻角色趴框、答對解鎖及一鍵重產；舊作答保留。"
+  "bundleUrl": "bana-web-1232-2026.12.29.1232.zip",
+  "bytes": 54721057,
+  "sha256": "c2e05de7b02e1732dbb53f440931e74e7411ce3d503242cdeffd0cce575d3b79",
+  "notes": "歷史故事依集數排列，同篇重複文法只標第一次；既有故事與成績保留。"
 }

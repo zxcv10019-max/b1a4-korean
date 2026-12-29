@@ -7145,7 +7145,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1231">
+<meta name="bana-content-version" content="1232">
 <style id="bana-idol-episodes-1231">
  #banaStoryFlowDialog .idol-frame-1231{position:relative;display:flex;flex-direction:column;align-items:stretch;width:100%;margin:8px 0 14px}
  #banaStoryFlowDialog .idol-perch-1231{display:block;position:relative;z-index:1;object-fit:contain;width:min(100%,540px);height:auto;margin:0 auto -30px;pointer-events:none}
@@ -40980,7 +40980,7 @@ function grammarQuestion1230(story){
  const plain=main.p.plain||String(main.p.kr||'').replace(/\{\{\d+\|([^}]+)\}\}/gu,'$1');
  return {...story,questions:[...story.questions,{kind:'comprehension',id:null,prompt:'主要文法｜'+plain+' 「'+main.m.form+'」對應哪個課本文法？',choices,answer,explanation:main.m.g.explanation.slice(0,500)}]};
 }
-function renderReadableParagraph(p,v,targets,marked){
+function renderReadableParagraph(p,v,targets,marked,grammarSeen=new Set()){
  const kr=tag('p','','bws-kr');kr.lang='ko';const {plain,marks}=readableParagraph(p,targets);
  if(!marked){kr.textContent=plain;return kr;}
  v.textbookGrammar1230??=storyGrammarIndex1230();
@@ -40996,7 +40996,11 @@ function renderReadableParagraph(p,v,targets,marked){
  events.sort((a,b)=>a.start-b.start||Number(b.word)-Number(a.word));
  let at=0;for(const m of events){if(m.start<at)continue;kr.append(document.createTextNode(plain.slice(at,m.start)));
   if(m.word)kr.append(glossaryButton(v,targets[m.id],m.form,'bsf-mark'));
-  else kr.append(grammarButton1230(v,m,m.badge?'文法・'+m.form:m.form));at=m.end;}
+  else {
+   const key=JSON.stringify([m.g.lesson,m.g.title]);
+   if(grammarSeen.has(key)){if(!m.badge)kr.append(document.createTextNode(plain.slice(m.start,m.end)));}
+   else{kr.append(grammarButton1230(v,m,m.badge?'文法・'+m.form:m.form));grammarSeen.add(key);}
+  }at=m.end;}
  kr.append(document.createTextNode(plain.slice(at)));return kr;
 }
 function readableChips(b,v,targets){
@@ -41005,9 +41009,9 @@ function readableChips(b,v,targets){
  b.append(tag('p','點亮字或標籤，可看中文及聽發音。','bws-muted'),chips);
 }
 function passages(body,v,{marked=false,zh=false}={}){
- const sheet=tag('section','','bws-story bsf-paper');
+ const sheet=tag('section','','bws-story bsf-paper'),grammarSeen=new Set();
  for(const p of v.story.paragraphs){
-  const kr=renderReadableParagraph(p,v,v.job.batch.targets,marked);
+  const kr=renderReadableParagraph(p,v,v.job.batch.targets,marked,grammarSeen);
   sheet.append(kr);if(zh)sheet.append(tag('p',p.zh,'bws-zh'));
  }
  if(marked)idolPerch1231(body,sheet);else body.append(sheet);
@@ -42339,6 +42343,11 @@ function openBulk(trigger){
  if(previous){previous.cancel=true;status.textContent='正在等上一輪安全結束，已產生的故事會保留。';void previous.done.then(()=>{if(view===v&&owner()===id)void run();});}else void run();
 }
 
+// BANA_STORY_ORDER_GRAMMAR_1232 — display-only order, one note per grammatical concept per story.
+function orderedHistory1232(rows){
+ const episode=row=>{const m=String(row.story?.title||'').match(/偶像短劇・第\s*(\d+)\s*集/u);return m?Number(m[1]):Number.MAX_SAFE_INTEGER;};
+ return rows.map((row,i)=>({row,i})).sort((a,b)=>b.row.day-a.row.day||String(a.row.scope).localeCompare(String(b.row.scope))||episode(a.row)-episode(b.row)||a.i-b.i).map(x=>x.row);
+}
 function openStoryHistory(source,trigger,selectedDay=null,afterSync=false){
  const id=owner(),v={id,source,trigger,stage:'history'};view=v;
  const b=frame('歷史故事','重讀原篇與新情境；已被新故事取代的固定例句不再顯示，原作答紀錄不變。');
@@ -42356,7 +42365,7 @@ function openStoryHistory(source,trigger,selectedDay=null,afterSync=false){
  if(days.includes(selectedDay))select.value=String(selectedDay);
  const list=tag('section','','bsf-questions');
  const render=()=>{list.replaceChildren();if(owner()!==id){getDialog().close();return;}
-  for(const row of rows.filter(r=>r.day===Number(select.value))){
+  for(const row of orderedHistory1232(rows.filter(r=>r.day===Number(select.value)))){
    const box=tag('section','','bsf-paper');
    const origin=row.kind==='回訪故事'?(row.number?'回訪第 '+row.number+' 篇':'回訪故事'):row.kind+'・'+historyPhaseName(row.phase)+(row.archived?'・較早版本':'');
    box.append(tag('small',historyScopeName(row.scope)+'・'+origin+(row.completed?'・已作答':'')+(row.cloudVerified?'・雲端核對':''),'bws-muted'),
@@ -42375,9 +42384,9 @@ function drawStoryHistory(v,row){
  const b=frame(row.story.title||'單字故事',iso(row.day)+'・'+historyScopeName(row.scope)+'・'+origin+'・純閱讀，不更新進度。');
  v.stage='history-reading';v.glossary=null;
  const targets=readableRows(row.rows,row.scope);readableChips(b,v,targets);
- const paper=tag('section','','bws-story bsf-paper'),translations=[];
+ const paper=tag('section','','bws-story bsf-paper'),translations=[],grammarSeen=new Set();
  for(const p of row.story.paragraphs){
-  const kr=renderReadableParagraph(p,v,targets,true);paper.append(kr);
+  const kr=renderReadableParagraph(p,v,targets,true,grammarSeen);paper.append(kr);
   if(typeof p.zh==='string'&&p.zh){const zh=tag('p',p.zh,'bws-zh');zh.hidden=true;translations.push(zh);paper.append(zh);}
  }
  let shown=false;
@@ -42451,8 +42460,8 @@ function drawReview(v){
  const reading=!answered&&v.reviewStage!=='quiz';
  if(reading){v.stage='study';v.glossary=null;readableChips(b,v,targets);}
  else v.stage=answered?'practice':'quiz';
- const paper=tag('section','','bws-story bsf-paper');
- for(const p of story.paragraphs){const kr=renderReadableParagraph(p,v,targets,reading);paper.append(kr);if(answered)paper.append(tag('p',p.zh,'bws-zh'));}
+ const paper=tag('section','','bws-story bsf-paper'),grammarSeen=new Set();
+ for(const p of story.paragraphs){const kr=renderReadableParagraph(p,v,targets,reading,grammarSeen);paper.append(kr);if(answered)paper.append(tag('p',p.zh,'bws-zh'));}
  if(reading&&typeof idolPerch1231==='function')idolPerch1231(b,paper);else b.append(paper);
  if(reading){b.append(button('取消高亮，開始作答',()=>{root.BanaStoryAudio?.stopWithin?.(getDialog());v.glossary=null;v.reviewStage='quiz';drawReview(v);},'bws-btn primary'));return;}
  if(answered){
