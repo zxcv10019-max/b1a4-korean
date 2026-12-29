@@ -203,4 +203,41 @@ async function syncLibrary(id){""")
      if(entry&&responses.every(Number.isInteger)){const attempts=Array.isArray(entry.attempts)?entry.attempts.slice():[];if(!attempts.some(x=>JSON.stringify(x.responses)===JSON.stringify(responses)))attempts.push({responses,errors:{...errors}});if(!remember(v,'attempts',attempts)){status.textContent='本輪作答尚未完整保存，先保留原畫面。';return;}}
     }""")
  swap("     const answerReceipts=[];\n     if(answer?.submitted===true","     const answerReceipts=(Array.isArray(answer?.attempts)?answer.attempts:[]).filter(x=>Array.isArray(x.responses)&&x.responses.length===story.questions.length&&x.responses.every(Number.isInteger)).map(x=>({responses:x.responses,errors:x.errors||{}}));\n     if(answer?.submitted===true")
+ # Keep the story plan visible by track; actual passed D1 and due short quizzes, never fake a completed practice.
+ swap("function todayGate(d){","""function storyStats1230(source,d=today()){
+ const id=owner(),s=load(id),slot=s.batches[d]?.[source]||[],current=slot.filter(b=>b.id.startsWith(d+':'+source+':locked:'));
+ const assigned=current.reduce((n,b)=>n+b.targets.length,0);
+ const learned=current.filter(b=>Number.isInteger(b.complete.D1)).reduce((n,b)=>n+b.targets.length,0);
+ const mastered=Object.values(s.batches).flatMap(slot=>slot[source]||[]).filter(b=>b.first>=root.Bana2027Season.START).flatMap(b=>b.targets).filter(w=>M.status(s,w).mastered).length;
+ const due=M.due(s,d,source).filter(j=>j.batch.first>=root.Bana2027Season.START);
+ return {assigned,learned,mastered,full:due.filter(j=>j.phase==='D1').length,short:due.filter(j=>shortPhase1230(j.phase)).length};
+}
+function todayGate(d){""")
+ swap("root.BanaIntegratedStories=Object.freeze({mount,mountMakeup","root.BanaIntegratedStories=Object.freeze({storyStats:storyStats1230,mount,mountMakeup")
+ swap("   line.dataset.season2027Track=track;host.append(line);","   line.dataset.season2027Track=track;host.append(line);\n   if(!S.vocabularyWeekend(d)){const x=root.BanaIntegratedStories?.storyStats?.(track,S.day(d));if(x)host.append(node('p','故事已學過 '+x.learned+'/'+(p.new||0)+' 字｜待短考 '+x.short+' 組｜新學期已背起來 '+x.mastered+' 字','bwp-tag'));}")
+ swap("  const seasonDone=season&&ds.new!==null&&ts.new!==null&&(!ds.new||e.dw.done)&&(!ts.new||e.tw.done)&&ds.passed>=ds.review&&ts.passed>=ts.review;","""  const dailyStory=window.BanaIntegratedStories?.storyStats?.('daily',day),topikStory=window.BanaIntegratedStories?.storyStats?.('topik',day);
+  const weekend=season&&window.Bana2027Season.vocabularyWeekend?.(day);
+  const storyDone=(x,n,legacy)=>weekend?(!n||legacy):!!x&&(!n||x.learned===n)&&x.full===0&&x.short===0;
+  const seasonDone=season&&ds.new!==null&&ts.new!==null&&storyDone(dailyStory,ds.new,e.dw.done)&&storyDone(topikStory,ts.new,e.tw.done)&&ds.passed>=ds.review&&ts.passed>=ts.review;""")
+ swap("  if(!mainFlow||openedDay.has(k)||!host.isConnected||!host.getClientRects().length||getDialog().open)return;","""  const localSeason=root.Bana2027Season.current(d)&&root.Bana2027UI?.ready?.()&&!root.Bana2027Season.vocabularyWeekend?.(d);
+  if(localSeason){const x=storyStats1230(source,d),line=section.querySelector('p');if(line)line.textContent='今天完整故事 '+x.full+' 組・到期短考 '+x.short+' 組・已學過 '+x.learned+'/30 字';}
+  if((!mainFlow&&!localSeason)||openedDay.has(k)||!host.isConnected||!host.getClientRects().length||getDialog().open)return;
+  if(localSeason&&!M.due(load(id),d,source).some(j=>j.batch.first>=root.Bana2027Season.START))return;""")
+ swap("   const total=Object.keys(result.archive.stories).length,receipts=Object.keys(result.archive.receipts).length;","   const all=Object.values(result.archive.stories),shorts=all.filter(r=>String(r.story?.title||'').startsWith('短考・')).length,total=all.length-shorts,receipts=Object.keys(result.archive.receipts).length;")
+ swap("?'雲端已核對：'+total+' 篇故事、'+receipts+' 筆作答。'","?'雲端已核對：'+total+' 篇故事、'+shorts+' 組短考、'+receipts+' 筆作答。'")
+ # Never let an obvious repeating mechanical dialogue be published as a new weekday story.
+ swap("   if(phase==='D2'&&new Set(story.questions","   if(phase==='D1'&&batch.first>=Date.UTC(2027,0,1)/86400000&&storyTemplate1227(story))throw Object.assign(Error('這組缺少連貫生活情境，未以重複例句冒充故事。'),{code:'STORY_NATURAL_CONTEXT_REQUIRED'});\n   if(phase==='D2'&&new Set(story.questions")
+ # At most five new full stories per track today. Older unfinished full stories remain available for catch-up, not today's new quota.
+ swap("function storyStats1230(source,d=today()){","""function weekdayJobs1230(s,d,source){
+ const jobs=M.due(s,d,source);
+ return root.Bana2027Season.current(d)?jobs.filter(j=>j.batch.source===source&&j.batch.first>=root.Bana2027Season.START&&(j.phase!=='D1'||j.batch.first===d)):jobs;
+}
+function storyStats1230(source,d=today()){""")
+ swap("return {id,state:current,jobs:M.due(current,d,source).filter(j=>j.batch.first>=root.Bana2027Season.START)};","return {id,state:current,jobs:weekdayJobs1230(current,d,source)};")
+ swap("return {id,state:s,jobs:M.due(s,d,source).filter(j=>!root.Bana2027Season.current(d)||j.batch.first>=root.Bana2027Season.START)};","return {id,state:s,jobs:weekdayJobs1230(s,d,source)};")
+ swap(" const next=M.due(load(v.id),today(),v.source)[0];"," const next=weekdayJobs1230(load(v.id),today(),v.source)[0];")
+ swap(" const due=M.due(s,d,source).filter(j=>j.batch.first>=root.Bana2027Season.START);"," const due=weekdayJobs1230(s,d,source);")
+ swap("const id=owner(), state=load(id), jobs=M.due(state,d,source);","const id=owner(), state=load(id), jobs=weekdayJobs1230(state,d,source);")
+ swap("if(localSeason&&!M.due(load(id),d,source).some(j=>j.batch.first>=root.Bana2027Season.START))return;","if(localSeason&&!weekdayJobs1230(load(id),d,source).length)return;")
+ swap("['daily-word-study','每日單字',p.e.dw.wordPassed||0,30],\n        ['topik-word','TOPIK 單字',p.e.tw.passed||0,30]","['daily-word-study','每日單字',window.Bana2027Season.current(p.day)?window.BanaIntegratedStories?.storyStats?.('daily',p.day)?.learned||0:p.e.dw.wordPassed||0,30],\n        ['topik-word','TOPIK 單字',window.Bana2027Season.current(p.day)?window.BanaIntegratedStories?.storyStats?.('topik',p.day)?.learned||0:p.e.tw.passed||0,30]")
  p.write_text(s)
