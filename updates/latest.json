@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1227,
-  "version": "2026.12.29.1227",
+  "versionCode": 1228,
+  "version": "2026.12.29.1228",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1227-2026.12.29.1227.zip",
-  "bytes": 54612430,
-  "sha256": "2447b0510bf842137b7f1ec5208e36fecd23e2e6812f4d4ffb4e545d6a35a558",
-  "notes": "自然情境重產及同組最新故事顯示；保留舊作答、高亮、故事雲端與停派。"
+  "bundleUrl": "bana-web-1228-2026.12.29.1228.zip",
+  "bytes": 54649362,
+  "sha256": "bb42035f61834e84652a2e45f04c4743af8834f4a4ae0b245f7a2370aa6a30d6",
+  "notes": "一鍵重產歷史故事，124種自然情境；保留舊作答、高亮、故事雲端及停派。"
 }
