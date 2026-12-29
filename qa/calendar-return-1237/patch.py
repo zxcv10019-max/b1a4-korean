@@ -9,7 +9,7 @@ def patch(s):
  rep("function frame(title,desc){","""// BANA_CALENDAR_WORD_RETURN_1237 — display the selected day's original assigned words, without preparing or saving a lesson.
 function returnToWords1237(){
  const v=view;
- if(v?.calendarOwner===owner()&&Number.isInteger(v.calendarDay)&&v.calendarDay<=today()&&['daily','topik'].includes(v.source)){
+ if(Number.isInteger(v?.calendarDay)&&v.calendarOwner===owner()&&v.calendarDay<=today()&&['daily','topik'].includes(v.source)){
   void openCalendarWords1237(v);return;
  }
  getDialog().close();
@@ -81,7 +81,7 @@ async function openCalendarWords1237(from){
 }
 function frame(title,desc){""")
  rep("label+'・單字故事'","label+(view?.stage==='calendar-words'?'・單字練習':'・單字故事')")
- rep("header.append(copy,button('回單字練習',()=>dlg.close()));dlg.append(header);","header.append(copy,button(view?.stage==='calendar-words'?'回故事日曆':'回單字練習',returnToWords1237));dlg.append(header);")
+ rep("header.append(copy,button('回單字練習',()=>dlg.close()));","header.append(copy,button(view?.stage==='calendar-words'?'回故事日曆':'回單字練習',returnToWords1237));")
  s=s.replace("button('回單字練習',()=>getDialog().close())","button('回單字練習',returnToWords1237)").replace("button('返回原單字練習',()=>getDialog().close())","button('返回原單字練習',returnToWords1237)")
  rep("function openStoryHistory(source,trigger,selectedDay=null,afterSync=false){\n const id=owner(),v={id,source,trigger,stage:'history'};","function openStoryHistory(source,trigger,selectedDay=null,afterSync=false,calendarReturn=false){\n const id=owner(),v={id,source,trigger,stage:'history',...(calendarReturn?{calendarOwner:id,calendarDay:selectedDay}:{})};")
  rep("openStoryHistory(source,trigger,Number(b.querySelector('select')?.value)||selectedDay,true);","openStoryHistory(source,trigger,Number(b.querySelector('select')?.value)||selectedDay,true,calendarReturn);")
