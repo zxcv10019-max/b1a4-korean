@@ -6,7 +6,7 @@ async function run(file){
  let app=scriptFor(s,'root.BanaIntegratedStories=Object.freeze').replace('root.BanaIntegratedStories=Object.freeze','root.qa={show(v){view=v;show(v)},shortItems1230,shortStory1230,correctQuestions,visibleStoryRows1227,bulkCollect};root.BanaIntegratedStories=Object.freeze');
  const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.BANA_TEST_CHROME?{executablePath:process.env.BANA_TEST_CHROME}:{})});
  try{
- const page=await browser.newPage({viewport:{width:file.includes('android')?390:1440,height:900}});await page.goto('about:blank');
+ const page=await browser.newPage({viewport:{width:file.includes('android')?390:1440,height:900}});await page.route('http://127.0.0.1:45556/',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset=utf-8><main></main>'}));await page.goto('http://127.0.0.1:45556/');
  await page.evaluate(()=>{window.banaDailyMustCloud={uid:()=> 'qa'};window.banaDailyWords={previousMastered:()=>[],storyPriorAttempts:()=>[]};window.banaCourseP1Topik={storyPriorAttempts:()=>[]};window.BanaStoryAudio={stopWithin:()=>{}};window.Bana2027Season={current:()=>false};});
  for(const content of [model,gen,offline,demo,app])await page.addScriptTag({content});
  await page.evaluate(({rows})=>{window.fixtureRows=rows;window.fixture=(phase,source)=>{const story=BanaStoryDemo.story(phase,null,()=>.47),targets=fixtureRows.map(([ko,zh],i)=>({ko,zh,id:ko,track:'recognition',first:20815,source}));const batch={id:'fixture-'+source,source,first:20815,targets,stories:{[phase]:story},answered:{},complete:{}};return {id:'qa',source,demo:true,job:{batch,phase},story,responses:{},modeActions:{},stage:phase==='D1'?'study':'quiz'};};},{rows});
