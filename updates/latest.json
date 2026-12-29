@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1224,
-  "version": "2026.12.29.1224",
+  "versionCode": 1226,
+  "version": "2026.12.29.1226",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1224-2026.12.29.1224.zip",
-  "bytes": 54601907,
-  "sha256": "262abafaf737b5aa403d6f94df92c2accfdd064ca82d546bbbf2c304ea40d9cd",
-  "notes": "停派及複習日保留每日與TOPIK舊字故事入口，啟用同帳號故事與作答獨立雲端保存，既有進度不變。"
+  "bundleUrl": "bana-web-1226-2026.12.29.1226.zip",
+  "bytes": 54603314,
+  "sha256": "20a592d47c7173cd3999a162b84b2960365e974460a9d395267018a463230981",
+  "notes": "恢復每日與TOPIK初讀及歷史故事高亮，點詞看中文與聽發音，作答時隱藏；保留Windows顯示度、既有紀錄和停派。"
 }

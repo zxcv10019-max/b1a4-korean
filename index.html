@@ -7145,7 +7145,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1224">
+<meta name="bana-content-version" content="1226">
 <script id="bana-2027-season-core">/* BANA_2027_SEASON — pure calendar & source planning. Existing records have no role in the new epoch. */
 (function(root){'use strict';
  const START=Date.UTC(2027,0,1)/86400000, MS=86400000;
@@ -40683,7 +40683,8 @@ async function start(v){
 }
 function glossaryButton(v,w,caption,cls){
  const control=button(caption,()=>{
-  if(v.stage!=='study')return;
+  if(v.stage!=='study'&&v.stage!=='history-reading')return;
+  if(v.stage==='history-reading'&&owner()!==v.id){getDialog().close();return;}
   if(v.glossary){const prior=v.glossary;root.BanaStoryAudio?.stopWithin?.(prior.panel);prior.panel.remove();prior.control.setAttribute('aria-expanded','false');v.glossary=null;if(prior.control===control)return;}
   const panel=tag('span','','bsf-glossary'),term=displayKo(w);panel.id='bsf-word-definition';panel.setAttribute('role','group');panel.setAttribute('aria-label',term+' 的中文意思及發音');
   const meaning=tag('span',term+'：'+w.zh);meaning.lang='zh-Hant';
@@ -40707,16 +40708,56 @@ function drawWords(b,v){
   b.append(info);update();window.addEventListener('bana-elevator-source-status',update,{once:true});
  }
 }
+// Existing stories are immutable; recover display markers from their verified saved offsets or serialized markup.
+function readableRows(rows,scope){
+ return (Array.isArray(rows)?rows:[]).map(x=>{
+  const ko=String(x?.ko??x?.term??x?.[0]??''),zh=String(x?.zh??x?.definition??x?.[1]??'');
+  if(!ko||!zh)return null;
+  const w={ko,zh};
+  if(scope==='daily'||scope==='bubble'){const q=reviewCanonical(w);return {...w,ko:q.term,zh:q.definition};}
+  return w;
+ });
+}
+function readableParagraph(p,targets){
+ const raw=typeof p.kr==='string'?p.kr:'';
+ const parsed=[],parts=[];let from=0,pos=0;
+ for(const m of raw.matchAll(/\{\{(\d+)\|([^{}\n]+)\}\}/gu)){
+  const prefix=raw.slice(from,m.index);parts.push(prefix,m[2]);pos+=prefix.length;
+  parsed.push({id:Number(m[1]),form:m[2],start:pos,end:pos+m[2].length});pos+=m[2].length;from=m.index+m[0].length;
+ }
+ parts.push(raw.slice(from));const recovered=parts.join('');
+ const plain=typeof p.plain==='string'?p.plain:recovered;
+ const marks=[],occupied=(a,b)=>marks.some(m=>m.start<b&&m.end>a);
+ const accept=m=>{if(!Number.isInteger(m?.id)||!targets[m.id]||!Number.isInteger(m.start)||!Number.isInteger(m.end)||m.start<0||m.end<=m.start||m.end>plain.length||plain.slice(m.start,m.end)!==m.form||occupied(m.start,m.end))return;marks.push(m);};
+ for(const m of Array.isArray(p.marks)?p.marks:[])accept(m);
+ if(recovered===plain)for(const m of parsed)accept(m);
+ // Legacy plain-only stories: only exact word boundaries/known Korean particles, never guess a substring or a meaning.
+ const particles=/^(?:에게서|한테서|에서는|에는|에도|으로는|로는|부터는|까지는|에게는|으로|에서|에게|한테|께서|께|까지|부터|처럼|보다|하고|이랑|이나|입니다|이다|이에요|예요|이었어요|였어요|이라고|라고|이라서|라서|이면|라면|인데요|인데|인가요|인가|인지|은|는|이|가|을|를|의|에|로|와|과|도|만)(?=$|[\s\p{P}])/u;
+ targets.map((w,id)=>({w,id,term:w?displayKo(w):''})).sort((a,b)=>b.term.length-a.term.length).forEach(({w,id,term})=>{
+  if(!w||!term||targets.filter(x=>x&&displayKo(x)===term).length!==1)return;
+  for(let at=plain.indexOf(term);at>=0;at=plain.indexOf(term,at+term.length)){
+   const end=at+term.length,tail=plain.slice(end);
+   if(/[\p{L}\p{N}]/u.test(plain[at-1]||'')||(/^[\p{L}\p{N}]/u.test(tail)&&!particles.test(tail))||occupied(at,end))continue;
+   accept({id,start:at,end,form:term});
+  }
+ });
+ return {plain,marks:marks.sort((a,b)=>a.start-b.start)};
+}
+function renderReadableParagraph(p,v,targets,marked){
+ const kr=tag('p','','bws-kr');kr.lang='ko';const {plain,marks}=readableParagraph(p,targets);
+ if(!marked){kr.textContent=plain;return kr;}
+ let at=0;for(const m of marks){kr.append(document.createTextNode(plain.slice(at,m.start)),glossaryButton(v,targets[m.id],m.form,'bsf-mark'));at=m.end;}
+ kr.append(document.createTextNode(plain.slice(at)));return kr;
+}
+function readableChips(b,v,targets){
+ const chips=tag('div','','bsf-chips');
+ for(const w of targets)if(w)chips.append(glossaryButton(v,w,displayKo(w),'bsf-chip'));
+ b.append(tag('p','點亮字或標籤，可看中文及聽發音。','bws-muted'),chips);
+}
 function passages(body,v,{marked=false,zh=false}={}){
  const sheet=tag('section','','bws-story bsf-paper');
  for(const p of v.story.paragraphs){
-  const kr=tag('p','','bws-kr');kr.lang='ko';
-  if(!marked)kr.textContent=p.plain;
-  else{
-   let at=0;
-   for(const m of p.marks){kr.append(document.createTextNode(p.plain.slice(at,m.start)));const w=v.job.batch.targets[m.id];if(w)kr.append(glossaryButton(v,w,m.form,'bsf-mark'));else kr.append(tag('mark',m.form));at=m.end;}
-   kr.append(document.createTextNode(p.plain.slice(at)));
-  }
+  const kr=renderReadableParagraph(p,v,v.job.batch.targets,marked);
   sheet.append(kr);if(zh)sheet.append(tag('p',p.zh,'bws-zh'));
  }
  body.append(sheet);
@@ -41477,7 +41518,7 @@ async function syncLibrary(id){
 function libraryAccountChanged(){
  const id=owner();
  if(libraryCache?.id!==id||!libraryOwner(id)){
-  if(libraryCache&&view?.stage==='history')getDialog().close();libraryCache=null;
+  if((libraryCache&&['history','history-reading'].includes(view?.stage))||(view?.stage==='history-reading'&&view.id!==id))getDialog().close();libraryCache=null;
  }
  if(libraryStatus?.id!==id)libraryStatus=null;
  if(libraryJob?.id!==id)libraryJob=null;
@@ -41682,7 +41723,7 @@ function openStoryHistory(source,trigger,selectedDay=null,afterSync=false){
  const id=owner(),v={id,source,trigger,stage:'history'};view=v;
  const b=frame('歷史故事','重讀原篇和每次回訪，不計入新字、不修改作答或掌握度。');
  const status=tag('p',libraryInfo(id),'bws-muted');status.dataset.banaStoryLibraryStatus='1';status.setAttribute('role','status');
- const sync=async()=>{syncButton.disabled=true;status.textContent='核對同一帳號的故事與作答…';const ok=await syncLibrary(id);if(view===v&&owner()===id){syncButton.disabled=false;openStoryHistory(source,trigger,Number(b.querySelector('select')?.value)||selectedDay,true);}};
+ const sync=async()=>{syncButton.disabled=true;status.textContent='核對同一帳號的故事與作答…';const ok=await syncLibrary(id);if(view===v&&v.stage==='history'&&owner()===id){syncButton.disabled=false;openStoryHistory(source,trigger,Number(b.querySelector('select')?.value)||selectedDay,true);}};
  const syncButton=button('同步故事與作答',sync,'bws-btn');b.append(status,syncButton);
  if(!afterSync&&libraryOwner(id))void sync();
  b.append(button('一鍵產生全部故事',e=>openBulk(e.currentTarget),'bws-btn primary'));
@@ -41711,9 +41752,11 @@ function drawStoryHistory(v,row){
  if(owner()!==v.id){getDialog().close();return;}
  const origin=row.kind==='回訪故事'?(row.number?'回訪第 '+row.number+' 篇':'回訪故事'):row.kind+'・'+historyPhaseName(row.phase)+(row.archived?'・較早版本':'');
  const b=frame(row.story.title||'單字故事',iso(row.day)+'・'+historyScopeName(row.scope)+'・'+origin+'・純閱讀，不更新進度。');
+ v.stage='history-reading';v.glossary=null;
+ const targets=readableRows(row.rows,row.scope);readableChips(b,v,targets);
  const paper=tag('section','','bws-story bsf-paper'),translations=[];
  for(const p of row.story.paragraphs){
-  const kr=tag('p',p.plain||p.kr,'bws-kr');kr.lang='ko';paper.append(kr);
+  const kr=renderReadableParagraph(p,v,targets,true);paper.append(kr);
   if(typeof p.zh==='string'&&p.zh){const zh=tag('p',p.zh,'bws-zh');zh.hidden=true;translations.push(zh);paper.append(zh);}
  }
  let shown=false;
@@ -41749,7 +41792,7 @@ function openSeasonReview(source,trigger,d,rows){
  b.append(button('一鍵產生全部故事',e=>openBulk(e.currentTarget),'bws-btn primary'));
  groups.forEach((g,i)=>{const prior=reviewLoad(id).filter(x=>x.key===reviewKey(r.scope,r.day,g));const resume=prior.at(-1);
    const sec=tag('section','','bsf-paper');sec.append(tag('p','第 '+(i+1)+' 組・'+g.length+' 字'));
-   if(resume&&!resume.answers)sec.append(button('繼續上次故事',()=>{v.record=r;v.rows=g;v.attempt=resume;v.responses={};drawReview(v);}));
+   if(resume&&!resume.answers)sec.append(button('繼續上次故事',()=>{v.record=r;v.rows=g;v.attempt=resume;v.reviewStage='study';v.responses={};drawReview(v);}));
    sec.append(button('讀一篇新故事',()=>void launchReview(v,r,g),'bws-btn primary'));b.append(sec);});
 }
 async function openReviewPicker(source,trigger){
@@ -41767,14 +41810,14 @@ async function openReviewPicker(source,trigger){
  const list=tag('div','','bsf-chips');
  const render=()=>{list.replaceChildren();const r=clean[Number(select.value)];r.groups.forEach((g,i)=>{const prior=reviewLoad(id).filter(x=>x.key===reviewKey(r.scope,r.day,g));const resume=prior.at(-1);
   const box=tag('section','','bsf-paper');box.append(tag('p','第 '+(i+1)+' 組・'+g.length+' 字'+(prior.length?'・已產生 '+prior.length+' 篇':'')));
-  if(resume&&!resume.answers)box.append(button('繼續上次故事',()=>{v.record=r;v.rows=g;v.attempt=resume;v.responses={};drawReview(v);}));
+  if(resume&&!resume.answers)box.append(button('繼續上次故事',()=>{v.record=r;v.rows=g;v.attempt=resume;v.reviewStage='study';v.responses={};drawReview(v);}));
   box.append(button('產生新故事',()=>void launchReview(v,r,g),'bws-btn primary'));list.append(box);});};
  select.onchange=render;b.append(select,list);render();
 }
 async function launchReview(v,r,rows){
  if(view!==v||v.generating||owner()!==v.id)return;v.generating=true;v.record=r;v.rows=rows;
  frame('正在重新產生故事','這次只使用這組以前練過的字。');
- try{const attempt=await createReview(v.id,r,rows);if(view!==v)return;v.attempt=attempt;v.responses={};drawReview(v);}
+ try{const attempt=await createReview(v.id,r,rows);if(view!==v)return;v.attempt=attempt;v.reviewStage='study';v.responses={};drawReview(v);}
  catch(e){if(view===v)frame('暫時無法產生舊字故事',e.message+'・錯誤代碼：'+storyCode(e,'STORY_REVIEW_GENERATE')).append(button('選其他舊字組',()=>void openReviewPicker(v.source,v.trigger)));}
  finally{v.generating=false;}
 }
@@ -41782,9 +41825,14 @@ function drawReview(v){
  const r=v.attempt,story=r.story,answered=Array.isArray(r.answers);
  const b=frame('舊字故事回訪・'+iso(r.day).slice(5).replace('-','/'),'重新讀同一批 '+r.rows.length+' 字；不會改寫原始掌握紀錄。');
  b.append(tag('h3',story.title));
+ const targets=readableRows(r.rows,r.scope);
+ const reading=!answered&&v.reviewStage!=='quiz';
+ if(reading){v.stage='study';v.glossary=null;readableChips(b,v,targets);}
+ else v.stage=answered?'practice':'quiz';
  const paper=tag('section','','bws-story bsf-paper');
- for(const p of story.paragraphs){const kr=tag('p',p.plain,'bws-kr');kr.lang='ko';paper.append(kr);if(answered)paper.append(tag('p',p.zh,'bws-zh'));}
+ for(const p of story.paragraphs){const kr=renderReadableParagraph(p,v,targets,reading);paper.append(kr);if(answered)paper.append(tag('p',p.zh,'bws-zh'));}
  b.append(paper);
+ if(reading){b.append(button('取消高亮，開始作答',()=>{root.BanaStoryAudio?.stopWithin?.(getDialog());v.glossary=null;v.reviewStage='quiz';drawReview(v);},'bws-btn primary'));return;}
  if(answered){
   const count=story.questions.filter((q,i)=>q.answer===r.answers[i]).length;
   b.append(tag('h3','這次回訪答對 '+count+'/'+story.questions.length+' 題'));
