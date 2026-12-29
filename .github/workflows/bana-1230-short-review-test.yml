@@ -39,6 +39,7 @@ jobs:
           git show FETCH_HEAD:qa/story-nine-1229/scenes.json > qa/story-nine-1229/scenes.json
           git show FETCH_HEAD:qa/story-nine-1229/choices.json > qa/story-nine-1229/choices.json
           python qa/story-short-1230/patch.py stage/index.html stage/desktop.html stage/android.html
+          python qa/story-short-1230/grammar.py stage/index.html stage/desktop.html stage/android.html
           git fetch --no-tags --depth=1 origin 9987f3fc46440eb06c614ab0bc389d7b5d8b56d2
           for f in test_reported.cjs test_browser.cjs; do git show "FETCH_HEAD:qa/story-context-1223/$f" > "qa/story-context-1223/$f"; done
           git fetch --no-tags --depth=1 origin c6df1e147eabbeacfa209d6bf34c1eceabf046d3
@@ -51,6 +52,8 @@ jobs:
           s=p.read_text()
           s=s.replace(" const hist=cut(s,", " const naturalFilter=cut(s,'function visibleStoryRows1227(rows){','const alternateScenes1227=');\n const naturalTemplate=cut(s,'function storyTemplate1227(story){','function coherentHome1227(');\n const hist=cut(s,")
           s=s.replace(" ${hist}", " ${naturalTemplate}\n ${naturalFilter}\n ${hist}")
+          s=s.replace("S={wrongSaturday:()=>!state.review,newDay:()=>false,day:x=>x}","S={wrongSaturday:()=>!state.review,newDay:()=>false,day:x=>x,vocabularyWeekend:d=>[0,6].includes(new Date(d*86400000).getUTCDay())}")
+          s=s.replace("count(),review?1:0);","count(),0);")
           p.write_text(s)
           PY
           git fetch --no-tags --depth=1 origin 5db93a9e216064a09de4675529f39975161c9e81
@@ -65,6 +68,7 @@ jobs:
           node qa/story-natural-1227/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
           node qa/story-highlights-1226/test.cjs stage/index.html stage/desktop.html stage/android.html
           node qa/story-short-1230/test.cjs stage/index.html stage/desktop.html stage/android.html
+          node qa/story-short-1230/test_grammar.cjs stage/index.html stage/desktop.html stage/android.html
           for f in stage/*.html; do node qa/story-context-1223/test_reported.cjs "$f"; node stage/test_stock.cjs "$f"; done
           node qa/story-context-1223/test_browser.cjs stage/index.html stage/desktop.html stage/android.html
           node qa/story-pause-combined/test_pause.cjs stage/index.html stage/desktop.html stage/android.html
