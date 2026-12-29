@@ -15,6 +15,7 @@ async function run(file){
  const dlg=page.locator('#banaStoryFlowDialog');
  await dlg.getByRole('button',{name:'一鍵重產舊故事',exact:true}).click();
  await dlg.getByText(/已重產 6・已有新版 0・待補情境 1・尚未處理 0/).waitFor({timeout:20000});
+ await dlg.getByRole('button',{name:'閱讀這組',exact:true}).nth(5).waitFor({timeout:20000});
  assert.equal(await dlg.getByRole('button',{name:'閱讀這組',exact:true}).count(),6);
  await dlg.getByRole('button',{name:'複製全部待補詞組（僅韓中單字）',exact:true}).click();
  const pending=JSON.parse(await dlg.locator('textarea').inputValue());assert.equal(pending.groups.length,1);assert.equal(pending.groups[0].words[0].ko,'가방');assert(!JSON.stringify(pending).includes('old-'));
