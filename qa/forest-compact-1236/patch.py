@@ -15,10 +15,10 @@ def patch(s):
  replace("首次啟用後會顯示核心六項與衝刺三項。","首次啟用後會顯示核心六項與故事日曆。")
  replace("可先開今天的練習。下列項目補完前不能打卡；補單字只接續原本那份。","可先開今天的練習；補單字只接續原本那份。")
  replace("可先做其他科，未完成的補進度和到期複習仍須做完才能打卡。","可先做其他科，待補進度與到期複習仍可接續。")
- replace("12/29–12/31 暫停新字；舊紀錄與補做入口保留。聽力每日 5 題、閱讀每日 10 題照常。","12/29–31 暫停新字・聽力 5／閱讀 10 題照常")
+ replace("12/29–12/31 暫停新字；舊紀錄與補做入口保留。聽力每日 5 題、閱讀每日 10 題照常。","12/29–31 暫停新字・聽力每日 5 題、閱讀每日 10 題照常")
  # Keep nonempty errors visible. Position compact sync/pause lines below tools, not above the calendar.
  replace("const status=node('p',issue);status.setAttribute('role','status');panel.append(status);","const status=node('p',issue);status.dataset.forestStatus1236='1';status.setAttribute('role','status');panel.append(status);")
- replace("if(paused)panel.append(node('p','12/29–31 暫停新字・聽力 5／閱讀 10 題照常'));","if(paused){const notice=node('small','12/29–31 暫停新字・聽力 5／閱讀 10 題照常');notice.dataset.forestPause1236='1';panel.append(notice);}")
+ replace("if(paused)panel.append(node('p','12/29–31 暫停新字・聽力每日 5 題、閱讀每日 10 題照常'));","if(paused){const notice=node('small','12/29–31 暫停新字・聽力每日 5 題、閱讀每日 10 題照常');notice.dataset.forestPause1236='1';panel.append(notice);}")
  cut("  const why=node('p',p.missing.length?","}\nfunction render(){","  forestSceneDraw(panel,p);\n  forestDecorateDetails(panel,p,list);\n")
  replace("function forestDecorateDetails(panel,p,list,check){","function forestDecorateDetails(panel,p,list){")
  cut("  const why=panel.querySelector('[data-course-p1-missing]');","  const rail=node('div');")
