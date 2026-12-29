@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1230,
-  "version": "2026.12.29.1230",
+  "versionCode": 1231,
+  "version": "2026.12.29.1231",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1230-2026.12.29.1230.zip",
-  "bytes": 54659255,
-  "sha256": "39048f754dc29a9d3227389f535460d5600a5dddcf4862f891c1d0ec2eded57c",
-  "notes": "課本文法粉色底線與單字黃標；平日故事短考與週末單字認讀；故事雲端回執，既有作答保留。"
+  "bundleUrl": "bana-web-1231-2026.12.29.1231.zip",
+  "bytes": 54720775,
+  "sha256": "b556e5ceebbe3be48cf84dc9c7881d55b82b0f525b3967336eacd018fa44aaba",
+  "notes": "偶像短劇五句、三隻角色趴框、答對解鎖及一鍵重產；舊作答保留。"
 }
