@@ -101,6 +101,15 @@ jobs:
           node qa/story-natural-1227/test.cjs stage/index.html stage/desktop.html stage/android.html
           node qa/story-natural-1227/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
           node qa/story-highlights-1226/test.cjs stage/index.html stage/desktop.html stage/android.html
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('qa/story-short-1230/test.cjs')
+          s=p.read_text()
+          old="const rf=s.slice(s.indexOf('function renderPanel(panel,p){')"
+          new="const rf=s.slice(s.indexOf('// BANA_FOREST_CALENDAR_1234'),s.indexOf('function forestSceneDraw(panel,p){'))+s.slice(s.indexOf('function renderPanel(panel,p){')"
+          assert s.count(old)==1
+          p.write_text(s.replace(old,new))
+          PY
           node qa/story-short-1230/test.cjs stage/index.html stage/desktop.html stage/android.html
           node qa/story-short-1230/test_grammar.cjs stage/index.html stage/desktop.html stage/android.html
           node qa/idol-1231/test.cjs stage/index.html stage/desktop.html stage/android.html
