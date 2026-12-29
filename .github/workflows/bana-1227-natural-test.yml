@@ -32,6 +32,14 @@ jobs:
           git show FETCH_HEAD:qa/story-context-1222/test_context.cjs > stage/test_stock.cjs
           git fetch --no-tags --depth=1 origin 4c2970ccd00203a6ff64f5e6a73a8f7c644f8f99
           cp qa/story-highlights-1226/test_pause.cjs qa/story-pause-combined/test_pause.cjs
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('qa/story-pause-combined/test_pause.cjs')
+          s=p.read_text()
+          s=s.replace(" const hist=cut(s,", " const naturalFilter=cut(s,'function visibleStoryRows1227(rows){','const alternateScenes1227=');\n const naturalTemplate=cut(s,'function storyTemplate1227(story){','function coherentHome1227(');\n const hist=cut(s,")
+          s=s.replace(" ${hist}", " ${naturalTemplate}\n ${naturalFilter}\n ${hist}")
+          p.write_text(s)
+          PY
           git fetch --no-tags --depth=1 origin 5db93a9e216064a09de4675529f39975161c9e81
           git show FETCH_HEAD:qa/story-library-cloud/test.cjs > qa/story-library-cloud/test.cjs
           npm install --no-package-lock --no-save playwright
