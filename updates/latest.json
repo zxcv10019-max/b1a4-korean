@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1226,
-  "version": "2026.12.29.1226",
+  "versionCode": 1227,
+  "version": "2026.12.29.1227",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1226-2026.12.29.1226.zip",
-  "bytes": 54603314,
-  "sha256": "20a592d47c7173cd3999a162b84b2960365e974460a9d395267018a463230981",
-  "notes": "恢復每日與TOPIK初讀及歷史故事高亮，點詞看中文與聽發音，作答時隱藏；保留Windows顯示度、既有紀錄和停派。"
+  "bundleUrl": "bana-web-1227-2026.12.29.1227.zip",
+  "bytes": 54612430,
+  "sha256": "2447b0510bf842137b7f1ec5208e36fecd23e2e6812f4d4ffb4e545d6a35a558",
+  "notes": "自然情境重產及同組最新故事顯示；保留舊作答、高亮、故事雲端與停派。"
 }
