@@ -7145,7 +7145,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1224">
+<meta name="bana-content-version" content="1225">
 <script id="bana-2027-season-core">/* BANA_2027_SEASON — pure calendar & source planning. Existing records have no role in the new epoch. */
 (function(root){'use strict';
  const START=Date.UTC(2027,0,1)/86400000, MS=86400000;
@@ -7800,6 +7800,15 @@ html:not(.bana-mobile-device):not(.bana-android) #banaWordHistory li small {font
 }
 </style>
 
+<style id="bana-story-native-opacity-style">
+#banaStoryFlowDialog .bws-head:has(>.bws-native-opacity){display:grid!important;grid-template-columns:minmax(0,1fr) max-content;align-items:center}
+#banaStoryFlowDialog .bws-native-opacity{grid-column:1/-1;flex:1 0 100%;display:flex;align-items:center;gap:8px;min-width:0;padding:3px 4px;color:#405b3c}
+#banaStoryFlowDialog .bws-native-opacity label{white-space:nowrap;font:600 13px/1.2 system-ui}
+#banaStoryFlowDialog .bws-native-opacity input[type=range]{flex:1 1 80px;width:80px;min-width:36px;max-width:220px;height:24px;margin:0;padding:0;accent-color:#78945b;appearance:auto;background:transparent;border:0;box-shadow:none;-webkit-app-region:no-drag}
+#banaStoryFlowDialog .bws-native-opacity output{flex:0 0 37px;font:600 12px/1.2 system-ui;text-align:right}
+#banaStoryFlowDialog .bws-native-opacity button{flex:0 0 auto;min-height:26px!important;height:26px;padding:3px 8px!important;font:600 12px/1.2 system-ui!important;white-space:nowrap}
+#banaStoryFlowDialog .bws-native-opacity :focus-visible{outline:2px solid #315236}
+</style>
 </head>
 <body>
 <div class="app">
@@ -40571,11 +40580,29 @@ function getDialog(){
  return dlg;
 }
 function sourceLabel(src){return src==='daily'?'每日單字':'TOPIK 單字';}
+// Native Windows toolbar cannot receive pointer input while a modal is open.
+let storyOpacityView=null,storyOpacitySubscribed=false;
+function storyOpacityRow(){
+ const bridge=root.banaDesktop;
+ if(typeof bridge?.setOpacity!=='function'||typeof bridge?.opacity!=='function')return null;
+ const row=tag('div','','bws-native-opacity');
+ const label=tag('label','顯示度');label.htmlFor='banaStoryNativeOpacity';
+ const slider=tag('input');slider.id='banaStoryNativeOpacity';slider.type='range';slider.min='10';slider.max='100';slider.step='5';slider.value='100';slider.setAttribute('aria-label','故事小窗顯示度');
+ const output=tag('output','100%');output.setAttribute('for',slider.id);
+ const paint=value=>{const n=Number(value);if(Number.isFinite(n)&&n>=10&&n<=100){slider.value=String(n);output.textContent=n+'%';}};
+ const set=value=>{paint(value);Promise.resolve(bridge.setOpacity(value)).then(actual=>{if(storyOpacityView===paint&&Number(actual)===value)paint(actual);}).catch(()=>{Promise.resolve(bridge.opacity()).then(paint).catch(()=>{});});};
+ slider.addEventListener('input',()=>set(Number(slider.value)));
+ const restore=button('100%',()=>set(100));restore.title='恢復 100% 顯示度';restore.setAttribute('aria-label','恢復 100% 顯示度');
+ row.append(label,slider,output,restore);storyOpacityView=paint;
+ if(!storyOpacitySubscribed&&typeof bridge.onOpacity==='function'){storyOpacitySubscribed=true;bridge.onOpacity(value=>storyOpacityView?.(value));}
+ Promise.resolve(bridge.opacity()).then(value=>{if(storyOpacityView===paint)paint(value);}).catch(()=>{});
+ return row;
+}
 function frame(title,desc){
  const dlg=getDialog();root.BanaStoryAudio?.stopWithin?.(dlg);dlg.replaceChildren();
  const header=tag('header','','bws-head');
  const copy=tag('div');const label=view.makeup?iso(view.makeup.date).slice(5).replace('-','/')+' 補做・'+(view.makeup.scope==='bubble'?'泡泡':sourceLabel(view.source)):sourceLabel(view.source);copy.append(tag('small','🌱 '+label+'・單字故事'),tag('h2',title));copy.lastChild.id='banaStoryHead';
- header.append(copy,button('回單字練習',()=>dlg.close()));dlg.append(header);
+ header.append(copy,button('回單字練習',()=>dlg.close()));const opacityRow=storyOpacityRow();if(opacityRow)header.append(opacityRow);dlg.append(header);
  const body=tag('div','','bws-body');if(view?.job)body.append(trail(view));if(desc)body.append(tag('p',desc,'bws-muted'));dlg.append(body);
  if(!dlg.open)dlg.showModal();
  return body;
