@@ -24,7 +24,7 @@ jobs:
           git fetch --no-tags --depth=1 origin c6df1e147eabbeacfa209d6bf34c1eceabf046d3
           git show FETCH_HEAD:qa/story-context-1222/test_context.cjs > stage/test_stock.cjs
           git fetch --no-tags --depth=1 origin 4c2970ccd00203a6ff64f5e6a73a8f7c644f8f99
-          git show FETCH_HEAD:qa/story-pause-combined/test_pause.cjs > qa/story-pause-combined/test_pause.cjs
+          cp qa/story-highlights-1226/test_pause.cjs qa/story-pause-combined/test_pause.cjs
           git fetch --no-tags --depth=1 origin 5db93a9e216064a09de4675529f39975161c9e81
           git show FETCH_HEAD:qa/story-library-cloud/test.cjs > qa/story-library-cloud/test.cjs
           npm install --no-package-lock --no-save playwright
