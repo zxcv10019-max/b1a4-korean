@@ -81,6 +81,8 @@ function passages(body,v,{marked=false,zh=false}={}){''')
  b.append(paper);
  if(reading){b.append(button('取消高亮，開始作答',()=>{root.BanaStoryAudio?.stopWithin?.(getDialog());v.glossary=null;v.reviewStage='quiz';drawReview(v);},'bws-btn primary'));return;}
  if(answered){''')
+    s=one(s,"if(libraryCache&&view?.stage==='history')getDialog().close();libraryCache=null;","if((libraryCache&&view?.stage==='history')||(view?.stage==='history-reading'&&view.id!==id))getDialog().close();libraryCache=null;")
+    s=one(s,"if(v.stage!=='study'&&v.stage!=='history-reading')return;","if(v.stage!=='study'&&v.stage!=='history-reading')return;\\n  if(v.stage==='history-reading'&&owner()!==v.id){getDialog().close();return;}")
     return s
 if __name__=='__main__':
  for f in sys.argv[1:]:
