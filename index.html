@@ -4987,6 +4987,7 @@ async function connectV2(user){
    // callback is scoped to this authenticated UID and the old journal is ignored.
    try{foxProgress.begin(uid,localStorage.getItem('banaSyncOwner'));}catch(error){foxProgress.status('狐狸本機進度仍保留，稍後重試。');}
    observeFox(uid,primary);
+   void window.BanaWordArchiveRuntime1238?.capture(uid,primary.data());
    window.dispatchEvent(new Event('bana-topik-cloud-auth'));
    await engine.connect(uid);
    void window.banaApplyTextbookCorrection1207?.();
@@ -5299,6 +5300,27 @@ window.banaTopikOfficialReviewCloud={
   }
 };
 // Separate user-requested story library, using the same verified UID transport.
+// BANA_WORD_ARCHIVE_TRANSPORT_1238 — use existing UID-bound, server-verified logical shard transport.
+Object.defineProperty(window,'banaWordArchiveAccount1238',{configurable:true,get(){
+ return window.BanaWordArchive1238?.transport({uidNow:v2Uid,refs,transaction:v2Transaction,storage:localStorage,
+ now:()=>Math.floor((Date.now()+28800000)/86400000),
+ writeAllowed:async()=>{try{const r=await fetch('https://zxcv10019-max.github.io/b1a4-korean/bana-word-archive-write.json?check='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(3000)});return r.ok&&(await r.json()).wordArchiveWrite===true;}catch{return false;}},
+ cloudRows:async(doc,uid,today)=>{
+  const out=[],daily=window.banaDailyWords,api=window.BanaTopikTodaySync;
+  const sources=[doc];if(doc._bana2026VocabularyArchiveV1?.uid===uid&&doc._bana2026VocabularyArchiveV1.fields)sources.push(doc._bana2026VocabularyArchiveV1.fields);
+  for(const d of sources){
+   try{const raw=await topikReviewUnpack(d[dailyMustCloudField]),bubble=await topikReviewUnpack(d[dailyMustBubbleField]);
+     out.push(...(daily?.archiveRows1238?.({days:raw?.days||{},bubbleDays:bubble||{}},true)||[]));}catch{}
+   try{const C=window.BanaDailyFreshCandidate,r=d._banaDailyFreshDec22V1;if(r&&C){const v=C.validate(r,uid,C.DAY,r.topik);out.push({day:Date.parse(C.DAY+'T00:00:00Z')/86400000,scope:'daily',source:'daily',rows:v.words});}}catch{}
+   try{for(const row of await topikWordArchiveRead(d))out.push({day:row.day,scope:'topik',source:'topik',rows:row.rows});}catch{}
+   // Keep all independently saved current variants, never merge incompatible rows.
+   try{const r=api.decodeStored(d[topikTodayField]);if(r)out.push({day:r.day,scope:'topik',source:'topik',rows:r.rows});}catch{}
+   try{if(d[topikPackedField]){const p=await topikUnpack(d[topikPackedField]),r=api.decodeStored(p.words);if(r)out.push({day:r.day,scope:'topik',source:'topik',rows:r.rows});}}catch{}
+  }
+  return out;
+ }});
+}});
+
 Object.defineProperty(window,'banaStoryLibraryAccount',{configurable:true,get(){
  return window.BanaStoryLibrary?.transport({uidNow:v2Uid,refFor:refs,transaction:v2Transaction,storage:localStorage,writeAllowed:()=>window.BanaIntegratedStories?.canWriteStoryLibrary?.()});
 }});
@@ -7145,7 +7167,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1237">
+<meta name="bana-content-version" content="1238">
 <style id="bana-idol-episodes-1231">
  #banaStoryFlowDialog .idol-frame-1231{position:relative;display:flex;flex-direction:column;align-items:stretch;width:100%;margin:8px 0 14px}
  #banaStoryFlowDialog .idol-perch-1231{display:block;position:relative;z-index:1;object-fit:contain;width:min(100%,540px);height:auto;margin:0 auto -30px;pointer-events:none}
@@ -21521,6 +21543,7 @@ function tpWordsPull(){
     const fresh=await cloud.verified(uid,day);
     if(tpWordsEpoch!==epoch||!tpWordsBound(uid,day))throw Error('changed');
     tpWordsVerified=fresh;
+    window.dispatchEvent(new Event('bana-word-archive-source-1238'));
     const waiting=tpWordsWaiting;
     if(waiting?.node.isConnected&&waiting.day===day){
       tpWordsWaiting=null;
@@ -25874,7 +25897,8 @@ async function tpWhSync(){
     tpWhRetry=0;
     tpWhCandidates=tpWhCandidates.filter(candidate=>!dated.some(row=>window.BanaTopikTodaySync.same(row,candidate)));
     tpWhLast=tpWhRerun?null:JSON.stringify([uid,today,tpWhSeen?.wire??null,tpWhLocal(today)]);
-    tpWhPaint('近 14 天的單字紀錄已同步。');
+    tpWhPaint('近 14 天練習進度已同步；歷史字表另行封存。');
+    window.dispatchEvent(new Event('bana-word-archive-source-1238'));
     tpWhBubble();
   }catch(error){
     if(active()){
@@ -28275,6 +28299,18 @@ window.banaCourseP1Topik=Object.freeze({
   reviewCount:day=>Object.values(muse17Store.srsReviewDays?.[day]||{}).filter(x=>typeof x==='boolean').length,
   storyRows(day){
     const r=muse17Store.wordDays?.[day];return tdWords(r,muse17WordPool(day)).map(w=>({ko:w.ko,zh:w.zh}));
+  },
+  archiveRows1238(){
+    const auth=tpWordsAccount(),uid=auth.uid,cutoff=muse17Day(),out=[];
+    if(!auth.resolved||!uid||!tpWordsBound(uid,cutoff)||!tpAutoEligible(uid)||localStorage.getItem('banaSyncOwner')!==uid)return out;
+    for(const [d,r]of Object.entries(muse17Store.wordDays||{})){
+      const day=Number(d);if(!Number.isInteger(day)||day>cutoff||!r?.keys?.length)continue;
+      const pool=muse17WordPool(day),saved=new Map((r.topikSyncRowsV1||[]).filter(x=>Array.isArray(x)));
+      out.push({day,scope:'topik',source:'topik',rows:r.keys.map(ko=>({ko,zh:saved.get(ko)||pool.get(ko)?.zh||''}))});
+    }
+    for(const r of [...tpWhCloudRows,...tpWhSavedVariants(cutoff),...(tpWordsVerified?.uid===uid&&tpWordsVerified?.today===cutoff?tpWordsVerified.history||[]:[])])out.push({day:r.day,scope:'topik',source:'topik',rows:r.rows});
+    if(tpWordsVerified?.uid===uid&&tpWordsVerified?.today===cutoff&&tpWordsVerified.winner)out.push({day:cutoff,scope:'topik',source:'topik',rows:tpWordsVerified.winner.rows});
+    return out;
   },
   storyAssignedDays(){
     const out=[],cutoff=muse17Day(),auth=tpWordsAccount(),uid=auth.uid,blocked=tpWhBlocked(),candidates=new Map();
@@ -34973,6 +35009,20 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       }
       return result;
     },
+    archiveRows1238(raw=null,cloud=false){
+      const uid=bwpUid(),cutoff=date(),out=[];
+      if(!uid||!bwpAllowed(uid)||localStorage.getItem('banaSyncOwner')!==uid)return out;
+      const data=raw||bwpReadData(bwpSlot(uid))||bwpCache.get(bwpSlot(uid))||{days:{}};
+      const push=(day,scope,rows)=>{if(/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<=cutoff&&Array.isArray(rows)&&rows.length)out.push({day:Date.parse(day+'T00:00:00Z')/86400000,scope,source:'daily',rows});};
+      for(const [day,r] of Object.entries(data.days||{})){
+       if(day===drelDay)continue;
+       const variants=cloud?(Array.isArray(r)?r:[]):[r,...bwpList(data.dailyMustAlternates?.[day])];
+       for(const v of variants)if(v?.ids?.length)push(day,'daily',v.ids.map(ko=>({ko,zh:details(v,ko)?.[1]})));
+      }
+      for(const [day,r]of Object.entries(data.bubbleDays||{}))if(r?.ids?.length)push(day,'bubble',r.ids.map(ko=>({ko,zh:byWord.get(ko)?.[1]})));
+      const saved=dnewSaved(drelDay);if(!cloud&&saved?.words?.length===30)push(drelDay,'daily',saved.words);
+      return out;
+    },
     async storyAssignedDays(){
       const selectedDay=arguments[0]??null;
       const uid=bwpUid(),cutoff=date(),data=load(),out=[];
@@ -35342,6 +35392,7 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       }
       const fullySaved=JSON.stringify(bwpMergeRemote(packet,local))===JSON.stringify(packet);
       bwpSynced=!!incoming&&fullySaved&&!packet.bwp60WrongPending;
+      window.dispatchEvent(new Event('bana-word-archive-source-1238'));
       if(!fullySaved)bwpAgain=true;
       if(changed)bwpRefresh();
       else {
@@ -40854,7 +40905,12 @@ async function openCalendarWords1237(from){
  if(!sameAccount()){b.replaceChildren(tag('p','帳號資料尚未確認，不會顯示其他帳號的單字。'));return;}
  const labels={daily:'每日單字',bubble:'泡泡單字',topik:'TOPIK 單字',review:'當日複習'};
  const scopes=source==='daily'?['daily','bubble']:['topik'];
- let records=[];
+ let records=[],archived=[],archiveFailed=false,sourceFailed=false;
+ const archive=root.banaWordArchiveAccount1238;
+ if(id!=='device'&&archive?.active(id))try{
+  let timer;try{archived=await Promise.race([archive.readDay(id,d,source),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('WORD_ARCHIVE_TIMEOUT')),10000);})]);}finally{clearTimeout(timer);}
+ }catch{archiveFailed=true;}
+ if(!valid()||!sameAccount())return;
  try{
   if(root.Bana2027Season?.current?.(d)){
    if(!root.Bana2027UI?.ready?.())throw Error('WORD_DATE_NOT_READY');
@@ -40866,8 +40922,9 @@ async function openCalendarWords1237(from){
    if(!api?.storyAssignedDays)throw Error('WORD_DATE_SOURCE_UNAVAILABLE');
    let timeout;try{records=await Promise.race([Promise.resolve(api.storyAssignedDays(source==='daily'?iso(d):undefined)),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('WORD_DATE_READ_TIMEOUT')),10000);})]);}finally{clearTimeout(timeout);}
   }
- }catch{if(valid())b.replaceChildren(tag('p','這一天的原單字暫時無法讀回；不會跳到今天或重新派字。'));return;}
+ }catch{sourceFailed=true;}
  if(!valid())return;
+ records=[...(Array.isArray(records)?records:[]),...archived];
  if(!sameAccount()){getDialog().close();return;}
  b.replaceChildren();
  b.dataset.banaCalendarWordDate=String(d);b.dataset.banaCalendarWordSource=source;
@@ -40894,10 +40951,12 @@ async function openCalendarWords1237(from){
   });
   section.append(list);b.append(section);
  }
+ if(archived.length)b.append(tag('p','雲端歷史字表已讀回。','bws-muted'));
+ if(sourceFailed||archiveFailed)b.append(tag('p','部分來源尚未讀回，原紀錄保留。','bws-muted'));
  if(!any)b.append(tag('p',conflict?'這一天的原字表尚未核對一致，原紀錄保留。':'這一天沒有可讀回的原單字清單；不會顯示其他日期的單字。'));
  else if(conflict)b.append(tag('p','另有尚未核對的字表未顯示，原紀錄保留。','bws-muted'));
  // Only explicit user action may resume a confirmed existing legacy deck, never create a new one from this read-only list.
- const canResume=any&&!conflict&&d<today()&&!root.Bana2027Season?.current?.(d)&&
+ const canResume=any&&!conflict&&!sourceFailed&&!archiveFailed&&d<today()&&!root.Bana2027Season?.current?.(d)&&
   (source==='daily'?root.banaDailyWords?.courseP1Status?.(iso(d))?.assigned===true:exact.some(r=>r.scope==='topik'&&!r.error&&r.rows?.length)&&getRows(source,d).length>0);
  if(canResume)b.append(button('接續這天的單字練習',()=>{
   if(!valid()||!sameAccount())return;
@@ -43029,5 +43088,131 @@ html:not(.bana-wide-desktop):not(.bana-tablet-wide) #forest #banaCourseP1Home>.b
 #banaStoryFlowDialog .bana-date-word-list-1237 b{font-weight:600}
 #banaStoryFlowDialog .bana-date-word-list-1237 small{color:#71875b}
 @media(min-width:1024px){html.bana-wide-desktop #banaStoryFlowDialog .bana-date-word-list-1237,html.bana-tablet-wide #banaStoryFlowDialog .bana-date-word-list-1237{grid-template-columns:repeat(3,minmax(0,1fr))}}
-</style></body>
+</style><script id="bana-word-archive-1238">
+/* BANA_WORD_ARCHIVE_1238 — permanent dated vocabulary, independent of progress. */
+(function(root){'use strict';
+const PREFIX='_banaWordArchiveV1_', MAX_MONTH=600000, MS=86400000;
+const own=(o,k)=>Object.hasOwn(o||{},k),plain=x=>x&&typeof x==='object'&&!Array.isArray(x);
+const check=(v,c='word-archive-format')=>{if(!v)throw Error(c)};
+const dayOK=d=>Number.isInteger(d)&&d>18000&&d<100000;
+const field=d=>PREFIX+new Date(d*MS).toISOString().slice(0,7).replace('-','_');
+const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':plain(x)?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
+const hash=async x=>Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',new TextEncoder().encode(stable(x)))),b=>b.toString(16).padStart(2,'0')).join('');
+function clean(r,today){
+ check(plain(r)&&dayOK(r.day)&&r.day<=today&&['daily','topik'].includes(r.source)&&
+  (r.scope==='review'||r.source==='daily'&&['daily','bubble'].includes(r.scope)||r.source==='topik'&&r.scope==='topik')&&!r.error);
+ check(Array.isArray(r.rows)&&r.rows.length>0&&r.rows.length<=150);
+ let rows=r.rows.map(w=>{let ko=Array.isArray(w)?w[0]:w?.ko,zh=Array.isArray(w)?w[1]:w?.zh;
+  check(typeof ko==='string'&&ko.trim()&&ko.length<=200&&typeof zh==='string'&&zh.trim()&&zh.length<=500&&zh!=='中文資料尚未同步');
+  return {ko:ko.normalize('NFC').trim(),zh:zh.normalize('NFC').trim()};});
+ return {day:r.day,source:r.source,scope:r.scope,rows};
+}
+async function collect(records,today){
+ const fields={},skipped=[];
+ for(const raw of records){try{const r=clean(raw,today),key=field(r.day),id=await hash(r);
+  (fields[key]??={v:1,records:{}}).records[id]=r;
+ }catch{skipped.push({day:raw?.day,source:raw?.source,scope:raw?.scope});}}
+ return {fields,skipped};
+}
+function bytes(p){return new TextEncoder().encode(stable(p)).length;}
+async function validate(v,key,today){
+ if(v==null)return {v:1,records:{}};
+ check(plain(v)&&v.v===1&&plain(v.records)&&Object.keys(v).length===2&&bytes(v)<=MAX_MONTH);
+ const records={};
+ for(const [id,r] of Object.entries(v.records)){
+  const normalized=clean(r,today);
+  check(field(r.day)===key&&stable(normalized)===stable(r)&&await hash(r)===id);
+  records[id]=normalized;
+ }
+ return {v:1,records};
+}
+function merge(a,b){const records={...a.records};for(const [id,r]of Object.entries(b.records)){check(!own(records,id)||stable(records[id])===stable(r),'word-archive-conflict');records[id]=r;}
+ const result={v:1,records};check(bytes(result)<=MAX_MONTH,'word-archive-month-cap');return result;}
+const contains=(a,b)=>Object.entries(b.records).every(([id,r])=>own(a.records,id)&&stable(a.records[id])===stable(r));
+function transport({uidNow,refs,transaction,storage,cloudRows,writeAllowed,now}){
+ const active=id=>typeof id==='string'&&id!=='device'&&uidNow()===id&&storage.getItem('banaSyncOwner')===id&&['banaDailyMustLegacyOwnerV1','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1'].every(k=>!storage.getItem(k)||storage.getItem(k)===id);
+ const guard=id=>check(active(id),'word-archive-owner');
+ const writable=async id=>{guard(id);check(await writeAllowed()===true,'word-archive-write-off');guard(id);};
+ const server=(s,id)=>{guard(id);check(s.exists&&s.metadata?.fromCache===false&&s.metadata?.hasPendingWrites===false&&s.isCurrent?.()!==false,'word-archive-server');return s.data();};
+ async function readDay(id,d,source){guard(id);check(dayOK(d)&&d<=now()&&['daily','topik'].includes(source));
+  const doc=server(await refs(id).get({source:'server'}),id),packet=await validate(doc[field(d)],field(d),now());guard(id);
+  return Object.values(packet.records).filter(r=>r.day===d&&r.source===source);
+ }
+ async function sync(id,local){
+  guard(id);const today=now(),before=server(await refs(id).get({source:'server'}),id);
+  const incoming=await collect([...local,...await cloudRows(before,id,today)],today);guard(id);
+  const expected={};let missing=[];
+  for(const [key,rows]of Object.entries(incoming.fields)){const prior=await validate(before[key],key,today);if(!contains(prior,rows))missing.push(key);else expected[key]=rows;}
+  if(missing.length){
+   await writable(id);
+   const result=await transaction(async tx=>{
+    const ref=refs(id),doc=server(await tx.get(ref),id),fresh=await collect([...local,...await cloudRows(doc,id,today)],today);
+    const patch={},needed={};
+    for(const [key,rows]of Object.entries(fresh.fields)){
+     const old=await validate(doc[key],key,today),next=merge(old,rows);needed[key]=rows;
+     if(!contains(old,rows))patch[key]=next;
+    }
+    if(Object.keys(patch).length){await writable(id);tx.set(ref,patch,{mergeFields:Object.keys(patch)});}
+    return needed;
+   },()=>writable(id));
+   Object.assign(expected,result);
+  }
+  const after=server(await refs(id).get({source:'server'}),id);
+  for(const [key,rows]of Object.entries(expected)){check(contains(await validate(after[key],key,today),rows),'word-archive-readback');}
+  guard(id);return {verified:Object.values(expected).reduce((n,p)=>n+Object.keys(p.records).length,0),skipped:incoming.skipped.length};
+ }
+ async function sourceRows(id,doc){guard(id);const rows=await cloudRows(doc,id,now());guard(id);return rows;}
+ return Object.freeze({active,readDay,sync,sourceRows});
+}
+root.BanaWordArchive1238=Object.freeze({field,clean,collect,validate,merge,contains,transport,MAX_MONTH});
+})(globalThis);
+
+</script>
+<script id="bana-word-archive-runtime-1238">
+/* Account-only archive. No learning record edits, no assignment generation. */
+(function(root){'use strict';
+ const now=()=>Math.floor((Date.now()+28800000)/86400000);
+ let timer=null,busy=null,last=null,rerun=false,status=null,captured=null;
+ const account=()=>root.banaWordArchiveAccount1238;
+ function queue(){
+  const a=account(),id=root.banaDailyMustCloud?.uid?.();if(!id||!a?.active(id))return;
+  if(busy){rerun=true;return;}
+  clearTimeout(timer);timer=setTimeout(()=>void run(),2500);
+ }
+ async function run(){
+  const a=account(),id=root.banaDailyMustCloud?.uid?.(),d=now();if(!id||!a?.active(id)||busy||navigator.onLine===false)return;
+  busy=id;
+  try{
+   const extras=captured?.id===id?captured.rows:[];
+   const rows=[...extras,...(root.banaDailyWords?.archiveRows1238?.()||[]),...(root.banaCourseP1Topik?.archiveRows1238?.()||[])];
+   // The season's immutable server-confirmed plan is already durable. Archive only the actual current day's rows and review, never future dates.
+   if(root.Bana2027Season?.current(d)&&root.Bana2027UI?.ready?.())for(const source of ['daily','topik']){
+    const cards=root.Bana2027UI.cards(source,d)||[],review=root.Bana2027UI.reviewRows(source,d)||[];
+    if(cards.length)rows.push({day:d,source,scope:source,rows:cards});
+    if(review.length)rows.push({day:d,source,scope:'review',rows:review});
+   }
+   const signature=JSON.stringify([id,d,rows]);
+   if(last?.signature===signature&&Date.now()-last.at<15*60*1000)return;
+   const r=await a.sync(id,rows);
+   if(a.active(id)){last={signature,at:Date.now()};status={id,...r};if(captured?.id===id&&captured.rows===extras)captured=null;}
+  }catch(e){if(a?.active(id))status={id,error:String(e?.message||'word-archive-pending')};}
+  finally{busy=null;if(rerun){rerun=false;queue();}}
+ }
+ async function capture(id,snapshot){
+  const a=account();if(!a?.active(id)||!snapshot)return;
+  try{const rows=await a.sourceRows(id,snapshot);if(!a.active(id))return;
+   const prior=captured?.id===id?captured.rows:[],seen=new Map();
+   for(const r of [...prior,...rows])seen.set(JSON.stringify(r),r);
+   captured={id,rows:[...seen.values()]};queue();
+  }catch{}
+ }
+ root.BanaWordArchiveRuntime1238=Object.freeze({queue,run,capture,status:()=>status?.id===root.banaDailyMustCloud?.uid?.()?status:null});
+ for(const event of ['bana-topik-cloud-auth','bana-2027-season-ready','bana-word-archive-source-1238','online'])root.addEventListener(event,queue);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')queue();});
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',queue,{once:true});else queue();
+ setInterval(()=>{if(document.visibilityState==='visible')queue();},15*60*1000);
+})(globalThis);
+
+</script>
+</body>
 </html>

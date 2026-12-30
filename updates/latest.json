@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1237,
-  "version": "2026.12.30.1237",
+  "versionCode": 1238,
+  "version": "2026.12.30.1238",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1237-2026.12.30.1237.zip",
-  "bytes": 54730429,
-  "sha256": "12ae8ebf50493af4e26ec9b8a0c3483f7d32a66d15b37b2ee3bf3c4ba3916937",
-  "notes": "日曆故事返回所選日期、所選單字軌道的原字表；保留紀錄、同步、寬版。"
+  "bundleUrl": "bana-web-1238-2026.12.30.1238.zip",
+  "bytes": 54734402,
+  "sha256": "2ad64af4b0d49c2b390e19e1bff3ca75328e4447ad9157129d9edbdc4f6288af",
+  "notes": "每日與 TOPIK 歷史原字表分月長期雲端封存，保留原紀錄及同步；日曆依原日期讀回。"
 }
