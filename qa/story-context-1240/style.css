@@ -1,0 +1,38 @@
+/* BANA_STORY_CONTEXT_1240 — cream/sage story integration; preserve base typography and controls. */
+#banaStoryFlowDialog .bsc1240-shell{display:grid;gap:10px;min-width:0;padding:13px 14px;border:1px solid #c9d9c0;border-radius:17px;background:linear-gradient(145deg,#fffdf6,#eaf3e6);color:inherit}
+#banaStoryFlowDialog .bsc1240-shell h3,#banaStoryFlowDialog .bsc1240-shell h4{margin:0;color:#355a3e;font-size:inherit;font-weight:800}
+#banaStoryFlowDialog .bsc1240-shell p{margin:0;overflow-wrap:anywhere}
+#banaStoryFlowDialog .bsc1240-note,#banaStoryFlowDialog .bsc1240-skip{font-size:.9em;color:#596c55}
+#banaStoryFlowDialog .bsc1240-ref{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#banaStoryFlowDialog .bsc1240-card{display:grid;gap:9px;padding:12px;min-width:0;border:1px solid #d6e3d0;border-radius:13px;background:#fffdf7}
+#banaStoryFlowDialog .bsc1240-prompt{font-weight:700}
+#banaStoryFlowDialog .bsc1240-ko{font:inherit;line-height:1.65}
+#banaStoryFlowDialog .bsc1240-zone{display:flex;flex-wrap:wrap;align-content:flex-start;gap:7px;min-height:58px;padding:9px;border-radius:11px;background:#eef5e8;border:1px dashed #a5bea3}
+#banaStoryFlowDialog .bsc1240-zone.supply{background:#f8f1e3;border:1px solid #dfd6c1}
+#banaStoryFlowDialog .bsc1240-slot{display:flex;align-items:center;justify-content:center;min-width:45px;min-height:42px;padding:5px 8px;border:1px dashed #c9d9c0;border-radius:9px;background:#fffdf8;color:#80947d}
+#banaStoryFlowDialog .bsc1240-slot[data-filled]{color:inherit;border:1px solid #a5bea3;background:#e1edda}
+#banaStoryFlowDialog .bsc1240-tile{touch-action:none;user-select:none;min-height:42px;padding:5px 9px;background:#fffdf6;border-color:#d7cdb6;box-shadow:0 2px 0 #e3ddca;cursor:grab;font:inherit}
+#banaStoryFlowDialog .bsc1240-tile:disabled{opacity:.45;box-shadow:none;cursor:default}
+#banaStoryFlowDialog .bsc1240-tile[data-wrong]{background:#fbdcda;border:2px solid #c96155;color:#923c36}
+#banaStoryFlowDialog .bsc1240-ghost{position:fixed;z-index:2147483647;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;padding:5px 8px;border-radius:8px;background:#deebd9;border:1px solid #88a881;color:#355a3e;font:inherit}
+#banaStoryFlowDialog .bsc1240-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#banaStoryFlowDialog .bsc1240-option{width:100%;font:inherit;min-height:46px;background:#fffdf7;border-color:#d1dfcb}
+#banaStoryFlowDialog .bsc1240-option[aria-pressed=true]{background:#dbead6;border:2px solid #7eaa80}
+#banaStoryFlowDialog .bsc1240-blank{display:inline;padding:0 3px;color:#577b59;font-weight:800}
+#banaStoryFlowDialog .bsc1240-input{width:100%;max-width:100%;font:inherit;min-height:44px}
+#banaStoryFlowDialog .bsc1240-btn.alt{min-height:40px;background:#fffdf7;border-color:#cfdcc9;align-self:start}
+#banaStoryFlowDialog .bsc1240-correction .bsc1240-card[data-correct=true]{background:#e7f2e3}
+#banaStoryFlowDialog .bsc1240-correction .bsc1240-card[data-correct=false]{background:#fff3ee;border-color:#e7c0b5}
+#banaStoryFlowDialog .bsc1240-correction .bsc1240-card[data-correct=unanswered]{background:#faf4e8}
+@media(max-width:599px){#banaStoryFlowDialog .bsc1240-shell{padding:10px;gap:8px}#banaStoryFlowDialog .bsc1240-card{padding:10px;gap:7px}}
+/* Compact original story reading only. Existing font sizes, zoom, marks, story/answer text and all other pages stay unchanged. */
+@media(max-width:740px),(max-height:830px){
+ #banaStoryFlowDialog .bws-body:has(.idol-frame-1231){gap:5px;padding-top:7px}
+ #banaStoryFlowDialog .idol-frame-1231{margin:1px 0 6px}
+ #banaStoryFlowDialog .idol-perch-1231{width:min(70%,350px);max-width:100%;margin:0 auto -18px;object-fit:contain}
+ #banaStoryFlowDialog .idol-frame-1231 .bws-story{padding-top:15px;padding-bottom:8px}
+ #banaStoryFlowDialog .idol-frame-1231 .bws-kr{margin-top:3px;margin-bottom:3px}
+ #banaStoryFlowDialog .idol-frame-1231 .bws-zh{margin-bottom:5px}
+ #banaStoryFlowDialog .idol-cliff-1231{margin:4px 0 5px}
+ #banaStoryFlowDialog .bws-body:has(.idol-frame-1231)>.bsf-chips{gap:4px}
+}
