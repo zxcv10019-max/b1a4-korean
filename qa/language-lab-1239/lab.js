@@ -1,0 +1,317 @@
+/* BANA_LANGUAGE_LAB_1239 — additive optional practice, separate local progress. */
+(function(root){'use strict';
+const D=root.BanaLanguageLabData1239;if(!D)return;
+const types=['dialogue','blocks','verbs','particles'];
+const meta={dialogue:{title:'對話句型課',icon:'💬',sub:'一堂課・一個生活情境',label:'課'},blocks:{title:'積木造句',icon:'🧩',sub:'拖拉字塊・自己組句',label:'題'},verbs:{title:'動詞變化',icon:'🌱',sub:'現在・過去・未來',label:'個動詞'},particles:{title:'助詞練習',icon:'🍀',sub:'從句中判斷正確助詞',label:'題'}};
+const items={dialogue:D.dialogues,blocks:D.blocks,verbs:D.verbs,particles:D.particles};
+const phases=['現在禮貌式','過去禮貌式','未來計畫'];
+const account=()=>{try{const uid=root.banaDailyMustCloud?.uid?.();return typeof uid==='string'&&uid?'uid:'+uid:'guest';}catch{return 'guest';}};
+const key=a=>'banaLanguageLab1239:local:v1:'+encodeURIComponent(a);
+const validIds=Object.fromEntries(types.map(t=>[t,new Set(items[t].flatMap(x=>t==='dialogue'?x.qs.map(q=>q.id):t==='verbs'?phases.map((_,i)=>x.id+'-'+i):[x.id]))]));
+function read(a){
+ const out=Object.fromEntries(types.map(t=>[t,{}]));
+ try{const saved=JSON.parse(root.localStorage.getItem(key(a))||'null');
+  if(saved?.schema!==1)return out;
+  for(const t of types)for(const [id,v] of Object.entries(saved.tracks?.[t]||{})){
+   if(!validIds[t].has(id)||!v||!Number.isSafeInteger(v.attempts)||!Number.isSafeInteger(v.correct)||v.attempts<0||v.correct<0||v.correct>v.attempts)continue;
+   out[t][id]={attempts:v.attempts,correct:v.correct};
+  }
+ }catch{}return out;
+}
+function record(a,t,id,correct){
+ if(a!==account()||!validIds[t]?.has(id))return false;
+ const tracks=read(a);const v=tracks[t][id]||{attempts:0,correct:0};
+ tracks[t][id]={attempts:Math.min(999999,v.attempts+1),correct:Math.min(999999,v.correct+(correct?1:0))};
+ try{root.localStorage.setItem(key(a),JSON.stringify({schema:1,tracks}));return true;}catch{return false;}
+}
+function itemPassed(t,x,state){
+ const bucket=state[t]||{};
+ const ids=t==='dialogue'?x.qs.map(q=>q.id):t==='verbs'?phases.map((_,i)=>x.id+'-'+i):[x.id];
+ return ids.every(id=>bucket[id]?.correct>0);
+}
+function summary(a=account()){
+ const state=read(a);return Object.fromEntries(types.map(t=>[t,{passed:items[t].filter(x=>itemPassed(t,x,state)).length,total:items[t].length,attempts:Object.values(state[t]).reduce((n,x)=>n+x.attempts,0),correct:Object.values(state[t]).reduce((n,x)=>n+x.correct,0)}]));
+}
+const $=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
+const btn=(txt,action,cls='bl1239-btn')=>{const b=$('button',cls,txt);b.type='button';b.addEventListener('click',action);return b;};
+const ko=txt=>{const n=$('span','bl1239-ko',txt);n.lang='ko';return n;};
+function contextTags(g){
+ const set=new Set();
+ const title=String(g?.title||'');const families=(g?.rules||[]).map(x=>x.family).filter(Boolean);
+ const alias=String(g?.groupId||'').replace(/^alias:/,'');
+ const matches=[
+ ['copula',/이에요|예요|입니다|입니까|아닙니다/u],['contrast',/지만/u],['future',/거예요|거에요|[을ㄹ]\\s*것/u],['ability',/수\\s*(?:있|없)/u],
+ ['past',/았|었|했/u],['request',/으세요|세요|주세요/u],['prohibition',/지\\s*마세요/u],['desire',/고\\s*싶/u],['progressive',/고\\s*있/u],
+ ['negative',/지\\s*않|아닙니다/u],['reason',/아서|어서|해서|아\\s*[/／·]\\s*어\\s*서/u],
+ ['exist',/(?:이|가).*(?:있|없)/u],['from-to',/에서.*까지|부터|까지/u],
+ ['particle-topic',/은\\s*[/／·]\\s*는|는\\s*[/／·]\\s*은/u],['particle-subject',/이\\s*[/／·]\\s*가|가\\s*[/／·]\\s*이/u],
+ ['particle-object',/을\\s*[/／·]\\s*를|를\\s*[/／·]\\s*을/u],['particle-location',/에서|^에(?:\\s|$|[(/（])/u],
+ ['particle-add',/^도(?:\\s|$|[(/（])/u],['particle-only',/^만(?:\\s|$|[(/（])/u],['particle-with',/와\\s*[/／·]\\s*과|과\\s*[/／·]\\s*와/u],
+ ['particle-means',/으?로(?:\\s|$|[(/（])/u],['particle-recipient',/에게|한테/u]
+ ];
+ for(const [tag,rx] of matches)if(rx.test(title)||families.includes(tag)||alias===tag||(tag==='request'&&families.includes('polite-request')))set.add(tag);
+ return [...set];
+}
+function tagsOf(t,x){return t==='verbs'?['past','future']:x.tags||[];}
+function matching(t,ctx){
+ if(!ctx)return items[t];const tags=contextTags(ctx.g);
+ return items[t].filter(x=>tagsOf(t,x).some(k=>tags.includes(k)));
+}
+function actualNotes(tags){
+ try{
+  const gs=root.banaCourseP0?.snapshot?.()?.grammar;
+  if(!Array.isArray(gs))return [];
+  return gs.filter(g=>g.sourceBook==='大家的韓國語'&&g.sourceLesson&&g.title&&g.raw&&contextTags(g).some(k=>tags.includes(k))).slice(0,3)
+   .map(g=>({id:g.id,lesson:g.sourceLesson,title:g.title,original:g.raw,groupId:g.groupId}));
+ }catch{return [];}
+}
+function notebook(g){
+ const d=$('details','bl1239-note');const heading=$('summary','', '第 '+g.lesson+' 課｜'+g.title+'・原文法筆記');d.append(heading);
+ const raw=g.original,box=$('div','bl1239-note-inner');
+ if(raw){
+  if(raw.meaning)box.append($('p','',raw.meaning));
+  if((raw.contentBlocksVersion===1||raw.notebookBlocks?.length)&&root.banaGrammarNotebook?.html){
+   box.innerHTML+=root.banaGrammarNotebook.html(raw.notebookBlocks,raw.examples);
+  }else{
+   if(raw.patterns?.length){box.append($('strong','','句型'));for(const x of raw.patterns)if(x.kr||x.zh)box.append($('p','',[x.kr,x.zh].filter(Boolean).join('｜')));}
+   for(const k of ['rule','explanation','note'])if(raw[k])box.append($('p','',raw[k]));
+   if(raw.examples?.length){box.append($('strong','','例句'));for(const x of raw.examples)if(x.kr||x.zh)box.append($('p','',[x.kr,x.zh].filter(Boolean).join('｜')));}
+  }
+ }else if(g.explanation)box.append($('p','',g.explanation));
+ d.append(box);return d;
+}
+function play(text,control,status){
+ status.textContent='正在準備韓文發音…';
+ try{
+  const started=root.BanaStoryAudio?.play?.(text,control,{status})||root.banaTopikPlayer?.play?.(text,control,{status});
+  if(!started)status.textContent='這台裝置目前沒有可用的韓文語音；請先確認裝置的韓文語音設定。';
+ }catch{status.textContent='目前無法播放韓文，請稍後再試。';}
+}
+let active=null;
+function close(){
+ if(!active)return;const a=active;active=null;
+ root.BanaStoryAudio?.stopWithin?.(a.dialog);root.banaTopikPlayer?.stopWithin?.(a.dialog);
+ if(a.dialog.open&&a.dialog.close)a.dialog.close();a.dialog.remove();
+ if(a.trigger?.isConnected)a.trigger.focus({preventScroll:true});
+}
+function setup(trigger,ctx){
+ close();const dialog=$('dialog','bl1239-shell');dialog.setAttribute('aria-label','小狐狸的句型遊樂園');
+ const head=$('header','bl1239-top'),back=btn('‹ 返回 BANA',close,'bl1239-back');
+ const brand=$('div','bl1239-brand');brand.append($('strong','','🌱 小狐狸的句型遊樂園'),$('small','','用學過的韓文，說自己的句子。'));
+ head.append(back,brand);const main=$('main','bl1239-main');dialog.append(head,main);document.body.append(dialog);
+ active={dialog,main,trigger,ctx,owner:account(),screen:null,item:null,onlyRelated:!!ctx};
+ dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.addEventListener('close',()=>{if(active?.dialog===dialog)close();});
+ if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');return active;
+}
+function heading(title,sub){
+ const h=$('div','bl1239-heading');const titleEl=$('h1','',title);titleEl.tabIndex=-1;
+ h.append(titleEl,$('p','',sub));return h;
+}
+function redraw(){
+ if(!active)return;
+ if(active.owner!==account()){active.main.replaceChildren(heading('帳號已切換','請關閉後重新進入，避免使用上一個帳號的進度。'),btn('返回',close));return;}
+ root.BanaStoryAudio?.stopWithin?.(active.main);root.banaTopikPlayer?.stopWithin?.(active.main);
+ active.main.replaceChildren();if(active.screen==='hub')hub();else if(active.item)exercise(active.screen,active.item);else list(active.screen);
+ active.main.scrollTop=0;active.dialog.scrollTop=0;
+}
+function show(t,x=null){if(!active)return;active.screen=t;active.item=x;redraw();}
+function backToHub(){show('hub');}
+function moduleNav(t){
+ const bar=$('nav','bl1239-nav');bar.setAttribute('aria-label','練習模組');
+ for(const key of types){const b=btn(meta[key].title,()=>show(key),'bl1239-tab');if(t===key)b.setAttribute('aria-current','page');bar.append(b);}return bar;
+}
+function sourceBox(){
+ if(!active.ctx)return null;const {g,form}=active.ctx;
+ const b=$('aside','bl1239-context');b.append($('small','','從故事文法延伸'),$('strong','','第 '+g.lesson+' 課｜'+g.title),ko(form||''),notebook(g));
+ const toggle=btn(active.onlyRelated?'顯示全部原創練習':'只看此文法延伸練習',()=>{active.onlyRelated=!active.onlyRelated;redraw();},'bl1239-link');b.append(toggle);return b;
+}
+const pool=t=>active.onlyRelated?matching(t,active.ctx):items[t];
+function hub(){
+ const a=active,main=a.main;
+ main.append(heading('原創四區・韓文活用','四區進度各自計算；這裡是自由練習，不會增加每日新字或 TOPIK 必做任務。'));
+ const ctx=sourceBox();if(ctx)main.append(ctx);
+ const stats=summary(a.owner),grid=$('section','bl1239-grid');
+ for(const t of types){
+  const m=meta[t],s=stats[t],card=btn('',()=>show(t),'bl1239-card');
+  const face=$('span','bl1239-icon',m.icon);face.setAttribute('aria-hidden','true');
+  const txt=$('div','bl1239-cardtxt');txt.append($('strong','',m.title),$('small','',m.sub));
+  const meter=$('progress','bl1239-meter');meter.max=s.total;meter.value=s.passed;meter.setAttribute('aria-label',m.title+'已通過');
+  const count=$('span','bl1239-count',s.passed+' / '+s.total+' '+m.label+'・已通過');
+  if(a.ctx&&a.onlyRelated)txt.append($('small','bl1239-related',pool(t).length+' 項符合原文法'));
+  card.append(face,txt,meter,count,$('span','bl1239-arrow','開始練習 ›'));grid.append(card);
+ }
+ main.append(grid,$('p','bl1239-local','進度保存在這台裝置、依帳號分開；候選版不寫入雲端、不修改題庫或既有作答。'));
+}
+function itemTitle(t,x,i){
+ if(t==='dialogue')return '第 '+(items[t].indexOf(x)+1)+' 課｜'+x.title;
+ if(t==='blocks')return '第 '+(items[t].indexOf(x)+1)+' 題｜'+x.zh;
+ if(t==='verbs')return x.base+'｜'+x.zh;
+ return x.prompt;
+}
+function list(t){
+ const a=active,main=a.main,m=meta[t],stats=summary(a.owner)[t],state=read(a.owner);
+ main.append(btn('‹ 四區總覽',backToHub,'bl1239-link'),moduleNav(t),heading(m.icon+' '+m.title,m.sub+'・已通過 '+stats.passed+' / '+stats.total+' '+m.label));
+ const ctx=sourceBox();if(ctx)main.append(ctx);
+ if(t==='blocks')main.append($('p','bl1239-tip','把字塊拖到上方組句，也可以點字塊加入，或用鍵盤左右鍵調整。指定語序是本次練習目標，不是韓文唯一語序。'));
+ if(t==='verbs')main.append($('p','bl1239-tip','先看三種時態和變化規則，再逐題作答。'));
+ if(t==='particles')main.append($('p','bl1239-tip','按題目指定焦點選用助詞；某些自然韓文句子有其他說法，不代表其他說法一律錯誤。'));
+ const wrap=$('section','bl1239-list');const filtered=pool(t);
+ if(!filtered.length)wrap.append($('p','bl1239-empty','此文法暫無同型原創題組。可返回完整模組，或查看上方原始文法筆記。'));
+ for(const [i,x] of filtered.entries()){
+  const b=btn('',()=>show(t,x),'bl1239-row');
+  const title=ko(itemTitle(t,x,i));if(t==='dialogue'||t==='blocks')title.lang='zh-Hant';
+  const done=itemPassed(t,x,state);b.append(title,$('small',done?'bl1239-badge':'bl1239-badge fresh',done?'✓ 已通過':'開始 ›'));
+  if(t==='dialogue')b.append($('p','',x.description));else if(t==='particles')b.append($('p','',x.rule));
+  wrap.append(b);
+ }
+ main.append(wrap);
+}
+function showFeedback(box,t,id,correct,answer,why,retry){
+ const saved=record(active.owner,t,id,correct);
+ box.className='bl1239-feedback '+(correct?'ok':'bad');
+ box.replaceChildren($('strong','',correct?'✓ 正確！':'再試一次吧'));
+ if(!correct)box.append($('p','','參考答案：'+answer));
+ box.append($('p','',why));
+ if(!saved)box.append($('p','bl1239-error','進度未儲存（帳號可能已變更，或本機空間不足）。'));
+ if(!correct&&retry)box.append(btn('重做這題',retry,'bl1239-btn alt'));
+}
+function choice(t,q){
+ const section=$('section','bl1239-question'),prompt=$('h3','',q.prompt),wrap=$('div','bl1239-opts'),feedback=$('div','bl1239-feedback');feedback.setAttribute('aria-live','polite');
+ if(q.rule)section.append($('small','bl1239-rule',q.rule));
+ section.append(prompt,wrap,feedback);
+ // Rotate by id and attempt count so a remembered option position does not count.
+ const choices=q.choices.map((value,i)=>({value,i}));
+ const salt=[...q.id].reduce((n,x)=>n+x.codePointAt(0),0)+(read(active.owner)[t][q.id]?.attempts||0);
+ const shift=salt%choices.length;const order=choices.slice(shift).concat(choices.slice(0,shift));
+ const render=()=>{
+  wrap.replaceChildren();feedback.replaceChildren();
+  for(const item of order){
+   const b=btn('',()=>{
+    for(const other of wrap.querySelectorAll('button'))other.disabled=true;
+    const correct=item.i===q.answer;b.dataset.result=correct?'correct':'wrong';
+    showFeedback(feedback,t,q.id,correct,q.choices[q.answer],q.why,render);
+   },'bl1239-choice');b.dataset.option=String(item.i);const label=ko(item.value);if(!/[가-힣]/u.test(item.value))label.lang='zh-Hant';b.append(label);wrap.append(b);
+  }
+ };
+ render();return section;
+}
+function audioRow(text){
+ const wrap=$('div','bl1239-audio'),status=$('span','bl1239-audio-status');status.setAttribute('role','status');
+ const b=btn('🔊 發音',()=>play(text,b,status),'bl1239-audio-btn');b.setAttribute('aria-label','播放韓文：'+text);wrap.append(b,status);return wrap;
+}
+function exercise(t,x){
+ const main=active.main;main.append(btn('‹ 返回 '+meta[t].title,()=>show(t),'bl1239-link'),moduleNav(t),heading(itemTitle(t,x,0),meta[t].sub));
+ if(active.ctx){const ctx=sourceBox();if(ctx)main.append(ctx);}
+ else {const ns=actualNotes(tagsOf(t,x));if(ns.length){const box=$('aside','bl1239-notes');box.append($('h3','','連結你原有的課本文法'));for(const n of ns)box.append(notebook(n));main.append(box);}}
+ if(t==='dialogue'){
+  const story=$('section','bl1239-story');story.append($('h2','','先讀情境對話'));
+  for(const [speaker,korean,chinese] of x.lines){
+   const line=$('article','bl1239-line');line.append($('small','bl1239-speaker',speaker),ko(korean),$('p','',chinese),audioRow(korean));story.append(line);
+  }
+  const pattern=$('section','bl1239-pattern');pattern.append($('h2','','句型小卡'),ko(x.pattern[0]),$('p','',x.pattern[1]),$('p','',x.pattern[2]));
+  main.append(story,pattern,$('h2','','情境小測驗'));for(const q of x.qs)main.append(choice(t,q));
+ }else if(t==='blocks'){
+  main.append($('p','bl1239-tip',x.hint),blockExercise(x));
+ }else if(t==='verbs'){
+  const guide=$('section','bl1239-pattern');guide.append($('h2','','先看變化規則'),$('p','',x.why));
+  const table=$('table','bl1239-forms');for(let i=0;i<phases.length;i++){const row=$('tr');const th=$('th','',phases[i]);th.scope='row';const td=$('td');td.append(ko(x.forms[i]),audioRow(x.forms[i]));row.append(th,td);table.append(row);}guide.append(table);
+  main.append(guide,$('h2','','變化小測驗'));
+  for(let i=0;i<phases.length;i++){
+   const candidates=[x.forms[i],x.wrong[i],x.forms[(i+1)%3]];
+   main.append(choice(t,{id:x.id+'-'+i,prompt:'「'+x.base+'」的 '+phases[i]+' 是？',choices:candidates,answer:0,why:x.why+'｜'+phases[i]+'：'+x.forms[i]}));
+  }
+ }else main.append(choice(t,x));
+ const foot=$('div','bl1239-end');const next=pool(t),index=next.indexOf(x);
+ foot.append(btn('返回清單',()=>show(t),'bl1239-btn alt'));
+ if(index>=0&&index<next.length-1)foot.append(btn('下一個練習 ›',()=>show(t,next[index+1])));
+ main.append(foot);
+}
+function blockExercise(x){
+ const t='blocks',base=x.words.map((word,i)=>({word,i}));
+ // Deterministic rotation + reverse ensures every exercise starts away from the target order.
+ let bank=base.map(z=>z.i).reverse();const shift=[...x.id].reduce((a,b)=>a+b.charCodeAt(0),0)%bank.length;
+ bank=bank.slice(shift).concat(bank.slice(0,shift));if(bank.every((a,i)=>a===i))bank.reverse();
+ let selected=[],locked=false,drag=null,suppress=false;
+ const section=$('section','bl1239-builder'),line=$('p','bl1239-instruction','拖到作答區，或點字塊加入；在作答區按 ← ／ → 可調整順序。');
+ const answer=$('div','bl1239-zone answer');answer.dataset.zone='answer';answer.setAttribute('aria-label','作答區');
+ const supply=$('div','bl1239-zone supply');supply.dataset.zone='supply';supply.setAttribute('aria-label','可用字塊');
+ const tools=$('div','bl1239-actions'),clear=btn('清空',()=>{selected=[];locked=false;feedback.replaceChildren();render();},'bl1239-btn alt'),check=btn('檢查答案',()=>{
+  if(locked||selected.length!==base.length)return;
+  const pass=selected.every((a,i)=>a===i);locked=true;render();
+  showFeedback(feedback,t,x.id,pass,x.words.join(' '),x.why,()=>{locked=false;feedback.replaceChildren();render();});
+  if(pass)feedback.append(audioRow(x.words.join(' ')));
+ });
+ const feedback=$('div','bl1239-feedback');feedback.setAttribute('aria-live','polite');
+ function addOrRemove(id){if(locked)return;if(selected.includes(id))selected=selected.filter(y=>y!==id);else selected.push(id);render();}
+ function move(id,dest,before){
+  if(locked)return;
+  if(dest==='supply')selected=selected.filter(y=>y!==id);
+  else{
+   if(before===id)return;
+   selected=selected.filter(y=>y!==id);const idx=before==null?-1:selected.indexOf(before);
+   if(idx<0)selected.push(id);else selected.splice(idx,0,id);
+  }
+  render();
+ }
+ function shiftTile(id,d){
+  if(locked)return;const i=selected.indexOf(id),j=i+d;if(i<0||j<0||j>=selected.length)return;
+  [selected[i],selected[j]]=[selected[j],selected[i]];render();answer.querySelector('[data-tile="'+id+'"]')?.focus();
+ }
+ function tile(id,zone){
+  const b=btn('',()=>{if(suppress){suppress=false;return;}addOrRemove(id);},'bl1239-tile');b.dataset.tile=String(id);b.dataset.in=zone;b.disabled=locked;
+  b.append(ko(base[id].word));b.setAttribute('aria-label',base[id].word+(zone==='answer'?'，在作答區；Enter 移除，左右鍵移動':'，在字塊區；Enter 加入'));
+  b.addEventListener('keydown',e=>{if(zone==='answer'&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();shiftTile(id,e.key==='ArrowLeft'?-1:1);}});
+  b.addEventListener('pointerdown',e=>{
+   if(locked||e.button!==0)return;
+   drag={id,x:e.clientX,y:e.clientY,ptr:e.pointerId,moved:false,ghost:null,button:b};b.setPointerCapture?.(e.pointerId);
+  });
+  b.addEventListener('pointermove',e=>{
+   if(drag?.ptr!==e.pointerId)return;
+   if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>7){
+    drag.moved=true;drag.ghost=$('div','bl1239-ghost',base[id].word);drag.ghost.lang='ko';document.body.append(drag.ghost);b.dataset.dragging='1';
+   }
+   if(drag.moved){drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px';}
+  });
+  function finish(e,commit){
+   if(drag?.ptr!==e.pointerId)return;const d=drag;drag=null;
+   d.ghost?.remove();delete b.dataset.dragging;
+   if(d.moved){
+    suppress=true;
+    if(commit){
+     const point=document.elementFromPoint(e.clientX,e.clientY),target=point?.closest('[data-tile]'),zoneEl=point?.closest('[data-zone]');
+     if(zoneEl&&section.contains(zoneEl))move(id,zoneEl.dataset.zone,target?Number(target.dataset.tile):null);
+    }
+    setTimeout(()=>{suppress=false;},120);
+   }
+  }
+  b.addEventListener('pointerup',e=>finish(e,true));b.addEventListener('pointercancel',e=>finish(e,false));
+  return b;
+ }
+ function render(){
+  answer.replaceChildren();supply.replaceChildren();
+  if(!selected.length)answer.append($('span','bl1239-placeholder','把字塊拖到這裡'));
+  for(const id of selected)answer.append(tile(id,'answer'));
+  for(const id of bank)if(!selected.includes(id))supply.append(tile(id,'supply'));
+  if(!supply.children.length)supply.append($('span','bl1239-placeholder','已將全部字塊加入作答區'));
+  check.disabled=locked||selected.length!==base.length;
+ }
+ tools.append(clear,check);section.append(line,$('label','bl1239-field','我的句子'),answer,$('label','bl1239-field','字塊'),supply,tools,feedback);render();return section;
+}
+function open(t='hub',trigger=null,ctx=null){
+ setup(trigger||document.activeElement,ctx);show(types.includes(t)?t:'hub');
+}
+function storyEntry(g,form){
+ const ctx={g,form};const b=btn('🌱 練習這個文法',e=>{e.stopPropagation();open('hub',b,ctx);},'bl1239-story-link');
+ b.title='自由練習・不影響故事作答與每日進度';return b;
+}
+function mountEntry(panel,p){
+ if(!panel||p?.vocabularyWeekend||panel.querySelector('[data-bana-language-lab-1239]'))return;
+ if(panel.querySelector('[data-season2027-weekend]'))return;
+ const div=$('section','bl1239-entry');div.dataset.banaLanguageLab1239='1';
+ const entry=btn('',()=>open('hub',entry),'bl1239-entry-btn');entry.append($('span','bl1239-entry-icon','🦊'),$('span','bl1239-entry-title','句型遊樂園'),$('small','','對話・積木・動詞・助詞'),$('span','bl1239-entry-arrow','自由練習 ›'));
+ div.append(entry);panel.append(div);
+}
+root.BanaLanguageLab1239=Object.freeze({open,storyEntry,mountEntry,summary:()=>summary(),status:()=>({storage:'local',cloudWrite:false}),contextTags});
+const mountInitial=()=>{for(const id of ['banaCourseP1Home','banaCourseP1Station']){const panel=document.getElementById(id);if(panel)mountEntry(panel);}};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountInitial,{once:true});else mountInitial();
+})(globalThis);
