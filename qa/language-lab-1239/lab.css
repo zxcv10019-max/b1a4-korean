@@ -115,3 +115,52 @@
  .bl1239-shell .bl1239-grid{grid-template-columns:1fr}
  .bl1239-entry-btn .bl1239-entry-arrow{display:none}
 }
+
+/* Sequential dialogue and silent practice refinements. */
+.bl1239-shell [data-lab-audio][hidden]{display:none!important;}
+.bl1239-shell .bl1239-mode{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:8px clamp(12px,4vw,52px);background:#f0f4e7;border-bottom:1px solid #d5e4d0;}
+.bl1239-shell .bl1239-mode-btn{border:1px solid #c6d6c1;background:#fffdf6;border-radius:18px;padding:6px 12px;min-height:40px;font-size:13px;color:#42614a}
+.bl1239-shell .bl1239-mode-btn[aria-pressed=true]{background:#557a5a;color:#fff;border-color:#557a5a;font-weight:700}
+.bl1239-shell .bl1239-mode-note{font-size:12px;color:#5f7564;margin-left:3px}
+.bl1239-shell .bl1239-sync-status{font-size:11px;color:#728775}
+.bl1239-shell .bl1239-stepnav{background:#edf3e7;border:1px solid #d5e2ce;border-radius:16px;padding:13px 15px;margin-bottom:16px}
+.bl1239-shell .bl1239-stepcount{font-size:14px;color:#4c7654;font-weight:700}
+.bl1239-shell .bl1239-stepnav progress{display:block;width:100%;height:8px;accent-color:#78a67e;margin:8px 0;}
+.bl1239-shell .bl1239-step-labels{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:12px;color:#718071}
+.bl1239-shell .bl1239-step-labels .current{color:#3e6a48;font-weight:800}
+.bl1239-shell .bl1239-chat .bl1239-line{max-width:86%;margin:10px 0 12px;border-radius:16px 16px 16px 4px}
+.bl1239-shell .bl1239-chat .bl1239-line.right{margin-left:auto;background:#fdf0e6;border-color:#ecdccc;border-radius:16px 16px 4px 16px}
+.bl1239-shell .bl1239-chat .bl1239-line.left{background:#edf4e9;border-color:#dbe6d3}
+.bl1239-shell .bl1239-chat .bl1239-line .bl1239-ko{display:block;font-size:21px;}
+.bl1239-shell .bl1239-muted{color:#718071;font-size:13px;margin:0 0 13px}
+.bl1239-shell .bl1239-lesson-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+.bl1239-shell .bl1239-speech{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bl1239-shell .bl1239-speed{min-height:40px;border:1px solid #c5d7c0;border-radius:10px;padding:6px 8px;background:#fffdf6;color:#4b6950;font:inherit;font-size:13px}
+.bl1239-shell .bl1239-wordgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0;}
+.bl1239-shell .bl1239-wordcard{display:flex;align-items:flex-start;flex-wrap:wrap;gap:5px 8px;min-width:0;background:#f3f7ed;border:1px solid #d7e4d0;border-radius:13px;padding:13px}
+.bl1239-shell .bl1239-wordcard .bl1239-ko{font-size:22px;}
+.bl1239-shell .bl1239-wordcard p{width:100%;margin:0;color:#4e6555;font-size:14px;}
+.bl1239-shell .bl1239-pos{margin:7px 0 0;background:#e0ebd9;color:#617760;border-radius:9px;padding:2px 6px;font-size:11px;white-space:nowrap}
+.bl1239-shell .bl1239-example{font-size:20px!important;line-height:1.7!important;color:#314f3b!important;}
+.bl1239-shell .bl1239-example mark{background:#fbe2ea;color:#344d3b;text-decoration:underline;text-decoration-color:#d691ae;border-radius:3px;padding:1px 2px}
+.bl1239-shell .bl1239-lesson-footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px}
+.bl1239-shell .bl1239-finish-status:not(:empty){background:#fff1dd;color:#835b36;border:1px solid #ecd6b8;border-radius:12px;padding:10px 13px}
+.bl1239-shell .bl1239-zone.answer{display:flex;align-items:stretch;align-content:flex-start;min-height:98px;padding:12px;}
+.bl1239-shell .bl1239-slot{min-width:60px;min-height:50px;padding:7px 11px;border:2px dashed #c5d3bf;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#fffdf8}
+.bl1239-shell .bl1239-slot[data-filled]{border:1px solid #9ab99c;background:#e4eedc;box-shadow:0 3px 0 #b9cfb6}
+.bl1239-shell .bl1239-slot-placeholder{font-size:12px;color:#97a491;}
+.bl1239-shell .bl1239-tile:disabled{opacity:.36;box-shadow:none;}
+.bl1239-shell .bl1239-tile[data-block-wrong]{background:#fbdcd6;border:2px solid #d76259;color:#a53731;animation:bl1239-shake .28s ease-in-out}
+.bl1239-shell .bl1239-block-live{min-height:24px;color:#865a3d;font-size:14px;margin:9px 0 2px}
+@keyframes bl1239-shake{0%,100%{transform:translateX(0)}25%,75%{transform:translateX(-3px)}50%{transform:translateX(3px)}}
+@media(prefers-reduced-motion:reduce){.bl1239-shell .bl1239-tile[data-block-wrong]{animation:none;}}
+@media(max-width:599px){
+ .bl1239-shell .bl1239-mode-note{width:100%;margin:0}
+ .bl1239-shell .bl1239-step-labels{font-size:11px}
+ .bl1239-shell .bl1239-chat .bl1239-line{max-width:94%;padding:12px;}
+ .bl1239-shell .bl1239-chat .bl1239-line .bl1239-ko{font-size:20px;}
+ .bl1239-shell .bl1239-wordgrid{gap:8px}
+ .bl1239-shell .bl1239-wordcard{padding:10px}
+ .bl1239-shell .bl1239-wordcard .bl1239-ko{font-size:19px}
+ .bl1239-shell .bl1239-slot{min-width:53px;min-height:46px;padding:5px 8px}
+}
