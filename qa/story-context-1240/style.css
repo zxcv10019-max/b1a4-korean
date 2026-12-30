@@ -36,3 +36,15 @@
  #banaStoryFlowDialog .idol-cliff-1231{margin:4px 0 5px}
  #banaStoryFlowDialog .bws-body:has(.idol-frame-1231)>.bsf-chips{gap:4px}
 }
+
+/* Every story stage uses the original trio, never a platform-specific or template flag. */
+#banaStoryFlowDialog .idol-perch-1231,#bwsMask .bws-idol-art1240{pointer-events:none;user-select:none}
+#banaStoryFlowDialog .idol-frame-1231>.bsf-questions,#banaStoryFlowDialog .idol-frame-1231>details{padding:22px 12px 10px;background:#fffef9;border:2px solid #abc3a6;border-radius:21px;margin:0}
+#bwsMask .bws-idol-frame1240{display:grid;justify-items:center;min-width:0;margin:0 0 8px}
+#bwsMask .bws-idol-art1240{display:block;width:min(70%,540px);height:auto;max-width:100%;object-fit:contain;margin:0 auto -18px;z-index:1;position:relative}
+#bwsMask .bws-idol-frame1240 .bws-reading-paper{width:100%;margin:0;border:2px solid #abc3a6;border-radius:21px;padding-top:25px;box-sizing:border-box}
+#bwsMask .bws-idol-frame1240:not(:has(.bws-reading-paper)) .bws-idol-art1240{margin-bottom:-2px}
+@media(max-width:740px),(max-height:830px){
+ #bwsMask .bws-idol-art1240{width:min(70%,350px)}
+ #bwsMask .bws-idol-frame1240 .bws-reading-paper,#banaStoryFlowDialog .idol-frame-1231>.bsf-questions,#banaStoryFlowDialog .idol-frame-1231>details{padding-top:17px}
+}
