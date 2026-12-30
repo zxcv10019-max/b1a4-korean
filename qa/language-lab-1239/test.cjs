@@ -16,7 +16,10 @@ async function run(browser,file,width,hasTouch){
  assert(css.includes('.bl1239-shell'));
  const trioSource=s.match(/const idolArt1231='(data:image\/webp;base64,[A-Za-z0-9+/=]+)'/)[1];
  assert(ui.includes("const trioArt='"+trioSource+"'"));
- assert(css.includes('--bana-friends:url("data:image/webp;base64,'));
+ const foxSource=css.match(/--bana-friends:url\("([^"]+)"\)/)[1];
+ assert(foxSource.startsWith('data:image/webp;base64,')||foxSource==='assets/desktop-media/0d3562f61b4ee73667bb96ca.webp');
+ const originalFoxBytes=foxSource.startsWith('data:')?Buffer.from(foxSource.split(',')[1],'base64'):fs.readFileSync(foxSource);
+ assert.equal(crypto.createHash('sha256').update(originalFoxBytes).digest('hex'),'0d3562f61b4ee73667bb96cade1c7f3fcb92455171d64cf8b8246d48b07f5f5a');
 
  assert(s.includes('if(!p.vocabularyWeekend)window.BanaLanguageLab1239?.mountEntry?.(panel,p);'));
  assert(s.includes('if(root.BanaLanguageLab1239?.storyEntry)pane.append(root.BanaLanguageLab1239.storyEntry(m.g,m.form));'));
@@ -25,6 +28,7 @@ async function run(browser,file,width,hasTouch){
  const page=await context.newPage();const errors=[],external=[];
  page.on('pageerror',x=>errors.push(x.message));
  await page.route('**/*',r=>{if(r.request().url()==='http://fixture.local/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hant" class="'+(width>=1024?'bana-wide-desktop':(hasTouch?'bana-mobile-device ':'')+(width>=700?'bana-tablet-wide':''))+'"><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style></head><body><main class="content"><section id="banaCourseP1Home"><h2>小狐狸的備考森林</h2></section><section id="real-story"><p class="bws-kr" lang="ko"></p></section></main></body></html>'});
+  if(foxSource.startsWith('assets/')&&r.request().url()==='http://fixture.local/'+foxSource)return r.fulfill({contentType:'image/webp',body:fs.readFileSync(foxSource)});
   external.push(r.request().url());return r.abort();
  });
  await page.goto('http://fixture.local/');
@@ -55,8 +59,8 @@ async function run(browser,file,width,hasTouch){
  const snap=async label=>{
   const b=await dlg.evaluate(n=>({width:n.clientWidth,scrollWidth:n.scrollWidth,view:innerWidth,box:n.getBoundingClientRect().width}));
   assert(b.scrollWidth<=b.width+2&&b.box<=b.view+2,[file,width,label,b]);
-  const art=await dlg.evaluate(async n=>{const f=n.querySelector('.bl1239-top .bl1239-fox-art'),t=n.querySelector('.bl1239-trio-art');await t.decode();const a=f.getBoundingClientRect(),b=t.getBoundingClientRect();return {fox:getComputedStyle(f).backgroundImage.startsWith('url("data:image/webp;base64,'),size:getComputedStyle(f).backgroundSize,trio:[t.naturalWidth,t.naturalHeight],visible:a.width>0&&a.height>0&&b.width>0&&b.height>0&&a.right<=innerWidth&&b.right<=innerWidth};});
-  assert.deepEqual(art,{fox:true,size:'400% 100%',trio:[1100,367],visible:true},[file,width,label]);
+  const art=await dlg.evaluate(async(n,source)=>{const f=n.querySelector('.bl1239-top .bl1239-fox-art'),t=n.querySelector('.bl1239-trio-art');await t.decode();const bg=getComputedStyle(f).backgroundImage;const fox=new Image();fox.src=source;await fox.decode();const a=f.getBoundingClientRect(),b=t.getBoundingClientRect();return {fox:bg==='url("'+new URL(source,location.href).href+'")',foxSize:[fox.naturalWidth,fox.naturalHeight],size:getComputedStyle(f).backgroundSize,trio:[t.naturalWidth,t.naturalHeight],visible:a.width>0&&a.height>0&&b.width>0&&b.height>0&&a.right<=innerWidth&&b.right<=innerWidth};},foxSource);
+  assert.deepEqual(art,{fox:true,foxSize:[2172,724],size:'400% 100%',trio:[1100,367],visible:true},[file,width,label]);
 
   if(process.env.LAB_SCREENSHOTS){
    const fileBase=path.basename(file,'.html');
