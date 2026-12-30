@@ -114,6 +114,14 @@ jobs:
           npx playwright install chromium --with-deps
           mkdir -p language-lab-screens
           LAB_SCREENSHOTS=language-lab-screens node qa/language-lab-1239/test.cjs stage/index.html stage/desktop.html stage/android.html
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: language-lab-1239-early-ui
+          path: language-lab-screens/
+      - name: Complete all existing story, archive, schedule and responsive regressions
+        run: |
+          set -euo pipefail
           mkdir -p forest-compact-screens
           SCREENSHOTS=forest-compact-screens node qa/forest-compact-1236/test.cjs stage/android.html stage/index.html stage/desktop.html
           node qa/calendar-return-1237/test.cjs stage/index.html stage/desktop.html stage/android.html
