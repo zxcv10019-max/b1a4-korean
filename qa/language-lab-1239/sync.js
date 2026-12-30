@@ -10,6 +10,8 @@ const ids={
  verbs:new Set(D.verbs.flatMap(x=>[0,1,2].map(i=>x.id+'-'+i))),
  particles:new Set(D.particles.map(x=>x.id))
 };
+const sourceID={dialogue:/^s_d_[0-9a-f]{64}-(?:1|2|arrange)$/,blocks:/^s_b_[0-9a-f]{64}$/,verbs:/^s_v_[0-9a-f]{64}-[0-2]$/,particles:/^s_p_[0-9a-f]{64}$/};
+const knownID=(t,id)=>ids[t]?.has(id)||sourceID[t]?.test(id);
 const plain=x=>x&&typeof x==='object'&&!Array.isArray(x),check=(b,c='lab-progress-format')=>{if(!b)throw Error(c)};
 const rid=/^r_[0-9a-f]{32}$/;
 const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':plain(x)?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
@@ -20,10 +22,10 @@ function validate(t,p){
  check(plain(p)&&p.v===1&&Object.keys(p).length===2&&plain(p.replicas)&&Object.keys(p.replicas).length<=32&&bytes(p)<=180000);
  const out=blank();
  for(const [device,qs] of Object.entries(p.replicas)){
-  check(rid.test(device)&&plain(qs)&&Object.keys(qs).length<=ids[t].size);
+  check(rid.test(device)&&plain(qs)&&Object.keys(qs).length<=2000);
   const dest={};out.replicas[device]=dest;
   for(const [id,v] of Object.entries(qs)){
-   check(ids[t].has(id)&&plain(v)&&Object.keys(v).length===2&&Number.isSafeInteger(v.attempts)&&Number.isSafeInteger(v.correct)&&v.attempts>0&&v.attempts<=999999&&v.correct>=0&&v.correct<=v.attempts);
+   check(knownID(t,id)&&plain(v)&&Object.keys(v).length===2&&Number.isSafeInteger(v.attempts)&&Number.isSafeInteger(v.correct)&&v.attempts>0&&v.attempts<=999999&&v.correct>=0&&v.correct<=v.attempts);
    dest[id]={attempts:v.attempts,correct:v.correct};
   }
  }
@@ -60,7 +62,7 @@ function localRead(a,storage){
 function localWrite(a,p,storage){const fields=normalize(p);storage.setItem(localKey(a),JSON.stringify({schema:1,fields}));return fields;}
 function localRecord(a,t,id,correct,storage,random=()=>{
  const b=new Uint8Array(16);root.crypto.getRandomValues(b);return 'r_'+Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}){
- check(types.includes(t)&&ids[t].has(id)&&typeof correct==='boolean');
+ check(types.includes(t)&&knownID(t,id)&&typeof correct==='boolean');
  const fields=localRead(a,storage);let replica=storage.getItem(replicaKey(a));
  if(!replica){replica=random();check(rid.test(replica),'lab-replica');storage.setItem(replicaKey(a),replica);}
  check(rid.test(replica),'lab-replica');
