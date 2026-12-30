@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1236,
-  "version": "2026.12.30.1236",
+  "versionCode": 1237,
+  "version": "2026.12.30.1237",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1236-2026.12.30.1236.zip",
-  "bytes": 54728591,
-  "sha256": "97d55af46f58737f28d036ebac96620f8c23051b55d7e5c6c9e218ea1749d12f",
-  "notes": "精簡森林頁：移除夜色、徽章及獨立打卡，保留日曆、補做、本週進度、到期複習與電腦寬版；紀錄及同步設定不變。"
+  "bundleUrl": "bana-web-1237-2026.12.30.1237.zip",
+  "bytes": 54730429,
+  "sha256": "12ae8ebf50493af4e26ec9b8a0c3483f7d32a66d15b37b2ee3bf3c4ba3916937",
+  "notes": "日曆故事返回所選日期、所選單字軌道的原字表；保留紀錄、同步、寬版。"
 }

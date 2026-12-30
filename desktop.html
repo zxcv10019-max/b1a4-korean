@@ -7145,7 +7145,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1236">
+<meta name="bana-content-version" content="1237">
 <style id="bana-idol-episodes-1231">
  #banaStoryFlowDialog .idol-frame-1231{position:relative;display:flex;flex-direction:column;align-items:stretch;width:100%;margin:8px 0 14px}
  #banaStoryFlowDialog .idol-perch-1231{display:block;position:relative;z-index:1;object-fit:contain;width:min(100%,540px);height:auto;margin:0 auto -30px;pointer-events:none}
@@ -34953,20 +34953,21 @@ html.bana-mini-study #tpMask[data-mini-view="recognition"] #tpBody [data-tp="mus
       return result;
     },
     async storyAssignedDays(){
+      const selectedDay=arguments[0]??null;
       const uid=bwpUid(),cutoff=date(),data=load(),out=[];
       const stamp=day=>Date.parse(day+'T00:00:00Z')/86400000;
       const push=(day,scope,rows)=>{if(/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<=cutoff&&Array.isArray(rows)&&rows.length)out.push({day:stamp(day),scope,source:'daily',rows});};
       if(uid&&!bwpAllowed(uid)||!uid&&localStorage.getItem('banaSyncOwner'))
         return [{day:stamp(cutoff),scope:'daily',source:'daily',rows:[],error:'STORY_DAILY_ACCOUNT_PENDING'}];
       for(const [day,r] of Object.entries(data.days||{})){
-        if(day===drelDay||!r?.ids?.length||day>cutoff)continue;
+        if(day===drelDay||!r?.ids?.length||day>cutoff||(selectedDay!==null&&day!==selectedDay))continue;
         push(day,'daily',r.ids.map(ko=>({ko,zh:details(r,ko)?.[1]})));
       }
       for(const [day,raw] of Object.entries(data.bubbleDays||{})){
-        const r=bubbleClean(raw);if(!r||day>cutoff)continue;
+        const r=bubbleClean(raw);if(!r||day>cutoff||(selectedDay!==null&&day!==selectedDay))continue;
         push(day,'bubble',r.ids.map(ko=>({ko,zh:byWord.get(ko)?.[1]})));
       }
-      if(drelDay<=cutoff){
+      if(drelDay<=cutoff&&(selectedDay===null||selectedDay===drelDay)){
         const saved=dnewSaved(drelDay);
         if(saved?.words?.length===30)push(drelDay,'daily',saved.words.map(([ko,zh])=>({ko,zh})));
         else if(uid&&bwpAllowed(uid)&&window.banaDailyFreshCloud?.readStoryAssigned)try{
@@ -40832,11 +40833,84 @@ function storyOpacityRow(){
  Promise.resolve(bridge.opacity()).then(value=>{if(storyOpacityView===paint)paint(value);}).catch(()=>{});
  return row;
 }
+// BANA_CALENDAR_WORD_RETURN_1237 — display the selected day's original assigned words, without preparing or saving a lesson.
+function returnToWords1237(){
+ const v=view;
+ if(Number.isInteger(v?.calendarDay)&&v.calendarOwner===owner()&&v.calendarDay<=today()&&['daily','topik'].includes(v.source)){
+  void openCalendarWords1237(v);return;
+ }
+ getDialog().close();
+}
+async function openCalendarWords1237(from){
+ const id=owner(),d=from.calendarDay,source=from.source;
+ if(from.calendarOwner!==id||!Number.isInteger(d)||d>today()||!['daily','topik'].includes(source)){getDialog().close();return;}
+ const v={id,source,trigger:from.trigger,stage:'calendar-words',wordDay:d};view=v;
+ const b=frame(iso(d)+'・'+sourceLabel(source),'正在讀取這一天的原單字清單…');
+ const valid=()=>view===v&&owner()===id&&getDialog().open;
+ const sameAccount=()=>id==='device'||(root.banaDailyMustCloud?.uid?.()===id&&localStorage.getItem('banaSyncOwner')===id);
+ if(!sameAccount()){b.replaceChildren(tag('p','帳號資料尚未確認，不會顯示其他帳號的單字。'));return;}
+ const labels={daily:'每日單字',bubble:'泡泡單字',topik:'TOPIK 單字',review:'當日複習'};
+ const scopes=source==='daily'?['daily','bubble']:['topik'];
+ let records=[];
+ try{
+  if(root.Bana2027Season?.current?.(d)){
+   if(!root.Bana2027UI?.ready?.())throw Error('WORD_DATE_NOT_READY');
+   const rows=root.Bana2027UI.cards(source,d)||[],review=root.Bana2027UI.reviewRows(source,d)||[];
+   if(rows.length)records.push({scope:source,source,day:d,rows:rows.map(([ko,zh])=>({ko,zh}))});
+   if(review.length)records.push({scope:'review',source,day:d,rows:review.map(([ko,zh])=>({ko,zh}))});
+  }else{
+   const api=source==='daily'?root.banaDailyWords:root.banaCourseP1Topik;
+   if(!api?.storyAssignedDays)throw Error('WORD_DATE_SOURCE_UNAVAILABLE');
+   let timeout;try{records=await Promise.race([Promise.resolve(api.storyAssignedDays(source==='daily'?iso(d):undefined)),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('WORD_DATE_READ_TIMEOUT')),10000);})]);}finally{clearTimeout(timeout);}
+  }
+ }catch{if(valid())b.replaceChildren(tag('p','這一天的原單字暫時無法讀回；不會跳到今天或重新派字。'));return;}
+ if(!valid())return;
+ if(!sameAccount()){getDialog().close();return;}
+ b.replaceChildren();
+ b.dataset.banaCalendarWordDate=String(d);b.dataset.banaCalendarWordSource=source;
+ const exact=(Array.isArray(records)?records:[]).filter(r=>r?.day===d&&r.source===source);
+ let any=false,conflict=false;
+ for(const scope of [...scopes,'review']){
+  const found=exact.filter(r=>r.scope===scope);
+  const variants=new Map();
+  for(const r of found){
+   if(r.error){conflict=true;continue;}
+   if(!Array.isArray(r.rows)||!r.rows.length)continue;
+   const words=r.rows.map(w=>({ko:String(w?.ko||'').trim().normalize('NFC'),zh:String(w?.zh||'').trim().normalize('NFC')}));
+   if(words.some(w=>!w.ko||!w.zh||w.zh==='中文資料尚未同步')){conflict=true;continue;}
+   variants.set(JSON.stringify(words),words);
+  }
+  if(variants.size>1||found.some(r=>r.error)){conflict=true;continue;}
+  const rows=variants.values().next().value;if(!rows)continue;any=true;
+  const section=tag('section','','bsf-paper');section.dataset.banaDateWordScope=scope;
+  section.append(tag('h3',labels[scope]+'・'+rows.length+' 字'));
+  const list=tag('ol','','bana-date-word-list-1237');
+  rows.forEach((w,i)=>{
+   const li=tag('li'),kr=tag('b',w.ko,'bws-kr');kr.lang='ko';
+   li.append(tag('small',String(i+1)),kr,tag('span',w.zh));list.append(li);
+  });
+  section.append(list);b.append(section);
+ }
+ if(!any)b.append(tag('p',conflict?'這一天的原字表尚未核對一致，原紀錄保留。':'這一天沒有可讀回的原單字清單；不會顯示其他日期的單字。'));
+ else if(conflict)b.append(tag('p','另有尚未核對的字表未顯示，原紀錄保留。','bws-muted'));
+ // Only explicit user action may resume a confirmed existing legacy deck, never create a new one from this read-only list.
+ const canResume=any&&!conflict&&d<today()&&!root.Bana2027Season?.current?.(d)&&
+  (source==='daily'?root.banaDailyWords?.courseP1Status?.(iso(d))?.assigned===true:exact.some(r=>r.scope==='topik'&&!r.error&&r.rows?.length)&&getRows(source,d).length>0);
+ if(canResume)b.append(button('接續這天的單字練習',()=>{
+  if(!valid()||!sameAccount())return;
+  const dlg=getDialog();dlg.addEventListener('close',()=>{
+   if(owner()!==id||!sameAccount())return;
+   if(source==='daily'){root.banaTopik?.close?.(false);root.banaDailyWords?.courseP1Open?.(iso(d),{studyOnly:true});}
+   else root.banaCourseP1Topik?.wordOpen?.(d);
+  },{once:true});dlg.close();
+ },'bws-btn primary'));
+ b.append(tag('p','僅查看原清單，不變更已作答、分數或今日新字。','bws-muted'));
+}
 function frame(title,desc){
  const dlg=getDialog();root.BanaStoryAudio?.stopWithin?.(dlg);dlg.replaceChildren();
  const header=tag('header','','bws-head');
- const copy=tag('div');const label=view.makeup?iso(view.makeup.date).slice(5).replace('-','/')+' 補做・'+(view.makeup.scope==='bubble'?'泡泡':sourceLabel(view.source)):sourceLabel(view.source);copy.append(tag('small',label+'・單字故事'),tag('h2',title));copy.lastChild.id='banaStoryHead';
- header.append(copy,button('回單字練習',()=>dlg.close()));const opacityRow=storyOpacityRow();if(opacityRow)header.append(opacityRow);dlg.append(header);
+ const copy=tag('div');const label=view.makeup?iso(view.makeup.date).slice(5).replace('-','/')+' 補做・'+(view.makeup.scope==='bubble'?'泡泡':sourceLabel(view.source)):sourceLabel(view.source);copy.append(tag('small',label+(view?.stage==='calendar-words'?'・單字練習':'・單字故事')),tag('h2',title));copy.lastChild.id='banaStoryHead';
+ header.append(copy,button(view?.stage==='calendar-words'?'回故事日曆':'回單字練習',returnToWords1237));const opacityRow=storyOpacityRow();if(opacityRow)header.append(opacityRow);dlg.append(header);
  const body=tag('div','','bws-body');if(view?.job)body.append(trail(view));if(desc)body.append(tag('p',desc,'bws-muted'));dlg.append(body);
  if(!dlg.open)dlg.showModal();
  return body;
@@ -40863,8 +40937,8 @@ async function warm(source,d){
   }
  }catch{}
 }
-async function open(source,trigger,preferred=null){
- const id=owner();const pending={source,trigger,id,stage:'loading',modeActions:{},busy:true};view=pending;
+async function open(source,trigger,preferred=null,calendarDate=null){
+ const id=owner();const pending={source,trigger,id,stage:'loading',modeActions:{},busy:true,...(Number.isInteger(calendarDate)?{calendarOwner:id,calendarDay:calendarDate}:{})};view=pending;
  frame('單字故事','正在確認這個帳號的故事進度。');
  try{
    // Do not wait on cloud for local practice. Already queued answers flush separately.
@@ -40880,7 +40954,7 @@ async function open(source,trigger,preferred=null){
     const state=load(id),waiting=Object.values(state.batches).flatMap(slot=>slot[source]||[])
       .filter(x=>x.complete.D1&&!x.complete.D2).sort((a,b)=>a.complete.D1-b.complete.D1)[0];
     frame('單字故事',waiting?'這組第 1 天已完成。第 2 天 '+iso(Math.max(waiting.first+1,waiting.complete.D1+1)).slice(5).replace('-','/')+' 才開放；不必再重做。':'目前沒有到期故事。原本的單字練習照常使用。')
-     .append(button('回單字練習',()=>getDialog().close()));return;
+     .append(button('回單字練習',returnToWords1237));return;
    }
  }catch(e){
    if(view!==pending)return;
@@ -40910,7 +40984,7 @@ async function start(v){
   }
   const b=frame('故事暫時無法產生',e.code==='NO_PROVIDER'?'目前沒有設定原本單字故事的 AI 金鑰。不會要求你逐篇貼回故事，原練習仍可使用。':e.message+' 原練習仍可使用。');
   b.append(tag('p','錯誤代碼：'+storyCode(e)+(v.failedJobs?.length?'・已保留 '+v.failedJobs.length+' 組待修正，沒有改動作答。':'')));
-  b.append(button('返回原單字練習',()=>getDialog().close()));
+  b.append(button('返回原單字練習',returnToWords1237));
  }
 }
 function glossaryButton(v,w,caption,cls){
@@ -41112,7 +41186,7 @@ function show(v){
    b.append(tag('p','先重讀原本的生活故事，確認錯字再回短考。'));
    const before=v.story;v.story=original;v.glossary=null;drawWords(b,v);passages(b,v,{marked:true});v.story=before;
    b.append(button('已重讀，回到短考',()=>{root.BanaStoryAudio?.stopWithin?.(getDialog());v.glossary=null;v.stage=v.remedialReturn||'quiz';show(v);},'bws-btn primary'));
-  }else b.append(tag('p','原故事尚未讀回，保留作答與進度。'),button('回單字練習',()=>getDialog().close()));
+  }else b.append(tag('p','原故事尚未讀回，保留作答與進度。'),button('回單字練習',returnToWords1237));
   return;
  }
  if(!short&&(v.stage==='study'||v.stage==='quiz'))b.append(tag('h3',v.story.title));
@@ -41184,7 +41258,7 @@ function show(v){
   const next=(phase==='D1'?jobs.find(j=>j.phase==='D1'):null)||jobs[0];
   if(next)b.append(button(shortPhase1230(next.phase)?'下一組短考':'解鎖下一集',()=>void (v.makeup?openMakeup(v.source,v.trigger,v.makeup.date,v.makeup.rows,v.makeup.scope):open(v.source,v.trigger,next.batch.id))));
  }
- b.append(button('回單字練習',()=>getDialog().close()));
+ b.append(button('回單字練習',returnToWords1237));
 }
 function drawRecall(b,v,{w,mode},n,receive){
  const section=tag('section','','bsf-paper');
@@ -41304,17 +41378,17 @@ function prepareMakeup(source,d,rows,scope){
  }
  return {id,rows,jobs:M.due(s,today(),source)};
 }
-async function openMakeup(source,trigger,d,rows,scope){
- const id=makeupId(scope,d),pending={source,trigger,id,makeup:{date:d,rows,scope},stage:'loading',modeActions:{},busy:true};view=pending;
+async function openMakeup(source,trigger,d,rows,scope,calendarReturn=false){
+ const id=makeupId(scope,d),pending={source,trigger,id,makeup:{date:d,rows,scope},stage:'loading',modeActions:{},busy:true,...(calendarReturn?{calendarOwner:owner(),calendarDay:d}:{})};view=pending;
  frame('補做單字故事','正在讀取這一天保存的字表，與今日進度分開。');
  try{
   const result=prepareMakeup(source,d,rows,scope);
   if(view!==pending||!isStoryOwner(id))return;
   pending.makeup.rows=result.rows;
   Object.assign(pending,{job:result.jobs[0],jobs:result.jobs,failedJobs:[],stage:'study',busy:false});
-  if(!pending.job){frame('補做單字故事','今天的補做故事已完成，下一階段按實際練習日期開放。').append(button('回單字練習',()=>getDialog().close()));return;}
+  if(!pending.job){frame('補做單字故事','今天的補做故事已完成，下一階段按實際練習日期開放。').append(button('回單字練習',returnToWords1237));return;}
  }catch(e){
-  if(view===pending)frame('暫時無法開啟補做故事',e.message+'・錯誤代碼：'+storyCode(e,'STORY_MAKEUP_OPEN')).append(button('回單字練習',()=>getDialog().close()));
+  if(view===pending)frame('暫時無法開啟補做故事',e.message+'・錯誤代碼：'+storyCode(e,'STORY_MAKEUP_OPEN')).append(button('回單字練習',returnToWords1237));
   return;
  }
  await start(pending);
@@ -42424,11 +42498,11 @@ function orderedHistory1232(rows){
  const episode=row=>{const m=String(row.story?.title||'').match(/偶像短劇・第\s*(\d+)\s*集/u);return m?Number(m[1]):Number.MAX_SAFE_INTEGER;};
  return rows.map((row,i)=>({row,i})).sort((a,b)=>b.row.day-a.row.day||String(a.row.scope).localeCompare(String(b.row.scope))||episode(a.row)-episode(b.row)||a.i-b.i).map(x=>x.row);
 }
-function openStoryHistory(source,trigger,selectedDay=null,afterSync=false){
- const id=owner(),v={id,source,trigger,stage:'history'};view=v;
+function openStoryHistory(source,trigger,selectedDay=null,afterSync=false,calendarReturn=false){
+ const id=owner(),v={id,source,trigger,stage:'history',...(calendarReturn?{calendarOwner:id,calendarDay:selectedDay}:{})};view=v;
  const b=frame('歷史故事','重讀原篇與新情境；已被新故事取代的固定例句不再顯示，原作答紀錄不變。');
  const status=tag('p',libraryInfo(id),'bws-muted');status.dataset.banaStoryLibraryStatus='1';status.setAttribute('role','status');
- const sync=async()=>{syncButton.disabled=true;status.textContent='核對同一帳號的故事與作答…';const ok=await syncLibrary(id);if(view===v&&v.stage==='history'&&owner()===id){syncButton.disabled=false;openStoryHistory(source,trigger,Number(b.querySelector('select')?.value)||selectedDay,true);}};
+ const sync=async()=>{syncButton.disabled=true;status.textContent='核對同一帳號的故事與作答…';const ok=await syncLibrary(id);if(view===v&&v.stage==='history'&&owner()===id){syncButton.disabled=false;openStoryHistory(source,trigger,Number(b.querySelector('select')?.value)||selectedDay,true,calendarReturn);}};
  const syncButton=button('同步故事與作答',sync,'bws-btn');b.append(status,syncButton);
  if(!afterSync&&libraryOwner(id))void sync();
  b.append(button('一鍵重產偶像短劇',e=>openStoryRegen1228(e.currentTarget,true),'bws-btn primary'));
@@ -42443,6 +42517,7 @@ function openStoryHistory(source,trigger,selectedDay=null,afterSync=false){
  if(days.includes(selectedDay))select.value=String(selectedDay);
  const list=tag('section','','bsf-questions');
  const render=()=>{list.replaceChildren();if(owner()!==id){getDialog().close();return;}
+  if(calendarReturn)v.calendarDay=Number(select.value);
   const chosen=orderedHistory1232(rows.filter(r=>r.day===Number(select.value)));
   if(!chosen.length)list.append(tag('p','這一天沒有保存的可讀故事；不會跳到其他日期。'));
   for(const row of chosen){
@@ -42462,7 +42537,7 @@ function drawStoryHistory(v,row){
  if(owner()!==v.id){getDialog().close();return;}
  const origin=row.kind==='回訪故事'?(row.number?'回訪第 '+row.number+' 篇':'回訪故事'):row.kind+'・'+historyPhaseName(row.phase)+(row.archived?'・較早版本':'');
  const b=frame(row.story.title||'單字故事',iso(row.day)+'・'+historyScopeName(row.scope)+'・'+origin+'・純閱讀，不更新進度。');
- v.stage='history-reading';v.glossary=null;
+ v.stage='history-reading';v.glossary=null;if(v.calendarOwner===v.id)v.calendarDay=row.day;
  const targets=readableRows(row.rows,row.scope);readableChips(b,v,targets);
  const paper=tag('section','','bws-story bsf-paper'),translations=[],grammarSeen=new Set();
  for(const p of row.story.paragraphs){
@@ -42484,7 +42559,7 @@ function drawStoryHistory(v,row){
     details.append(part);
    }b.append(details);
  }
- b.append(button('重新產生故事',()=>{const g=(row.rows||[]).map(w=>({ko:w.ko||w.term,zh:w.zh||w.definition}));const r={scope:row.scope,source:row.scope==='topik'?'topik':'daily',day:row.day,rows:g};void launchReview(v,r,g,row.story);},'bws-btn'),button('返回歷史故事',()=>openStoryHistory(v.source,v.trigger,row.day),'bws-btn primary'));
+ b.append(button('重新產生故事',()=>{const g=(row.rows||[]).map(w=>({ko:w.ko||w.term,zh:w.zh||w.definition}));const r={scope:row.scope,source:row.scope==='topik'?'topik':'daily',day:row.day,rows:g};void launchReview(v,r,g,row.story);},'bws-btn'),button('返回歷史故事',()=>openStoryHistory(v.source,v.trigger,row.day,false,v.calendarOwner===v.id),'bws-btn primary'));
 }
 
 function mountReview(host,source){
@@ -42670,7 +42745,7 @@ function calendarSummary1234(startDay,endDay){
 }
 async function calendarMakeup1234(source,trigger,d){
  const id=owner();if(!Number.isInteger(d)||d>=today())return;
- const pending={id,source,trigger,stage:'calendar-makeup'};view=pending;
+ const pending={id,source,trigger,stage:'calendar-makeup',calendarOwner:id,calendarDay:d};view=pending;
  const b=frame(iso(d)+'・補做單字故事','只讀同一天已保存的字表，不會重新排新字或覆寫舊答案。');
  b.append(tag('p','正在查核原題組…'));
  try{
@@ -42681,17 +42756,17 @@ async function calendarMakeup1234(source,trigger,d){
   for(const r of list){const old=exact.get(r.scope);if(!old)exact.set(r.scope,r);else if(!old.conflict&&makeupSignature(old.rows)!==makeupSignature(r.rows))exact.set(r.scope,{conflict:true});}
   const body=frame(iso(d)+'・補做單字故事','接續原本題組；不計入今天的新字名額。');
   let found=0;
-  for(const r of exact.values()){if(r.conflict)continue;found++;body.append(button(historyScopeName(r.scope)+'・補做故事',e=>void openMakeup(source,trigger,d,r.rows,r.scope),'bws-btn primary'));}
+  for(const r of exact.values()){if(r.conflict)continue;found++;body.append(button(historyScopeName(r.scope)+'・補做故事',e=>void openMakeup(source,trigger,d,r.rows,r.scope,true),'bws-btn primary'));}
   if(!found)body.append(tag('p','當日沒有可核對的完整原字表，請從日曆中既有補做任務接續；沒有重新派字。'));
  }catch{if(view===pending)frame(iso(d)+'・補做故事','原題組尚未確認，沒有改動紀錄。');}
 }
 function calendarOpen1234(source,trigger,d){
  if(!Number.isInteger(d)||d>today()||!['daily','topik'].includes(source))return;
  const id=owner(),rows=visibleStoryRows1227(historyEntries(id,source)).filter(r=>r.day===d);
- if(rows.length){openStoryHistory(source,trigger,d,true);return;}
- const v={id,source,trigger,stage:'calendar-empty'};view=v;
+ if(rows.length){openStoryHistory(source,trigger,d,true,true);return;}
+ const v={id,source,trigger,stage:'calendar-empty',calendarOwner:id,calendarDay:d};view=v;
  const body=frame(iso(d)+'・'+sourceLabel(source),'這天尚未保存可讀的故事，不會顯示其他日期的故事。');
- if(d===today()&&!root.Bana2027Season.vocabularyWeekend(d)&&!root.Bana2027Transition?.pause(d))body.append(button('開始今日故事',()=>void open(source,trigger),'bws-btn primary'));
+ if(d===today()&&!root.Bana2027Season.vocabularyWeekend(d)&&!root.Bana2027Transition?.pause(d))body.append(button('開始今日故事',()=>void open(source,trigger,null,d),'bws-btn primary'));
  else if(d<today()&&!root.Bana2027Season.vocabularyWeekend(d))body.append(button('接續這天的補做故事',()=>void calendarMakeup1234(source,trigger,d),'bws-btn primary'));
 }
 
@@ -42945,5 +43020,11 @@ html:not(.bana-wide-desktop):not(.bana-tablet-wide) #forest #banaCourseP1Home>.b
 .bfs-compact-status>small,.bfs-compact-status>p{margin:0;font-size:inherit;overflow-wrap:anywhere}
 .bfs-compact-status>[data-forest-status1236]:empty{display:none}
 </style>
-</body>
+<style id="bana-calendar-word-return-1237">
+#banaStoryFlowDialog .bana-date-word-list-1237{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:0;list-style:none;margin:8px 0}
+#banaStoryFlowDialog .bana-date-word-list-1237>li{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px;padding:9px 8px;border:1px solid #dce5cc;border-radius:12px;background:#f8faef;min-width:0;overflow-wrap:anywhere}
+#banaStoryFlowDialog .bana-date-word-list-1237 b{font-weight:600}
+#banaStoryFlowDialog .bana-date-word-list-1237 small{color:#71875b}
+@media(min-width:1024px){html.bana-wide-desktop #banaStoryFlowDialog .bana-date-word-list-1237,html.bana-tablet-wide #banaStoryFlowDialog .bana-date-word-list-1237{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></body>
 </html>
