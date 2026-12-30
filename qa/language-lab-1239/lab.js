@@ -56,8 +56,12 @@ function itemPassed(t,x,state){
 function summary(a=account()){
  const state=read(a);return Object.fromEntries(types.map(t=>[t,{passed:items[t].filter(x=>itemPassed(t,x,state)).length,total:items[t].length,attempts:Object.values(state[t]).reduce((n,x)=>n+x.attempts,0),correct:Object.values(state[t]).reduce((n,x)=>n+x.correct,0)}]));
 }
+const trioArt='__BANA_IDOL_ART_1231__';
 const $=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
 const btn=(txt,action,cls='bl1239-btn')=>{const b=$('button',cls,txt);b.type='button';b.addEventListener('click',action);return b;};
+// Decorative art is the exact existing BANA pink fox and approved idol trio.
+function foxArt(cls='bl1239-fox-art'){const n=$('span',cls);n.setAttribute('aria-hidden','true');return n;}
+function trioArtNode(){const img=$('img','bl1239-trio-art');img.src=trioArt;img.alt='';img.setAttribute('aria-hidden','true');img.draggable=false;return img;}
 const ko=txt=>{const n=$('span','bl1239-ko',txt);n.lang='ko';return n;};
 function contextTags(g){
  const set=new Set();
@@ -137,7 +141,7 @@ function setup(trigger,ctx){
  close();const dialog=$('dialog','bl1239-shell');dialog.setAttribute('aria-label','小狐狸的句型遊樂園');
  const head=$('header','bl1239-top'),back=btn('‹ 返回 BANA',close,'bl1239-back');
  const brand=$('div','bl1239-brand');brand.append($('strong','','🌱 小狐狸的句型遊樂園'),$('small','','用學過的韓文，說自己的句子。'));
- const syncText=$('small','bl1239-sync-status',syncStatus());syncText.setAttribute('role','status');brand.append(syncText);head.append(back,brand);const controls=$('div','bl1239-mode');controls.setAttribute('aria-label','練習方式');for(const [key,label] of [['silent','🔇 靜音練習'],['audio','🔊 聽讀練習']]){const b=btn(label,()=>setMode(key),'bl1239-mode-btn');b.dataset.labMode=key;controls.append(b);}controls.append($('small','bl1239-mode-note'));const main=$('main','bl1239-main');dialog.append(head,controls,main);document.body.append(dialog);
+ const syncText=$('small','bl1239-sync-status',syncStatus());syncText.setAttribute('role','status');brand.append(syncText);head.append(back,brand,foxArt());const controls=$('div','bl1239-mode');controls.setAttribute('aria-label','練習方式');for(const [key,label] of [['silent','🔇 靜音練習'],['audio','🔊 聽讀練習']]){const b=btn(label,()=>setMode(key),'bl1239-mode-btn');b.dataset.labMode=key;controls.append(b);}controls.append(trioArtNode(),$('small','bl1239-mode-note'));const main=$('main','bl1239-main');dialog.append(head,controls,main);document.body.append(dialog);
  active={dialog,main,trigger,ctx,owner:account(),screen:null,item:null,onlyRelated:!!ctx,mode:mode(),lessonStep:0,lessonTranslation:false,lessonRate:1};
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.addEventListener('close',()=>{if(active?.dialog===dialog)close();});
  if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');paintMode();return active;
@@ -412,7 +416,7 @@ function mountEntry(panel,p){
  if(!panel||p?.vocabularyWeekend||panel.querySelector('[data-bana-language-lab-1239]'))return;
  if(panel.querySelector('[data-season2027-weekend]'))return;
  const div=$('section','bl1239-entry');div.dataset.banaLanguageLab1239='1';
- const entry=btn('',()=>open('hub',entry),'bl1239-entry-btn');entry.append($('span','bl1239-entry-icon','🦊'),$('span','bl1239-entry-title','句型遊樂園'),$('small','','對話・積木・動詞・助詞'),$('span','bl1239-entry-arrow','自由練習 ›'));
+ const entry=btn('',()=>open('hub',entry),'bl1239-entry-btn');entry.append(foxArt('bl1239-entry-icon bl1239-fox-art'),$('span','bl1239-entry-title','句型遊樂園'),$('small','','對話・積木・動詞・助詞'),$('span','bl1239-entry-arrow','自由練習 ›'));
  div.append(entry);panel.append(div);
 }
 root.BanaLanguageLab1239=Object.freeze({open,storyEntry,mountEntry,summary:()=>summary(),status:()=>({storage:'local',cloudWrite:lastSync?.account===account()&&lastSync?.cloudWrite===true,pending:lastSync?.account===account()&&lastSync?.pending===true}),contextTags});
