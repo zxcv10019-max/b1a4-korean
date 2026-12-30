@@ -321,41 +321,44 @@ function exercise(t,x){
 }
 function blockExercise(x,t='blocks'){
  const base=x.words.map((word,i)=>({word,i}));
- // Deterministic rotation + reverse ensures every exercise starts away from the target order.
+ const orders=(x.orders||[base.map(z=>z.i)]);
  let bank=base.map(z=>z.i).reverse();const shift=[...x.id].reduce((a,b)=>a+b.charCodeAt(0),0)%bank.length;
- bank=bank.slice(shift).concat(bank.slice(0,shift));if(bank.every((a,i)=>a===i))bank.reverse();
+ bank=bank.slice(shift).concat(bank.slice(0,shift));if(orders.some(o=>bank.every((a,i)=>o[i]===a)))bank.reverse();
  let selected=[],locked=false,drag=null,suppress=false;
- const section=$('section','bl1239-builder'),line=$('p','bl1239-instruction','拖到作答區，或點字塊加入；在作答區按 ← ／ → 可調整順序。');
+ const section=$('section','bl1239-builder'),line=$('p','bl1239-instruction','點擊或拖動字塊，按指定語序填入下一個空格。錯的字塊不會進格。');
  const answer=$('div','bl1239-zone answer');answer.dataset.zone='answer';answer.setAttribute('aria-label','作答區');
  const supply=$('div','bl1239-zone supply');supply.dataset.zone='supply';supply.setAttribute('aria-label','可用字塊');
- const tools=$('div','bl1239-actions'),clear=btn('清空',()=>{selected=[];locked=false;feedback.replaceChildren();render();},'bl1239-btn alt'),check=btn('檢查答案',()=>{
-  if(locked||selected.length!==base.length)return;
-  const pass=selected.every((a,i)=>a===i);locked=true;render();
-  showFeedback(feedback,t,x.id,pass,x.words.join(' '),x.why,()=>{locked=false;feedback.replaceChildren();render();});
-  if(pass)feedback.append(audioRow(x.words.join(' ')));
- });
  const feedback=$('div','bl1239-feedback');feedback.setAttribute('aria-live','polite');
- function addOrRemove(id){if(locked)return;if(selected.includes(id))selected=selected.filter(y=>y!==id);else selected.push(id);render();}
- function move(id,dest,before){
+ const live=$('div','bl1239-block-live');live.setAttribute('role','status');live.setAttribute('aria-live','polite');
+ const tools=$('div','bl1239-actions'),clear=btn('重新組句',()=>{selected=[];locked=false;feedback.replaceChildren();feedback.className='bl1239-feedback';live.textContent='';render();},'bl1239-btn alt');
+ function reject(id,b){
   if(locked)return;
-  if(dest==='supply')selected=selected.filter(y=>y!==id);
-  else{
-   if(before===id)return;
-   selected=selected.filter(y=>y!==id);const idx=before==null?-1:selected.indexOf(before);
-   if(idx<0)selected.push(id);else selected.splice(idx,0,id);
+  const saved=record(active.owner,t,x.id,false);
+  b.dataset.blockWrong='1';b.setAttribute('aria-invalid','true');
+  live.textContent='這一格還不是這個字塊，再試別的。'+(!saved?'（本機進度未儲存）':'');
+  setTimeout(()=>{if(b.isConnected){delete b.dataset.blockWrong;b.removeAttribute('aria-invalid');}},900);
+ }
+ function accept(id,slot,b,keyboard=false){
+  if(locked||selected.includes(id))return;
+  const next=selected.length;
+  if(slot!==next||!orders.some(o=>selected.every((z,i)=>z===o[i])&&o[next]===id)){reject(id,b);return;}
+  selected.push(id);live.textContent='✓ 第 '+selected.length+' 格正確';
+  if(selected.length===base.length){
+   locked=true;render();
+   const result=selected.map(i=>base[i].word).join(' ');
+   showFeedback(feedback,t,x.id,true,result,x.why);
+   feedback.append(ko(result),audioRow(result));paintMode();
+  }else{
+   render();
+   if(keyboard)supply.querySelector('button:not(:disabled)')?.focus();
   }
-  render();
  }
- function shiftTile(id,d){
-  if(locked)return;const i=selected.indexOf(id),j=i+d;if(i<0||j<0||j>=selected.length)return;
-  [selected[i],selected[j]]=[selected[j],selected[i]];render();answer.querySelector('[data-tile="'+id+'"]')?.focus();
- }
- function tile(id,zone){
-  const b=btn('',()=>{if(suppress){suppress=false;return;}addOrRemove(id);},'bl1239-tile');b.dataset.tile=String(id);b.dataset.in=zone;b.disabled=locked;
-  b.append(ko(base[id].word));b.setAttribute('aria-label',base[id].word+(zone==='answer'?'，在作答區；Enter 移除，左右鍵移動':'，在字塊區；Enter 加入'));
-  b.addEventListener('keydown',e=>{if(zone==='answer'&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();shiftTile(id,e.key==='ArrowLeft'?-1:1);}});
+ function tile(id){
+  const b=btn('',e=>{if(suppress){suppress=false;return;}accept(id,selected.length,b,e.detail===0);},'bl1239-tile');
+  b.dataset.tile=String(id);b.dataset.in='supply';b.disabled=locked||selected.includes(id);
+  b.append(ko(base[id].word));b.setAttribute('aria-label',base[id].word+(selected.includes(id)?'，已放入作答區':'，點擊或按 Enter 放入下一格'));
   b.addEventListener('pointerdown',e=>{
-   if(locked||e.button!==0)return;
+   if(b.disabled||e.button!==0)return;
    drag={id,x:e.clientX,y:e.clientY,ptr:e.pointerId,moved:false,ghost:null,button:b};b.setPointerCapture?.(e.pointerId);
   });
   b.addEventListener('pointermove',e=>{
@@ -371,24 +374,24 @@ function blockExercise(x,t='blocks'){
    if(d.moved){
     suppress=true;
     if(commit){
-     const point=document.elementFromPoint(e.clientX,e.clientY),target=point?.closest('[data-tile]'),zoneEl=point?.closest('[data-zone]');
-     if(zoneEl&&section.contains(zoneEl))move(id,zoneEl.dataset.zone,target?Number(target.dataset.tile):null);
+     const point=document.elementFromPoint(e.clientX,e.clientY),slot=point?.closest('[data-slot]'),zoneEl=point?.closest('[data-zone]');
+     if(zoneEl===answer)accept(id,slot?Number(slot.dataset.slot):selected.length,b);
     }
-    setTimeout(()=>{suppress=false;},120);
+    setTimeout(()=>{suppress=false;},130);
    }
   }
-  b.addEventListener('pointerup',e=>finish(e,true));b.addEventListener('pointercancel',e=>finish(e,false));
-  return b;
+  b.addEventListener('pointerup',e=>finish(e,true));b.addEventListener('pointercancel',e=>finish(e,false));return b;
  }
  function render(){
   answer.replaceChildren();supply.replaceChildren();
-  if(!selected.length)answer.append($('span','bl1239-placeholder','把字塊拖到這裡'));
-  for(const id of selected)answer.append(tile(id,'answer'));
-  for(const id of bank)if(!selected.includes(id))supply.append(tile(id,'supply'));
-  if(!supply.children.length)supply.append($('span','bl1239-placeholder','已將全部字塊加入作答區'));
-  check.disabled=locked||selected.length!==base.length;
+  for(let i=0;i<base.length;i++){
+   const slot=$('div','bl1239-slot');slot.dataset.slot=String(i);slot.setAttribute('aria-label','第 '+(i+1)+' 格'+(selected[i]!==undefined?'：'+base[selected[i]].word:'，空白'));
+   if(selected[i]!==undefined){slot.dataset.filled=String(selected[i]);slot.append(ko(base[selected[i]].word));}else slot.append($('span','bl1239-slot-placeholder',String(i+1)));
+   answer.append(slot);
+  }
+  for(const id of bank)supply.append(tile(id));
  }
- tools.append(clear,check);section.append(line,$('label','bl1239-field','我的句子'),answer,$('label','bl1239-field','字塊'),supply,tools,feedback);render();return section;
+ tools.append(clear);section.append(line,$('label','bl1239-field','我的句子'),answer,$('label','bl1239-field','字塊'),supply,live,tools,feedback);render();return section;
 }
 function open(t='hub',trigger=null,ctx=null){
  setup(trigger||document.activeElement,ctx);show(types.includes(t)?t:'hub');queueSync();
