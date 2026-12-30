@@ -13,6 +13,11 @@ for arg in sys.argv[1:]:
     assert 'BANA_WORD_ARCHIVE_1238' in s and 'BANA_FOREST_COMPACT_1236' in s and 'BANA_CALENDAR_WORD_RETURN_1237' in s
     assert '<meta name="bana-content-version" content="1238">' in s
     assert 'BANA_LANGUAGE_LAB_1239' not in s
+    # Reuse the exact original packaged art (no new image, network asset, crop or redesign).
+    trio=re.search(r"const idolArt1231='(data:image/webp;base64,[A-Za-z0-9+/=]+)'",s)
+    assert trio and len(trio.group(1))>50000 and '--bana-friends:url("data:image/webp;base64,' in s
+    assert lab.count('__BANA_IDOL_ART_1231__')==1
+    lab_with_art=lab.replace('__BANA_IDOL_ART_1231__',trio.group(1))
     original='  renderPanel(panel,p);'
     assert s.count(original)==1, (arg,'forest render')
     s=s.replace(original,original+'\n    if(!p.vocabularyWeekend)window.BanaLanguageLab1239?.mountEntry?.(panel,p);',1)
@@ -26,6 +31,6 @@ for arg in sys.argv[1:]:
     i=s.index('</head>')
     s=s[:i]+'<style id="bana-language-lab-1239-css">\n'+css+'\n</style>\n'+s[i:]
     i=s.rindex('</body>')
-    s=s[:i]+'<script id="bana-language-lab-1239-data">\n'+data+'\n</script>\n<script id="bana-language-lab-1239-sync">\n'+sync+'\n</script>\n<script id="bana-language-lab-1239-ui">\n'+lab+'\n</script>\n'+s[i:]
+    s=s[:i]+'<script id="bana-language-lab-1239-data">\n'+data+'\n</script>\n<script id="bana-language-lab-1239-sync">\n'+sync+'\n</script>\n<script id="bana-language-lab-1239-ui">\n'+lab_with_art+'\n</script>\n'+s[i:]
     p.write_text(s)
     print('BANA candidate modules added:',p)
