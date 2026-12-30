@@ -123,7 +123,7 @@ function moduleNav(t){
 function sourceBox(){
  if(!active.ctx)return null;const {g,form}=active.ctx;
  const b=$('aside','bl1239-context');b.append($('small','','從故事文法延伸'),$('strong','','第 '+g.lesson+' 課｜'+g.title),ko(form||''),notebook(g));
- const toggle=btn(active.onlyRelated?'顯示全部原創練習':'只看此文法延伸練習',()=>{active.onlyRelated=!active.onlyRelated;redraw();},'bl1239-link');b.append(toggle);return b;
+ const toggle=btn(active.onlyRelated?'顯示全部原創練習':'只看此文法延伸練習',()=>{active.onlyRelated=!active.onlyRelated;redraw();},'bl1239-link');if(!active.item)b.append(toggle);return b;
 }
 const pool=t=>active.onlyRelated?matching(t,active.ctx):items[t];
 function hub(){
@@ -268,7 +268,7 @@ function blockExercise(x){
   b.addEventListener('pointermove',e=>{
    if(drag?.ptr!==e.pointerId)return;
    if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>7){
-    drag.moved=true;drag.ghost=$('div','bl1239-ghost',base[id].word);drag.ghost.lang='ko';document.body.append(drag.ghost);b.dataset.dragging='1';
+    drag.moved=true;drag.ghost=$('div','bl1239-ghost',base[id].word);drag.ghost.lang='ko';active.dialog.append(drag.ghost);b.dataset.dragging='1';
    }
    if(drag.moved){drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px';}
   });
