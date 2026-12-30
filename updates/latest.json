@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1238,
-  "version": "2026.12.30.1238",
+  "versionCode": 1239,
+  "version": "2026.12.30.1239",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1238-2026.12.30.1238.zip",
-  "bytes": 54734402,
-  "sha256": "2ad64af4b0d49c2b390e19e1bff3ca75328e4447ad9157129d9edbdc4f6288af",
-  "notes": "每日與 TOPIK 歷史原字表分月長期雲端封存，保留原紀錄及同步；日曆依原日期讀回。"
+  "bundleUrl": "bana-web-1239-2026.12.30.1239.zip",
+  "bytes": 54828979,
+  "sha256": "56023856596afac37ec3b44339ef6982e1901145cafcb6a6c904ce0198be9bfa",
+  "notes": "原題庫唯讀接入對話句型、積木造句、動詞變化、助詞練習；奶油森林角色與本機獨立進度，原紀錄與同步不動。"
 }
