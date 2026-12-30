@@ -4,6 +4,7 @@ import sys, re
 base=Path(__file__).resolve().parent
 css=(base/'lab.css').read_text()
 data=(base/'data.js').read_text()
+source=(base/'source.js').read_text()
 sync=(base/'sync.js').read_text()
 transport=(base/'transport.js').read_text()
 lab=(base/'lab.js').read_text()
@@ -31,6 +32,6 @@ for arg in sys.argv[1:]:
     i=s.index('</head>')
     s=s[:i]+'<style id="bana-language-lab-1239-css">\n'+css+'\n</style>\n'+s[i:]
     i=s.rindex('</body>')
-    s=s[:i]+'<script id="bana-language-lab-1239-data">\n'+data+'\n</script>\n<script id="bana-language-lab-1239-sync">\n'+sync+'\n</script>\n<script id="bana-language-lab-1239-ui">\n'+lab_with_art+'\n</script>\n'+s[i:]
+    s=s[:i]+'<script id="bana-language-lab-1239-data">\n'+data+'\n</script>\n<script id="bana-language-lab-1239-source">\n'+source+'\n</script>\n<script id="bana-language-lab-1239-sync">\n'+sync+'\n</script>\n<script id="bana-language-lab-1239-ui">\n'+lab_with_art+'\n</script>\n'+s[i:]
     p.write_text(s)
     print('BANA candidate modules added:',p)
