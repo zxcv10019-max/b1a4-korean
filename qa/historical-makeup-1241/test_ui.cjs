@@ -20,7 +20,7 @@ async function run(file){
  for(const n of parts)await page.addScriptTag({content:scriptFor(s,n)});await page.addScriptTag({content:app});
  const dlg=page.locator('#banaStoryFlowDialog'),group=dlg.locator('[data-bana-historical-group]');
  // Saved first group plus answers, calendar must still expose remaining six.
- const old=await page.evaluate(async({D21,groups})=>{const rows=groups[10],scope='daily',item={day:D21,source:scope,scope,rows,key:qa1241.reviewKey(scope,D21,rows),episode:1};const x=await qa1241.createIdolReview1231('qa',item,1,{historicalMakeup:true});x.answers=x.story.questions.map(q=>q.answer);qa1241.reviewSave('qa',[x]);return JSON.stringify(x);},F);
+ const old=await page.evaluate(async({D21,groups})=>{const rows=groups[10],scope='daily',item={day:D21,source:scope,scope,rows,key:qa1241.reviewKey(scope,D21,rows),episode:1};const x=await qa1241.createIdolReview1231('qa',item,1,{historicalMakeup:true});x.answers=x.story.questions.map(q=>q.answer);qa1241.reviewSave('qa',[x]);return JSON.stringify(x);},{D21:F.D21,groups:F.groups});
  const state=await page.evaluate(()=>JSON.stringify(qa1241.load('qa')));
  await page.evaluate(d=>BanaIntegratedStories.calendarOpen('daily',document.getElementById('trigger'),d),F.D21);
  await dlg.getByRole('button',{name:'接續這天的補做故事',exact:true}).click();await group.first().waitFor();assert.equal(await group.count(),6);assert.equal(await dlg.locator('[data-bana-historical-makeup-date]').getAttribute('data-bana-historical-makeup-date'),String(F.D21));assert.equal(await group.last().locator('h3').innerText().then(x=>x.includes('4 字')),true);
