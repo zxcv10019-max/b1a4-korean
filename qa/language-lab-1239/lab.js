@@ -3,10 +3,26 @@
 const D=root.BanaLanguageLabData1239;if(!D)return;
 const types=['dialogue','blocks','verbs','particles'];
 const meta={dialogue:{title:'對話句型課',icon:'💬',sub:'一堂課・一個生活情境',label:'課'},blocks:{title:'積木造句',icon:'🧩',sub:'拖拉字塊・自己組句',label:'題'},verbs:{title:'動詞變化',icon:'🌱',sub:'現在・過去・未來',label:'個動詞'},particles:{title:'助詞練習',icon:'🍀',sub:'從句中判斷正確助詞',label:'題'}};
-const items={dialogue:D.dialogues,blocks:D.blocks,verbs:D.verbs,particles:D.particles};
+const Source=root.BanaLanguageLabSource1239;if(!Source)return;
+const emptyItems=()=>({dialogue:[],blocks:[],verbs:[],particles:[]});
 const phases=['現在禮貌式','過去禮貌式','未來計畫'];
 const account=()=>{try{const uid=root.banaDailyMustCloud?.uid?.();return typeof uid==='string'&&uid?'uid:'+uid:'guest';}catch{return 'guest';}};
 const Sync=root.BanaLanguageLabSync1239;if(!Sync)return;
+function sourceSelection(a=account()){
+ try{
+  const id=a.startsWith('uid:')?a.slice(4):null;const storage=root.localStorage;
+  // Existing read-only account ownership marker must match before reading private source data.
+  if(!id||storage.getItem('banaSyncOwner')!==id||['banaDailyMustLegacyOwnerV1','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1'].some(k=>storage.getItem(k)&&storage.getItem(k)!==id))return {items:emptyItems(),ready:false,reason:'登入並讀回本人題庫後，才會顯示原課本練習。'};
+  const raw=root.banaCourseP0?.snapshot?.();if(!raw)return {items:emptyItems(),ready:false,reason:'原題庫尚未讀回，不會拿示範題目替代。'};
+  const built=Source.build(raw,D,contextTags);if(account()!==a||storage.getItem('banaSyncOwner')!==id)return {items:emptyItems(),ready:false,reason:'帳號已變更，請重新進入。'};
+  const reason=built.reason==='TEXTBOOK_SOURCE_NOT_FOUND'?'尚未讀到《大家的韓國語》來源，請先同步題庫。':built.reason==='NO_VERIFIABLE_EXERCISES'?'已讀取原題庫，但目前沒有可核實的完整練習；不以示範題替代。':built.reason?'原題庫暫未讀回完整來源，不會以其他資料替代。':'使用本人《大家的韓國語》原題庫，無法核實的題目不列入。';return {items:built.items||emptyItems(),model:built,ready:built.available===true,reason,diagnostics:built.diagnostics||{}};
+ }catch{return {items:emptyItems(),ready:false,reason:'原題庫格式暫無法核實，既有紀錄保留。'};}
+}
+function activeBank(a=account()){return active?.owner===a?active.bank:sourceSelection(a);}
+function getItems(a=account()){return activeBank(a).items;}
+function practiceIDs(t,x){return t==='dialogue'?[...x.qs.map(q=>q.id),x.arrange.id]:t==='verbs'?phases.map((_,i)=>x.id+'-'+i):[x.id];}
+function sourceCaption(x){const s=x.source;return s?.lesson?'原始《大家的韓國語》第 '+s.lesson+' 課'+(s.bankName?'｜'+s.bankName:''):'原題庫來源未核實';}
+
 let syncTimer=null,syncBusy=null,syncAgain=false,lastSync=null;
 function read(a){
  try{return Sync.aggregate(Sync.localRead(a,root.localStorage));}
@@ -45,16 +61,16 @@ async function runSync(){
  finally{syncBusy=null;paintSync();if(syncAgain){syncAgain=false;queueSync();}}
 }
 function record(a,t,id,correct){
- if(a!==account())return false;
+ if(a!==account()||active?.owner!==a||!Source.assessmentIds(active.bank.model,t).has(id))return false;
  try{Sync.localRecord(a,t,id,correct,root.localStorage);queueSync();return true;}catch{return false;}
 }
 function itemPassed(t,x,state){
  const bucket=state[t]||{};
- const ids=t==='dialogue'?[...x.qs.map(q=>q.id),x.arrange.id]:t==='verbs'?phases.map((_,i)=>x.id+'-'+i):[x.id];
+ const ids=practiceIDs(t,x);
  return ids.every(id=>bucket[id]?.correct>0);
 }
 function summary(a=account()){
- const state=read(a);return Object.fromEntries(types.map(t=>[t,{passed:items[t].filter(x=>itemPassed(t,x,state)).length,total:items[t].length,attempts:Object.values(state[t]).reduce((n,x)=>n+x.attempts,0),correct:Object.values(state[t]).reduce((n,x)=>n+x.correct,0)}]));
+ const state=read(a),items=getItems(a);return Object.fromEntries(types.map(t=>{const keys=new Set(items[t].flatMap(x=>practiceIDs(t,x))),rows=Object.entries(state[t]).filter(([id])=>keys.has(id)).map(([,v])=>v);return [t,{passed:items[t].filter(x=>itemPassed(t,x,state)).length,total:items[t].length,attempts:rows.reduce((n,x)=>n+x.attempts,0),correct:rows.reduce((n,x)=>n+x.correct,0)}];}));
 }
 const trioArt='__BANA_IDOL_ART_1231__';
 const $=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
@@ -82,12 +98,13 @@ function contextTags(g){
 }
 function tagsOf(t,x){return t==='verbs'?['past','future']:x.tags||[];}
 function matching(t,ctx){
- if(!ctx)return items[t];const tags=contextTags(ctx.g);
- return items[t].filter(x=>tagsOf(t,x).some(k=>tags.includes(k)));
+ const items=getItems();if(!ctx)return items[t];
+ const id=String(ctx.g?.id||''),tags=contextTags(ctx.g);
+ return items[t].filter(x=>id&&x.source?.grammarIds?.map(String).includes(id)||!id&&tagsOf(t,x).some(k=>tags.includes(k)));
 }
 function actualNotes(tags){
  try{
-  const gs=root.banaCourseP0?.snapshot?.()?.grammar;
+  const a=account();if(!activeBank(a).ready)return [];const gs=root.banaCourseP0?.snapshot?.()?.grammar;
   if(!Array.isArray(gs))return [];
   return gs.filter(g=>g.sourceBook==='大家的韓國語'&&g.sourceLesson&&g.title&&g.raw&&contextTags(g).some(k=>tags.includes(k))).slice(0,3)
    .map(g=>({id:g.id,lesson:g.sourceLesson,title:g.title,original:g.raw,groupId:g.groupId}));
@@ -101,7 +118,7 @@ function notebook(g){
   if((raw.contentBlocksVersion===1||raw.notebookBlocks?.length)&&root.banaGrammarNotebook?.html){
    box.innerHTML+=root.banaGrammarNotebook.html(raw.notebookBlocks,raw.examples);
   }else{
-   if(raw.patterns?.length){box.append($('strong','','句型'));for(const x of raw.patterns)if(x.kr||x.zh)box.append($('p','',[x.kr,x.zh].filter(Boolean).join('｜')));}
+   if(raw.patterns?.length){box.append($('strong','','句型'));for(const x of raw.patterns){if(x.heading)box.append($('strong','',x.heading));if(x.kr||x.zh)box.append($('p','',[x.kr,x.zh].filter(Boolean).join('｜')));for(const v of Array.isArray(x.items)?x.items:[])if(v.kr||v.zh||v.note)box.append($('p','',[v.kr,v.zh,v.note].filter(Boolean).join('｜')));}}
    for(const k of ['rule','explanation','note'])if(raw[k])box.append($('p','',raw[k]));
    if(raw.examples?.length){box.append($('strong','','例句'));for(const x of raw.examples)if(x.kr||x.zh)box.append($('p','',[x.kr,x.zh].filter(Boolean).join('｜')));}
   }
@@ -142,7 +159,7 @@ function setup(trigger,ctx){
  const head=$('header','bl1239-top'),back=btn('‹ 返回 BANA',close,'bl1239-back');
  const brand=$('div','bl1239-brand');brand.append($('strong','','🌱 小狐狸的句型遊樂園'),$('small','','用學過的韓文，說自己的句子。'));
  const syncText=$('small','bl1239-sync-status',syncStatus());syncText.setAttribute('role','status');brand.append(syncText);head.append(back,brand,foxArt());const controls=$('div','bl1239-mode');controls.setAttribute('aria-label','練習方式');for(const [key,label] of [['silent','🔇 靜音練習'],['audio','🔊 聽讀練習']]){const b=btn(label,()=>setMode(key),'bl1239-mode-btn');b.dataset.labMode=key;controls.append(b);}controls.append($('small','bl1239-mode-note'));const main=$('main','bl1239-main');dialog.append(head,controls,main);document.body.append(dialog);
- active={dialog,main,trigger,ctx,owner:account(),screen:null,item:null,onlyRelated:!!ctx,mode:mode(),lessonStep:0,lessonTranslation:false,lessonRate:1};
+ const owner=account(),bank=sourceSelection(owner);active={dialog,main,trigger,ctx,owner,bank,screen:null,item:null,onlyRelated:!!ctx,mode:mode(),lessonStep:0,lessonTranslation:false,lessonRate:1};
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.addEventListener('close',()=>{if(active?.dialog===dialog)close();});
  if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');paintMode();return active;
 }
@@ -168,26 +185,26 @@ function sourceBox(){
  const b=$('aside','bl1239-context');b.append($('small','','從故事文法延伸'),$('strong','','第 '+g.lesson+' 課｜'+g.title),ko(form||''),notebook(g));
  const toggle=btn(active.onlyRelated?'顯示全部原創練習':'只看此文法延伸練習',()=>{active.onlyRelated=!active.onlyRelated;redraw();},'bl1239-link');if(!active.item)b.append(toggle);return b;
 }
-const pool=t=>active.onlyRelated?matching(t,active.ctx):items[t];
+const pool=t=>active.onlyRelated?matching(t,active.ctx):getItems(active.owner)[t];
 function hub(){
  const a=active,main=a.main;
- main.append(heading('原創四區・韓文活用','四區進度各自計算；這裡是自由練習，不會增加每日新字或 TOPIK 必做任務。'));
+ main.append(heading('四區・韓文活用','本人原題庫自由練習；四區進度分開，不增加每日新字或 TOPIK 必做。'));if(!a.bank.ready||types.every(t=>!a.bank.items[t].length))main.append($('p','bl1239-tip',a.bank.reason));
  const ctx=sourceBox();if(ctx)main.append(ctx);
  const stats=summary(a.owner),grid=$('section','bl1239-grid');
  for(const t of types){
   const m=meta[t],s=stats[t],card=btn('',()=>show(t),'bl1239-card');
   const face=$('span','bl1239-icon',m.icon);face.setAttribute('aria-hidden','true');
   const txt=$('div','bl1239-cardtxt');txt.append($('strong','',m.title),$('small','',m.sub));
-  const meter=$('progress','bl1239-meter');meter.max=s.total;meter.value=s.passed;meter.setAttribute('aria-label',m.title+'已通過');
+  const meter=$('progress','bl1239-meter');meter.max=Math.max(1,s.total);meter.value=s.passed;meter.setAttribute('aria-label',m.title+'已通過');
   const count=$('span','bl1239-count',s.passed+' / '+s.total+' '+m.label+'・已通過');
   if(a.ctx&&a.onlyRelated)txt.append($('small','bl1239-related',pool(t).length+' 項符合原文法'));
-  card.append(face,txt,meter,count,$('span','bl1239-arrow','開始練習 ›'));grid.append(card);
+  card.append(face,txt,meter,count,$('span','bl1239-arrow',s.total?'開始練習 ›':'查看來源 ›'));grid.append(card);
  }
  const scene=$('section','bl1239-card-scene');scene.setAttribute('aria-label','四區練習入口');scene.append(trioArtNode(),grid);main.append(scene,$('p','bl1239-local','四區作答分開記錄。雲端獨立寫入受額外開關控制，停寫時保留本機待同步；不修改題庫或既有作答。'));
 }
 function itemTitle(t,x,i){
- if(t==='dialogue')return '第 '+(items[t].indexOf(x)+1)+' 課｜'+x.title;
- if(t==='blocks')return '第 '+(items[t].indexOf(x)+1)+' 題｜'+x.zh;
+ if(t==='dialogue')return x.title;
+ if(t==='blocks')return '第 '+(getItems()[t].indexOf(x)+1)+' 題｜'+x.zh;
  if(t==='verbs')return x.base+'｜'+x.zh;
  return x.prompt;
 }
@@ -199,12 +216,12 @@ function list(t){
  if(t==='verbs')main.append($('p','bl1239-tip','先看三種時態和變化規則，再逐題作答。'));
  if(t==='particles')main.append($('p','bl1239-tip','按題目指定焦點選用助詞；某些自然韓文句子有其他說法，不代表其他說法一律錯誤。'));
  const wrap=$('section','bl1239-list');const filtered=pool(t);
- if(!filtered.length)wrap.append($('p','bl1239-empty','此文法暫無同型原創題組。可返回完整模組，或查看上方原始文法筆記。'));
+ if(!filtered.length)wrap.append($('p','bl1239-empty',a.bank.ready?'找不到可核實的原題庫練習。未對上的教材不會假裝成原課本。':a.bank.reason));
  for(const [i,x] of filtered.entries()){
   const b=btn('',()=>show(t,x),'bl1239-row');
   const title=ko(itemTitle(t,x,i));if(t==='dialogue'||t==='blocks')title.lang='zh-Hant';
   const done=itemPassed(t,x,state);b.append(title,$('small',done?'bl1239-badge':'bl1239-badge fresh',done?'✓ 已通過':'開始 ›'));
-  if(t==='dialogue')b.append($('p','',x.description));else if(t==='particles')b.append($('p','',x.rule));
+  if(t==='dialogue')b.append($('p','',x.description));else if(t==='particles')b.append($('p','',x.rule));b.append($('p','',sourceCaption(x)));
   wrap.append(b);
  }
  main.append(wrap);
@@ -263,13 +280,13 @@ function lessonStep(x,main){
   speed.value=String(active.lessonRate);speed.addEventListener('change',()=>{active.lessonRate=Number(speed.value);});
   speech.append(speed,audioRow(x.lines.map(line=>line[1]).join(' '),'▶ 播放整段對話',true));controls.append(speech);story.append(controls);
   for(const [i,[speaker,korean,chinese]] of x.lines.entries()){
-   const line=$('article','bl1239-line '+(i%2?'right':'left'));line.append($('small','bl1239-speaker',speaker),ko(korean));
+   const line=$('article','bl1239-line '+(speaker==='B'?'right':'left'));line.append($('small','bl1239-speaker',speaker),ko(korean));
    if(active.lessonTranslation)line.append($('p','bl1239-translation',chinese));
    line.append(audioRow(korean,'🔊 發音',true));story.append(line);
   }
   main.append(story);
  }else if(step===1){
-  const state=read(active.owner),prior=new Set(D.dialogues.filter(d=>d!==x&&itemPassed('dialogue',d,state)).flatMap(d=>d.words.map(w=>w[0])));
+  const state=read(active.owner),prior=new Set(getItems(active.owner).dialogue.filter(d=>d!==x&&itemPassed('dialogue',d,state)).flatMap(d=>d.words.map(w=>w[0])));
   const learned=x.words.filter(w=>prior.has(w[0])),fresh=x.words.filter(w=>!prior.has(w[0]));
   const wrap=$('section','bl1239-story');wrap.append($('h2','','這堂課的單字'),$('p','bl1239-muted','這裡的「已出現」只表示曾在通過的對話課遇過，不代表已背熟，也不改動每日與 TOPIK 掌握紀錄。'));
   function wordCard(w){const card=$('article','bl1239-wordcard');card.append(ko(w[0]),$('span','bl1239-pos',w[1]),$('p','',w[2]),audioRow(w[0],'🔊 發音',true));return card;}
@@ -279,9 +296,9 @@ function lessonStep(x,main){
   main.append(wrap);
  }else if(step===2){
   const wrap=$('section','bl1239-pattern');wrap.append($('h2','','本課主要句型'),ko(x.pattern[0]),$('p','',x.pattern[1]));
-  const sample=$('p','bl1239-example');sample.lang='ko';sample.append(document.createTextNode(x.example[0]),$('mark','',x.example[1]),document.createTextNode(x.example[2]));
+  const sample=$('p','bl1239-example');sample.lang='ko';sample.append(document.createTextNode(x.example[0]));if(x.example[1])sample.append($('mark','',x.example[1]));sample.append(document.createTextNode(x.example[2]));
   wrap.append(sample,$('p','',x.exampleZh),audioRow(x.example.join(''),'🔊 例句發音',true));
-  const ns=actualNotes(x.tags);
+  const ns=Array.isArray(x.notes)&&x.notes.length?x.notes:x.sourceGrammar?[x.sourceGrammar]:[];
   if(ns.length){const old=$('details','bl1239-note');old.append($('summary','','相關課本文法原筆記（'+ns.length+'）'));for(const n of ns)old.append(notebook(n));wrap.append(old);}
   main.append(wrap);
  }else{
@@ -302,9 +319,9 @@ function lessonStep(x,main){
  main.append(nav);
 }
 function exercise(t,x){
- const main=active.main;main.append(btn('‹ 返回 '+meta[t].title,()=>show(t),'bl1239-link'),moduleNav(t),heading(itemTitle(t,x,0),meta[t].sub));
+ const main=active.main;main.append(btn('‹ 返回 '+meta[t].title,()=>show(t),'bl1239-link'),moduleNav(t),heading(itemTitle(t,x,0),meta[t].sub),$('p','bl1239-muted',sourceCaption(x)));
  if(active.ctx){const ctx=sourceBox();if(ctx)main.append(ctx);}
- else if(t!=='dialogue'){const ns=actualNotes(tagsOf(t,x));if(ns.length){const box=$('aside','bl1239-notes');box.append($('h3','','連結你原有的課本文法'));for(const n of ns)box.append(notebook(n));main.append(box);}}
+ else if(t!=='dialogue'){const ns=Array.isArray(x.sourceGrammar)?x.sourceGrammar:x.sourceGrammar?[x.sourceGrammar]:[];if(ns.length){const box=$('aside','bl1239-notes');box.append($('h3','','連結你原有的課本文法'));for(const n of ns)box.append(notebook(n));main.append(box);}}
  if(t==='dialogue'){
   lessonStep(x,main);return;
  }else if(t==='blocks'){
@@ -419,7 +436,7 @@ function mountEntry(panel,p){
  const entry=btn('',()=>open('hub',entry),'bl1239-entry-btn');entry.append(foxArt('bl1239-entry-icon bl1239-fox-art'),$('span','bl1239-entry-title','句型遊樂園'),$('small','','對話・積木・動詞・助詞'),$('span','bl1239-entry-arrow','自由練習 ›'));
  div.append(entry);panel.append(div);
 }
-root.BanaLanguageLab1239=Object.freeze({open,storyEntry,mountEntry,summary:()=>summary(),status:()=>({storage:'local',cloudWrite:lastSync?.account===account()&&lastSync?.cloudWrite===true,pending:lastSync?.account===account()&&lastSync?.pending===true}),contextTags});
+root.BanaLanguageLab1239=Object.freeze({open,storyEntry,mountEntry,summary:()=>summary(),status:()=>({sourceReady:activeBank().ready,storage:'local',cloudWrite:lastSync?.account===account()&&lastSync?.cloudWrite===true,pending:lastSync?.account===account()&&lastSync?.pending===true}),contextTags});
 for(const ev of ['bana-topik-cloud-auth','online'])root.addEventListener(ev,()=>{if(active)queueSync();});
 const mountInitial=()=>{for(const id of ['banaCourseP1Home','banaCourseP1Station']){const panel=document.getElementById(id);if(panel)mountEntry(panel);}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountInitial,{once:true});else mountInitial();
