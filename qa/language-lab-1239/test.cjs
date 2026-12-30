@@ -20,7 +20,7 @@ async function run(browser,file,width,hasTouch){
  const context=await browser.newContext({viewport:{width,height:900},deviceScaleFactor:1,hasTouch,isMobile:hasTouch,reducedMotion:'reduce'});
  const page=await context.newPage();const errors=[],external=[];
  page.on('pageerror',x=>errors.push(x.message));
- await page.route('**/*',r=>{if(r.request().url()==='http://fixture.local/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hant" class="'+(width>=1024?'bana-wide-desktop':width>=700?'bana-tablet-wide':'')+'"><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style></head><body><main class="content"><section id="banaCourseP1Home"><h2>小狐狸的備考森林</h2></section><section id="real-story"><p class="bws-kr" lang="ko"></p></section></main></body></html>'});
+ await page.route('**/*',r=>{if(r.request().url()==='http://fixture.local/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hant" class="'+(width>=1024?'bana-wide-desktop':(hasTouch?'bana-mobile-device ':'')+(width>=700?'bana-tablet-wide':''))+'"><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style></head><body><main class="content"><section id="banaCourseP1Home"><h2>小狐狸的備考森林</h2></section><section id="real-story"><p class="bws-kr" lang="ko"></p></section></main></body></html>'});
   external.push(r.request().url());return r.abort();
  });
  await page.goto('http://fixture.local/');
@@ -57,7 +57,7 @@ async function run(browser,file,width,hasTouch){
   }
  };
  const opt=async (index,k)=>{await dlg.locator('.bl1239-question').nth(index).locator('[data-option="'+k+'"]').click();};
- await openEntry();assert.deepEqual(await progress(),summary0);assert.equal(await dlg.locator('.bl1239-card').count(),4);await snap('hub');
+ await openEntry();assert.deepEqual(await progress(),summary0);const font=await dlg.locator('h1').evaluate(n=>getComputedStyle(n).fontFamily);assert(font.includes('BanaProvidedKorean'));assert.equal(font.includes('BanaProvidedChinese'),!hasTouch);assert.equal(await dlg.locator('.bl1239-card').count(),4);await snap('hub');
  await module('dialogue');assert.equal(await dlg.locator('.bl1239-line').count(),4);
  assert.equal(await dlg.locator('.bl1239-translation').count(),0);
  assert.equal(await dlg.getByRole('button',{name:'🔇 靜音練習'}).getAttribute('aria-pressed'),'true');
