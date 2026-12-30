@@ -4,6 +4,8 @@ import sys, re
 base=Path(__file__).resolve().parent
 css=(base/'lab.css').read_text()
 data=(base/'data.js').read_text()
+sync=(base/'sync.js').read_text()
+transport=(base/'transport.js').read_text()
 lab=(base/'lab.js').read_text()
 for arg in sys.argv[1:]:
     p=Path(arg)
@@ -17,10 +19,13 @@ for arg in sys.argv[1:]:
     original="  (control.closest('p.bws-kr')||control).after(pane);control.setAttribute('aria-expanded','true');v.glossary={panel:pane,control};"
     assert s.count(original)==1,(arg,'story grammar hook')
     s=s.replace(original,"  if(root.BanaLanguageLab1239?.storyEntry)pane.append(root.BanaLanguageLab1239.storyEntry(m.g,m.form));\n"+original,1)
+    original="Object.defineProperty(window,'banaWordArchiveAccount1238'"
+    assert s.count(original)==1,(arg,'verified UID transport')
+    s=s.replace(original,transport+'\n'+original,1)
     assert '</head>' in s and '</body>' in s
     i=s.index('</head>')
     s=s[:i]+'<style id="bana-language-lab-1239-css">\n'+css+'\n</style>\n'+s[i:]
     i=s.rindex('</body>')
-    s=s[:i]+'<script id="bana-language-lab-1239-data">\n'+data+'\n</script>\n<script id="bana-language-lab-1239-ui">\n'+lab+'\n</script>\n'+s[i:]
+    s=s[:i]+'<script id="bana-language-lab-1239-data">\n'+data+'\n</script>\n<script id="bana-language-lab-1239-sync">\n'+sync+'\n</script>\n<script id="bana-language-lab-1239-ui">\n'+lab+'\n</script>\n'+s[i:]
     p.write_text(s)
     print('BANA candidate modules added:',p)
