@@ -15,7 +15,7 @@ for arg in sys.argv[1:]:
     assert 'BANA_LANGUAGE_LAB_1239' not in s
     # Reuse the exact original packaged art (no new image, network asset, crop or redesign).
     trio=re.search(r"const idolArt1231='(data:image/webp;base64,[A-Za-z0-9+/=]+)'",s)
-    assert trio and len(trio.group(1))>50000 and '--bana-friends:url("data:image/webp;base64,' in s
+    assert trio and len(trio.group(1))>50000 and re.search(r'--bana-friends:url\("(?:data:image/webp;base64,[A-Za-z0-9+/=]+|assets/desktop-media/0d3562f61b4ee73667bb96ca\.webp)"\)',s)
     assert lab.count('__BANA_IDOL_ART_1231__')==1
     lab_with_art=lab.replace('__BANA_IDOL_ART_1231__',trio.group(1))
     original='  renderPanel(panel,p);'
