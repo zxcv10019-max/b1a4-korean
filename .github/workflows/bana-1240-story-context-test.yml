@@ -153,6 +153,21 @@ jobs:
           node qa/story-short-1230/test.cjs stage/index.html stage/desktop.html stage/android.html
           node qa/story-short-1230/test_grammar.cjs stage/index.html stage/desktop.html stage/android.html
           node qa/idol-1231/test.cjs stage/index.html stage/desktop.html stage/android.html
+          # 1240 deliberately extends the same mascot to quiz/short-test frames.
+          # Preserve prior no-highlight and no-full-passage assertions independently.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('qa/idol-1231/test_ui.cjs')
+          s=p.read_text()
+          old="assert.equal(await dlg.locator('.idol-perch-1231,.bsf-mark').count(),0);"
+          new="assert.equal(await dlg.locator('.idol-perch-1231').count(),1);assert.equal(await dlg.locator('.bsf-mark').count(),0);"
+          assert s.count(old)==1
+          s=s.replace(old,new)
+          old="assert.equal(await dlg.locator('.idol-perch-1231,.bws-story').count(),0);"
+          new="assert.equal(await dlg.locator('.idol-perch-1231').count(),1);assert.equal(await dlg.locator('.bws-story').count(),0);"
+          assert s.count(old)==1
+          p.write_text(s.replace(old,new))
+          PY
           node qa/idol-1231/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
           for f in stage/*.html; do node qa/story-context-1223/test_reported.cjs "$f"; node stage/test_stock.cjs "$f"; done
           node qa/story-context-1223/test_browser.cjs stage/index.html stage/desktop.html stage/android.html
