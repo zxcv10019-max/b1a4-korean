@@ -2,6 +2,9 @@ name: BANA 1239 language lab candidate regression
 on:
   push:
     branches: ['candidate/bana-1239-language-lab']
+concurrency:
+  group: bana-language-lab-1239-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -66,6 +69,7 @@ jobs:
           for f in test.cjs test_ui.cjs; do git show "FETCH_HEAD:qa/word-archive-1238/$f" > "qa/word-archive-1238/$f"; done
           python qa/language-lab-1239/patch.py stage/index.html stage/desktop.html stage/android.html
           node qa/word-archive-1238/test.cjs stage/index.html stage/desktop.html stage/android.html
+          node qa/language-lab-1239/test_sync.cjs stage/index.html stage/desktop.html stage/android.html
           node qa/story-idol-1233/test_actual.cjs stage/index.html stage/desktop.html stage/android.html
           node qa/story-order-1232/test.cjs stage/index.html stage/desktop.html stage/android.html
           python - <<'PY'
