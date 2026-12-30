@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1239,
-  "version": "2026.12.30.1239",
+  "versionCode": 1240,
+  "version": "2026.12.30.1240",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1239-2026.12.30.1239.zip",
-  "bytes": 54828979,
-  "sha256": "56023856596afac37ec3b44339ef6982e1901145cafcb6a6c904ce0198be9bfa",
-  "notes": "原題庫唯讀接入對話句型、積木造句、動詞變化、助詞練習；奶油森林角色與本機獨立進度，原紀錄與同步不動。"
+  "bundleUrl": "bana-web-1240-2026.12.30.1240.zip",
+  "bytes": 54838960,
+  "sha256": "1b48a438ab7d8bc170dac4ccb414ce43e8fa1d3971971c93f69df1736cc86f41",
+  "notes": "原故事作答整合同情境造句、助詞及動詞回想；各入口娃娃一致及小窗緊湊。四區自由練習、原紀錄與同步不變。"
 }
