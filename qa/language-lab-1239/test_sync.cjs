@@ -23,6 +23,9 @@ function memory(){const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,se
  }
  const a=device(),b=device(),user='owner1',k='uid:owner1';
  const idA='r_'+'a'.repeat(32),idB='r_'+'b'.repeat(32);
+ const srcD='s_d_'+'1'.repeat(64)+'-1',srcB='s_b_'+'2'.repeat(64),srcV='s_v_'+'3'.repeat(64)+'-0',srcP='s_p_'+'4'.repeat(64);
+ A.localRecord(k,'dialogue',srcD,true,a.storage,()=>idA);A.localRecord(k,'blocks',srcB,false,a.storage,()=>idA);
+ assert.throws(()=>A.localRecord(k,'verbs',srcD,true,a.storage,()=>idA),/format/);
  A.localRecord(k,'dialogue','d-cafe-1',false,a.storage,()=>idA);
  A.localRecord(k,'dialogue','d-cafe-1',true,a.storage,()=>idA);
  A.localRecord(k,'dialogue','d-cafe-arrange',true,a.storage,()=>idA);
@@ -36,6 +39,7 @@ function memory(){const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,se
  let pulled=await b.transport.sync(user,A.localRead(k,b.storage));assert(!pulled.pending);assert.equal(writes,1);
  A.localWrite(k,A.combine(A.localRead(k,b.storage),pulled.fields),b.storage);
  // Another device does same question and independent verbs/particles. Counts union without doubling replay.
+ A.localRecord(k,'dialogue',srcD,true,b.storage,()=>idB);A.localRecord(k,'verbs',srcV,true,b.storage,()=>idB);A.localRecord(k,'particles',srcP,true,b.storage,()=>idB);
  A.localRecord(k,'dialogue','d-cafe-1',true,b.storage,()=>idB);A.localRecord(k,'verbs','v1-0',true,b.storage,()=>idB);A.localRecord(k,'particles','p1',false,b.storage,()=>idB);
  // First device works while second syncs, then both merge all fields idempotently.
  A.localRecord(k,'blocks','b2',false,a.storage,()=>idA);
@@ -46,7 +50,7 @@ function memory(){const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,se
  assert.deepEqual(combined.dialogue['d-cafe-1'],{attempts:3,correct:2});assert.deepEqual(combined.dialogue['d-cafe-arrange'],{attempts:1,correct:1});
  assert.deepEqual(combined.blocks.b1,{attempts:1,correct:1});assert.deepEqual(combined.blocks.b2,{attempts:1,correct:0});
  assert.deepEqual(combined.verbs['v1-0'],{attempts:1,correct:1});assert.deepEqual(combined.particles.p1,{attempts:1,correct:0});
- assert.equal(combined.blocks['d-cafe-arrange'],undefined);
+ assert.equal(combined.blocks['d-cafe-arrange'],undefined);assert.deepEqual(combined.dialogue[srcD],{attempts:2,correct:2});assert.deepEqual(combined.blocks[srcB],{attempts:1,correct:0});assert.deepEqual(combined.verbs[srcV],{attempts:1,correct:1});assert.deepEqual(combined.particles[srcP],{attempts:1,correct:1});
  // No current or stale other account can write/read; no cached readback.
  owner='other';await assert.rejects(()=>a.transport.sync(user,aState),/owner/);owner=user;
  a.storage.setItem('banaTopikTodayOwnerV1','other');await assert.rejects(()=>a.transport.sync(user,aState),/owner/);a.storage.removeItem('banaTopikTodayOwnerV1');
