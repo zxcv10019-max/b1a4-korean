@@ -57,7 +57,7 @@ function legacyStoryPerch1240(host,content=null){
  frame.append(img);if(content)frame.append(content);host.append(frame);return frame;
 }
 """
-    swap("function renderArticle(index){",""+legacy+"\\nfunction renderArticle(index){")
+    swap("function renderArticle(index){",""+legacy+"\nfunction renderArticle(index){")
     swap("paper.append(section)});host.append(paper);","paper.append(section)});if(typeof legacyStoryPerch1240==='function')legacyStoryPerch1240(host,paper);else host.append(paper);")
     swap("host.append(button('‹ 回到文章',()=>renderArticle(q.index)));if(q.pos===q.order.length)","host.append(button('‹ 回到文章',()=>renderArticle(q.index)));if(typeof legacyStoryPerch1240==='function')legacyStoryPerch1240(host);if(q.pos===q.order.length)")
     i=s.rindex('</body>')
