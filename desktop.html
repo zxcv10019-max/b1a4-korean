@@ -7173,7 +7173,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1240">
+<meta name="bana-content-version" content="1241">
 <style id="bana-idol-episodes-1231">
  #banaStoryFlowDialog .idol-frame-1231{position:relative;display:flex;flex-direction:column;align-items:stretch;width:100%;margin:8px 0 14px}
  #banaStoryFlowDialog .idol-perch-1231{display:block;position:relative;z-index:1;object-fit:contain;width:min(100%,540px);height:auto;margin:0 auto -30px;pointer-events:none}
@@ -41264,6 +41264,7 @@ async function openCalendarWords1237(from){
    else root.banaCourseP1Topik?.wordOpen?.(d);
   },{once:true});dlg.close();
  },'bws-btn primary'));
+ if(typeof historicalDate1241==='function'&&historicalDate1241(d)&&valid()&&sameAccount())b.append(button('接續這天的補做故事',()=>void historicalMakeup1241(source,from.trigger,d),'bws-btn primary'));
  b.append(tag('p','僅查看原清單，不變更已作答、分數或今日新字。','bws-muted'));
 }
 function frame(title,desc){
@@ -41780,14 +41781,16 @@ async function openMakeup(source,trigger,d,rows,scope,calendarReturn=false){
 }
 function mountMakeup(host,source,d,rows,scope){
  if(!host||!Number.isInteger(d)||d>=today())return;
- const clean=makeupRows(rows,scope);
+ const historical=typeof historicalDate1241==='function'&&historicalDate1241(d);
+ const clean=historical?historicalClean1241(rows):makeupRows(rows,scope);
  const old=host.querySelector(':scope > [data-bana-makeup-story]');
  const stamp=String(d)+'|'+scope+'|'+makeupSignature(clean);
  if(old?.dataset.makeupStamp===stamp)return;old?.remove();
  const section=tag('aside','','bsf-entry');section.dataset.banaMakeupStory=scope;section.dataset.makeupStamp=stamp;
  section.append(tag('b','🌱 補做單字故事・'+iso(d).slice(5).replace('-','/')),
-  tag('p',clean.length?'只用當天保存的 '+clean.length+' 字，最多 6 字一組，補做故事進度獨立保存。':'這天沒有完整原字表，不會另外派新字。'));
- if(clean.length)section.append(button('讀這天的單字故事',e=>void openMakeup(source,e.currentTarget,d,clean,scope)));
+  tag('p',historical?'核對原日期保存字表及缺少故事的組別，不另外派新字。':clean.length?'只用當天保存的 '+clean.length+' 字，最多 6 字一組，補做故事進度獨立保存。':'這天沒有完整原字表，不會另外派新字。'));
+ if(historical)section.append(button('讀這天的單字故事',e=>void historicalMakeup1241(source,e.currentTarget,d),'bws-btn primary'));
+ else if(clean.length)section.append(button('讀這天的單字故事',e=>void openMakeup(source,e.currentTarget,d,clean,scope)));
  section.append(button('一鍵產生全部故事',e=>openBulk(e.currentTarget),'bws-btn'));
  host.prepend(section);
 }
@@ -42421,7 +42424,7 @@ function storyRegenPlan1228(id,records,d,{idol=false}={}){
  return {jobs,modern,total:groups.size,rawHistory:Math.max(rawHistory.length,oldPlan.skipped.length),errors:oldPlan.errors};
 }
 
-async function createIdolReview1231(id,item,episode){
+async function createIdolReview1231(id,item,episode,{historicalMakeup=false}={}){
  if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_REVIEW_ACCOUNT'});
  const rows=item.rows,targets=rows.map(x=>item.source==='daily'&&(item.scope==='daily'||item.scope==='bubble')?reviewCanonical(x):({term:displayKo(x),definition:x.zh}));
  let base=null,newStory=null,err=null;
@@ -42434,7 +42437,7 @@ async function createIdolReview1231(id,item,episode){
  if(!newStory)throw err||Object.assign(Error('缺少可核對的追星情境，原故事保留'),{code:'STORY_IDOL_CONTEXT_REQUIRED'});
  if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_REVIEW_ACCOUNT'});
  newStory=grammarQuestion1230(newStory);
- const key=reviewKey(item.scope,item.day,rows),attempt={key,scope:item.scope,day:item.day,rows:structuredClone(rows),id:String(Date.now())+'-'+Math.random().toString(36).slice(2),story:newStory,createdAt:today(),answers:null};
+ const key=reviewKey(item.scope,item.day,rows),attempt={key,scope:item.scope,day:item.day,rows:structuredClone(rows),id:String(Date.now())+'-'+Math.random().toString(36).slice(2),story:newStory,createdAt:today(),answers:null,...(historicalMakeup?{bulk:true}:{})};
  const prior=reviewLoad(id);if(prior.some(x=>x.key===key&&idolIs1231(x.story)))return prior.filter(x=>x.key===key&&idolIs1231(x.story)).at(-1);
  if(!reviewSave(id,[...prior,attempt]))throw Object.assign(Error('新短劇尚未儲存，原故事保留'),{code:'STORY_REVIEW_STORAGE'});
  return attempt;
@@ -42490,7 +42493,7 @@ function openStoryRegen1228(trigger,idol=false){
  const previous=bulkRunning;if(previous){previous.cancel=true;void previous.done.then(()=>{if(view===v&&owner()===id)void run(false);});}else void run(false);
 }
 
-async function createReview(id,record,rows,{onlyMissing=false,localOnly=false,initial=false,previousOverride=null}={}){
+async function createReview(id,record,rows,{onlyMissing=false,localOnly=false,initial=false,previousOverride=null,historicalMakeup=false}={}){
  if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_REVIEW_ACCOUNT'});
  const key=reviewKey(record.scope,record.day,rows),history=reviewLoad(id),prior=history.filter(x=>x.key===key);
  if(onlyMissing&&prior.some(x=>x.story))return prior.find(x=>x.story);
@@ -42500,7 +42503,7 @@ async function createReview(id,record,rows,{onlyMissing=false,localOnly=false,in
  const phase=initial?'D1':previous?.phase==='D2'?'D7':'D2',reviewVariant=prior.length+1;
  const wide=localOnly||Boolean(root.BanaDesktopWide?.active?.());
  let story=coherentHome1227(targets,phase,previous,wide?4:3,reviewVariant),authoredError=null;
- if(!story&&!initial&&previousOverride)try{story=authoredStory1228(record,rows,targets,phase,previous,wide,reviewVariant);}catch(e){authoredError=e;}
+ if(!story&&(historicalMakeup||!initial&&previousOverride))try{story=authoredStory1228(record,rows,targets,phase,previous,wide,reviewVariant);}catch(e){authoredError=e;}
  const hasProvider=!localOnly&&typeof getOpenAiKey==='function'&&getOpenAiKey();
  if(!story&&hasProvider)try{story=await G.generate({targets,phase,previous,request:provider,timeoutMs:12000,choiceCount:wide?4:0});}catch{}
  if(!story){
@@ -42514,7 +42517,11 @@ async function createReview(id,record,rows,{onlyMissing=false,localOnly=false,in
   }else story=root.BanaOfflineLockedStory.generate({targets,phase,previous,reviewVariant,choiceCount:wide?4:3});
  }
  if(!initial&&(storyTemplate1227(story)||/^小狐狸本機短篇・(?:出門辦事的一天|週末和家人出遊|忙碌的上午|充實的一天|去看醫生|陪家人看診|健康檢查|回想就醫經過)$/u.test(story?.title||String())))throw authoredError||Object.assign(Error('這組目前缺少可核對的完整新情境，未用固定例句冒充故事。'),{code:'STORY_REVIEW_NATURAL_CONTEXT'});
- if(initial&&story.title.startsWith('生活故事・'))story={...story,title:story.title.replace(/^生活故事・/u,'單字故事・')};
+ if(historicalMakeup){
+  if(storyTemplate1227(story)||/^小狐狸本機短篇・(?:出門辦事的一天|週末和家人出遊|忙碌的上午|充實的一天|去看醫生|陪家人看診|健康檢查|回想就醫經過)$/u.test(story?.title||''))throw authoredError||Object.assign(Error('缺少可核對的自然情境'),{code:'STORY_HISTORICAL_NATURAL_CONTEXT'});
+  if(!idolIs1231(story))try{story=idolBridge1231(story,targets,{episode:record.episode||1,seed:key,review:true});}catch{/* Keep independently validated natural scene, never a fixed word-card template. */}
+ }
+ if(initial&&(!historicalMakeup||!idolIs1231(story))&&story.title.startsWith('生活故事・'))story={...story,title:story.title.replace(/^生活故事・/u,'單字故事・')};
  if(!initial&&!story.title.startsWith('生活故事・'))story={...story,title:'生活故事・'+story.title.replace(/^[^・]+・/u,'')};
  if(owner()!==id)throw Object.assign(Error('帳號已切換'),{code:'STORY_REVIEW_ACCOUNT'});
  if(onlyMissing){const already=reviewLoad(id).find(x=>x.key===key&&x.story);if(already)return already;}
@@ -42893,7 +42900,7 @@ function openStoryHistory(source,trigger,selectedDay=null,afterSync=false,calend
  b.append(button('一鍵重產偶像短劇',e=>openStoryRegen1228(e.currentTarget,true),'bws-btn primary'));
  b.append(button('一鍵重產舊故事',e=>openStoryRegen1228(e.currentTarget),'bws-btn'),button('一鍵產生全部故事',e=>openBulk(e.currentTarget),'bws-btn'));
  const rows=visibleStoryRows1227(historyEntries(id,source)).filter(row=>{if(row.kind!=='原始故事'||row.phase!=='D1'||row.day<Date.UTC(2027,0,1)/86400000||!row.batchId)return true;const batch=find(load(id),row.batchId);return !batch||Number.isInteger(batch.complete?.D1)||idolReady1231(load(id),batch);});
- if(!rows.length){b.append(tag('p','目前沒有可讀的保存故事。同步後將顯示同一帳號的原篇，不會用新故事冒充。'));return;}
+ if(!rows.length){b.append(tag('p','目前沒有可讀的保存故事。同步後將顯示同一帳號的原篇，不會用新故事冒充。'));if(typeof historicalDate1241==='function'&&historicalDate1241(selectedDay))b.append(button('接續這天的補做故事',()=>void historicalMakeup1241(source,trigger,selectedDay),'bws-btn primary'));return;}
  const days=[...new Set(rows.map(x=>x.day))];
  if(Number.isInteger(selectedDay)&&!days.includes(selectedDay))days.push(selectedDay);
  days.sort((a,b)=>b-a);
@@ -42903,6 +42910,7 @@ function openStoryHistory(source,trigger,selectedDay=null,afterSync=false,calend
  const list=tag('section','','bsf-questions');
  const render=()=>{list.replaceChildren();if(owner()!==id){getDialog().close();return;}
   if(calendarReturn)v.calendarDay=Number(select.value);
+  const selected=Number(select.value);if(typeof historicalDate1241==='function'&&historicalDate1241(selected))list.append(button('接續這天的補做故事',()=>void historicalMakeup1241(source,trigger,selected),'bws-btn primary'));
   const chosen=orderedHistory1232(rows.filter(r=>r.day===Number(select.value)));
   if(!chosen.length)list.append(tag('p','這一天沒有保存的可讀故事；不會跳到其他日期。'));
   for(const row of chosen){
@@ -42994,7 +43002,7 @@ async function launchReview(v,r,rows,previousOverride=null){
 }
 function drawReview(v){
  const r=v.attempt,story=r.story,answered=Array.isArray(r.answers);
- const b=frame('舊字故事回訪・'+iso(r.day).slice(5).replace('-','/'),'重新讀同一批 '+r.rows.length+' 字；不會改寫原始掌握紀錄。');
+ const b=frame((v.historicalMakeup1241?'補做單字故事・':'舊字故事回訪・')+iso(r.day).slice(5).replace('-','/'),'重新讀同一批 '+r.rows.length+' 字；不會改寫原始掌握紀錄。');
  b.append(tag('h3',story.title));
  const targets=readableRows(r.rows,r.scope);
  const reading=!answered&&v.reviewStage!=='quiz';
@@ -43008,6 +43016,7 @@ function drawReview(v){
   const count=story.questions.filter((q,i)=>q.answer===r.answers[i]).length;
   b.append(tag('h3','這次回訪答對 '+count+'/'+story.questions.length+' 題'));
   story.questions.forEach((q,i)=>b.append(tag('p',(i+1)+'. '+(r.answers[i]===q.answer?'答對':'答錯')+'・'+q.choices[q.answer]+'。'+q.explanation)));if(typeof storyContextCorrection1240==='function')storyContextCorrection1240(b,v);
+  if(v.historicalMakeup1241){b.append(button('返回這天的補做故事',()=>void historicalMakeup1241(v.source,v.trigger,r.day),'bws-btn primary'),button('歷史故事',()=>openStoryHistory(v.source,v.trigger,r.day,true,true),'bws-btn'));return;}
   b.append(button('換新情境，再產生一篇',()=>void launchReview(v,v.record,v.rows),'bws-btn primary'),button('選其他舊字組',()=>void openReviewPicker(v.source,v.trigger)),button('歷史故事',()=>openStoryHistory(v.source,v.trigger,r.day),'bws-btn'));return;
  }
  const qwrap=tag('section','','bsf-questions');
@@ -43128,7 +43137,155 @@ function calendarSummary1234(startDay,endDay){
  }
  return out;
 }
+
+// BANA_HISTORICAL_MAKEUP_1241: selected 2026 date only; no assignments or word progress writes.
+const historicalDate1241=d=>Number.isInteger(d)&&d<today()&&d<Date.UTC(2027,0,1)/86400000;
+function historicalOwner1241(id){
+ try{
+  const uid=root.banaDailyMustCloud?.uid?.();
+  if(owner()!==id)return false;
+  if(id==='device')return !uid&&!localStorage.getItem('banaSyncOwner');
+  return uid===id&&localStorage.getItem('banaSyncOwner')===id&&['banaDailyMustLegacyOwnerV1','banaTopikTodayOwnerV1','banaTopikPracticeOwnerV1'].every(k=>!localStorage.getItem(k)||localStorage.getItem(k)===id);
+ }catch{return false;}
+}
+const historicalClean1241=rows=>Array.isArray(rows)?rows.map(w=>({ko:String(w?.ko||'').normalize('NFC').trim(),zh:String(w?.zh||'').normalize('NFC').trim()})):[];
+const historicalKey1241=(w,scope)=>{
+ const c=scope==='daily'||scope==='bubble'?reviewCanonical(w):{term:displayKo(w),definition:w.zh};
+ return JSON.stringify([c.term,c.definition]);
+};
+function historicalResolve1241(records,source,d){
+ const allowed=source==='daily'?['daily','bubble']:['topik'],accepted=[],conflicts=[],exact=records.filter(r=>r?.source===source&&r.day===d&&allowed.includes(r.scope));
+ for(const scope of allowed){
+  const variants=new Map(),incomplete=[],unavailable=[],found=exact.filter(r=>r.scope===scope);
+  let bad=false;
+  for(const r of found){
+   if(r.error){if(/(?:RECEIPT_MISSING|RECEIPT_UNAVAILABLE|ACCOUNT_PENDING)$/.test(r.error))unavailable.push(r.error);else bad=true;continue;}
+   const words=historicalClean1241(r.rows);
+   if(!words.length)continue;
+   if(words.some(w=>!validAssigned(w))){incomplete.push(words);continue;}
+   // Only explicit source spelling corrections may equate old/new variants.
+   // Preserve exact stored historical rows and order, never merge a second deck.
+   const key=JSON.stringify(words.map(w=>historicalKey1241(w,scope)));
+   if(!variants.has(key))variants.set(key,{scope,source,day:d,rows:words});
+  }
+  const one=variants.size===1?variants.values().next().value:null;
+  // Missing local meanings are not an alternative deck if the verified archive
+  // already gives the identical ordered Korean list; never fill from today's pool.
+  if(incomplete.length&&(!one||incomplete.some(rows=>rows.length!==one.rows.length||rows.some((w,i)=>w.ko!==one.rows[i].ko||w.zh&&w.zh!=='中文資料尚未同步'&&historicalKey1241(w,scope)!==historicalKey1241(one.rows[i],scope)))))bad=true;
+  if(bad||variants.size>1){conflicts.push(scope);continue;}
+  if(one)accepted.push(one);else if(unavailable.length)conflicts.push(scope);
+ }
+ return {accepted,conflicts};
+}
+async function historicalRead1241(id,source,d){
+ if(!historicalOwner1241(id)||!historicalDate1241(d)||!['daily','topik'].includes(source))throw Object.assign(Error('歷史帳號或日期不符'),{code:'STORY_HISTORICAL_OWNER'});
+ const records=[],warnings=[];const withTimeout=async(fn,code)=>{let timer;try{return await Promise.race([Promise.resolve().then(fn),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(code)),10000);})]);}finally{clearTimeout(timer);}};
+ const archive=root.banaWordArchiveAccount1238;
+ if(id!=='device'&&archive?.active(id))try{
+  const rows=await withTimeout(()=>archive.readDay(id,d,source),'WORD_ARCHIVE_TIMEOUT');
+  if(Array.isArray(rows))records.push(...rows);
+ }catch{warnings.push('STORY_HISTORICAL_ARCHIVE_READ');}
+ if(!historicalOwner1241(id))throw Error('STORY_HISTORICAL_OWNER');
+ try{
+  const api=source==='daily'?root.banaDailyWords:root.banaCourseP1Topik;
+  if(!api?.storyAssignedDays)throw Error('missing-source');
+  const rows=await withTimeout(()=>api.storyAssignedDays(source==='daily'?iso(d):undefined),'STORY_ASSIGNED_DAYS_TIMEOUT');
+  if(Array.isArray(rows))records.push(...rows);
+ }catch{warnings.push('STORY_HISTORICAL_DATE_READ');}
+ if(!historicalOwner1241(id))throw Error('STORY_HISTORICAL_OWNER');
+ return {...historicalResolve1241(records,source,d),warnings};
+}
+function historicalPlan1241(id,source,d,data){
+ const scopes=source==='daily'?['daily','bubble']:['topik'],valid=x=>x.day===d&&scopes.includes(x.scope)&&!data.conflicts.includes(x.scope);
+ const plan=bulkCollect(id,data.accepted,d),history=historyEntries(id,source).filter(x=>x.day===d&&scopes.includes(x.scope)&&x.story&&!String(x.story.title||'').startsWith('短考・'));
+ const covered=new Map(scopes.map(s=>[s,new Set()]));
+ const mark=(s,rows)=>{const set=covered.get(s);if(set)for(const w of rows||[]){const a=historicalClean1241([w])[0];if(validAssigned(a))set.add(historicalKey1241(a,s));}};
+ for(const h of history)mark(h.scope,h.rows);
+ const errors=plan.errors.filter(valid),jobs=[];
+ for(const err of errors)mark(err.scope,err.rows);
+ // Existing original group: generate missing reading only, never replace an answer.
+ for(const j of plan.jobs.filter(x=>valid(x)&&x.kind==='original')){
+  const rows=historicalClean1241(j.rows);
+  if(rows.length<1||rows.length>6||rows.some(w=>!validAssigned(w))){errors.push({...j,code:'STORY_HISTORICAL_GROUP_INVALID'});continue;}
+  if(rows.every(w=>covered.get(j.scope).has(historicalKey1241(w,j.scope))))continue;
+  jobs.push({...j,kind:'supplement',originalBatchId:j.batchId,rows,source,key:reviewKey(j.scope,d,rows),episode:jobs.length+1,previous:null});mark(j.scope,rows);
+ }
+ // Build from exact saved date order; only the uncovered part of each original group.
+ for(const r of data.accepted){
+  for(const [i,g] of bulkGroups(r.rows).entries()){
+   const rows=g.filter(w=>!covered.get(r.scope).has(historicalKey1241(w,r.scope)));
+   if(!rows.length)continue;
+   jobs.push({kind:'supplement',scope:r.scope,day:d,source,index:i+1,episode:i+1,rows,key:reviewKey(r.scope,d,rows),previous:null});mark(r.scope,rows);
+  }
+ }
+ return {jobs,errors,history,conflicts:data.conflicts,warnings:data.warnings};
+}
+async function historicalLaunch1241(v,item){
+ if(view!==v||v.generating||!historicalOwner1241(v.id)||item.day!==v.calendarDay)return;
+ v.generating=true;v.historicalMakeup1241=true;v.record=item;v.rows=item.rows;
+ frame('正在補產這組故事','只使用 '+iso(item.day)+' 保存的 '+item.rows.length+' 字；原分數與今日清單不變。');
+ try{
+  bulkAssertLocal(v.id);
+  const existing=reviewLoad(v.id).find(x=>x.key===item.key&&x.story);
+  let attempt=existing;
+  if(!attempt){
+   try{attempt=await createIdolReview1231(v.id,item,item.episode||1,{historicalMakeup:true});}
+   catch(first){
+    if(!historicalOwner1241(v.id))throw first;
+    // If no verified idol scene, accept a checked natural scene rather than force a template.
+    attempt=await createReview(v.id,item,item.rows,{initial:true,onlyMissing:true,historicalMakeup:true});
+   }
+  }
+  if(view!==v||!historicalOwner1241(v.id))return;
+  v.attempt=attempt;v.reviewStage='study';v.responses={};delete v.contextPractice1240;drawReview(v);
+ }catch(e){
+  if(view===v&&historicalOwner1241(v.id)){
+   const b=frame(iso(item.day)+'・這組故事尚未產生',e.message+'・錯誤代碼：'+storyCode(e,'STORY_HISTORICAL_GENERATE'));
+   b.append(tag('p',item.rows.map(w=>w.ko).join('、')),button('返回這天的補做故事',()=>void historicalMakeup1241(v.source,v.trigger,item.day),'bws-btn primary'));
+  }
+ }finally{v.generating=false;}
+}
+async function historicalMakeup1241(source,trigger,d){
+ if(!historicalDate1241(d)||!['daily','topik'].includes(source))return;
+ const id=owner(),v={id,source,trigger,stage:'calendar-makeup',calendarOwner:id,calendarDay:d};view=v;
+ const box=frame(iso(d)+'・補做單字故事','核對這天保存的字表及已存在故事，不會重新派字。');
+ if(!historicalOwner1241(id)){box.append(tag('p','原帳號尚未確認・STORY_HISTORICAL_OWNER'));return;}
+ try{
+  bulkAssertLocal(id);
+  const data=await historicalRead1241(id,source,d);
+  if(view!==v||!historicalOwner1241(id))return;
+  // Read the independent existing story archive before choosing missing groups.
+  // In a cloud-bound account do not regenerate while its prior stories cannot be checked.
+  if(libraryOwner(id)){
+   let timer;
+   try{
+    const packet=await Promise.race([root.banaStoryLibraryAccount.read(id),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('STORY_HISTORICAL_LIBRARY_TIMEOUT')),10000);})]);
+    if(view!==v||!historicalOwner1241(id))return;
+    libraryCache={id,archive:packet};
+   }catch{
+    if(view===v&&historicalOwner1241(id)){const b=frame(iso(d)+'・補做單字故事','雲端舊故事尚未核對・STORY_HISTORICAL_LIBRARY_READ。未重產任何已保存故事。');b.append(button('重讀本機已保存的故事',()=>openStoryHistory(source,trigger,d,true,true),'bws-btn'));}
+    return;
+   }finally{clearTimeout(timer);}
+  }
+  const plan=historicalPlan1241(id,source,d,data);
+  const b=frame(iso(d)+'・補做單字故事','只補這天未產生的組別，已保存原篇與作答不變。');
+  b.dataset.banaHistoricalMakeupDate=String(d);b.dataset.banaHistoricalMakeupSource=source;
+  if(plan.history.length)b.append(button('重讀這天已保存的故事',()=>openStoryHistory(source,trigger,d,true,true),'bws-btn'));
+  for(const scope of plan.conflicts)b.append(tag('p',historyScopeName(scope)+'・原字表不一致，未合併或重新派字。STORY_HISTORICAL_DECK_CONFLICT','bws-muted'));
+  for(const e of plan.errors)b.append(tag('p',historyScopeName(e.scope)+'・'+e.code+'・'+(e.rows||[]).map(w=>w.ko).join('、'),'bws-muted'));
+  if(!plan.jobs.length)b.append(tag('p',plan.history.length?'可核對的歷史組別已有故事。':'找不到同一天可核對的原題組・STORY_HISTORICAL_SOURCE_UNAVAILABLE。原紀錄保留。'));
+  for(const [i,item] of plan.jobs.entries()){
+   const card=tag('section','','bsf-paper');card.dataset.banaHistoricalGroup=String(i+1);
+   card.append(tag('h3',historyScopeName(item.scope)+'・補做第 '+(item.index||i+1)+' 組（'+item.rows.length+' 字）'),tag('p',item.rows.map(w=>w.ko).join('、'),'bws-kr'),
+    button('產生這組故事',()=>void historicalLaunch1241(v,item),'bws-btn primary'));
+   b.append(card);
+  }
+  if(plan.warnings.length)b.append(tag('p','部分來源尚未讀回：'+plan.warnings.join('、')+'；只使用已核對原組。','bws-muted'));
+ }catch(e){if(view===v)frame(iso(d)+'・補做故事','原題組尚未確認・'+storyCode(e,'STORY_HISTORICAL_READ')+'，沒有改動紀錄。');}
+}
+
 async function calendarMakeup1234(source,trigger,d){
+ if(typeof historicalDate1241==="function"&&historicalDate1241(d))return historicalMakeup1241(source,trigger,d);
  const id=owner();if(!Number.isInteger(d)||d>=today())return;
  const pending={id,source,trigger,stage:'calendar-makeup',calendarOwner:id,calendarDay:d};view=pending;
  const b=frame(iso(d)+'・補做單字故事','只讀同一天已保存的字表，不會重新排新字或覆寫舊答案。');
