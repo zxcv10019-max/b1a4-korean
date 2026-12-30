@@ -32,7 +32,10 @@ const past=S.build({paragraphs:[{kr:'저는 오늘 밥을 먹었어요.',zh:'我
 const future=S.build({paragraphs:[{kr:'저는 오늘 밥을 먹을 거예요.',zh:'我今天要吃飯。'}]},snapshot,opts);assert.equal(future.verb.tenseCode,'future-plan');assert.equal(future.verb.answer,'먹을 거예요');
 const sameSense=clone(snapshot);sameSense.vocabulary.push(text('study-wrong','공부하다','念書'));assert(S.build(story,sameSense,opts).verb,'exact target chooses matching sense');
 const wrongSense=clone(snapshot);wrongSense.vocabulary=wrongSense.vocabulary.filter(v=>v.id!=='study');wrongSense.vocabulary.push(text('w','공부하다','念書'));assert.equal(S.build({paragraphs:[story.paragraphs[0]]},wrongSense,opts).verb,null);
-assert.equal(S.build(story,snapshot,{...opts,targets:[]}).verb,null,'missing target sense not guessed');
+const nounOnly=S.build(story,snapshot,{...opts,targets:[{ko:'집',zh:'家'}]});assert.equal(nounOnly.verb.base,'공부하다');assert.equal(nounOnly.verb.tenseProof,'VETTED_EXACT_FORM_IN_STORY_WITH_SOURCE_CHINESE_CONTEXT');assert.equal(nounOnly.verb.answer,'공부해요');
+const noAlignedChinese=S.build({paragraphs:[{...story.paragraphs[0],zh:'當天在家休息。'}]},snapshot,{...opts,targets:[]});assert.equal(noAlignedChinese.verb,null,'without explicit target require aligned Chinese meaning');
+const ambiguousNonTarget=S.build({paragraphs:[story.paragraphs[0]]},sameSense,{...opts,targets:[]});assert.equal(ambiguousNonTarget.verb,null,'without explicit target, multiple source glosses must be skipped');
+assert.equal(S.build({paragraphs:[story.paragraphs[0]]},snapshot,{...opts,targets:[{ko:'공부하다',zh:'念書'}]}).verb,null,'conflicting target never falls back');
 const conflicting={...opts,targets:[...targets,{ko:'공부하다',zh:'念書'}]};assert.equal(S.build({paragraphs:[story.paragraphs[0]]},snapshot,conflicting).verb,null);
 const noGrammar={...snapshot,grammar:[]};assert.equal(S.build(story,noGrammar,opts).particle,null,'no actual note no particle');
 const badTitle={...snapshot,grammar:[grammar('only','不是主題','不相干。')]};assert.equal(S.build(story,badTitle,opts).particle,null);
