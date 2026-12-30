@@ -280,3 +280,5 @@
 .bl1239-shell .bl1239-verb-test .bl1239-verb-typeform{margin:12px 0;}
 .bl1239-shell .bl1239-verb-test .bl1239-typeinput{background:#fffdf7}
 .bl1239-shell .bl1239-verb-practice .bl1239-opts{margin:10px 0;}
+
+@media(min-width:600px) and (max-width:1023px){.bl1239-shell .bl1239-card-scene{margin-top:138px;padding-top:36px;}}
