@@ -9,7 +9,7 @@ assert.equal(fixture.folders.reduce((n,x)=>n+x.words.length,0),5638);
 const before=hash(fixture);
 async function run(browser,file,width,hasTouch){
  const s=fs.readFileSync(file,'utf8');
- const data=idScript(s,'bana-language-lab-1239-data'),ui=idScript(s,'bana-language-lab-1239-ui');
+ const data=idScript(s,'bana-language-lab-1239-data'),sync=idScript(s,'bana-language-lab-1239-sync'),ui=idScript(s,'bana-language-lab-1239-ui');
  const style=s.slice(s.indexOf('<style id="bana-language-lab-1239-css">')+39,s.indexOf('</style>',s.indexOf('<style id="bana-language-lab-1239-css">')));
  const baseMarkup=s.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
  const css=[...baseMarkup.matchAll(/<style(?:\s[^>]*)?>([\s\S]*?)<\/style>/gi)].map(x=>x[1]).join('\n');
@@ -17,7 +17,7 @@ async function run(browser,file,width,hasTouch){
  assert(s.includes('if(!p.vocabularyWeekend)window.BanaLanguageLab1239?.mountEntry?.(panel,p);'));
  assert(s.includes('if(root.BanaLanguageLab1239?.storyEntry)pane.append(root.BanaLanguageLab1239.storyEntry(m.g,m.form));'));
  // Verify using the actual packaged source code and stylesheet, offline fixture for existing records.
- const context=await browser.newContext({viewport:{width,height:900},deviceScaleFactor:1,hasTouch,isMobile:hasTouch});
+ const context=await browser.newContext({viewport:{width,height:900},deviceScaleFactor:1,hasTouch,isMobile:hasTouch,reducedMotion:'reduce'});
  const page=await context.newPage();const errors=[],external=[];
  page.on('pageerror',x=>errors.push(x.message));
  await page.route('**/*',r=>{if(r.request().url()==='http://fixture.local/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hant" class="'+(width>=1024?'bana-wide-desktop':width>=700?'bana-tablet-wide':'')+'"><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style></head><body><main class="content"><section id="banaCourseP1Home"><h2>小狐狸的備考森林</h2></section><section id="real-story"><p class="bws-kr" lang="ko"></p></section></main></body></html>'});
@@ -26,7 +26,7 @@ async function run(browser,file,width,hasTouch){
  await page.goto('http://fixture.local/');
  await page.evaluate(f=>{
   window.root=window;window.activeUID='userA';window.banaDailyMustCloud={uid:()=>activeUID};
-  window.calls=[];window.banaTopikPlayer={play:(text,b,{status})=>{calls.push(text);status.textContent='播放測試';return true;},stopWithin:()=>{}};
+  window.calls=[];window.banaTopikPlayer={play:(text,b,{status,rate})=>{calls.push({text,rate});status.textContent='播放測試';return true;},stopWithin:()=>{}};
   window.tag=(n,x='',cls)=>{const e=document.createElement(n);if(x)e.textContent=x;if(cls)e.className=cls;return e};
   window.button=(text,fn,cls)=>{const e=tag('button',text,cls);e.onclick=fn;return e};
   window.banaGrammarNotebook={html:(blocks,examples)=>'<p>'+blocks[0].text+'</p><p>'+examples[0].kr+'｜'+examples[0].zh+'</p>'};
@@ -34,10 +34,10 @@ async function run(browser,file,width,hasTouch){
   window.banaCourseP0={snapshot:()=>({grammar:[{sourceBook:'大家的韓國語',sourceLesson:g.lesson,title:g.title,id:g.id,groupId:'alias:contrast',raw:g.original}]})};
   localStorage.setItem('legacyFixture',JSON.stringify(f));localStorage.setItem('banaSyncOwner','userA');
  },fixture);
- for(const content of [data,ui])await page.addScriptTag({content});
+ for(const content of [data,sync,ui])await page.addScriptTag({content});
  const staticProof=await page.evaluate(()=>{
   const d=BanaLanguageLabData1239;
-  const ids=d.dialogues.flatMap(x=>x.qs.map(q=>q.id)).concat(d.blocks.map(x=>x.id),d.verbs.map(x=>x.id),d.particles.map(x=>x.id));
+  const ids=d.dialogues.flatMap(x=>[...x.qs.map(q=>q.id),x.arrange.id]).concat(d.blocks.map(x=>x.id),d.verbs.map(x=>x.id),d.particles.map(x=>x.id));
   const qOk=[...d.dialogues.flatMap(x=>x.qs),...d.particles].every(q=>q.choices.length===new Set(q.choices).size&&q.answer>=0&&q.answer<q.choices.length);
   const vOk=d.verbs.every(v=>v.forms.length===3&&v.wrong.length===3&&v.forms.every((x,i)=>x!==v.wrong[i]));
   return {ids:ids.length,unique:new Set(ids).size,qOk,vOk,counts:[d.dialogues.length,d.blocks.length,d.verbs.length,d.particles.length],cloudWrite:BanaLanguageLab1239.status().cloudWrite};
@@ -59,16 +59,40 @@ async function run(browser,file,width,hasTouch){
  const opt=async (index,k)=>{await dlg.locator('.bl1239-question').nth(index).locator('[data-option="'+k+'"]').click();};
  await openEntry();assert.deepEqual(await progress(),summary0);assert.equal(await dlg.locator('.bl1239-card').count(),4);await snap('hub');
  await module('dialogue');assert.equal(await dlg.locator('.bl1239-line').count(),4);
+ assert.equal(await dlg.locator('.bl1239-translation').count(),0);
+ assert.equal(await dlg.getByRole('button',{name:'🔇 靜音練習'}).getAttribute('aria-pressed'),'true');
+ assert.equal(await dlg.locator('[data-lab-audio]:visible').count(),0);
+ // Even an attempted direct click of a hidden play control must not emit audio.
+ await dlg.locator('.bl1239-line .bl1239-audio-btn').first().evaluate(b=>b.click());assert.deepEqual(await page.evaluate(()=>calls),[]);
+ await snap('dialogue-silent');
+ await dlg.getByRole('button',{name:'顯示中文翻譯'}).click();assert.equal(await dlg.locator('.bl1239-translation').count(),4);
+ await dlg.getByRole('button',{name:'隱藏中文翻譯'}).click();assert.equal(await dlg.locator('.bl1239-translation').count(),0);
+ await dlg.getByRole('button',{name:'🔊 聽讀練習'}).click();assert.deepEqual(await page.evaluate(()=>calls),[]);
+ await dlg.getByLabel('播放速度').selectOption('0.8');
  await dlg.getByRole('button',{name:'播放韓文：어서 오세요. 무엇을 드릴까요?',exact:true}).click();
- assert.deepEqual(await page.evaluate(()=>calls),['어서 오세요. 무엇을 드릴까요?']);await snap('dialogue');
- await opt(0,1);assert((await dlg.locator('.bl1239-feedback').first().innerText()).includes('再試一次'));
- assert.equal((await progress()).dialogue.passed,0);assert.equal((await progress()).dialogue.attempts,1);
+ assert.deepEqual(await page.evaluate(()=>calls),[{text:'어서 오세요. 무엇을 드릴까요?',rate:.8}]);
+ await dlg.getByRole('button',{name:/播放韓文：어서 오세요.*따뜻한 차/}).click();
+ assert.equal((await page.evaluate(()=>calls)).length,2);await snap('dialogue-audio');
+ await dlg.getByRole('button',{name:'🔇 靜音練習'}).click();
+ const next=()=>dlg.getByRole('button',{name:'下一步 ›',exact:true}).click();
+ await next();assert.equal(await dlg.locator('.bl1239-wordcard').count(),5);await snap('dialogue-words');
+ await next();assert.equal(await dlg.locator('.bl1239-example mark').count(),1);await snap('dialogue-grammar');
+ await next();assert.equal(await dlg.locator('.bl1239-zone.answer [data-slot]').count(),4);
+ const da=dlg.locator('.bl1239-zone.answer'),db=dlg.locator('.bl1239-zone.supply');
+ await db.locator('[data-tile="3"]').click();assert.equal(await da.locator('[data-filled]').count(),0);
+ assert.equal(await db.locator('[data-tile="3"]').getAttribute('data-block-wrong'),'1');assert(!(await db.locator('[data-tile="3"]').isDisabled()));
+ for(let id=0;id<4;id++)await db.locator('[data-tile="'+id+'"]').click();
+ assert.equal(await da.locator('[data-filled]').count(),4);assert.equal((await progress()).dialogue.passed,0);assert.equal((await progress()).blocks.passed,0);
+ await opt(0,1);assert((await dlg.locator('.bl1239-question .bl1239-feedback').first().innerText()).includes('再試一次'));
+ assert.equal((await progress()).dialogue.passed,0);assert.equal((await progress()).dialogue.attempts,3);
  await dlg.locator('.bl1239-question').first().getByRole('button',{name:'重做這題'}).click();
  await opt(0,0);assert.equal((await progress()).dialogue.passed,0);await opt(1,0);assert.equal((await progress()).dialogue.passed,1);
+ await snap('dialogue-arrange');assert.equal((await page.evaluate(()=>calls)).length,2);
+ await dlg.getByRole('button',{name:'完成這堂課'}).click();assert.equal(await dlg.locator('.bl1239-row').count(),10);
  await tab('blocks');const answer=dlg.locator('[data-zone="answer"]'),supply=dlg.locator('[data-zone="supply"]');
- const selected=()=>answer.locator('[data-tile]').evaluateAll(es=>es.map(x=>+x.dataset.tile));
+ const selected=()=>answer.locator('[data-filled]').evaluateAll(es=>es.map(x=>+x.dataset.filled));
  async function drag(tile,target){
-  const locator=dlg.locator('[data-tile="'+tile+'"]');await locator.scrollIntoViewIfNeeded();await target.scrollIntoViewIfNeeded();
+  const locator=supply.locator('[data-tile="'+tile+'"]');await locator.scrollIntoViewIfNeeded();await target.scrollIntoViewIfNeeded();
   const a=await locator.boundingBox(),b=await target.boundingBox();assert(a&&b);
   const fx=a.x+a.width/2,fy=a.y+a.height/2;
   const isZone=await target.getAttribute('data-zone');
@@ -87,18 +111,20 @@ async function run(browser,file,width,hasTouch){
   }
   await page.waitForTimeout(150);assert.equal(await dlg.locator('.bl1239-ghost').count(),0);
  }
- await drag(1,answer);assert.deepEqual(await selected(),[1]);
- await drag(0,answer);assert.deepEqual(await selected(),[1,0]);
- await drag(0,answer.locator('[data-tile="1"]'));assert.deepEqual(await selected(),[0,1]);
- // Keyboard accessible ordering (same real controls), plus tap.
- await answer.locator('[data-tile="1"]').press('ArrowLeft');assert.deepEqual(await selected(),[1,0]);
- await answer.locator('[data-tile="1"]').press('ArrowRight');assert.deepEqual(await selected(),[0,1]);
- for(const id of [2,3,4])await supply.locator('[data-tile="'+id+'"]').click();
- assert.deepEqual(await selected(),[0,1,2,3,4]);await snap('blocks');
- await answer.locator('[data-tile="4"]').press('ArrowLeft');
- await dlg.getByRole('button',{name:'檢查答案'}).click();assert.equal((await progress()).blocks.passed,0);
- await dlg.getByRole('button',{name:'重做這題'}).click();await answer.locator('[data-tile="4"]').press('ArrowRight');
- await dlg.getByRole('button',{name:'檢查答案'}).click();assert.equal((await progress()).blocks.passed,1);assert.equal((await progress()).dialogue.passed,1);
+ // Wrong drag cannot fill a slot; valid alternative time-first sequence may.
+ await drag(2,answer.locator('[data-slot="0"]'));assert.deepEqual(await selected(),[]);
+ assert.equal(await supply.locator('[data-tile="2"]').getAttribute('data-block-wrong'),'1');
+ assert.equal(await supply.locator('[data-tile="2"]').evaluate(n=>getComputedStyle(n).animationName),'none');
+ assert(!await supply.locator('[data-tile="2"]').isDisabled());
+ await drag(1,answer.locator('[data-slot="0"]'));assert.deepEqual(await selected(),[1]);
+ assert(await supply.locator('[data-tile="1"]').isDisabled());
+ await drag(0,answer.locator('[data-slot="1"]'));assert.deepEqual(await selected(),[1,0]);
+ await supply.locator('[data-tile="4"]').click();assert.deepEqual(await selected(),[1,0]);
+ assert.equal(await supply.locator('[data-tile="4"]').getAttribute('data-block-wrong'),'1');await snap('blocks');
+ await supply.locator('[data-tile="2"]').press('Enter');
+ await supply.locator('[data-tile="3"]').click();await supply.locator('[data-tile="4"]').click();
+ assert.deepEqual(await selected(),[1,0,2,3,4]);assert.equal((await progress()).blocks.passed,1);assert.equal((await progress()).dialogue.passed,1);
+ assert.equal((await progress()).blocks.attempts,3);
  await tab('verbs');assert.equal(await dlg.locator('.bl1239-forms tr').count(),3);await snap('verbs');
  for(let i=0;i<3;i++)await opt(i,0);assert.equal((await progress()).verbs.passed,1);
  await tab('particles');await snap('particles');await opt(0,0);assert.equal((await progress()).particles.passed,1);
@@ -106,8 +132,8 @@ async function run(browser,file,width,hasTouch){
  // Reload the actual added scripts and storage. No automatic completion or cross-account sharing.
  await page.reload();
  await page.evaluate(()=>{window.root=window;window.activeUID='userA';window.banaDailyMustCloud={uid:()=>activeUID};window.tag=(n,x='',cls)=>{const e=document.createElement(n);if(x)e.textContent=x;if(cls)e.className=cls;return e};window.button=(s,fn,cls)=>{const e=tag('button',s,cls);e.onclick=fn;return e};window.banaGrammarNotebook={html:(blocks,examples)=>'<p>'+blocks[0].text+'</p><p>'+examples[0].kr+'｜'+examples[0].zh+'</p>'};window.g={id:'contrast',lesson:5,title:'-지만',original:{meaning:'但是',contentBlocksVersion:1,notebookBlocks:[{type:'text',text:'原文法筆記：前後對比'}],examples:[{kr:'작지만 예뻐요.',zh:'小但是漂亮。'}]},rules:[{family:'contrast'}]};});
- for(const content of [data,ui])await page.addScriptTag({content});
- assert.deepEqual(await progress(),saved);await page.evaluate(()=>activeUID='other-user');assert.deepEqual(await progress(),summary0);
+ for(const content of [data,sync,ui])await page.addScriptTag({content});
+ assert.deepEqual(await progress(),saved);await openEntry();assert.equal(await dlg.getByRole('button',{name:'🔇 靜音練習'}).getAttribute('aria-pressed'),'true');await exit();await page.evaluate(()=>activeUID='other-user');assert.deepEqual(await progress(),summary0);
  await page.evaluate(()=>activeUID=null);assert.deepEqual(await progress(),summary0);
  await page.evaluate(()=>activeUID='userA');assert.deepEqual(await progress(),saved);
  // Actual existing story grammar popup adds a lab link; no story markup/notes replacement or grade write.
@@ -129,7 +155,7 @@ async function run(browser,file,width,hasTouch){
  assert.equal(hash(stored),before);assert.equal(stored.folders.length,239);assert.equal(stored.folders.reduce((n,x)=>n+x.words.length,0),5638);
  assert.equal(errors.length,0,errors.join('\n'));
  assert.equal(external.filter(x=>/firebase|firestore|googleapis.*firestore/i.test(x)).length,0);
- console.log(file,width,hasTouch?'touch drag':'mouse drag','PASS: 4 independent tracks, correct/wrong, reorder/tap/keyboard, actual grammar note bridge, local owner guard/reload, legacy record digest, 239 / 5638, zero cloud writes');
+ console.log(file,width,hasTouch?'touch drag':'mouse drag','PASS: 4 independent tracks, correct/wrong, guided reject/tap/keyboard, silent completion, independent dialogue arrangement, actual grammar note bridge, local owner guard/reload, legacy record digest, 239 / 5638, zero cloud writes');
  await context.close();
 }
 (async()=>{
