@@ -267,15 +267,14 @@
 
 /* Four cards use the user's original six-subject forest sprite, exact full square cells. */
 .bl1239-shell .bl1239-card{grid-template-columns:68px 1fr;}
-.bl1239-shell .bl1239-card .bl1239-subject-art,
-.bl1239-shell .bl1239-card:nth-child(even) .bl1239-subject-art{display:block;width:68px;height:68px;aspect-ratio:1;flex:none;background-color:transparent;background-image:url("bana-forest-sprites-v1.png");background-size:300% 200%;background-repeat:no-repeat;background-position:var(--bl1239-art-x) var(--bl1239-art-y);border:0;border-radius:0;pointer-events:none;}
+.bl1239-shell .bl1239-card:nth-child(n) .bl1239-subject-art{display:block;width:68px;height:68px;aspect-ratio:1;flex:none;background-color:transparent;background-image:url("bana-forest-sprites-v1.png");background-size:300% 200%;background-repeat:no-repeat;background-position:var(--bl1239-art-x) var(--bl1239-art-y);border:0;border-radius:0;pointer-events:none;}
 .bl1239-subject-art[data-subject=dialogue]{--bl1239-art-x:0%;--bl1239-art-y:100%;}
 .bl1239-subject-art[data-subject=blocks]{--bl1239-art-x:100%;--bl1239-art-y:0%;}
 .bl1239-subject-art[data-subject=verbs]{--bl1239-art-x:50%;--bl1239-art-y:0%;}
 .bl1239-subject-art[data-subject=particles]{--bl1239-art-x:50%;--bl1239-art-y:100%;}
 @media(max-width:599px){
  .bl1239-shell .bl1239-card{grid-template-columns:1fr;}
- .bl1239-shell .bl1239-card .bl1239-subject-art,.bl1239-shell .bl1239-card:nth-child(even) .bl1239-subject-art{width:60px;height:60px;}
+ .bl1239-shell .bl1239-card:nth-child(n) .bl1239-subject-art{width:60px;height:60px;}
 }
 
 .bl1239-shell .bl1239-verb-test .bl1239-verb-typeform{margin:12px 0;}
