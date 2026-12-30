@@ -125,10 +125,13 @@ async function run(browser,file,width,hasTouch){
  await supply.locator('[data-tile="3"]').click();await supply.locator('[data-tile="4"]').click();
  assert.deepEqual(await selected(),[1,0,2,3,4]);assert.equal((await progress()).blocks.passed,1);assert.equal((await progress()).dialogue.passed,1);
  assert.equal((await progress()).blocks.attempts,3);
+ await dlg.getByRole('button',{name:'‹ 返回 積木造句'}).click();await dlg.locator('.bl1239-row').nth(1).click();
+ await dlg.getByText('用打字練習同一個句型',{exact:true}).click();await dlg.getByLabel('輸入韓文句子').fill('물 두 잔 주세요.');await dlg.getByRole('button',{name:'確認輸入'}).click();assert.equal(await dlg.locator('[data-filled]').count(),0);assert.equal((await progress()).blocks.passed,1);
+ await dlg.getByLabel('輸入韓文句子').fill('물 한 잔 주세요');await dlg.getByRole('button',{name:'確認輸入'}).click();assert.equal((await progress()).blocks.passed,2);await snap('typing');
  await tab('verbs');assert.equal(await dlg.locator('.bl1239-forms tr').count(),3);await snap('verbs');
  for(let i=0;i<3;i++)await opt(i,0);assert.equal((await progress()).verbs.passed,1);
  await tab('particles');await snap('particles');await opt(0,0);assert.equal((await progress()).particles.passed,1);
- await exit();const saved=await progress();assert.deepEqual(Object.values(saved).map(x=>x.passed),[1,1,1,1]);
+ await exit();const saved=await progress();assert.deepEqual(Object.values(saved).map(x=>x.passed),[1,2,1,1]);
  // Reload the actual added scripts and storage. No automatic completion or cross-account sharing.
  await page.reload();
  await page.evaluate(()=>{window.root=window;window.activeUID='userA';window.banaDailyMustCloud={uid:()=>activeUID};window.tag=(n,x='',cls)=>{const e=document.createElement(n);if(x)e.textContent=x;if(cls)e.className=cls;return e};window.button=(s,fn,cls)=>{const e=tag('button',s,cls);e.onclick=fn;return e};window.banaGrammarNotebook={html:(blocks,examples)=>'<p>'+blocks[0].text+'</p><p>'+examples[0].kr+'｜'+examples[0].zh+'</p>'};window.g={id:'contrast',lesson:5,title:'-지만',original:{meaning:'但是',contentBlocksVersion:1,notebookBlocks:[{type:'text',text:'原文法筆記：前後對比'}],examples:[{kr:'작지만 예뻐요.',zh:'小但是漂亮。'}]},rules:[{family:'contrast'}]};});
@@ -155,7 +158,7 @@ async function run(browser,file,width,hasTouch){
  assert.equal(hash(stored),before);assert.equal(stored.folders.length,239);assert.equal(stored.folders.reduce((n,x)=>n+x.words.length,0),5638);
  assert.equal(errors.length,0,errors.join('\n'));
  assert.equal(external.filter(x=>/firebase|firestore|googleapis.*firestore/i.test(x)).length,0);
- console.log(file,width,hasTouch?'touch drag':'mouse drag','PASS: 4 independent tracks, correct/wrong, guided reject/tap/keyboard, silent completion, independent dialogue arrangement, actual grammar note bridge, local owner guard/reload, legacy record digest, 239 / 5638, zero cloud writes');
+ console.log(file,width,hasTouch?'touch drag':'mouse drag','PASS: 4 independent tracks, correct/wrong, guided reject/tap/keyboard/typing, silent completion, independent dialogue arrangement, actual grammar note bridge, local owner guard/reload, legacy record digest, 239 / 5638, zero cloud writes');
  await context.close();
 }
 (async()=>{
