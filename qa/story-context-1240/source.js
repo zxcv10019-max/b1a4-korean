@@ -126,18 +126,26 @@ function build(story,snapshot,options={}){
  }
  const templates=options.templates||root.BanaLanguageLabData1239;
  if(!arr(templates?.verbs).length){out.reasons.verb='VETTED_VERB_TEMPLATES_UNAVAILABLE';return out;}
- // A verb needs an exact source lemma/meaning and an unambiguous target sense.
- // Never assume an inflected homograph belongs to a different lexical entry.
+ // Prefer exact target-sense evidence. Noun-only groups may use an actual story verb
+ // only when the source lemma has one verified gloss and the aligned Chinese paragraph
+ // contains that gloss. Never assume an inflected homograph or conflicting target sense.
+ const contextMatches=(paragraph,definition)=>distinct(nfc(definition).normalize('NFKC').split(/\s*[/、;；，,]\s*/u).filter(Boolean)).some(part=>/[\u3400-\u9fff]/u.test(part)&&nfc(paragraph).normalize('NFKC').includes(part));
  outer:for(const p of paragraphs)for(const v of arr(templates.verbs)){
-  if(!trim(v.base)||!trim(v.zh)||arr(v.forms).length!==3||!targets.some(t=>same(targetTerm(t),v.base)&&gloss(targetGloss(t))===gloss(v.zh)))continue;
+  if(!trim(v.base)||!trim(v.zh)||arr(v.forms).length!==3)continue;
+  const targetRows=targets.filter(t=>same(targetTerm(t),v.base));
+  const targetExact=targetRows.some(t=>gloss(targetGloss(t))===gloss(v.zh));
   const word=sourceForTerm(words,v.base,targets,v.zh);if(!word)continue;
+  if(targetRows.length&&!targetExact)continue;
+  const lemmaRows=words.filter(w=>same(w.term,v.base));
+  const contextProof=!targetRows.length&&lemmaRows.length>0&&distinct(lemmaRows.map(w=>gloss(w.definition))).length===1&&gloss(word.definition)===gloss(v.zh)&&contextMatches(p.zh,word.definition);
+  if(!targetExact&&!contextProof)continue;
   for(let i=0;i<3;i++){
    const form=trim(v.forms[i]);if(!form||! /^[가-힣]+(?: [가-힣]+)*$/u.test(form))continue;
    if(arr(templates.verbs).some(other=>other!==v&&other.forms?.some(x=>same(x,form))&&!same(other.base,v.base)))continue;
    const spans=exactSpans(p.plain,form);if(spans.length!==1)continue;
    const {start,end}=spans[0],grammar=tenseNote(notes,i),before=p.plain.slice(0,start),after=p.plain.slice(end);
    // The vetted tense-specific template is itself exact; if an actual textbook tense note exists, expose it.
-   out.verb={sentence:p.plain,zh:p.zh,prompt:before+'＿＿'+after,before,after,start,end,base:word.term,meaning:word.definition,tense:TENSE[i],tenseCode:tenseCodes[i],answer:form,why:v.why,source:sourceMeta(p,[word],grammar),tenseProof:'VETTED_EXACT_FORM_IN_STORY'};
+   out.verb={sentence:p.plain,zh:p.zh,prompt:before+'＿＿'+after,before,after,start,end,base:word.term,meaning:word.definition,tense:TENSE[i],tenseCode:tenseCodes[i],answer:form,why:v.why,source:sourceMeta(p,[word],grammar),tenseProof:targetExact?'VETTED_EXACT_FORM_IN_STORY':'VETTED_EXACT_FORM_IN_STORY_WITH_SOURCE_CHINESE_CONTEXT'};
    out.reasons.verb=null;break outer;
   }
  }
