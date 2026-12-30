@@ -14,6 +14,10 @@ async function run(browser,file,width,hasTouch){
  const baseMarkup=s.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
  const css=[...baseMarkup.matchAll(/<style(?:\s[^>]*)?>([\s\S]*?)<\/style>/gi)].map(x=>x[1]).join('\n');
  assert(css.includes('.bl1239-shell'));
+ const trioSource=s.match(/const idolArt1231='(data:image\/webp;base64,[A-Za-z0-9+/=]+)'/)[1];
+ assert(ui.includes("const trioArt='"+trioSource+"'"));
+ assert(css.includes('--bana-friends:url("data:image/webp;base64,'));
+
  assert(s.includes('if(!p.vocabularyWeekend)window.BanaLanguageLab1239?.mountEntry?.(panel,p);'));
  assert(s.includes('if(root.BanaLanguageLab1239?.storyEntry)pane.append(root.BanaLanguageLab1239.storyEntry(m.g,m.form));'));
  // Verify using the actual packaged source code and stylesheet, offline fixture for existing records.
@@ -51,13 +55,16 @@ async function run(browser,file,width,hasTouch){
  const snap=async label=>{
   const b=await dlg.evaluate(n=>({width:n.clientWidth,scrollWidth:n.scrollWidth,view:innerWidth,box:n.getBoundingClientRect().width}));
   assert(b.scrollWidth<=b.width+2&&b.box<=b.view+2,[file,width,label,b]);
+  const art=await dlg.evaluate(async n=>{const f=n.querySelector('.bl1239-top .bl1239-fox-art'),t=n.querySelector('.bl1239-trio-art');await t.decode();const a=f.getBoundingClientRect(),b=t.getBoundingClientRect();return {fox:getComputedStyle(f).backgroundImage.startsWith('url("data:image/webp;base64,'),size:getComputedStyle(f).backgroundSize,trio:[t.naturalWidth,t.naturalHeight],visible:a.width>0&&a.height>0&&b.width>0&&b.height>0&&a.right<=innerWidth&&b.right<=innerWidth};});
+  assert.deepEqual(art,{fox:true,size:'400% 100%',trio:[1100,367],visible:true},[file,width,label]);
+
   if(process.env.LAB_SCREENSHOTS){
    const fileBase=path.basename(file,'.html');
    await page.screenshot({path:path.join(process.env.LAB_SCREENSHOTS,fileBase+'-'+width+'-'+label+'.png'),fullPage:false});
   }
  };
  const opt=async (index,k)=>{await dlg.locator('.bl1239-question').nth(index).locator('[data-option="'+k+'"]').click();};
- await openEntry();assert.deepEqual(await progress(),summary0);const font=await dlg.locator('h1').evaluate(n=>getComputedStyle(n).fontFamily);assert(font.includes('BanaProvidedKorean'));assert.equal(font.includes('BanaProvidedChinese'),!hasTouch);assert.equal(await dlg.locator('.bl1239-card').count(),4);await snap('hub');
+ await openEntry();assert.deepEqual(await progress(),summary0);const font=await dlg.locator('h1').evaluate(n=>getComputedStyle(n).fontFamily);assert(font.includes('BanaProvidedKorean'));assert.equal(font.includes('BanaProvidedChinese'),!hasTouch);assert.equal(await dlg.locator('.bl1239-card').count(),4);const paint=await dlg.locator('.bl1239-card').evaluateAll(ns=>ns.map(n=>getComputedStyle(n).backgroundImage));assert(paint[0]!==paint[1]&&paint[0]===paint[2]&&paint[1]===paint[3]);await snap('hub');
  await module('dialogue');assert.equal(await dlg.locator('.bl1239-line').count(),4);
  assert.equal(await dlg.locator('.bl1239-translation').count(),0);
  assert.equal(await dlg.getByRole('button',{name:'🔇 靜音練習'}).getAttribute('aria-pressed'),'true');
