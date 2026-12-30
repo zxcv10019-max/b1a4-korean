@@ -167,11 +167,22 @@ function heading(title,sub){
  const h=$('div','bl1239-heading');const titleEl=$('h1','',title);titleEl.tabIndex=-1;
  h.append(titleEl,$('p','',sub));return h;
 }
+// All four inner modules share the same original illustration on the common upper border.
+// Move rendered nodes into the decorative frame only: listeners, controls and data remain intact.
+function innerFrame(main){
+ const kids=[...main.children],headingIndex=kids.findIndex(n=>n.classList.contains('bl1239-heading'));
+ if(headingIndex<0)return;
+ let start=headingIndex+1;
+ if(kids[start]?.classList.contains('bl1239-muted'))start++;
+ const content=kids.slice(start);if(!content.length)return;
+ const scene=$('section','bl1239-card-scene bl1239-inner-scene');
+ scene.setAttribute('aria-label','森林練習區');scene.append(trioArtNode(),...content);main.append(scene);
+}
 function redraw(){
  if(!active)return;
  if(active.owner!==account()){active.main.replaceChildren(heading('帳號已切換','請關閉後重新進入，避免使用上一個帳號的進度。'),btn('返回',close));return;}
  root.BanaStoryAudio?.stopWithin?.(active.main);root.banaTopikPlayer?.stopWithin?.(active.main);
- active.main.replaceChildren();if(active.screen==='hub')hub();else if(active.item)exercise(active.screen,active.item);else list(active.screen);
+ active.main.replaceChildren();if(active.screen==='hub')hub();else{if(active.item)exercise(active.screen,active.item);else list(active.screen);innerFrame(active.main);}
  active.main.scrollTop=0;active.dialog.scrollTop=0;paintMode();
 }
 function show(t,x=null){if(!active)return;if(active.item!==x||active.screen!==t){active.lessonStep=0;active.lessonTranslation=false;}active.screen=t;active.item=x;redraw();}
@@ -193,7 +204,7 @@ function hub(){
  const stats=summary(a.owner),grid=$('section','bl1239-grid');
  for(const t of types){
   const m=meta[t],s=stats[t],card=btn('',()=>show(t),'bl1239-card');
-  const face=$('span','bl1239-icon',m.icon);face.setAttribute('aria-hidden','true');
+  const face=$('span','bl1239-icon bl1239-subject-art');face.dataset.subject=t;face.setAttribute('aria-hidden','true');
   const txt=$('div','bl1239-cardtxt');txt.append($('strong','',m.title),$('small','',m.sub));
   const meter=$('progress','bl1239-meter');meter.max=Math.max(1,s.total);meter.value=s.passed;meter.setAttribute('aria-label',m.title+'已通過');
   const count=$('span','bl1239-count',s.passed+' / '+s.total+' '+m.label+'・已通過');
@@ -210,7 +221,7 @@ function itemTitle(t,x,i){
 }
 function list(t){
  const a=active,main=a.main,m=meta[t],stats=summary(a.owner)[t],state=read(a.owner);
- main.append(btn('‹ 四區總覽',backToHub,'bl1239-link'),moduleNav(t),heading(m.icon+' '+m.title,m.sub+'・已通過 '+stats.passed+' / '+stats.total+' '+m.label));
+ main.append(btn('‹ 四區總覽',backToHub,'bl1239-link'),moduleNav(t),heading(m.title,m.sub+'・已通過 '+stats.passed+' / '+stats.total+' '+m.label));
  const ctx=sourceBox();if(ctx)main.append(ctx);
  if(t==='blocks')main.append($('p','bl1239-tip','把字塊拖到上方組句，也可以點字塊加入，或用鍵盤左右鍵調整。指定語序是本次練習目標，不是韓文唯一語序。'));
  if(t==='verbs')main.append($('p','bl1239-tip','先看三種時態和變化規則，再逐題作答。'));
@@ -327,18 +338,67 @@ function exercise(t,x){
  }else if(t==='blocks'){
   main.append($('p','bl1239-tip',x.hint),blockExercise(x));
  }else if(t==='verbs'){
-  const guide=$('section','bl1239-pattern');guide.append($('h2','','先看變化規則'),$('p','',x.why));
-  const table=$('table','bl1239-forms');for(let i=0;i<phases.length;i++){const row=$('tr');const th=$('th','',phases[i]);th.scope='row';const td=$('td');td.append(ko(x.forms[i]),audioRow(x.forms[i]));row.append(th,td);table.append(row);}guide.append(table);
-  main.append(guide,$('h2','','變化小測驗'));
-  for(let i=0;i<phases.length;i++){
-   const candidates=[x.forms[i],x.wrong[i],x.forms[(i+1)%3]];
-   main.append(choice(t,{id:x.id+'-'+i,prompt:'「'+x.base+'」的 '+phases[i]+' 是？',choices:candidates,answer:0,why:x.why+'｜'+phases[i]+'：'+x.forms[i]}));
-  }
+  main.append(verbExercise(x));
  }else main.append(choice(t,x));
  const foot=$('div','bl1239-end');const next=pool(t),index=next.indexOf(x);
  foot.append(btn('返回清單',()=>show(t),'bl1239-btn alt'));
  if(index>=0&&index<next.length-1)foot.append(btn('下一個練習 ›',()=>show(t,next[index+1])));
  main.append(foot);
+}
+// Study first, then blind recall. Multiple choice is optional coaching, never mastery evidence.
+const verbVariantForms={
+ '보다':[['보아요'],['보았어요'],[]],
+ '마시다':[['마시어요'],['마시었어요'],[]],
+ '공부하다':[['공부하여요'],['공부하였어요'],[]],
+ '기다리다':[['기다리어요'],['기다리었어요'],[]]
+};
+const verbNormalize=v=>String(v).normalize('NFC').trim().replace(/\s+/gu,' ').replace(/[.!?。！？]+$/u,'').trim();
+const acceptsVerb=(x,i,value)=>[x.forms[i],...(verbVariantForms[x.base]?.[i]||[])].some(form=>verbNormalize(form)===verbNormalize(value));
+function verbExercise(x){
+ const host=$('section','bl1239-verb-session');let phase=0;
+ const progressLine=()=>{const current=read(active.owner).verbs,passed=phases.filter((_,i)=>current[x.id+'-'+i]?.correct>0).length,n=$('p','bl1239-muted','已正確默寫 '+passed+' / 3 種時態（選項練習不計通過）');return n;};
+ function study(){
+  host.replaceChildren();
+  const guide=$('section','bl1239-pattern');guide.append($('h2','','先看變化規則'),$('p','',x.why));
+  const table=$('table','bl1239-forms');for(let i=0;i<phases.length;i++){const row=$('tr');const th=$('th','',phases[i]);th.scope='row';const td=$('td');td.append(ko(x.forms[i]),audioRow(x.forms[i]));row.append(th,td);table.append(row);}guide.append(table,progressLine());
+  const tools=$('div','bl1239-actions');tools.append(btn('開始變化測驗 ›',()=>{const state=read(active.owner).verbs;const next=phases.findIndex((_,i)=>!state[x.id+'-'+i]?.correct);phase=next<0?0:next;test();}));guide.append(tools);host.append(guide);paintMode();
+ }
+ function test(){
+  host.replaceChildren();
+  const i=phase,id=x.id+'-'+i;
+  const panel=$('section','bl1239-question bl1239-verb-test');
+  panel.append($('h2','','變化默寫測驗'),progressLine(),$('p','bl1239-muted','第 '+(i+1)+' 種 / 3'),$('h3','','請寫出「'+x.base+'」（'+x.zh+'）的 '+phases[i]));
+  const form=$('form','bl1239-typeform bl1239-verb-typeform'),input=$('input','bl1239-typeinput');input.type='text';input.lang='ko';input.placeholder='請輸入韓文變化';input.setAttribute('aria-label','輸入'+phases[i]);input.autocomplete='off';input.spellcheck=false;
+  const confirm=$('button','bl1239-btn','確認默寫');confirm.type='submit';form.append(input,confirm);
+  const feedback=$('div','bl1239-feedback');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
+  const nav=$('div','bl1239-actions');
+  const hint=btn('看選項（練習）',()=>choicePractice(),'bl1239-btn alt');
+  const back=btn('返回變化表',study,'bl1239-btn alt');
+  nav.append(hint,back);
+  if(i>0)nav.append(btn('‹ 上一種變化',()=>{phase--;test();},'bl1239-btn alt'));
+  if(i<phases.length-1)nav.append(btn('下一種變化 ›',()=>{phase++;test();},'bl1239-btn alt'));
+  panel.append(form,feedback,nav);host.append(panel);
+  form.addEventListener('submit',e=>{
+   e.preventDefault();if(input.disabled||!input.value.trim())return;
+   const correct=acceptsVerb(x,i,input.value);
+   input.disabled=true;confirm.disabled=true;hint.disabled=true;
+   showFeedback(feedback,'verbs',id,correct,x.forms[i],x.why+'｜'+phases[i]+'：'+x.forms[i],()=>test());
+   feedback.append(audioRow(x.forms[i]));panel.querySelector('.bl1239-muted').replaceWith(progressLine());paintMode();
+  });paintMode();
+ }
+ function choicePractice(){
+  host.replaceChildren();const i=phase;
+  const panel=$('section','bl1239-question bl1239-verb-practice');
+  panel.append($('h2','','選項練習（不計通過）'),$('p','bl1239-muted','看選項認出變化；返回默寫後才計獨立作答。'),$('h3','','「'+x.base+'」（'+x.zh+'）的 '+phases[i]+' 是？'));
+  const opts=$('div','bl1239-opts'),feedback=$('div','bl1239-feedback');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
+  const candidates=[x.forms[i],x.wrong[i],x.forms[(i+1)%3]].map((value,k)=>({value,k}));
+  const shift=(i+[...x.id].reduce((n,c)=>n+c.codePointAt(0),0))%candidates.length;
+  for(const item of candidates.slice(shift).concat(candidates.slice(0,shift))){
+   const b=btn('',()=>{for(const other of opts.querySelectorAll('button'))other.disabled=true;const correct=item.k===0;b.dataset.result=correct?'correct':'wrong';feedback.className='bl1239-feedback '+(correct?'ok':'bad');feedback.replaceChildren($('strong','',correct?'✓ 選對了！':'再看一次變化'),$('p','','正確變化：'+x.forms[i]),$('p','',x.why),$('p','','選項練習不計通過，請返回默寫獨立作答。'));},'bl1239-choice');b.dataset.option=String(item.k);b.append(ko(item.value));opts.append(b);
+  }
+  const nav=$('div','bl1239-actions');nav.append(btn('返回默寫測驗 ›',test));panel.append(opts,feedback,nav);host.append(panel);paintMode();
+ }
+ study();return host;
 }
 function blockExercise(x,t='blocks'){
  const base=x.words.map((word,i)=>({word,i}));
