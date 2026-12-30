@@ -1,0 +1,26 @@
+from pathlib import Path
+import sys
+helper=(Path(__file__).resolve().parent/'helper.js').read_text()
+for file in sys.argv[1:]:
+ p=Path(file);s=p.read_text()
+ assert '<meta name="bana-content-version" content="1240">' in s and 'BANA_STORY_CONTEXT_1240:' in s
+ assert 'BANA_HISTORICAL_MAKEUP_1241:' not in s
+ def swap(a,b):
+  global s
+  assert s.count(a)==1,(file,s.count(a),a[:150])
+  s=s.replace(a,b,1)
+ swap('async function calendarMakeup1234(source,trigger,d){',helper+'\nasync function calendarMakeup1234(source,trigger,d){\n if(typeof historicalDate1241==='function'&&historicalDate1241(d))return historicalMakeup1241(source,trigger,d);')
+ swap(" const clean=makeupRows(rows,scope);\n const old=host.querySelector(':scope > [data-bana-makeup-story]');"," const historical=typeof historicalDate1241==='function'&&historicalDate1241(d);\n const clean=historical?historicalClean1241(rows):makeupRows(rows,scope);\n const old=host.querySelector(':scope > [data-bana-makeup-story]');")
+ swap(" if(clean.length)section.append(button('讀這天的單字故事',e=>void openMakeup(source,e.currentTarget,d,clean,scope)));"," if(historical)section.append(button('讀這天的單字故事',e=>void historicalMakeup1241(source,e.currentTarget,d),'bws-btn primary'));\n else if(clean.length)section.append(button('讀這天的單字故事',e=>void openMakeup(source,e.currentTarget,d,clean,scope)));")
+ swap("tag('p',clean.length?'只用當天保存的 '+clean.length+' 字，最多 6 字一組，補做故事進度獨立保存。':'這天沒有完整原字表，不會另外派新字。')","tag('p',historical?'核對原日期保存字表及缺少故事的組別，不另外派新字。':clean.length?'只用當天保存的 '+clean.length+' 字，最多 6 字一組，補做故事進度獨立保存。':'這天沒有完整原字表，不會另外派新字。')")
+ swap(" b.append(tag('p','僅查看原清單，不變更已作答、分數或今日新字。','bws-muted'));"," if(typeof historicalDate1241==='function'&&historicalDate1241(d)&&valid()&&sameAccount())b.append(button('接續這天的補做故事',()=>void historicalMakeup1241(source,from.trigger,d),'bws-btn primary'));\n b.append(tag('p','僅查看原清單，不變更已作答、分數或今日新字。','bws-muted'));")
+ swap(" if(!rows.length){b.append(tag('p','目前沒有可讀的保存故事。同步後將顯示同一帳號的原篇，不會用新故事冒充。'));return;}"," if(!rows.length){b.append(tag('p','目前沒有可讀的保存故事。同步後將顯示同一帳號的原篇，不會用新故事冒充。'));if(typeof historicalDate1241==='function'&&historicalDate1241(selectedDay))b.append(button('接續這天的補做故事',()=>void historicalMakeup1241(source,trigger,selectedDay),'bws-btn primary'));return;}")
+ swap("  if(calendarReturn)v.calendarDay=Number(select.value);\n  const chosen=orderedHistory1232","  if(calendarReturn)v.calendarDay=Number(select.value);\n  const selected=Number(select.value);if(typeof historicalDate1241==='function'&&historicalDate1241(selected))list.append(button('接續這天的補做故事',()=>void historicalMakeup1241(source,trigger,selected),'bws-btn primary'));\n  const chosen=orderedHistory1232")
+ swap("async function createIdolReview1231(id,item,episode){","async function createIdolReview1231(id,item,episode,{historicalMakeup=false}={}){")
+ swap("story:newStory,createdAt:today(),answers:null};\n const prior=reviewLoad(id);","story:newStory,createdAt:today(),answers:null,...(historicalMakeup?{bulk:true}:{})};\n const prior=reviewLoad(id);")
+ swap("async function createReview(id,record,rows,{onlyMissing=false,localOnly=false,initial=false,previousOverride=null}={}){","async function createReview(id,record,rows,{onlyMissing=false,localOnly=false,initial=false,previousOverride=null,historicalMakeup=false}={}){")
+ swap(" if(!story&&!initial&&previousOverride)try{story=authoredStory1228"," if(!story&&(historicalMakeup||!initial&&previousOverride))try{story=authoredStory1228")
+ swap(" if(initial&&story.title.startsWith('生活故事・'))story={...story,title:story.title.replace(/^生活故事・/u,'單字故事・')};"," if(historicalMakeup){\n  if(storyTemplate1227(story)||/^小狐狸本機短篇・(?:出門辦事的一天|週末和家人出遊|忙碌的上午|充實的一天|去看醫生|陪家人看診|健康檢查|回想就醫經過)$/u.test(story?.title||''))throw authoredError||Object.assign(Error('缺少可核對的自然情境'),{code:'STORY_HISTORICAL_NATURAL_CONTEXT'});\n  if(!idolIs1231(story))try{story=idolBridge1231(story,targets,{episode:record.episode||1,seed:key,review:true});}catch{/* Keep independently validated natural scene, never a fixed word-card template. */}\n }\n if(initial&&(!historicalMakeup||!idolIs1231(story))&&story.title.startsWith('生活故事・'))story={...story,title:story.title.replace(/^生活故事・/u,'單字故事・')};")
+ swap(" const b=frame('舊字故事回訪・'+iso(r.day).slice(5).replace('-','/'),'重新讀同一批 '+r.rows.length+' 字；不會改寫原始掌握紀錄。');"," const b=frame((v.historicalMakeup1241?'補做單字故事・':'舊字故事回訪・')+iso(r.day).slice(5).replace('-','/'),'重新讀同一批 '+r.rows.length+' 字；不會改寫原始掌握紀錄。');")
+ swap("  b.append(button('換新情境，再產生一篇',()=>void launchReview(v,v.record,v.rows),'bws-btn primary'),button('選其他舊字組',()=>void openReviewPicker(v.source,v.trigger)),button('歷史故事',()=>openStoryHistory(v.source,v.trigger,r.day),'bws-btn'));return;","  if(v.historicalMakeup1241){b.append(button('返回這天的補做故事',()=>void historicalMakeup1241(v.source,v.trigger,r.day),'bws-btn primary'),button('歷史故事',()=>openStoryHistory(v.source,v.trigger,r.day,true,true),'bws-btn'));return;}\n  b.append(button('換新情境，再產生一篇',()=>void launchReview(v,v.record,v.rows),'bws-btn primary'),button('選其他舊字組',()=>void openReviewPicker(v.source,v.trigger)),button('歷史故事',()=>openStoryHistory(v.source,v.trigger,r.day),'bws-btn'));return;")
+ p.write_text(s);print('BANA 1241 historical selected-day story recovery:',p)
