@@ -5,7 +5,7 @@ const types=['dialogue','blocks','verbs','particles'];
 const suffix={dialogue:'Dialogue',blocks:'Blocks',verbs:'Verbs',particles:'Particles'};
 const field=t=>'_banaLanguageLabProgress1239'+suffix[t]+'V1';
 const ids={
- dialogue:new Set(D.dialogues.flatMap(x=>x.qs.map(q=>q.id))),
+ dialogue:new Set(D.dialogues.flatMap(x=>[...x.qs.map(q=>q.id),x.arrange.id])),
  blocks:new Set(D.blocks.map(x=>x.id)),
  verbs:new Set(D.verbs.flatMap(x=>[0,1,2].map(i=>x.id+'-'+i))),
  particles:new Set(D.particles.map(x=>x.id))
