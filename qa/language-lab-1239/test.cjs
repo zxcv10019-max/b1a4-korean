@@ -2,14 +2,21 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('n
 const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 function idScript(s,id){const o=s.indexOf('<script id="'+id+'">');assert(o>=0,id);const p=s.indexOf('>',o)+1;return s.slice(p,s.indexOf('</script>',p));}
 function cut(s,a,b){const i=s.indexOf(a),j=s.indexOf(b,i+1);assert(i>=0&&j>i,[a,b]);return s.slice(i,j);}
-const summary0={dialogue:{passed:0,total:10,attempts:0,correct:0},blocks:{passed:0,total:15,attempts:0,correct:0},verbs:{passed:0,total:12,attempts:0,correct:0},particles:{passed:0,total:18,attempts:0,correct:0}};
+// Synthetic source-bank records only; not a copy of the owner's private bank.
+const BOOK='大家的韓國語',m=(id,n=2)=>({id,sourceBook:BOOK,sourceLesson:n}),v=(id,term,definition,n=2)=>({...m(id,n),term,definition,bankId:'fixture-bank-'+n,bankName:'隔離假資料'}),l=(id,role,kr,zh)=>({id,role,kr,zh});
+const g={...m('fixture-g-topic'),title:'은/는',groupId:'source:fixture-g-topic',raw:{meaning:'主題助詞',rule:'收音有無決定 은/는。',examples:[{kr:'저는 오늘 집에서 공부해요.',zh:'我今天在家學習。'}],contentBlocksVersion:1,notebookBlocks:[{type:'text',text:'原始假資料筆記'}]}};
+const gObj={...m('fixture-g-object'),title:'을/를',groupId:'source:fixture-g-object',raw:{meaning:'受詞助詞',examples:[{kr:'커피를 마셔요.',zh:'喝咖啡。'}]}};
+const dialogue={...m('fixture-d'),title:'假資料對話',grammarIds:[g.id,gObj.id],vocabIds:['k','h','c','o','me'],raw:{lines:[l('r1','A','저는 오늘 집에서 공부해요.','我今天在家學習。'),l('r2','B','지금 커피를 마셔요.','現在喝咖啡。'),l('r3','A','친구는 학교에 가요.','朋友去學校。'),l('r4','B','저는 집에서 집에서 쉬어요.','我在家，在家休息。')]}};
+const sourceFixture={grammar:[g,gObj],dialogue:[dialogue],vocabulary:[v('k','집','家'),v('h','오늘','今天'),v('c','커피','咖啡'),v('o','공부하다','學習'),v('me','저','我'),v('v1','가다','去'),v('v2','먹다','吃'),v('v3','마시다','喝水（非精確）'),v('v10','쓰다','寫；使用'),v('false','가다','以前',3)]};
+
+const zero=t=>Object.fromEntries(['dialogue','blocks','verbs','particles'].map(k=>[k,{passed:0,total:t[k]||0,attempts:0,correct:0}]));const summary0=zero({dialogue:1,blocks:2,verbs:4,particles:4}),notReady=zero({});
 const name={dialogue:'對話句型課',blocks:'積木造句',verbs:'動詞變化',particles:'助詞練習'};
 const fixture={folders:Array.from({length:239},(_,i)=>({id:'folder-'+i,words:Array.from({length:i<141?24:23},(_,w)=>'fixture-'+i+'-'+w)})),grades:{daily:[{date:'2026-12-21',correct:30}],topik:[{date:'2026-12-22',correct:28}]},archive:{_banaWordArchiveV1_2026_12:{fixture:'verified'}},today:{date:'2026-12-30',daily:[],topik:[]},story:{id:'old_story',answers:[1,0,2]}};
 assert.equal(fixture.folders.reduce((n,x)=>n+x.words.length,0),5638);
 const before=hash(fixture);
 async function run(browser,file,width,hasTouch){
  const s=fs.readFileSync(file,'utf8');
- const data=idScript(s,'bana-language-lab-1239-data'),sync=idScript(s,'bana-language-lab-1239-sync'),ui=idScript(s,'bana-language-lab-1239-ui');
+ const data=idScript(s,'bana-language-lab-1239-data'),source=idScript(s,'bana-language-lab-1239-source'),sync=idScript(s,'bana-language-lab-1239-sync'),ui=idScript(s,'bana-language-lab-1239-ui');
  const style=s.slice(s.indexOf('<style id="bana-language-lab-1239-css">')+39,s.indexOf('</style>',s.indexOf('<style id="bana-language-lab-1239-css">')));
  const baseMarkup=s.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
  const css=[...baseMarkup.matchAll(/<style(?:\s[^>]*)?>([\s\S]*?)<\/style>/gi)].map(x=>x[1]).join('\n');
@@ -32,25 +39,20 @@ async function run(browser,file,width,hasTouch){
   external.push(r.request().url());return r.abort();
  });
  await page.goto('http://fixture.local/');
- await page.evaluate(f=>{
+ await page.evaluate(({legacy,bank})=>{
   window.root=window;window.activeUID='userA';window.banaDailyMustCloud={uid:()=>activeUID};
   window.calls=[];window.banaTopikPlayer={play:(text,b,{status,rate})=>{calls.push({text,rate});status.textContent='播放測試';return true;},stopWithin:()=>{}};
   window.tag=(n,x='',cls)=>{const e=document.createElement(n);if(x)e.textContent=x;if(cls)e.className=cls;return e};
   window.button=(text,fn,cls)=>{const e=tag('button',text,cls);e.onclick=fn;return e};
   window.banaGrammarNotebook={html:(blocks,examples)=>'<p>'+blocks[0].text+'</p><p>'+examples[0].kr+'｜'+examples[0].zh+'</p>'};
-  window.g={id:'contrast',lesson:5,title:'-지만',original:{meaning:'但是',contentBlocksVersion:1,notebookBlocks:[{type:'text',text:'原文法筆記：前後對比'}],examples:[{kr:'작지만 예뻐요.',zh:'小但是漂亮。'}]},rules:[{family:'contrast'}]};
-  window.banaCourseP0={snapshot:()=>({grammar:[{sourceBook:'大家的韓國語',sourceLesson:g.lesson,title:g.title,id:g.id,groupId:'alias:contrast',raw:g.original}]})};
-  localStorage.setItem('legacyFixture',JSON.stringify(f));localStorage.setItem('banaSyncOwner','userA');
- },fixture);
- for(const content of [data,sync,ui])await page.addScriptTag({content});
- const staticProof=await page.evaluate(()=>{
-  const d=BanaLanguageLabData1239;
-  const ids=d.dialogues.flatMap(x=>[...x.qs.map(q=>q.id),x.arrange.id]).concat(d.blocks.map(x=>x.id),d.verbs.map(x=>x.id),d.particles.map(x=>x.id));
-  const qOk=[...d.dialogues.flatMap(x=>x.qs),...d.particles].every(q=>q.choices.length===new Set(q.choices).size&&q.answer>=0&&q.answer<q.choices.length);
-  const vOk=d.verbs.every(v=>v.forms.length===3&&v.wrong.length===3&&v.forms.every((x,i)=>x!==v.wrong[i]));
-  return {ids:ids.length,unique:new Set(ids).size,qOk,vOk,counts:[d.dialogues.length,d.blocks.length,d.verbs.length,d.particles.length],cloudWrite:BanaLanguageLab1239.status().cloudWrite};
- });
- assert.equal(staticProof.ids,staticProof.unique);assert(staticProof.qOk&&staticProof.vOk&&!staticProof.cloudWrite);assert.deepEqual(staticProof.counts,[10,15,12,18]);
+  window.sourceBankFixture=bank;window.sourceReads=0;const g0=bank.grammar[0];window.g={id:g0.id,lesson:g0.sourceLesson,title:g0.title,original:g0.raw,rules:[{family:'particle-topic'}]};
+  window.banaCourseP0={snapshot:()=>{sourceReads++;return sourceBankFixture;}};
+  localStorage.setItem('legacyFixture',JSON.stringify(legacy));localStorage.setItem('banaSyncOwner','userA');
+ },{legacy:fixture,bank:sourceFixture});
+ for(const content of [data,source,sync,ui])await page.addScriptTag({content});
+ const staticProof=await page.evaluate(()=>{const S=BanaLanguageLabSource1239,D=BanaLanguageLabData1239,m=S.build(sourceBankFixture,D);window.fixtureModel=m;const qOk=[...m.dialogues.flatMap(x=>x.qs),...m.particles].every(q=>q.choices.length===new Set(q.choices).size&&q.answer>=0&&q.answer<q.choices.length);return {counts:m.counts,qOk,valid:['dialogue','blocks','verbs','particles'].every(t=>[...S.assessmentIds(m,t)].every(id=>S.validProgressId(t,id))),original:m.dialogues[0].lines.map(x=>x[1]),source:m.dialogues[0].source.dialogueId};});
+ assert(staticProof.qOk&&staticProof.valid);assert.deepEqual(staticProof.counts,{dialogue:1,blocks:2,verbs:4,particles:4});assert.deepEqual(staticProof.original,dialogue.raw.lines.map(x=>x.kr));assert.equal(staticProof.source,dialogue.id);
+ const sourceBefore=hash(sourceFixture);
  const dlg=page.locator('dialog.bl1239-shell'),progress=()=>page.evaluate(()=>BanaLanguageLab1239.summary());
  const openEntry=async()=>{await page.locator('#banaCourseP1Home .bl1239-entry-btn').click();await dlg.waitFor();assert(await dlg.isVisible());};
  const exit=async()=>{await dlg.getByRole('button',{name:'‹ 返回 BANA',exact:true}).click();assert.equal(await dlg.count(),0)};
@@ -80,13 +82,13 @@ async function run(browser,file,width,hasTouch){
  await dlg.getByRole('button',{name:'隱藏中文翻譯'}).click();assert.equal(await dlg.locator('.bl1239-translation').count(),0);
  await dlg.getByRole('button',{name:'🔊 聽讀練習'}).click();assert.deepEqual(await page.evaluate(()=>calls),[]);
  await dlg.getByLabel('播放速度').selectOption('0.8');
- await dlg.getByRole('button',{name:'播放韓文：어서 오세요. 무엇을 드릴까요?',exact:true}).click();
- assert.deepEqual(await page.evaluate(()=>calls),[{text:'어서 오세요. 무엇을 드릴까요?',rate:.8}]);
- await dlg.getByRole('button',{name:/播放韓文：어서 오세요.*따뜻한 차/}).click();
+ await dlg.getByRole('button',{name:'播放韓文：저는 오늘 집에서 공부해요.',exact:true}).click();
+ assert.deepEqual(await page.evaluate(()=>calls),[{text:'저는 오늘 집에서 공부해요.',rate:.8}]);
+ await dlg.getByRole('button',{name:/播放韓文：저는 오늘 집에서 공부해요.*지금 커피를 마셔요/}).click();
  assert.equal((await page.evaluate(()=>calls)).length,2);await snap('dialogue-audio');
  await dlg.getByRole('button',{name:'🔇 靜音練習'}).click();
  const next=()=>dlg.getByRole('button',{name:'下一步 ›',exact:true}).click();
- await next();assert.equal(await dlg.locator('.bl1239-wordcard').count(),5);await snap('dialogue-words');
+ await next();assert.equal(await dlg.locator('.bl1239-wordcard').count(),4);await snap('dialogue-words');
  await next();assert.equal(await dlg.locator('.bl1239-example mark').count(),1);await snap('dialogue-grammar');
  await next();assert.equal(await dlg.locator('.bl1239-zone.answer [data-slot]').count(),4);
  const da=dlg.locator('.bl1239-zone.answer'),db=dlg.locator('.bl1239-zone.supply');
@@ -99,7 +101,7 @@ async function run(browser,file,width,hasTouch){
  await dlg.locator('.bl1239-question').first().getByRole('button',{name:'重做這題'}).click();
  await opt(0,0);assert.equal((await progress()).dialogue.passed,0);await opt(1,0);assert.equal((await progress()).dialogue.passed,1);
  await snap('dialogue-arrange');assert.equal((await page.evaluate(()=>calls)).length,2);
- await dlg.getByRole('button',{name:'完成這堂課'}).click();assert.equal(await dlg.locator('.bl1239-row').count(),10);
+ await dlg.getByRole('button',{name:'完成這堂課'}).click();assert.equal(await dlg.locator('.bl1239-row').count(),1);
  await tab('blocks');const answer=dlg.locator('[data-zone="answer"]'),supply=dlg.locator('[data-zone="supply"]');
  const selected=()=>answer.locator('[data-filled]').evaluateAll(es=>es.map(x=>+x.dataset.filled));
  async function drag(tile,target){
@@ -122,46 +124,50 @@ async function run(browser,file,width,hasTouch){
   }
   await page.waitForTimeout(150);assert.equal(await dlg.locator('.bl1239-ghost').count(),0);
  }
- // Wrong drag cannot fill a slot; valid alternative time-first sequence may.
+ // Wrong drag/click cannot fill a slot; source sentence uses recorded order, not arbitrary grammar rejection.
  await drag(2,answer.locator('[data-slot="0"]'));assert.deepEqual(await selected(),[]);
  assert.equal(await supply.locator('[data-tile="2"]').getAttribute('data-block-wrong'),'1');
  assert.equal(await supply.locator('[data-tile="2"]').evaluate(n=>getComputedStyle(n).animationName),'none');
  assert(!await supply.locator('[data-tile="2"]').isDisabled());
- await drag(1,answer.locator('[data-slot="0"]'));assert.deepEqual(await selected(),[1]);
- assert(await supply.locator('[data-tile="1"]').isDisabled());
- await drag(0,answer.locator('[data-slot="1"]'));assert.deepEqual(await selected(),[1,0]);
- await supply.locator('[data-tile="4"]').click();assert.deepEqual(await selected(),[1,0]);
- assert.equal(await supply.locator('[data-tile="4"]').getAttribute('data-block-wrong'),'1');await snap('blocks');
- await supply.locator('[data-tile="2"]').press('Enter');
- await supply.locator('[data-tile="3"]').click();await supply.locator('[data-tile="4"]').click();
- assert.deepEqual(await selected(),[1,0,2,3,4]);assert.equal((await progress()).blocks.passed,1);assert.equal((await progress()).dialogue.passed,1);
- assert.equal((await progress()).blocks.attempts,3);
+ await drag(0,answer.locator('[data-slot="0"]'));assert.deepEqual(await selected(),[0]);
+ assert(await supply.locator('[data-tile="0"]').isDisabled());
+ await drag(1,answer.locator('[data-slot="1"]'));assert.deepEqual(await selected(),[0,1]);
+ await supply.locator('[data-tile="3"]').click();assert.deepEqual(await selected(),[0,1]);
+ assert.equal(await supply.locator('[data-tile="3"]').getAttribute('data-block-wrong'),'1');await snap('blocks');
+ await supply.locator('[data-tile="2"]').press('Enter');await supply.locator('[data-tile="3"]').click();
+ assert.deepEqual(await selected(),[0,1,2,3]);assert.equal((await progress()).blocks.passed,1);assert.equal((await progress()).dialogue.passed,1);assert.equal((await progress()).blocks.attempts,3);
  await dlg.getByRole('button',{name:'‹ 返回 積木造句'}).click();await dlg.locator('.bl1239-row').nth(1).click();
- await dlg.getByText('用打字練習同一個句型',{exact:true}).click();await dlg.getByLabel('輸入韓文句子').fill('물 두 잔 주세요.');await dlg.getByRole('button',{name:'確認輸入'}).click();assert.equal(await dlg.locator('[data-filled]').count(),0);assert.equal((await progress()).blocks.passed,1);
- await dlg.getByLabel('輸入韓文句子').fill('물 한 잔 주세요');await dlg.getByRole('button',{name:'確認輸入'}).click();assert.equal((await progress()).blocks.passed,2);await snap('typing');
+ await dlg.getByText('用打字練習同一個句型',{exact:true}).click();await dlg.getByLabel('輸入韓文句子').fill('지금 커피를 마시지 않아요.');await dlg.getByRole('button',{name:'確認輸入'}).click();assert.equal(await dlg.locator('[data-filled]').count(),0);assert.equal((await progress()).blocks.passed,1);
+ await dlg.getByLabel('輸入韓文句子').fill('지금 커피를 마셔요');await dlg.getByRole('button',{name:'確認輸入'}).click();assert.equal((await progress()).blocks.passed,2);await snap('typing');
  await tab('verbs');assert.equal(await dlg.locator('.bl1239-forms tr').count(),3);await snap('verbs');
  for(let i=0;i<3;i++)await opt(i,0);assert.equal((await progress()).verbs.passed,1);
- await tab('particles');await snap('particles');await opt(0,0);assert.equal((await progress()).particles.passed,1);
+ await tab('particles');await snap('particles');await opt(0,await page.evaluate(()=>fixtureModel.particles[0].answer));assert.equal((await progress()).particles.passed,1);
  await exit();const saved=await progress();assert.deepEqual(Object.values(saved).map(x=>x.passed),[1,2,1,1]);
  // Reload the actual added scripts and storage. No automatic completion or cross-account sharing.
  await page.reload();
- await page.evaluate(()=>{window.root=window;window.activeUID='userA';window.banaDailyMustCloud={uid:()=>activeUID};window.tag=(n,x='',cls)=>{const e=document.createElement(n);if(x)e.textContent=x;if(cls)e.className=cls;return e};window.button=(s,fn,cls)=>{const e=tag('button',s,cls);e.onclick=fn;return e};window.banaGrammarNotebook={html:(blocks,examples)=>'<p>'+blocks[0].text+'</p><p>'+examples[0].kr+'｜'+examples[0].zh+'</p>'};window.g={id:'contrast',lesson:5,title:'-지만',original:{meaning:'但是',contentBlocksVersion:1,notebookBlocks:[{type:'text',text:'原文法筆記：前後對比'}],examples:[{kr:'작지만 예뻐요.',zh:'小但是漂亮。'}]},rules:[{family:'contrast'}]};});
- for(const content of [data,sync,ui])await page.addScriptTag({content});
- assert.deepEqual(await progress(),saved);await openEntry();assert.equal(await dlg.getByRole('button',{name:'🔇 靜音練習'}).getAttribute('aria-pressed'),'true');await exit();await page.evaluate(()=>activeUID='other-user');assert.deepEqual(await progress(),summary0);
- await page.evaluate(()=>activeUID=null);assert.deepEqual(await progress(),summary0);
+ await page.evaluate(bank=>{window.root=window;window.activeUID='userA';window.banaDailyMustCloud={uid:()=>activeUID};window.sourceBankFixture=bank;window.sourceReads=0;window.banaCourseP0={snapshot:()=>{sourceReads++;return sourceBankFixture;}};window.tag=(n,x='',cls)=>{const e=document.createElement(n);if(x)e.textContent=x;if(cls)e.className=cls;return e};window.button=(s,fn,cls)=>{const e=tag('button',s,cls);e.onclick=fn;return e};window.banaGrammarNotebook={html:(blocks,examples)=>'<p>'+blocks[0].text+'</p><p>'+examples[0].kr+'｜'+examples[0].zh+'</p>'};const g0=bank.grammar[0];window.g={id:g0.id,lesson:g0.sourceLesson,title:g0.title,original:g0.raw,rules:[{family:'particle-topic'}]};},sourceFixture);
+ for(const content of [data,source,sync,ui])await page.addScriptTag({content});
+ assert.deepEqual(await progress(),saved);await openEntry();assert.equal(await dlg.getByRole('button',{name:'🔇 靜音練習'}).getAttribute('aria-pressed'),'true');await exit();await page.evaluate(()=>activeUID='other-user');assert.deepEqual(await progress(),notReady);
+ await page.evaluate(()=>activeUID=null);assert.deepEqual(await progress(),notReady);
  await page.evaluate(()=>activeUID='userA');assert.deepEqual(await progress(),saved);
  // Actual existing story grammar popup adds a lab link; no story markup/notes replacement or grade write.
  const gfn=cut(s,'function grammarButton1230(v,m,caption){','function grammarQuestion1230(story){');
- await page.addScriptTag({content:gfn+';window.storyView={stage:"study"};document.querySelector(".bws-kr").append(grammarButton1230(storyView,{g,form:"예쁘지만"},"예쁘지만"));'});
+ await page.addScriptTag({content:gfn+';window.storyView={stage:"study"};document.querySelector(".bws-kr").append(grammarButton1230(storyView,{g,form:"저는"},"저는"));'});
  await page.locator('.bsf-grammar-mark').click();const note=page.locator('.bsf-grammar-explain');
- assert((await note.innerText()).includes('原文法筆記：前後對比'));await note.getByRole('button',{name:'🌱 練習這個文法'}).click();
- await dlg.waitFor();assert((await dlg.locator('.bl1239-context').innerText()).includes('第 5 課｜-지만'));await dlg.locator('.bl1239-context summary').click();assert((await dlg.locator('.bl1239-context').innerText()).includes('原文法筆記：前後對比'));
- await dlg.locator('.bl1239-card').filter({hasText:name.blocks}).click();assert.equal(await dlg.locator('.bl1239-row').count(),1);assert((await dlg.locator('.bl1239-row').first().innerText()).includes('漂亮'));
- await exit();assert.equal(await page.evaluate(()=>storyView.stage),'study');assert((await note.innerText()).includes('原文法筆記：前後對比'));
+ assert((await note.innerText()).includes('原始假資料筆記'));await note.getByRole('button',{name:'🌱 練習這個文法'}).click();
+ await dlg.waitFor();assert((await dlg.locator('.bl1239-context').innerText()).includes('第 2 課｜은/는'));await dlg.locator('.bl1239-context summary').click();assert((await dlg.locator('.bl1239-context').innerText()).includes('原始假資料筆記'));
+ await dlg.locator('.bl1239-card').filter({hasText:name.blocks}).click();assert.equal(await dlg.locator('.bl1239-row').count(),2);assert((await dlg.locator('.bl1239-row').first().innerText()).includes('在家學習'));
+ await exit();assert.equal(await page.evaluate(()=>storyView.stage),'study');assert((await note.innerText()).includes('原始假資料筆記'));
  // Simulate a new account during a question: never write to old or new account.
  await openEntry();await module('particles');await page.evaluate(()=>activeUID='other-user');await opt(0,0);
- assert((await dlg.locator('.bl1239-feedback').innerText()).includes('進度未儲存'));await exit();assert.deepEqual(await progress(),summary0);
+ assert((await dlg.locator('.bl1239-feedback').innerText()).includes('進度未儲存'));await exit();assert.deepEqual(await progress(),notReady);
  await page.evaluate(()=>activeUID='userA');assert.deepEqual(await progress(),saved);
+ // Changing source content must not credit old answers to a new question identity; original progress stays in storage.
+ const localBefore=await page.evaluate(()=>localStorage.getItem('banaLanguageLab1239:local:v1:uid%3AuserA'));
+ await page.evaluate(()=>{sourceBankFixture.dialogue[0].raw.lines[0].zh='今天我在家學習。';});const revised=await progress();assert.equal(revised.dialogue.passed,0);assert.equal(revised.blocks.passed,1);assert.equal(revised.verbs.passed,1);assert.equal(revised.particles.passed,1);assert.equal(await page.evaluate(()=>localStorage.getItem('banaLanguageLab1239:local:v1:uid%3AuserA')),localBefore);
+ await page.evaluate(bank=>sourceBankFixture=bank,sourceFixture);assert.deepEqual(await progress(),saved);assert.equal(hash(await page.evaluate(()=>sourceBankFixture)),sourceBefore);
+ // Signed-out or mismatched owner never reads private bank.
+ await page.evaluate(()=>{activeUID='other-user';sourceReads=0;});await openEntry();assert.deepEqual(await progress(),notReady);assert.equal(await page.evaluate(()=>sourceReads),0);await exit();await page.evaluate(()=>activeUID='userA');
  // On a vocabulary-only weekend, do not insert a scheduled module entry.
  await page.evaluate(()=>{const s=document.createElement('section');s.id='weekend-fixture';document.body.append(s);BanaLanguageLab1239.mountEntry(s,{vocabularyWeekend:true});});
  assert.equal(await page.locator('#weekend-fixture [data-bana-language-lab-1239]').count(),0);
@@ -169,7 +175,7 @@ async function run(browser,file,width,hasTouch){
  assert.equal(hash(stored),before);assert.equal(stored.folders.length,239);assert.equal(stored.folders.reduce((n,x)=>n+x.words.length,0),5638);
  assert.equal(errors.length,0,errors.join('\n'));
  assert.equal(external.filter(x=>/firebase|firestore|googleapis.*firestore/i.test(x)).length,0);
- console.log(file,width,hasTouch?'touch drag':'mouse drag','PASS: 4 independent tracks, correct/wrong, guided reject/tap/keyboard/typing, silent completion, independent dialogue arrangement, actual grammar note bridge, local owner guard/reload, legacy record digest, 239 / 5638, zero cloud writes');
+ console.log(file,width,hasTouch?'touch drag':'mouse drag','PASS: source-backed 4 independent tracks, source IDs and source mutation isolation, correct/wrong, guided reject/tap/keyboard/typing, silent completion, independent dialogue arrangement, actual grammar note bridge, local owner guard/reload, legacy record digest, 239 / 5638, zero cloud writes');
  await context.close();
 }
 (async()=>{
