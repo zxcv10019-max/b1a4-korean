@@ -9,7 +9,7 @@ for file in sys.argv[1:]:
   global s
   assert s.count(a)==1,(file,s.count(a),a[:150])
   s=s.replace(a,b,1)
- swap('async function calendarMakeup1234(source,trigger,d){',helper+'\nasync function calendarMakeup1234(source,trigger,d){\n if(typeof historicalDate1241==='function'&&historicalDate1241(d))return historicalMakeup1241(source,trigger,d);')
+ swap('async function calendarMakeup1234(source,trigger,d){',helper+'\nasync function calendarMakeup1234(source,trigger,d){\n if(typeof historicalDate1241===\"function\"&&historicalDate1241(d))return historicalMakeup1241(source,trigger,d);')
  swap(" const clean=makeupRows(rows,scope);\n const old=host.querySelector(':scope > [data-bana-makeup-story]');"," const historical=typeof historicalDate1241==='function'&&historicalDate1241(d);\n const clean=historical?historicalClean1241(rows):makeupRows(rows,scope);\n const old=host.querySelector(':scope > [data-bana-makeup-story]');")
  swap(" if(clean.length)section.append(button('讀這天的單字故事',e=>void openMakeup(source,e.currentTarget,d,clean,scope)));"," if(historical)section.append(button('讀這天的單字故事',e=>void historicalMakeup1241(source,e.currentTarget,d),'bws-btn primary'));\n else if(clean.length)section.append(button('讀這天的單字故事',e=>void openMakeup(source,e.currentTarget,d,clean,scope)));")
  swap("tag('p',clean.length?'只用當天保存的 '+clean.length+' 字，最多 6 字一組，補做故事進度獨立保存。':'這天沒有完整原字表，不會另外派新字。')","tag('p',historical?'核對原日期保存字表及缺少故事的組別，不另外派新字。':clean.length?'只用當天保存的 '+clean.length+' 字，最多 6 字一組，補做故事進度獨立保存。':'這天沒有完整原字表，不會另外派新字。')")
