@@ -50,7 +50,7 @@ function record(a,t,id,correct){
 }
 function itemPassed(t,x,state){
  const bucket=state[t]||{};
- const ids=t==='dialogue'?x.qs.map(q=>q.id):t==='verbs'?phases.map((_,i)=>x.id+'-'+i):[x.id];
+ const ids=t==='dialogue'?[...x.qs.map(q=>q.id),x.arrange.id]:t==='verbs'?phases.map((_,i)=>x.id+'-'+i):[x.id];
  return ids.every(id=>bucket[id]?.correct>0);
 }
 function summary(a=account()){
@@ -104,11 +104,26 @@ function notebook(g){
  }else if(g.explanation)box.append($('p','',g.explanation));
  d.append(box);return d;
 }
-function play(text,control,status){
+const modeKey='banaLanguageLab1239:mode:v1';
+const mode=()=>{try{return localStorage.getItem(modeKey)==='audio'?'audio':'silent';}catch{return 'silent';}};
+function setMode(value){
+ try{localStorage.setItem(modeKey,value);}catch{}
+ if(active){root.BanaStoryAudio?.stopWithin?.(active.dialog);root.banaTopikPlayer?.stopWithin?.(active.dialog);active.mode=value;paintMode();}
+}
+function paintMode(){
+ if(!active)return;
+ const audio=active.mode==='audio';
+ for(const b of active.dialog.querySelectorAll('[data-lab-mode]'))b.setAttribute('aria-pressed',String(b.dataset.labMode===active.mode));
+ for(const n of active.dialog.querySelectorAll('[data-lab-audio]'))n.hidden=!audio;
+ const msg=active.dialog.querySelector('.bl1239-mode-note');if(msg)msg.textContent=audio?'手動播放即可，不會自動發音，也不必開口。':'安靜閱讀、造句和作答，無須聽音或錄音。';
+}
+function play(text,control,status,rate=1){
+ if(active?.mode!=='audio')return;
  status.textContent='正在準備韓文發音…';
  try{
-  const started=root.BanaStoryAudio?.play?.(text,control,{status})||root.banaTopikPlayer?.play?.(text,control,{status});
-  if(!started)status.textContent='這台裝置目前沒有可用的韓文語音；請先確認裝置的韓文語音設定。';
+  // Existing BANA speech API accepts an isolated rate argument. No global rate changes.
+  const started=root.banaTopikPlayer?.play?.(text,control,{status,rate});
+  if(started===false||!root.banaTopikPlayer?.play)status.textContent='這台裝置目前沒有可用的韓文語音；請先確認裝置的韓文語音設定。';
  }catch{status.textContent='目前無法播放韓文，請稍後再試。';}
 }
 let active=null;
@@ -122,10 +137,10 @@ function setup(trigger,ctx){
  close();const dialog=$('dialog','bl1239-shell');dialog.setAttribute('aria-label','小狐狸的句型遊樂園');
  const head=$('header','bl1239-top'),back=btn('‹ 返回 BANA',close,'bl1239-back');
  const brand=$('div','bl1239-brand');brand.append($('strong','','🌱 小狐狸的句型遊樂園'),$('small','','用學過的韓文，說自己的句子。'));
- const syncText=$('small','bl1239-sync-status',syncStatus());syncText.setAttribute('role','status');brand.append(syncText);head.append(back,brand);const main=$('main','bl1239-main');dialog.append(head,main);document.body.append(dialog);
- active={dialog,main,trigger,ctx,owner:account(),screen:null,item:null,onlyRelated:!!ctx};
+ const syncText=$('small','bl1239-sync-status',syncStatus());syncText.setAttribute('role','status');brand.append(syncText);head.append(back,brand);const controls=$('div','bl1239-mode');controls.setAttribute('aria-label','練習方式');for(const [key,label] of [['silent','🔇 靜音練習'],['audio','🔊 聽讀練習']]){const b=btn(label,()=>setMode(key),'bl1239-mode-btn');b.dataset.labMode=key;controls.append(b);}controls.append($('small','bl1239-mode-note'));const main=$('main','bl1239-main');dialog.append(head,controls,main);document.body.append(dialog);
+ active={dialog,main,trigger,ctx,owner:account(),screen:null,item:null,onlyRelated:!!ctx,mode:mode(),lessonStep:0,lessonTranslation:false,lessonRate:1};
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.addEventListener('close',()=>{if(active?.dialog===dialog)close();});
- if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');return active;
+ if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');paintMode();return active;
 }
 function heading(title,sub){
  const h=$('div','bl1239-heading');const titleEl=$('h1','',title);titleEl.tabIndex=-1;
@@ -136,9 +151,9 @@ function redraw(){
  if(active.owner!==account()){active.main.replaceChildren(heading('帳號已切換','請關閉後重新進入，避免使用上一個帳號的進度。'),btn('返回',close));return;}
  root.BanaStoryAudio?.stopWithin?.(active.main);root.banaTopikPlayer?.stopWithin?.(active.main);
  active.main.replaceChildren();if(active.screen==='hub')hub();else if(active.item)exercise(active.screen,active.item);else list(active.screen);
- active.main.scrollTop=0;active.dialog.scrollTop=0;
+ active.main.scrollTop=0;active.dialog.scrollTop=0;paintMode();
 }
-function show(t,x=null){if(!active)return;active.screen=t;active.item=x;redraw();}
+function show(t,x=null){if(!active)return;if(active.item!==x||active.screen!==t){active.lessonStep=0;active.lessonTranslation=false;}active.screen=t;active.item=x;redraw();}
 function backToHub(){show('hub');}
 function moduleNav(t){
  const bar=$('nav','bl1239-nav');bar.setAttribute('aria-label','練習模組');
@@ -219,21 +234,75 @@ function choice(t,q){
  };
  render();return section;
 }
-function audioRow(text){
- const wrap=$('div','bl1239-audio'),status=$('span','bl1239-audio-status');status.setAttribute('role','status');
- const b=btn('🔊 發音',()=>play(text,b,status),'bl1239-audio-btn');b.setAttribute('aria-label','播放韓文：'+text);wrap.append(b,status);return wrap;
+function audioRow(text,label='🔊 發音',course=false){
+ const wrap=$('div','bl1239-audio');wrap.dataset.labAudio='1';
+ const status=$('span','bl1239-audio-status');status.setAttribute('role','status');
+ const b=btn(label,()=>play(text,b,status,course?active.lessonRate:1),'bl1239-audio-btn');b.setAttribute('aria-label','播放韓文：'+text);wrap.append(b,status);return wrap;
+}
+const lessonStages=['讀對話','新單字','句型文法','組句與確認'];
+function lessonNav(step){
+ const n=$('section','bl1239-stepnav');n.setAttribute('aria-label','對話課進度');
+ n.append($('span','bl1239-stepcount','步驟 '+(step+1)+' / '+lessonStages.length));
+ const progress=$('progress');progress.max=4;progress.value=step+1;progress.setAttribute('aria-label','本課步驟');n.append(progress);
+ const labels=$('div','bl1239-step-labels');for(let i=0;i<4;i++){const x=$('span',i===step?'current':'',String(i+1)+'・'+lessonStages[i]);if(i===step)x.setAttribute('aria-current','step');labels.append(x);}n.append(labels);return n;
+}
+function lessonStep(x,main){
+ const step=active.lessonStep;main.append(lessonNav(step));
+ if(step===0){
+  const story=$('section','bl1239-story bl1239-chat');story.append($('h2','','情境對話'),$('p','bl1239-muted','先讀韓文，想想兩人在說什麼。不必播放就能繼續。'));
+  const controls=$('div','bl1239-lesson-controls');
+  const translation=btn(active.lessonTranslation?'隱藏中文翻譯':'顯示中文翻譯',()=>{active.lessonTranslation=!active.lessonTranslation;redraw();},'bl1239-btn alt');
+  translation.setAttribute('aria-expanded',String(active.lessonTranslation));controls.append(translation);
+  const speech=$('div','bl1239-speech');speech.dataset.labAudio='1';
+  const speed=$('select','bl1239-speed');speed.setAttribute('aria-label','播放速度');
+  for(const [v,label] of [[.8,'慢速 0.8×'],[1,'正常 1×'],[1.15,'較快 1.15×']]){const o=$('option','',label);o.value=String(v);speed.append(o);}
+  speed.value=String(active.lessonRate);speed.addEventListener('change',()=>{active.lessonRate=Number(speed.value);});
+  speech.append(speed,audioRow(x.lines.map(line=>line[1]).join(' '),'▶ 播放整段對話',true));controls.append(speech);story.append(controls);
+  for(const [i,[speaker,korean,chinese]] of x.lines.entries()){
+   const line=$('article','bl1239-line '+(i%2?'right':'left'));line.append($('small','bl1239-speaker',speaker),ko(korean));
+   if(active.lessonTranslation)line.append($('p','bl1239-translation',chinese));
+   line.append(audioRow(korean,'🔊 發音',true));story.append(line);
+  }
+  main.append(story);
+ }else if(step===1){
+  const state=read(active.owner),prior=new Set(D.dialogues.filter(d=>d!==x&&itemPassed('dialogue',d,state)).flatMap(d=>d.words.map(w=>w[0])));
+  const learned=x.words.filter(w=>prior.has(w[0])),fresh=x.words.filter(w=>!prior.has(w[0]));
+  const wrap=$('section','bl1239-story');wrap.append($('h2','','這堂課的單字'),$('p','bl1239-muted','這裡的「已出現」只表示曾在通過的對話課遇過，不代表已背熟，也不改動每日與 TOPIK 掌握紀錄。'));
+  function wordCard(w){const card=$('article','bl1239-wordcard');card.append(ko(w[0]),$('span','bl1239-pos',w[1]),$('p','',w[2]),audioRow(w[0],'🔊 發音',true));return card;}
+  const list=$('div','bl1239-wordgrid');for(const w of fresh)list.append(wordCard(w));wrap.append(list);
+  if(!fresh.length)wrap.append($('p','','本課詞都曾在其他已通過的對話課出現。'));
+  if(learned.length){const fold=$('details','bl1239-note');fold.append($('summary','','曾在通過課出現的單字（'+learned.length+'）'));const old=$('div','bl1239-wordgrid');for(const w of learned)old.append(wordCard(w));fold.append(old);wrap.append(fold);}
+  main.append(wrap);
+ }else if(step===2){
+  const wrap=$('section','bl1239-pattern');wrap.append($('h2','','本課主要句型'),ko(x.pattern[0]),$('p','',x.pattern[1]));
+  const sample=$('p','bl1239-example');sample.lang='ko';sample.append(document.createTextNode(x.example[0]),$('mark','',x.example[1]),document.createTextNode(x.example[2]));
+  wrap.append(sample,$('p','',x.exampleZh),audioRow(x.example.join(''),'🔊 例句發音',true));
+  const ns=actualNotes(x.tags);
+  if(ns.length){const old=$('details','bl1239-note');old.append($('summary','','相關課本文法原筆記（'+ns.length+'）'));for(const n of ns)old.append(notebook(n));wrap.append(old);}
+  main.append(wrap);
+ }else{
+  main.append($('h2','','先用剛學的句型組句'),$('p','bl1239-tip',x.arrange.zh+'｜'+x.arrange.hint),blockExercise(x.arrange,'dialogue'));
+  main.append($('h2','','再確認情境意思'));for(const q of x.qs)main.append(choice('dialogue',q));
+ }
+ const nav=$('div','bl1239-lesson-footer');
+ if(step>0)nav.append(btn('‹ 上一步',()=>{active.lessonStep--;redraw();},'bl1239-btn alt'));
+ else nav.append(btn('回對話課清單',()=>show('dialogue'),'bl1239-btn alt'));
+ if(step<3)nav.append(btn('下一步 ›',()=>{active.lessonStep++;redraw();}));
+ else{
+  const finishStatus=$('div','bl1239-finish-status');finishStatus.setAttribute('role','status');
+  nav.append(btn('完成這堂課',()=>{
+   if(itemPassed('dialogue',x,read(active.owner))){show('dialogue');}
+   else finishStatus.textContent='請先正確完成本課組句及兩題情境確認，練習不必播放音訊。';
+  }));main.append(finishStatus);
+ }
+ main.append(nav);
 }
 function exercise(t,x){
  const main=active.main;main.append(btn('‹ 返回 '+meta[t].title,()=>show(t),'bl1239-link'),moduleNav(t),heading(itemTitle(t,x,0),meta[t].sub));
  if(active.ctx){const ctx=sourceBox();if(ctx)main.append(ctx);}
- else {const ns=actualNotes(tagsOf(t,x));if(ns.length){const box=$('aside','bl1239-notes');box.append($('h3','','連結你原有的課本文法'));for(const n of ns)box.append(notebook(n));main.append(box);}}
+ else if(t!=='dialogue'){const ns=actualNotes(tagsOf(t,x));if(ns.length){const box=$('aside','bl1239-notes');box.append($('h3','','連結你原有的課本文法'));for(const n of ns)box.append(notebook(n));main.append(box);}}
  if(t==='dialogue'){
-  const story=$('section','bl1239-story');story.append($('h2','','先讀情境對話'));
-  for(const [speaker,korean,chinese] of x.lines){
-   const line=$('article','bl1239-line');line.append($('small','bl1239-speaker',speaker),ko(korean),$('p','',chinese),audioRow(korean));story.append(line);
-  }
-  const pattern=$('section','bl1239-pattern');pattern.append($('h2','','句型小卡'),ko(x.pattern[0]),$('p','',x.pattern[1]),$('p','',x.pattern[2]));
-  main.append(story,pattern,$('h2','','情境小測驗'));for(const q of x.qs)main.append(choice(t,q));
+  lessonStep(x,main);return;
  }else if(t==='blocks'){
   main.append($('p','bl1239-tip',x.hint),blockExercise(x));
  }else if(t==='verbs'){
@@ -250,8 +319,8 @@ function exercise(t,x){
  if(index>=0&&index<next.length-1)foot.append(btn('下一個練習 ›',()=>show(t,next[index+1])));
  main.append(foot);
 }
-function blockExercise(x){
- const t='blocks',base=x.words.map((word,i)=>({word,i}));
+function blockExercise(x,t='blocks'){
+ const base=x.words.map((word,i)=>({word,i}));
  // Deterministic rotation + reverse ensures every exercise starts away from the target order.
  let bank=base.map(z=>z.i).reverse();const shift=[...x.id].reduce((a,b)=>a+b.charCodeAt(0),0)%bank.length;
  bank=bank.slice(shift).concat(bank.slice(0,shift));if(bank.every((a,i)=>a===i))bank.reverse();
