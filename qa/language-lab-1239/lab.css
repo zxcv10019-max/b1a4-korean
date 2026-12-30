@@ -164,3 +164,10 @@
  .bl1239-shell .bl1239-wordcard .bl1239-ko{font-size:19px}
  .bl1239-shell .bl1239-slot{min-width:53px;min-height:46px;padding:5px 8px}
 }
+
+.bl1239-shell .bl1239-typing{margin:12px 0 0;border:1px solid #d2dfcb;background:#fffdf6;border-radius:12px;padding:9px 12px;color:#44614b;}
+.bl1239-shell .bl1239-typing summary{font-size:14px;font-weight:700;cursor:pointer;}
+.bl1239-shell .bl1239-typeform{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;}
+.bl1239-shell .bl1239-typeform p{font-size:12px;color:#617267;width:100%;margin:7px 0 0;}
+.bl1239-shell .bl1239-typeinput{width:100%;max-width:620px;min-width:0;flex:1 1 180px;border:1px solid #b9cab4;background:#fcfdf7;color:#355745;border-radius:10px;min-height:46px;padding:8px 11px;font:inherit;font-size:18px;}
+.bl1239-shell .bl1239-typeinput[aria-invalid=true]{border:2px solid #d76259;background:#fbdcd6;}
