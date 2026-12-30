@@ -6,23 +6,47 @@ const meta={dialogue:{title:'對話句型課',icon:'💬',sub:'一堂課・一�
 const items={dialogue:D.dialogues,blocks:D.blocks,verbs:D.verbs,particles:D.particles};
 const phases=['現在禮貌式','過去禮貌式','未來計畫'];
 const account=()=>{try{const uid=root.banaDailyMustCloud?.uid?.();return typeof uid==='string'&&uid?'uid:'+uid:'guest';}catch{return 'guest';}};
-const key=a=>'banaLanguageLab1239:local:v1:'+encodeURIComponent(a);
-const validIds=Object.fromEntries(types.map(t=>[t,new Set(items[t].flatMap(x=>t==='dialogue'?x.qs.map(q=>q.id):t==='verbs'?phases.map((_,i)=>x.id+'-'+i):[x.id]))]));
+const Sync=root.BanaLanguageLabSync1239;if(!Sync)return;
+let syncTimer=null,syncBusy=null,syncAgain=false,lastSync=null;
 function read(a){
- const out=Object.fromEntries(types.map(t=>[t,{}]));
- try{const saved=JSON.parse(root.localStorage.getItem(key(a))||'null');
-  if(saved?.schema!==1)return out;
-  for(const t of types)for(const [id,v] of Object.entries(saved.tracks?.[t]||{})){
-   if(!validIds[t].has(id)||!v||!Number.isSafeInteger(v.attempts)||!Number.isSafeInteger(v.correct)||v.attempts<0||v.correct<0||v.correct>v.attempts)continue;
-   out[t][id]={attempts:v.attempts,correct:v.correct};
-  }
- }catch{}return out;
+ try{return Sync.aggregate(Sync.localRead(a,root.localStorage));}
+ catch{lastSync={account:a,error:'本機進度格式異常；原檔保留，不會覆寫。'};return Sync.aggregate(null);}
+}
+function syncStatus(){
+ const a=account();
+ if(a==='guest')return '訪客進度只存本機，登入後另外保存。';
+ if(lastSync?.account!==a)return '本機進度獨立保存・雲端讀回待確認';
+ if(lastSync.error)return lastSync.error;
+ if(lastSync.pending)return '雲端寫入關閉或待同步・本機作答保留';
+ return '獨立進度雲端讀回完成・原紀錄不變';
+}
+function paintSync(){
+ if(active?.owner===account()){
+  const n=active.dialog.querySelector('.bl1239-sync-status');if(n)n.textContent=syncStatus();
+ }
+}
+function queueSync(){
+ const a=account(),adapter=root.banaLanguageLabAccount1239,id=a.startsWith('uid:')?a.slice(4):null;
+ if(!id||!adapter?.active(id))return;
+ if(syncBusy){syncAgain=true;return;}
+ clearTimeout(syncTimer);syncTimer=setTimeout(()=>void runSync(),900);
+}
+async function runSync(){
+ const a=account(),adapter=root.banaLanguageLabAccount1239,id=a.startsWith('uid:')?a.slice(4):null;
+ if(!id||!adapter?.active(id)||syncBusy||navigator.onLine===false)return;
+ syncBusy=a;
+ try{
+  const local=Sync.localRead(a,root.localStorage),r=await adapter.sync(id,local);
+  if(account()!==a||!adapter.active(id))return;
+  const latest=Sync.localRead(a,root.localStorage),combined=Sync.combine(latest,r.fields);
+  Sync.localWrite(a,combined,root.localStorage);lastSync={account:a,pending:r.pending,cloudWrite:r.cloudWrite};
+  if(active?.owner===a&&!active.item&&JSON.stringify(Sync.aggregate(latest))!==JSON.stringify(Sync.aggregate(combined)))redraw();
+ }catch(e){if(account()===a)lastSync={account:a,error:'獨立進度雲端讀回尚未確認・本機作答保留（'+String(e?.message||'pending').slice(0,80)+'）'};}
+ finally{syncBusy=null;paintSync();if(syncAgain){syncAgain=false;queueSync();}}
 }
 function record(a,t,id,correct){
- if(a!==account()||!validIds[t]?.has(id))return false;
- const tracks=read(a);const v=tracks[t][id]||{attempts:0,correct:0};
- tracks[t][id]={attempts:Math.min(999999,v.attempts+1),correct:Math.min(999999,v.correct+(correct?1:0))};
- try{root.localStorage.setItem(key(a),JSON.stringify({schema:1,tracks}));return true;}catch{return false;}
+ if(a!==account())return false;
+ try{Sync.localRecord(a,t,id,correct,root.localStorage);queueSync();return true;}catch{return false;}
 }
 function itemPassed(t,x,state){
  const bucket=state[t]||{};
@@ -98,7 +122,7 @@ function setup(trigger,ctx){
  close();const dialog=$('dialog','bl1239-shell');dialog.setAttribute('aria-label','小狐狸的句型遊樂園');
  const head=$('header','bl1239-top'),back=btn('‹ 返回 BANA',close,'bl1239-back');
  const brand=$('div','bl1239-brand');brand.append($('strong','','🌱 小狐狸的句型遊樂園'),$('small','','用學過的韓文，說自己的句子。'));
- head.append(back,brand);const main=$('main','bl1239-main');dialog.append(head,main);document.body.append(dialog);
+ const syncText=$('small','bl1239-sync-status',syncStatus());syncText.setAttribute('role','status');brand.append(syncText);head.append(back,brand);const main=$('main','bl1239-main');dialog.append(head,main);document.body.append(dialog);
  active={dialog,main,trigger,ctx,owner:account(),screen:null,item:null,onlyRelated:!!ctx};
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.addEventListener('close',()=>{if(active?.dialog===dialog)close();});
  if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');return active;
@@ -140,7 +164,7 @@ function hub(){
   if(a.ctx&&a.onlyRelated)txt.append($('small','bl1239-related',pool(t).length+' 項符合原文法'));
   card.append(face,txt,meter,count,$('span','bl1239-arrow','開始練習 ›'));grid.append(card);
  }
- main.append(grid,$('p','bl1239-local','進度保存在這台裝置、依帳號分開；候選版不寫入雲端、不修改題庫或既有作答。'));
+ main.append(grid,$('p','bl1239-local','四區作答分開記錄。雲端獨立寫入受額外開關控制，停寫時保留本機待同步；不修改題庫或既有作答。'));
 }
 function itemTitle(t,x,i){
  if(t==='dialogue')return '第 '+(items[t].indexOf(x)+1)+' 課｜'+x.title;
@@ -298,7 +322,7 @@ function blockExercise(x){
  tools.append(clear,check);section.append(line,$('label','bl1239-field','我的句子'),answer,$('label','bl1239-field','字塊'),supply,tools,feedback);render();return section;
 }
 function open(t='hub',trigger=null,ctx=null){
- setup(trigger||document.activeElement,ctx);show(types.includes(t)?t:'hub');
+ setup(trigger||document.activeElement,ctx);show(types.includes(t)?t:'hub');queueSync();
 }
 function storyEntry(g,form){
  const ctx={g,form};const b=btn('🌱 練習這個文法',e=>{e.stopPropagation();open('hub',b,ctx);},'bl1239-story-link');
@@ -311,7 +335,8 @@ function mountEntry(panel,p){
  const entry=btn('',()=>open('hub',entry),'bl1239-entry-btn');entry.append($('span','bl1239-entry-icon','🦊'),$('span','bl1239-entry-title','句型遊樂園'),$('small','','對話・積木・動詞・助詞'),$('span','bl1239-entry-arrow','自由練習 ›'));
  div.append(entry);panel.append(div);
 }
-root.BanaLanguageLab1239=Object.freeze({open,storyEntry,mountEntry,summary:()=>summary(),status:()=>({storage:'local',cloudWrite:false}),contextTags});
+root.BanaLanguageLab1239=Object.freeze({open,storyEntry,mountEntry,summary:()=>summary(),status:()=>({storage:'local',cloudWrite:lastSync?.account===account()&&lastSync?.cloudWrite===true,pending:lastSync?.account===account()&&lastSync?.pending===true}),contextTags});
+for(const ev of ['bana-topik-cloud-auth','online'])root.addEventListener(ev,()=>{if(active)queueSync();});
 const mountInitial=()=>{for(const id of ['banaCourseP1Home','banaCourseP1Station']){const panel=document.getElementById(id);if(panel)mountEntry(panel);}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountInitial,{once:true});else mountInitial();
 })(globalThis);
