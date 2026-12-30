@@ -141,7 +141,7 @@ function setup(trigger,ctx){
  close();const dialog=$('dialog','bl1239-shell');dialog.setAttribute('aria-label','小狐狸的句型遊樂園');
  const head=$('header','bl1239-top'),back=btn('‹ 返回 BANA',close,'bl1239-back');
  const brand=$('div','bl1239-brand');brand.append($('strong','','🌱 小狐狸的句型遊樂園'),$('small','','用學過的韓文，說自己的句子。'));
- const syncText=$('small','bl1239-sync-status',syncStatus());syncText.setAttribute('role','status');brand.append(syncText);head.append(back,brand,foxArt());const controls=$('div','bl1239-mode');controls.setAttribute('aria-label','練習方式');for(const [key,label] of [['silent','🔇 靜音練習'],['audio','🔊 聽讀練習']]){const b=btn(label,()=>setMode(key),'bl1239-mode-btn');b.dataset.labMode=key;controls.append(b);}controls.append(trioArtNode(),$('small','bl1239-mode-note'));const main=$('main','bl1239-main');dialog.append(head,controls,main);document.body.append(dialog);
+ const syncText=$('small','bl1239-sync-status',syncStatus());syncText.setAttribute('role','status');brand.append(syncText);head.append(back,brand,foxArt());const controls=$('div','bl1239-mode');controls.setAttribute('aria-label','練習方式');for(const [key,label] of [['silent','🔇 靜音練習'],['audio','🔊 聽讀練習']]){const b=btn(label,()=>setMode(key),'bl1239-mode-btn');b.dataset.labMode=key;controls.append(b);}controls.append($('small','bl1239-mode-note'));const main=$('main','bl1239-main');dialog.append(head,controls,main);document.body.append(dialog);
  active={dialog,main,trigger,ctx,owner:account(),screen:null,item:null,onlyRelated:!!ctx,mode:mode(),lessonStep:0,lessonTranslation:false,lessonRate:1};
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.addEventListener('close',()=>{if(active?.dialog===dialog)close();});
  if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');paintMode();return active;
@@ -183,7 +183,7 @@ function hub(){
   if(a.ctx&&a.onlyRelated)txt.append($('small','bl1239-related',pool(t).length+' 項符合原文法'));
   card.append(face,txt,meter,count,$('span','bl1239-arrow','開始練習 ›'));grid.append(card);
  }
- main.append(grid,$('p','bl1239-local','四區作答分開記錄。雲端獨立寫入受額外開關控制，停寫時保留本機待同步；不修改題庫或既有作答。'));
+ const scene=$('section','bl1239-card-scene');scene.setAttribute('aria-label','四區練習入口');scene.append(trioArtNode(),grid);main.append(scene,$('p','bl1239-local','四區作答分開記錄。雲端獨立寫入受額外開關控制，停寫時保留本機待同步；不修改題庫或既有作答。'));
 }
 function itemTitle(t,x,i){
  if(t==='dialogue')return '第 '+(items[t].indexOf(x)+1)+' 課｜'+x.title;
