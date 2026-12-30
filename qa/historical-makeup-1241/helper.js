@@ -115,6 +115,19 @@ async function historicalMakeup1241(source,trigger,d){
   bulkAssertLocal(id);
   const data=await historicalRead1241(id,source,d);
   if(view!==v||!historicalOwner1241(id))return;
+  // Read the independent existing story archive before choosing missing groups.
+  // In a cloud-bound account do not regenerate while its prior stories cannot be checked.
+  if(libraryOwner(id)){
+   let timer;
+   try{
+    const packet=await Promise.race([root.banaStoryLibraryAccount.read(id),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('STORY_HISTORICAL_LIBRARY_TIMEOUT')),10000);})]);
+    if(view!==v||!historicalOwner1241(id))return;
+    libraryCache={id,archive:packet};
+   }catch{
+    if(view===v&&historicalOwner1241(id)){const b=frame(iso(d)+'・補做單字故事','雲端舊故事尚未核對・STORY_HISTORICAL_LIBRARY_READ。未重產任何已保存故事。');b.append(button('重讀本機已保存的故事',()=>openStoryHistory(source,trigger,d,true,true),'bws-btn'));}
+    return;
+   }finally{clearTimeout(timer);}
+  }
   const plan=historicalPlan1241(id,source,d,data);
   const b=frame(iso(d)+'・補做單字故事','只補這天未產生的組別，已保存原篇與作答不變。');
   b.dataset.banaHistoricalMakeupDate=String(d);b.dataset.banaHistoricalMakeupSource=source;
