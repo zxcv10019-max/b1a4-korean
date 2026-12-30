@@ -26,6 +26,7 @@ async function run(browser,file,width,hasTouch){
  const foxSource=css.match(/--bana-friends:url\("([^"]+)"\)/)[1];
  assert(foxSource.startsWith('data:image/webp;base64,')||foxSource==='assets/desktop-media/0d3562f61b4ee73667bb96ca.webp');
  const originalFoxBytes=foxSource.startsWith('data:')?Buffer.from(foxSource.split(',')[1],'base64'):fs.readFileSync(foxSource);
+ const subjectSprite=fs.readFileSync('bana-forest-sprites-v1.png');assert.equal(crypto.createHash('sha256').update(subjectSprite).digest('hex'),'3d6d738170594e39d4d24baa31744ac139c91d200915fbe26c57585c18f562e8');
  assert.equal(crypto.createHash('sha256').update(originalFoxBytes).digest('hex'),'0d3562f61b4ee73667bb96cade1c7f3fcb92455171d64cf8b8246d48b07f5f5a');
 
  assert(s.includes('if(!p.vocabularyWeekend)window.BanaLanguageLab1239?.mountEntry?.(panel,p);'));
@@ -36,6 +37,7 @@ async function run(browser,file,width,hasTouch){
  page.on('pageerror',x=>errors.push(x.message));
  await page.route('**/*',r=>{if(r.request().url()==='http://fixture.local/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hant" class="'+(width>=1024?'bana-wide-desktop':(hasTouch?'bana-mobile-device ':'')+(width>=700?'bana-tablet-wide':''))+'"><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style></head><body><main class="content"><section id="banaCourseP1Home"><h2>小狐狸的備考森林</h2></section><section id="real-story"><p class="bws-kr" lang="ko"></p></section></main></body></html>'});
   if(foxSource.startsWith('assets/')&&r.request().url()==='http://fixture.local/'+foxSource)return r.fulfill({contentType:'image/webp',body:fs.readFileSync(foxSource)});
+  if(r.request().url()==='http://fixture.local/bana-forest-sprites-v1.png')return r.fulfill({contentType:'image/png',body:subjectSprite});
   external.push(r.request().url());return r.abort();
  });
  await page.goto('http://fixture.local/');
@@ -56,13 +58,13 @@ async function run(browser,file,width,hasTouch){
  const dlg=page.locator('dialog.bl1239-shell'),progress=()=>page.evaluate(()=>BanaLanguageLab1239.summary());
  const openEntry=async()=>{await page.locator('#banaCourseP1Home .bl1239-entry-btn').click();await dlg.waitFor();assert(await dlg.isVisible());};
  const exit=async()=>{await dlg.getByRole('button',{name:'‹ 返回 BANA',exact:true}).click();assert.equal(await dlg.count(),0)};
- const module=async t=>{await dlg.locator('.bl1239-card').filter({hasText:name[t]}).click();await dlg.locator('.bl1239-row').first().click();};
- const tab=async t=>{await dlg.locator('.bl1239-nav').getByRole('button',{name:name[t],exact:true}).click();await dlg.locator('.bl1239-row').first().click();};
+ const module=async t=>{await dlg.locator('.bl1239-card').filter({hasText:name[t]}).click();await snap(t+'-list');await dlg.locator('.bl1239-row').first().click();};
+ const tab=async t=>{await dlg.locator('.bl1239-nav').getByRole('button',{name:name[t],exact:true}).click();await snap(t+'-list');await dlg.locator('.bl1239-row').first().click();};
  const snap=async label=>{
   const b=await dlg.evaluate(n=>({width:n.clientWidth,scrollWidth:n.scrollWidth,view:innerWidth,box:n.getBoundingClientRect().width}));
   assert(b.scrollWidth<=b.width+2&&b.box<=b.view+2,[file,width,label,b]);
-  const art=await dlg.evaluate(async(n,source)=>{const f=n.querySelector('.bl1239-top .bl1239-fox-art'),t=n.querySelector('.bl1239-trio-art');const bg=getComputedStyle(f).backgroundImage;const fox=new Image();fox.src=source;await fox.decode();const a=f.getBoundingClientRect();const info={fox:bg==='url("'+new URL(source,location.href).href+'")',foxSize:[fox.naturalWidth,fox.naturalHeight],size:getComputedStyle(f).backgroundSize,visible:a.width>0&&a.height>0&&a.right<=innerWidth};if(t){await t.decode();const b=t.getBoundingClientRect(),frame=n.querySelector('.bl1239-card-scene').getBoundingClientRect(),first=n.querySelector('.bl1239-card').getBoundingClientRect();const r=n.querySelector('.bl1239-cardtxt').getBoundingClientRect();info.trio=[t.naturalWidth,t.naturalHeight];info.perch=b.width>=Math.min(250,innerWidth*.75)&&b.top<frame.top&&b.bottom>frame.top&&b.bottom<=r.top&&b.left>=0&&b.right<=innerWidth&&getComputedStyle(t).pointerEvents==='none'&&b.bottom<=first.top+10;};return info;},foxSource);
-  assert.deepEqual(art,{fox:true,foxSize:[2172,724],size:'400% 100%',visible:true,...(label==='hub'?{trio:[1100,367],perch:true}:{})},[file,width,label]);
+  const art=await dlg.evaluate(async(n,source)=>{const f=n.querySelector('.bl1239-top .bl1239-fox-art'),t=n.querySelector('.bl1239-trio-art');const bg=getComputedStyle(f).backgroundImage;const fox=new Image();fox.src=source;await fox.decode();const a=f.getBoundingClientRect();const scene=n.querySelector('.bl1239-card-scene'),h=n.querySelector('.bl1239-heading');await t.decode();const frame=scene.getBoundingClientRect(),b=t.getBoundingClientRect(),first=[...scene.children].find(x=>x!==t).getBoundingClientRect(),title=h.getBoundingClientRect();return {fox:bg==='url("'+new URL(source,location.href).href+'")',foxSize:[fox.naturalWidth,fox.naturalHeight],size:getComputedStyle(f).backgroundSize,visible:a.width>0&&a.height>0&&a.right<=innerWidth,trio:[t.naturalWidth,t.naturalHeight],perch:b.width>=Math.min(250,innerWidth*.75)&&b.top<frame.top&&b.bottom>frame.top&&b.bottom<=first.top+1&&b.top>=title.bottom-1&&b.left>=0&&b.right<=innerWidth&&getComputedStyle(t).pointerEvents==='none',inner:scene.classList.contains('bl1239-inner-scene')};},foxSource);
+  assert.deepEqual(art,{fox:true,foxSize:[2172,724],size:'400% 100%',visible:true,trio:[1100,367],perch:true,inner:label!=='hub'},[file,width,label]);
 
   if(process.env.LAB_SCREENSHOTS){
    const fileBase=path.basename(file,'.html');
@@ -70,7 +72,9 @@ async function run(browser,file,width,hasTouch){
   }
  };
  const opt=async (index,k)=>{await dlg.locator('.bl1239-question').nth(index).locator('[data-option="'+k+'"]').click();};
- await openEntry();assert.deepEqual(await progress(),summary0);const font=await dlg.locator('h1').evaluate(n=>getComputedStyle(n).fontFamily);assert(font.includes('BanaProvidedKorean'));assert.equal(font.includes('BanaProvidedChinese'),!hasTouch);assert.equal(await dlg.locator('.bl1239-card').count(),4);const paint=await dlg.locator('.bl1239-card').evaluateAll(ns=>ns.map(n=>getComputedStyle(n).backgroundImage));assert(paint[0]!==paint[1]&&paint[0]===paint[2]&&paint[1]===paint[3]);await snap('hub');
+ await openEntry();assert.deepEqual(await progress(),summary0);const font=await dlg.locator('h1').evaluate(n=>getComputedStyle(n).fontFamily);assert(font.includes('BanaProvidedKorean'));assert.equal(font.includes('BanaProvidedChinese'),!hasTouch);assert.equal(await dlg.locator('.bl1239-card').count(),4);const paint=await dlg.locator('.bl1239-card').evaluateAll(ns=>ns.map(n=>getComputedStyle(n).backgroundImage));assert(paint[0]!==paint[1]&&paint[0]===paint[2]&&paint[1]===paint[3]);
+ const mascots=await dlg.evaluate(async n=>{const im=new Image();im.src='bana-forest-sprites-v1.png';await im.decode();const cells=[...n.querySelectorAll('.bl1239-subject-art')].map(x=>{const style=getComputedStyle(x),r=x.getBoundingClientRect(),card=x.closest('.bl1239-card').getBoundingClientRect(),label=x.parentElement.querySelector('.bl1239-cardtxt').getBoundingClientRect();return {subject:x.dataset.subject,asset:style.backgroundImage.includes('bana-forest-sprites-v1.png'),size:style.backgroundSize,pos:style.backgroundPosition,square:r.width===r.height,w:r.width,nonoverlap:r.right<=label.left+1||r.bottom<=label.top+1,inside:r.left>=card.left&&r.right<=card.right&&r.top>=card.top&&r.bottom<=card.bottom,click:style.pointerEvents==='none',text:x.textContent};});return {dims:[im.naturalWidth,im.naturalHeight],cells};});
+ assert.deepEqual(mascots.dims,[1536,1024]);assert.deepEqual(mascots.cells.map(x=>[x.subject,x.pos]),[['dialogue','0% 100%'],['blocks','100% 0%'],['verbs','50% 0%'],['particles','50% 100%']]);assert(mascots.cells.every(x=>x.asset&&x.size==='300% 200%'&&x.square&&x.w>=60&&x.nonoverlap&&x.inside&&x.click&&!x.text));await snap('hub');
  await module('dialogue');assert.equal(await dlg.locator('.bl1239-line').count(),4);
  assert.equal(await dlg.locator('.bl1239-translation').count(),0);
  assert.equal(await dlg.getByRole('button',{name:'🔇 靜音練習'}).getAttribute('aria-pressed'),'true');
@@ -139,8 +143,18 @@ async function run(browser,file,width,hasTouch){
  await dlg.getByRole('button',{name:'‹ 返回 積木造句'}).click();await dlg.locator('.bl1239-row').nth(1).click();
  await dlg.getByText('用打字練習同一個句型',{exact:true}).click();await dlg.getByLabel('輸入韓文句子').fill('지금 커피를 마시지 않아요.');await dlg.getByRole('button',{name:'確認輸入'}).click();assert.equal(await dlg.locator('[data-filled]').count(),0);assert.equal((await progress()).blocks.passed,1);
  await dlg.getByLabel('輸入韓文句子').fill('지금 커피를 마셔요');await dlg.getByRole('button',{name:'確認輸入'}).click();assert.equal((await progress()).blocks.passed,2);await snap('typing');
- await tab('verbs');assert.equal(await dlg.locator('.bl1239-forms tr').count(),3);await snap('verbs');
- for(let i=0;i<3;i++)await opt(i,0);assert.equal((await progress()).verbs.passed,1);
+ await tab('verbs');assert.equal(await dlg.locator('.bl1239-forms tr').count(),3);await snap('verbs-study');
+ const startVerb=()=>dlg.getByRole('button',{name:'開始變化測驗 ›',exact:true}).click(),verbHost=dlg.locator('.bl1239-verb-session');
+ await startVerb();assert.equal(await dlg.locator('.bl1239-forms').count(),0);assert.equal(await dlg.getByText('先看變化規則',{exact:true}).count(),0);assert(!(await verbHost.innerText()).includes('가요'));assert(!(await verbHost.innerText()).includes('갔어요'));assert(!(await verbHost.innerText()).includes('갈 거예요'));await snap('verbs');
+ await dlg.getByRole('button',{name:'看選項（練習）',exact:true}).click();assert.equal(await dlg.locator('.bl1239-verb-practice').count(),1);await opt(0,0);assert.equal((await progress()).verbs.passed,0);assert.equal((await progress()).verbs.attempts,0);assert((await verbHost.innerText()).includes('選項練習不計通過'));
+ await dlg.getByRole('button',{name:'返回默寫測驗 ›',exact:true}).click();assert.equal(await dlg.locator('.bl1239-verb-practice').count(),0);assert(!(await verbHost.innerText()).includes('가요'));assert.equal(await dlg.getByLabel('輸入現在禮貌式').inputValue(),'');
+ const typeVerb=async(label,value)=>{await dlg.getByLabel('輸入'+label).fill(value);await dlg.getByRole('button',{name:'確認默寫',exact:true}).click();};
+ const nextVerb=()=>dlg.getByRole('button',{name:'下一種變化 ›',exact:true}).click();
+ await typeVerb('現在禮貌式','가았어요');assert((await verbHost.innerText()).includes('參考答案：가요'));assert.equal((await progress()).verbs.correct,0);assert.equal((await progress()).verbs.passed,0);await dlg.getByRole('button',{name:'重做這題',exact:true}).click();assert.equal(await dlg.getByLabel('輸入現在禮貌式').inputValue(),'');assert(!(await verbHost.innerText()).includes('가요'));
+ await typeVerb('現在禮貌式','가요');assert.equal((await progress()).verbs.correct,1);assert.equal((await progress()).verbs.passed,0);
+ await nextVerb();assert(!(await verbHost.innerText()).includes('갔어요'));await typeVerb('過去禮貌式','갔어요');assert.equal((await progress()).verbs.correct,2);assert.equal((await progress()).verbs.passed,0);
+ await nextVerb();assert(!(await verbHost.innerText()).includes('갈 거예요'));await typeVerb('未來計畫','갈게요');assert.equal((await progress()).verbs.correct,2);assert.equal((await progress()).verbs.passed,0);await dlg.getByRole('button',{name:'重做這題',exact:true}).click();await typeVerb('未來計畫','갈 거예요.');assert.equal((await progress()).verbs.correct,3);assert.equal((await progress()).verbs.passed,1);
+ await dlg.getByRole('button',{name:'‹ 返回 動詞變化',exact:true}).click();await dlg.locator('.bl1239-row').filter({hasText:'공부하다'}).click();await startVerb();await typeVerb('現在禮貌式','공부해요');await nextVerb();await typeVerb('過去禮貌式','공부하였어요');assert((await verbHost.innerText()).includes('正確！'));assert.equal((await progress()).verbs.correct,5);assert.equal((await progress()).verbs.passed,1);
  await tab('particles');await snap('particles');await opt(0,await page.evaluate(()=>fixtureModel.particles[0].answer));assert.equal((await progress()).particles.passed,1);
  await exit();const saved=await progress();assert.deepEqual(Object.values(saved).map(x=>x.passed),[1,2,1,1]);
  // Reload the actual added scripts and storage. No automatic completion or cross-account sharing.
@@ -175,7 +189,7 @@ async function run(browser,file,width,hasTouch){
  assert.equal(hash(stored),before);assert.equal(stored.folders.length,239);assert.equal(stored.folders.reduce((n,x)=>n+x.words.length,0),5638);
  assert.equal(errors.length,0,errors.join('\n'));
  assert.equal(external.filter(x=>/firebase|firestore|googleapis.*firestore/i.test(x)).length,0);
- console.log(file,width,hasTouch?'touch drag':'mouse drag','PASS: source-backed 4 independent tracks, source IDs and source mutation isolation, correct/wrong, guided reject/tap/keyboard/typing, silent completion, independent dialogue arrangement, actual grammar note bridge, local owner guard/reload, legacy record digest, 239 / 5638, zero cloud writes');
+ console.log(file,width,hasTouch?'touch drag':'mouse drag','PASS: source-backed 4 independent tracks, source IDs and source mutation isolation, verb study/hidden answer/typed independent tense mastery, correct/wrong, guided reject/tap/keyboard/typing, silent completion, independent dialogue arrangement, actual grammar note bridge, local owner guard/reload, legacy record digest, 239 / 5638, zero cloud writes');
  await context.close();
 }
 (async()=>{
