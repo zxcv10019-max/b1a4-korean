@@ -330,7 +330,8 @@ function blockExercise(x,t='blocks'){
  const supply=$('div','bl1239-zone supply');supply.dataset.zone='supply';supply.setAttribute('aria-label','可用字塊');
  const feedback=$('div','bl1239-feedback');feedback.setAttribute('aria-live','polite');
  const live=$('div','bl1239-block-live');live.setAttribute('role','status');live.setAttribute('aria-live','polite');
- const tools=$('div','bl1239-actions'),clear=btn('重新組句',()=>{selected=[];locked=false;feedback.replaceChildren();feedback.className='bl1239-feedback';live.textContent='';render();},'bl1239-btn alt');
+ const typing=$('details','bl1239-typing');typing.append($('summary','','用打字練習同一個句型'));const form=$('form','bl1239-typeform'),input=$('input','bl1239-typeinput');input.type='text';input.lang='ko';input.placeholder='請輸入韓文句子';input.setAttribute('aria-label','輸入韓文句子');input.autocomplete='off';input.spellcheck=false;const typeCheck=$('button','bl1239-btn','確認輸入');typeCheck.type='submit';form.append($('p','','依照本課詞語及指定語序，句尾標點可省略。'),input,typeCheck);typing.append(form);
+ const tools=$('div','bl1239-actions'),clear=btn('重新組句',()=>{selected=[];locked=false;input.value='';feedback.replaceChildren();feedback.className='bl1239-feedback';live.textContent='';render();},'bl1239-btn alt');
  function reject(id,b){
   if(locked)return;
   const saved=record(active.owner,t,x.id,false);
@@ -338,17 +339,24 @@ function blockExercise(x,t='blocks'){
   live.textContent='這一格還不是這個字塊，再試別的。'+(!saved?'（本機進度未儲存）':'');
   setTimeout(()=>{if(b.isConnected){delete b.dataset.blockWrong;b.removeAttribute('aria-invalid');}},900);
  }
+ function complete(){
+  locked=true;render();const result=selected.map(i=>base[i].word).join(' ');
+  showFeedback(feedback,t,x.id,true,result,x.why);feedback.append(ko(result),audioRow(result));paintMode();
+ }
+ const normalizeText=value=>String(value).normalize('NFC').trim().replace(/\s+/gu,' ').replace(/[.!?。！？]+$/u,'').trim();
+ form.addEventListener('submit',e=>{
+  e.preventDefault();if(locked||!input.value.trim())return;
+  const match=orders.find(o=>normalizeText(o.map(i=>base[i].word).join(' '))===normalizeText(input.value));
+  if(!match){const saved=record(active.owner,t,x.id,false);input.setAttribute('aria-invalid','true');live.textContent='尚未符合本課句型，請檢查助詞、語序及空格；也可以使用字塊。'+(!saved?'（本機進度未儲存）':'');return;}
+  input.removeAttribute('aria-invalid');selected=[...match];live.textContent='✓ 句子正確';complete();
+ });
+ input.addEventListener('input',()=>input.removeAttribute('aria-invalid'));
  function accept(id,slot,b,keyboard=false){
   if(locked||selected.includes(id))return;
   const next=selected.length;
   if(slot!==next||!orders.some(o=>selected.every((z,i)=>z===o[i])&&o[next]===id)){reject(id,b);return;}
   selected.push(id);live.textContent='✓ 第 '+selected.length+' 格正確';
-  if(selected.length===base.length){
-   locked=true;render();
-   const result=selected.map(i=>base[i].word).join(' ');
-   showFeedback(feedback,t,x.id,true,result,x.why);
-   feedback.append(ko(result),audioRow(result));paintMode();
-  }else{
+  if(selected.length===base.length){complete();}else{
    render();
    if(keyboard)supply.querySelector('button:not(:disabled)')?.focus();
   }
@@ -383,7 +391,7 @@ function blockExercise(x,t='blocks'){
   b.addEventListener('pointerup',e=>finish(e,true));b.addEventListener('pointercancel',e=>finish(e,false));return b;
  }
  function render(){
-  answer.replaceChildren();supply.replaceChildren();
+  answer.replaceChildren();supply.replaceChildren();input.disabled=locked;typeCheck.disabled=locked;
   for(let i=0;i<base.length;i++){
    const slot=$('div','bl1239-slot');slot.dataset.slot=String(i);slot.setAttribute('aria-label','第 '+(i+1)+' 格'+(selected[i]!==undefined?'：'+base[selected[i]].word:'，空白'));
    if(selected[i]!==undefined){slot.dataset.filled=String(selected[i]);slot.append(ko(base[selected[i]].word));}else slot.append($('span','bl1239-slot-placeholder',String(i+1)));
@@ -391,7 +399,7 @@ function blockExercise(x,t='blocks'){
   }
   for(const id of bank)supply.append(tile(id));
  }
- tools.append(clear);section.append(line,$('label','bl1239-field','我的句子'),answer,$('label','bl1239-field','字塊'),supply,live,tools,feedback);render();return section;
+ tools.append(clear);section.append(line,$('label','bl1239-field','我的句子'),answer,$('label','bl1239-field','字塊'),supply,typing,live,tools,feedback);render();return section;
 }
 function open(t='hub',trigger=null,ctx=null){
  setup(trigger||document.activeElement,ctx);show(types.includes(t)?t:'hub');queueSync();
