@@ -2,14 +2,14 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),crypto=require('crypto'),F=require('../historical-makeup-1241/fixture.cjs');
 const j=x=>JSON.parse(JSON.stringify(x)),hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 function scriptFor(s,n){const p=s.indexOf(n);assert(p>=0,n);const i=s.lastIndexOf('<script',p);return s.slice(s.indexOf('>',i)+1,s.indexOf('</script>',p))}
-const parts=['root.BanaStoryLibrary=Object.freeze','root.BANAStoryModel=Object.freeze','root.BanaStoryGenerator=Object.freeze','root.BanaOfflineLockedStory=Object.freeze','root.Bana2027Season=Object.freeze','root.BanaSourceSpellingFix=Object.freeze'];
+const parts=['root.BanaWordArchive1238=Object.freeze','root.BanaStoryLibrary=Object.freeze','root.BANAStoryModel=Object.freeze','root.BanaStoryGenerator=Object.freeze','root.BanaOfflineLockedStory=Object.freeze','root.Bana2027Season=Object.freeze','root.BanaSourceSpellingFix=Object.freeze'];
 async function run(file){
  const s=fs.readFileSync(file,'utf8'),storage=new Map([['banaSyncOwner','qa'],['legacy',JSON.stringify({banks:239,words:5638,daily:[1,2],topik:[3,4],archive:['old']})]]),original=storage.get('legacy'),network=[];
  class FixedDate extends Date{static now(){return Date.parse('2026-12-31T04:00:00Z');}}
  const ctx=vm.createContext({console,structuredClone,TextEncoder,TextDecoder,crypto:crypto.webcrypto,URL,AbortController,setTimeout,clearTimeout,Date:FixedDate,fetch:(...x)=>{network.push(x);throw Error('network forbidden')},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k),get length(){return storage.size},key:i=>[...storage.keys()][i]},uid:'qa',getOpenAiKey:()=>null,BanaDesktopWide:{active:()=>true}});ctx.window=ctx;ctx.addEventListener=()=>{};ctx.document={addEventListener:()=>{}};
  ctx.banaDailyMustCloud={uid:()=>ctx.uid};ctx.banaDailyWords={storyAssignedDays:date=>F.source.filter(x=>x.source==='daily'&&(!date||F.day(date)===x.day))};ctx.banaCourseP1Topik={storyAssignedDays:()=>F.source.filter(x=>x.source==='topik')};ctx.banaWordArchiveAccount1238={active:id=>id==='qa',readDay:async(id,d,src)=>{assert.equal(id,'qa');return F.archive.filter(x=>x.day===d&&x.source===src);}};
  for(const n of parts)vm.runInContext(scriptFor(s,n),ctx);
- vm.runInContext(scriptFor(s,'root.BanaIntegratedStories=Object.freeze').replace('root.BanaIntegratedStories=Object.freeze','root.qa1241={historicalCloudContext1242,historicalArchiveGroups1242,historicalSource1242,historicalGenerate1242,historicalReadLibrary1242,historicalSaved1242,syncLibrary,historicalRead1241,historicalResolve1241,historicalPlan1241,historicalOwner1241,createIdolReview1231,createReview,reviewLoad,reviewSave,reviewKey,historyEntries,naturalPack1228,storage,load,reviewCanonical,displayKo,idolIs1231,storyTemplate1227};root.BanaIntegratedStories=Object.freeze'),ctx);
+ vm.runInContext(scriptFor(s,'root.BanaIntegratedStories=Object.freeze').replace('root.BanaIntegratedStories=Object.freeze','root.qa1241={bulkSources,bulkCollect,bulkGenerateItem,historicalCloudContext1242,historicalArchiveGroups1242,historicalSource1242,historicalGenerate1242,historicalReadLibrary1242,historicalSaved1242,syncLibrary,historicalRead1241,historicalResolve1241,historicalPlan1241,historicalOwner1241,createIdolReview1231,createReview,reviewLoad,reviewSave,reviewKey,historyEntries,naturalPack1228,storage,load,reviewCanonical,displayKo,idolIs1231,storyTemplate1227};root.BanaIntegratedStories=Object.freeze'),ctx);
  const a=ctx.qa1241;
  function valid(story,count){assert(story);assert(story.paragraphs.length>=3&&story.paragraphs.length<=5);assert.equal(story.order.length,count);assert(!a.storyTemplate1227(story));for(const q of story.questions){assert(Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.choices.length&&new Set(q.choices).size===q.choices.length);}assert.equal(new Set(story.paragraphs.flatMap(p=>p.marks||[]).map(m=>m.id)).size,count);}
 
@@ -23,12 +23,20 @@ async function run(file){
  ctx.banaStoryLibraryAccount=adapter;
  const localItem=x=>vm.runInContext('JSON.parse('+JSON.stringify(JSON.stringify(x))+')',ctx);
  const fixtureList=dates.map(([d,src,rs])=>F.rec(src,d,rs));
- ctx.banaWordArchiveAccount1238.readDay=async(_id,d,src)=>fixtureList.filter(x=>x.day===d&&x.source===src);
+ const collected=await ctx.BanaWordArchive1238.collect(localItem([...fixtureList,F.rec('daily',F.D30,F.groups[0])]),F.D30);
+ let archiveReads=0;
+ ctx.banaWordArchiveAccount1238=ctx.BanaWordArchive1238.transport({uidNow:()=>ctx.uid,refs:()=>({get:async()=>{archiveReads++;return {exists:true,metadata:{fromCache:false,hasPendingWrites:false},data:()=>collected.fields};}}),transaction:async()=>{throw Error('word archive writes forbidden')},storage:ctx.localStorage,cloudRows:async()=>[],writeAllowed:async()=>false,now:()=>F.D30});
+ const oldDecks=await ctx.banaWordArchiveAccount1238.readHistorical('qa',F.D30);
+ assert.equal(oldDecks.length,4);assert(oldDecks.every(r=>r.day<F.D30));
  ctx.banaDailyWords.storyAssignedDays=()=>[];ctx.banaCourseP1Topik.storyAssignedDays=()=>[];
  const originalLegacy=hash(a.load('qa'));let n=0;
+ const bulk=await a.bulkSources('qa',F.D30);assert.equal(bulk.records.length,4);assert.equal(bulk.errors.length,0);assert(archiveReads>0);
+ const bulkPlan=a.bulkCollect('qa',bulk.records,F.D30);const bulkItem=bulkPlan.jobs.find(x=>x.scope==='topik'&&x.day===F.D25);assert(bulkItem);
+ const b=await a.bulkGenerateItem('qa',localItem(bulkItem));assert(b.attempt);valid(b.story,3);assert.equal(b.attempt.day,F.D25);assert.equal(b.attempt.scope,'topik');n++;
+ console.log(file,'PASS historical one-click route cloud-only archived dated source; 12/25 TOPIK three input rows; no current-day or word writes');
  for(const [d,source,words] of dates){
    let data=await a.historicalRead1241('qa',source,d),plan=a.historicalPlan1241('qa',source,d,data);
-   assert.equal(plan.conflicts.length,0);assert(plan.jobs.length);
+   assert.equal(plan.conflicts.length,0);if(d===F.D25&&source==='topik'){assert.equal(plan.jobs.length,0);continue;}assert(plan.jobs.length);
    const cover=plan.jobs.flatMap(x=>x.rows);assert.equal(cover.length,words.length);
    for(const x of plan.jobs){
     const item=localItem(x);const result=await a.historicalGenerate1242('qa',item);assert(result.attempt);
