@@ -12,11 +12,15 @@ for file in sys.argv[1:]:
    const model=M.build(story,snapshot,{targets,templates:root.BanaLanguageLabData1239});
    if(!model.verb){
     const fallback=root.BanaStoryVerb1242?.qForStory?.(story,targets,snapshot);
-    if(fallback){model.verb=fallback;model.reasons.verb=null;}
+    if(fallback){model.verb=fallback;model.reasons.verb=null;}else if(root.BanaStoryVerb1242){model.reasons.verb=root.BanaStoryVerb1242.diagnostic(targets);}
    }
    view.contextPractice1240=blankState(key,model);
   }"""
  assert s.count(old)==1
  s=s.replace(old,new,1)
+ old="miss.dataset.reason=String(model.reasons?.[t]||'SOURCE_UNAVAILABLE');section.append(miss);"
+ new="miss.dataset.reason=String(model.reasons?.[t]||'SOURCE_UNAVAILABLE');if(t==='verb'&&miss.dataset.reason.startsWith('STORY_'))miss.textContent+='（'+miss.dataset.reason+'）';section.append(miss);"
+ assert s.count(old)==2
+ s=s.replace(old,new)
  p.write_text(s)
  print('BANA 1242 exact story verb fallback:',file)
