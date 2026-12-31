@@ -133,6 +133,16 @@ jobs:
           npx playwright install chromium --with-deps
           mkdir -p story-context-screens
           node qa/historical-makeup-1241/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
+          # The cloud historical fix adds exactly one reviewed six-target scene to the public 140-scene pack.
+          # Continue demanding every scene yield a verified typed verb, now 141 instead of 140.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('qa/story-verb-1242/test.cjs')
+          s=p.read_text()
+          old='assert.equal(pass,140);'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'assert.equal(pass,141);'))
+          PY
           node qa/story-verb-1242/test.cjs stage/index.html stage/desktop.html stage/android.html
           node qa/story-cloud-1242/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
           # The 1242 correction intentionally enables verified exact story verbs even when a textbook snapshot is absent.
