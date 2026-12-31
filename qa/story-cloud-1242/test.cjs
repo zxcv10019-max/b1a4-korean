@@ -33,7 +33,12 @@ async function run(file){
  const bulk=await a.bulkSources('qa',F.D30);assert.equal(bulk.records.length,4);assert.equal(bulk.errors.length,0);assert(archiveReads>0);
  const bulkPlan=a.bulkCollect('qa',bulk.records,F.D30);const bulkItem=bulkPlan.jobs.find(x=>x.scope==='topik'&&x.day===F.D25);assert(bulkItem);
  const b=await a.bulkGenerateItem('qa',localItem(bulkItem));assert(b.attempt);valid(b.story,3);assert.equal(b.attempt.day,F.D25);assert.equal(b.attempt.scope,'topik');n++;
- console.log(file,'PASS historical one-click route cloud-only archived dated source; 12/25 TOPIK three input rows; no current-day or word writes');
+ let providerCalls=0;ctx.getOpenAiKey=()=>{providerCalls++;return 'configured-fixture-provider';};
+ const unknown=localItem({kind:'supplement',scope:'daily',source:'daily',day:F.D25,rows:rows('쀍:看不懂的假詞')});
+ unknown.key=a.reviewKey(unknown.scope,unknown.day,unknown.rows);
+ await assert.rejects(()=>a.bulkGenerateItem('qa',unknown),e=>e.code==='STORY_HISTORICAL_CONTEXT_UNAVAILABLE');assert.equal(providerCalls,0);
+ ctx.getOpenAiKey=()=>null;
+ console.log(file,'PASS historical one-click route cloud-only archived dated source; 12/25 TOPIK three input rows; no current-day or word writes and no external provider invocation');
  for(const [d,source,words] of dates){
    let data=await a.historicalRead1241('qa',source,d),plan=a.historicalPlan1241('qa',source,d,data);
    assert.equal(plan.conflicts.length,0);if(d===F.D25&&source==='topik'){assert.equal(plan.jobs.length,0);continue;}assert(plan.jobs.length);
