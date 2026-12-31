@@ -56,6 +56,9 @@ async function run(file){
  const cloudCopy=a.historicalCloudContext1242('qa',item,item.rows);assert(cloudCopy,'Cloud verified source paragraphs should be reusable for same exact target pairs');valid(cloudCopy,item.rows.length);
  const reopened=await a.historicalGenerate1242('qa',item);assert(reopened.row?.cloudVerified);assert.deepEqual(j(reopened.row.story),j(one.story));assert.equal(JSON.stringify(archive),frozen);
  assert.equal(storage.get('legacy'),original);assert.equal(hash(a.load('qa')),originalLegacy);assert.equal(network.length,0);
+ // Existing six-target public bulk QA group remains one coherent story (not a fragment collage).
+ const coherent6=localItem({scope:'topik',source:'topik',day:F.D25,rows:rows('물:水|먹다:吃|마시다:喝|도서관:圖書館|시장:市場|공부하다:學習'),episode:1});
+ assert.equal(a.historicalArchiveGroups1242('qa',coherent6).length,1);valid(a.historicalSource1242('qa',coherent6),6);
  // Explicit test that flat archive rows retain original order, without creating extra learning records.
  const mixed=localItem({scope:'daily',source:'daily',day:F.D28,rows:[F.groups[0][0],F.groups[2][0],F.groups[3][0],F.groups[12][2],F.groups[15][2],F.groups[18][2]],episode:1});
  const split=a.historicalArchiveGroups1242('qa',mixed);
