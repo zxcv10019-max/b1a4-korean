@@ -77,6 +77,11 @@ async function run(file){
  assert.deepEqual(conflict.accepted,[]);assert.deepEqual(conflict.conflicts,['daily']);
  await page.evaluate(d=>BanaIntegratedStories.calendarMakeup('daily',document.getElementById('trigger'),d),d);
  await dlg.getByText(/STORY_HISTORICAL_DECK_CONFLICT/).waitFor();assert.equal(await groups.count(),0);
+ // Incomplete legacy meanings may only corroborate an identical ordered Korean deck.
+ await page.evaluate(({d,family})=>{reg.doc={legacy:[{day:d,scope:'daily',source:'daily',rows:family},{day:d,scope:'daily',source:'daily',rows:family.map(w=>({ko:w.ko,zh:''}))}]};},{d,family});
+ const same=await page.evaluate(d=>qa1244.historicalRead1241('qa','daily',d),d);assert.deepEqual(same.accepted,[record(family)]);assert.deepEqual(same.conflicts,[]);
+ await page.evaluate(({d,family,food})=>{reg.doc={legacy:[{day:d,scope:'daily',source:'daily',rows:family},{day:d,scope:'daily',source:'daily',rows:food.map(w=>({ko:w.ko,zh:''}))}]};},{d,family,food});
+ const incomplete=await page.evaluate(d=>qa1244.historicalRead1241('qa','daily',d),d);assert.deepEqual(incomplete.accepted,[]);assert.deepEqual(incomplete.conflicts,['daily']);
  // Missing source remains explicitly unavailable on another day; no fabricated original.
  await page.evaluate(d=>{reg.doc={legacy:[]};BanaIntegratedStories.calendarMakeup('daily',document.getElementById('trigger'),d)},d-1);
  await dlg.getByText(/STORY_HISTORICAL_SOURCE_UNAVAILABLE/).waitFor();assert.equal(await groups.count(),0);
