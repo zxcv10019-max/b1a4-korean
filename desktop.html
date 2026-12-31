@@ -7173,7 +7173,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1245">
+<meta name="bana-content-version" content="1246">
 <style id="bana-idol-episodes-1231">
  #banaStoryFlowDialog .idol-frame-1231{position:relative;display:flex;flex-direction:column;align-items:stretch;width:100%;margin:8px 0 14px}
  #banaStoryFlowDialog .idol-perch-1231{display:block;position:relative;z-index:1;object-fit:contain;width:min(100%,540px);height:auto;margin:0 auto -30px;pointer-events:none}
@@ -45295,6 +45295,15 @@ if(typeof module!=='undefined'&&module.exports)module.exports=root.BanaStoryCont
 :is(#banaStoryFlowDialog,#bwsMask) .bana-step-action-1245{width:100%;min-height:48px}
 :is(#banaStoryFlowDialog,#bwsMask) .bana-step-action-1245:disabled{opacity:.62}
 @media(min-width:1024px){:is(#banaStoryFlowDialog,#bwsMask) .bana-step-card-1245{min-height:270px;padding:26px;gap:18px}}
+
+/* BANA_STORY_COMPACT_DICTATION_1246 */
+:is(#banaStoryFlowDialog,#bwsMask) .bana-step-card-1245:is([data-practice-type1245="word"],[data-practice-type1245="verb"]){
+ min-height:0;padding:22px 18px 16px;gap:10px;
+}
+:is(#banaStoryFlowDialog,#bwsMask) .bana-step-card-1245:is([data-practice-type1245="word"],[data-practice-type1245="verb"]) input.bsc1240-input{
+ box-sizing:border-box;display:block;flex:0 0 auto;min-height:46px!important;height:46px!important;max-height:46px!important;
+ width:min(100%,480px)!important;max-width:100%!important;padding:8px 12px!important;line-height:1.5;align-self:flex-start;resize:none;
+}
 </style>
 <script id="bana-story-context-1240-ui">
 /* BANA_STORY_CONTEXT_PRACTICE_1240 — ephemeral, exact story-context practice; no persistence or changes to original grades. */
