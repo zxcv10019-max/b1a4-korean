@@ -1,0 +1,48 @@
+name: BANA 1245 sequential practice and confirmed source candidate
+on:
+  push:
+    branches: ['codex/1245-sequential-story']
+    paths: ['.github/workflows/bana-1245-sequential-targeted.yml']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify and stage exact 1244 with both repairs
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 3a8f56cfad5ee0bcd1c1d0904f217abf7fd9fb28
+          test "$(git diff --name-only FETCH_HEAD HEAD | sort)" = "$(printf '%s\n' .github/workflows/bana-1245-confirmed-recovery.yml .github/workflows/bana-1245-sequential-targeted.yml qa/historical-confirmed-backup-1245/patch.py qa/historical-confirmed-backup-1245/test_ui.cjs qa/story-sequential-1245/patch.py qa/story-sequential-1245/test_ui.cjs | sort)"
+          echo '399085a8874f747a5bc60f322b0e71b6ad046eb23548dffd56f21a3c70f64318  updates/bana-web-1244-2026.12.31.1244.zip' | sha256sum -c -
+          mkdir -p stage
+          cp index.html desktop.html stage/
+          unzip -p updates/bana-web-1244-2026.12.31.1244.zip index.html > stage/android.html
+          python qa/historical-confirmed-backup-1245/patch.py stage/index.html stage/desktop.html stage/android.html
+          python qa/story-sequential-1245/patch.py stage/index.html stage/desktop.html stage/android.html
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium
+          node qa/story-sequential-1245/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
+      - name: Recheck actual supplied 30 words through new sequential entry
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('qa/historical-confirmed-backup-1245/test_ui.cjs')
+          s=p.read_text()
+          s=s.replace("'root.BanaSourceSpellingFix=Object.freeze'];","'root.BanaSourceSpellingFix=Object.freeze','root.BanaLanguageLabData1239=Object.freeze','root.BanaStoryContext1240=Object.freeze','root.BanaStoryPractice1240=Object.freeze'];")
+          old="await dlg.getByRole('button',{name:'取消高亮，開始作答'}).waitFor();"
+          new="await dlg.locator('[data-bana-practice-start1245]').waitFor();"
+          assert old in s;s=s.replace(old,new)
+          old="assert.equal(await dlg.locator('.bsf-chip').count(),6);"
+          new="assert.equal(await dlg.locator('.bsf-chip').count(),6);await dlg.locator('[data-bana-practice-start1245]').click();assert.equal(await dlg.locator('.bws-story:visible').count(),0);assert((await dlg.locator('[data-practice-type1245=word]').innerText()).includes(family[i*6].zh));await dlg.getByLabel('故事單字默寫').fill(family[i*6].ko);await dlg.locator('.bana-step-action-1245').click();assert.equal(await dlg.locator('.bana-step-feedback-1245').innerText(),'✓ 正確');"
+          assert old in s;s=s.replace(old,new)
+          p.write_text(s)
+          PY
+          node qa/historical-confirmed-backup-1245/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
+          git diff --exit-code -- index.html desktop.html updates/latest.json updates/bana-web-1244-2026.12.31.1244.zip bana-story-write.json bana-word-archive-write.json bana-language-lab-write.json
