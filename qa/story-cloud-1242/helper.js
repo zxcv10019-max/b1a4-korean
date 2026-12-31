@@ -1,7 +1,7 @@
 
 // BANA_HISTORICAL_CLOUD_1242: same-account source stories and deterministic missing-only supplemental readings.
 // Reviewed coherent scene for prior public six-target bulk QA source. No user date, account or score in source.
-naturalPack1228.push({words:[
+if(typeof naturalPack1228!=='undefined')naturalPack1228.push({words:[
  {ko:'물',zh:['水'],sense:''},{ko:'먹다',zh:['吃'],sense:''},{ko:'마시다',zh:['喝'],sense:''},
  {ko:'도서관',zh:['圖書館'],sense:''},{ko:'시장',zh:['市場'],sense:''},{ko:'공부하다',zh:['學習','讀書；學習'],sense:''}
 ],title:'去演出前先完成韓文練習',scene:'공연 전 한국어 공부',paragraphs:[
