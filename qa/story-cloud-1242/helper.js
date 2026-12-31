@@ -79,6 +79,8 @@ function historicalArchiveGroups1242(id,record){
  // complete verified natural readings of at most six unique target words. Never modify a real batch.
  const all=[],seen=new Set();
  for(const row of record.rows){const key=pairKey(row);if(validAssigned(row)&&!seen.has(key)){seen.add(key);all.push(row);}}
+ const standard=bulkGroups(record.rows);
+ if(standard.every(rows=>historicalSource1242(id,{...record,rows,episode:1},rows)))return standard;
  const n=all.length,best=Array(n+1).fill(null);best[n]=[];
  for(let i=n-1;i>=0;i--){
   for(let j=Math.min(n,i+6);j>i;j--){
