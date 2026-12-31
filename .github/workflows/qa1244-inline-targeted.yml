@@ -1,0 +1,26 @@
+name: 1244 inline story targeted DOM
+on:
+  push:
+    branches: [codex/1244-inline-all-story-reading]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch exact public base and patches
+        run: |
+          mkdir -p qa
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/zxcv10019-max/b1a4-korean/830d71dc082e692e08d67cf00c95861d33ae21fc/index.html > index.html
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/zxcv10019-max/b1a4-korean/7dee7e07ebcdffcb5a33ba0329f567c1af238978/qa/elevator-spelling-1244/patch.py > qa/spell.py
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/zxcv10019-max/b1a4-korean/${{ github.sha }}/qa/story-reading-practice-1244/patch.py > qa/reading.py
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/zxcv10019-max/b1a4-korean/${{ github.sha }}/qa/story-reading-practice-1244/test_ui.cjs > qa/test_ui.cjs
+          python qa/spell.py index.html
+          python qa/reading.py index.html
+      - name: Install browser fixture dependencies
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+      - name: Run isolated DOM regression
+        run: node qa/test_ui.cjs index.html
