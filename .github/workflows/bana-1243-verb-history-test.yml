@@ -3,6 +3,9 @@ on:
   push:
     branches: ['candidate/bana-1243-verb-history']
     paths: ['.github/workflows/bana-1243-verb-history-test.yml']
+concurrency:
+  group: story-verb-history-candidate
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
