@@ -1,4 +1,4 @@
-name: BANA 1245 confirmed original word-list recovery regression
+name: BANA 1245 confirmed original word-list recovery regression and signed-in guard
 on:
   push:
     branches: ['codex/1245-confirmed-reading-recovery']
