@@ -8,7 +8,7 @@ function historicalPair1242(a,b){
 }
 function historicalExact1242(a,b,scope){
  const av=historicalTargets1242({scope,rows:a}),bv=historicalTargets1242({scope,rows:b});
- return av.length===bv.length&&av.every(x=>bv.some(y=>historicalPair1242(x,y)));
+ return av.length===bv.length&&a.map(x=>historicalKey1241(x,scope)).sort().join('|')===b.map(x=>historicalKey1241(x,scope)).sort().join('|');
 }
 function historicalCloudRows1242(id,source){
  if(!libraryOwner(id)||libraryCache?.id!==id)return [];
@@ -74,33 +74,25 @@ function historicalSource1242(id,item,rows=item.rows){
  story=grammarQuestion1230(story);
  return historicalStable1242(story,key);
 }
-function historicalPartition1242(id,item){
- const all=item.rows,whole=historicalSource1242(id,item,all);
- if(whole)return [{...item,prepared1242:whole}];
- // A restored historical group may span different original six-word scenes. Select the fewest coherent
- // source readings covering the exact original words: no manufactured clauses or added words.
- // Only supplemental story jobs are partitioned; the saved date list and original groups/answers are not changed.
- const n=all.length,full=(1<<n)-1,memo=new Map(),cache=new Map();
- const storyFor=mask=>{
-  if(!cache.has(mask)){const rows=all.filter((_,i)=>mask&(1<<i));cache.set(mask,historicalSource1242(id,item,rows));}
-  return cache.get(mask);
- };
- const solve=mask=>{
-  if(!mask)return [];
-  if(memo.has(mask))return memo.get(mask);
-  const first=mask&-mask;let best=null;
-  for(let part=mask;part;part=(part-1)&mask){
-   if(!(part&first)||!storyFor(part))continue;
-   const next=solve(mask^part);if(next&&(!best||next.length+1<best.length))best=[part,...next];
+function historicalArchiveGroups1242(id,record){
+ // Only a flat saved-date archive has no original batch boundaries. Keep source order, use the fewest
+ // complete verified natural readings of at most six unique target words. Never modify a real batch.
+ const all=[],seen=new Set();
+ for(const row of record.rows){const key=pairKey(row);if(validAssigned(row)&&!seen.has(key)){seen.add(key);all.push(row);}}
+ const n=all.length,best=Array(n+1).fill(null);best[n]=[];
+ for(let i=n-1;i>=0;i--){
+  for(let j=Math.min(n,i+6);j>i;j--){
+   const rows=all.slice(i,j),targets=historicalTargets1242(record,rows);
+   if(new Set(targets.map(w=>M.key(w.term))).size!==rows.length||!best[j])continue;
+   const item={...record,rows,episode:1};
+   if(!historicalSource1242(id,item,rows))continue;
+   const candidate=[rows,...best[j]];
+   if(!best[i]||candidate.length<best[i].length)best[i]=candidate;
   }
-  memo.set(mask,best);return best;
- };
- const chosen=solve(full);
- if(!chosen)return [{...item}];
- return chosen.map((mask,i)=>{
-  const rows=all.filter((_,j)=>mask&(1<<j));
-  return {...item,rows,key:reviewKey(item.scope,item.day,rows),prepared1242:storyFor(mask),originalRows1242:all,part1242:i+1,parts1242:chosen.length};
- });
+ }
+ // Unverified source remains in the dated picker with the honest generation error. Do not use a
+ // fragment collage, silently replace a learned term, or create another new-word assignment.
+ return best[0]||bulkGroups(record.rows);
 }
 async function historicalReadLibrary1242(id){
  if(!libraryOwner(id))return;
