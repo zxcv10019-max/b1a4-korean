@@ -148,9 +148,10 @@ async function historicalBulkRecords1242(id,records,errors){
   try{const rows=await archive.readHistorical(id,Math.min(today(),Date.UTC(2027,0,1)/86400000));if(Array.isArray(rows))incoming.push(...rows);}
   catch{errors.push({kind:'record',scope:'daily',day:today(),rows:[],code:'STORY_HISTORICAL_ARCHIVE_READ'});}
  }
- if(!historicalOwner1241(id))throw Error('STORY_HISTORICAL_OWNER');
  const old=incoming.filter(r=>historicalDate1241(r.day)&&['daily','topik','bubble'].includes(r.scope));
  const current=incoming.filter(r=>!historicalDate1241(r.day)||!['daily','topik','bubble'].includes(r.scope));
+ if(!old.length)return current;
+ if(!historicalOwner1241(id)){errors.push({kind:'record',scope:'daily',day:today(),rows:[],code:'STORY_HISTORICAL_OWNER'});return current;}
  if(old.length&&libraryOwner(id))try{await historicalReadLibrary1242(id);}catch{/* Individual dated jobs will report verified read errors. */}
  for(const day of [...new Set(old.map(r=>r.day))].sort((a,b)=>a-b))for(const source of ['daily','topik']){
   const result=historicalResolve1241(old,source,day);
