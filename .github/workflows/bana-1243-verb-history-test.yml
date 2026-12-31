@@ -1,0 +1,30 @@
+name: BANA saved-story verb entrypoint candidate regression
+on:
+  push:
+    branches: ['candidate/bana-1243-verb-history']
+    paths: ['.github/workflows/bana-1243-verb-history-test.yml']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare 1242 candidates on website, Windows and Android only
+        run: |
+          set -euo pipefail
+          mkdir -p stage
+          cp index.html desktop.html stage/
+          echo '0b0334bb02b4167c71562f279635231dcdefc456259680b956b16f43c2e09198  updates/bana-web-1242-2026.12.31.1242.zip' | sha256sum -c -
+          unzip -p updates/bana-web-1242-2026.12.31.1242.zip index.html > stage/android.html
+          python3 qa/story-verb-history-1243/patch.py stage/index.html stage/desktop.html stage/android.html
+          for f in stage/*.html; do node qa/story-verb-history-1243/test.cjs "$f"; done
+      - name: Actual historical entrypoint browser DOM with synthetic account data
+        run: |
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+          node qa/story-verb-history-1243/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
