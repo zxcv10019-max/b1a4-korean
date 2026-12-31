@@ -57,9 +57,10 @@ function qForStory(story,targets,snapshot){
   for(const entry of expanded){
    const tr=targetRows(targets,entry.base),exactTarget=tr.length>0&&tr.every(x=>matches(meaning(x),entry.gloss));
    if(tr.length&&!exactTarget)continue;
-   // If not an explicit target, require the aligned Chinese clause and a same-account
-   // snapshot (the caller checks account ownership); skip vague lexical homographs.
-   if(!exactTarget&&(!snapshot||!matches(zh,entry.gloss)))continue;
+   // If not an explicit target, require the exact saved story and the aligned
+   // Chinese clause. The caller already checks same-account ownership. No
+   // unrelated textbook snapshot is required: the lexical forms are static.
+   if(!exactTarget&&!matches(zh,entry.gloss))continue;
    // Exact target marker is produced by the validated story source. For an
    // independently vetted lemma/meaning whose actual inflection is outside
    // this surface list, ask its standard present form (not a fabricated cloze).
