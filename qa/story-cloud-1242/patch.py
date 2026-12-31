@@ -16,6 +16,5 @@ for file in sys.argv[1:]:
   if(result.row){drawStoryHistory(v,result.row);return;}
   const attempt=result.attempt;
 '''+s[end:]
- swap('return {jobs,errors,history,conflicts:data.conflicts,warnings:data.warnings};','return {jobs:jobs.flatMap(item=>historicalPartition1242(id,item)),errors,history,conflicts:data.conflicts,warnings:data.warnings};')
- swap("historyScopeName(item.scope)+'・補做第 '+(item.index||i+1)+' 組（'+item.rows.length+' 字）'","historyScopeName(item.scope)+'・補做第 '+(item.index||i+1)+' 組'+(item.parts1242?'・第 '+item.part1242+'/'+item.parts1242+' 篇原組情境':'')+'（'+item.rows.length+' 字）'")
+ swap('for(const [i,g] of bulkGroups(r.rows).entries()){','for(const [i,g] of historicalArchiveGroups1242(id,r).entries()){')
  p.write_text(s);print('BANA 1242 historical cloud reading and deterministic supplemental source:',p)
