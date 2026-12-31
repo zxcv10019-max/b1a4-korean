@@ -1,0 +1,98 @@
+name: Publish BANA 1246 approved compact dictation
+on:
+  push:
+    branches: ['main']
+    paths: ['.github/workflows/bana-release-1246.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Exact released 1245 and pinned approved 1246 candidate
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 227b96e4e85916d319608c6d1c2942a3710c1e0f
+          test "$(git rev-parse FETCH_HEAD)" = "227b96e4e85916d319608c6d1c2942a3710c1e0f"
+          test "$(git diff --name-only FETCH_HEAD HEAD | sort)" = ".github/workflows/bana-release-1246.yml"
+          git fetch --depth=3 origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git fetch --no-tags --depth=1 origin ef937757d3dae625f7ae9134277d2f81f0bc10a3
+          test "$(git rev-parse FETCH_HEAD)" = "ef937757d3dae625f7ae9134277d2f81f0bc10a3"
+          mkdir -p qa/story-compact-dictation-1246
+          for f in patch.py test_ui.cjs; do git show "FETCH_HEAD:qa/story-compact-dictation-1246/$f" > "qa/story-compact-dictation-1246/$f"; done
+          echo '0bdfcb239ca925a25696daa857342b681d1aa31159f4a432d87d72c33bbf9e89  updates/bana-web-1245-2026.12.31.1245.zip' | sha256sum -c -
+          mkdir -p stage before
+          cp index.html desktop.html before/
+          unzip -p updates/bana-web-1245-2026.12.31.1245.zip index.html > before/android.html
+          cp before/*.html stage/
+          python qa/story-compact-dictation-1246/patch.py stage/*.html
+          python - <<'PY'
+          from pathlib import Path
+          import re,json
+          for f in Path('stage').glob('*.html'):
+           a=Path('before',f.name).read_text(); b=f.read_text()
+           c=re.sub(r'\n/\* BANA_STORY_COMPACT_DICTATION_1246 \*/.*?(?=</style>)','',b,flags=re.S)
+           assert a==c, f
+           assert re.findall(r'<script\b[^>]*>.*?</script>',a,re.S)==re.findall(r'<script\b[^>]*>.*?</script>',b,re.S)
+           print(f,'only scoped CSS changed; all scripts and data unchanged')
+          assert json.loads(Path('updates/latest.json').read_text())['versionCode']==1245
+          assert json.loads(Path('bana-story-write.json').read_text())=={'schema':1,'storyProgressWrite':False,'storyMainFlow':False,'storyDailyGate':False,'storyLibraryWrite':True}
+          assert json.loads(Path('bana-word-archive-write.json').read_text())=={'schema':1,'wordArchiveWrite':True}
+          assert json.loads(Path('bana-language-lab-write.json').read_text())=={'schema':1,'languageLabWrite':False}
+          PY
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+      - name: Three surfaces, all story reader types and compact desktop
+        run: |
+          node qa/story-compact-dictation-1246/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
+      - name: Repackage only the verified HTML
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import json, hashlib
+          for p in Path('stage').glob('*.html'):
+           s=p.read_text()
+           a='<meta name="bana-content-version" content="1245">'
+           assert s.count(a)==1,p
+           p.write_text(s.replace(a,'<meta name="bana-content-version" content="1246">'))
+          source=Path('updates/bana-web-1245-2026.12.31.1245.zip')
+          out=Path('stage/bana-web-1246-2026.12.31.1246.zip')
+          with ZipFile(source) as a, ZipFile(out,'w') as b:
+           for i in a.infolist():
+            b.writestr(i,Path('stage/android.html').read_bytes() if i.filename=='index.html' else a.read(i.filename))
+          with ZipFile(source) as a, ZipFile(out) as b:
+           assert a.namelist()==b.namelist()
+           assert b.testzip() is None
+           assert b.read('index.html')==Path('stage/android.html').read_bytes()
+           assert all(a.getinfo(x).CRC==b.getinfo(x).CRC for x in a.namelist() if x!='index.html')
+          m=json.loads(Path('updates/latest.json').read_text())
+          assert m['versionCode']==1245 and m['minShellVersion']==58
+          m.update(versionCode=1246,version='2026.12.31.1246',bundleUrl=out.name,bytes=out.stat().st_size,sha256=hashlib.sha256(out.read_bytes()).hexdigest(),notes='故事單字與動詞默寫改為精簡單行輸入框，保留原字級、娃娃、逐題練習、同步、既有紀錄及元旦排程。')
+          Path('stage/latest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
+          print(json.dumps(m,ensure_ascii=False))
+          PY
+      - name: Publish only verified CSS and update package
+        run: |
+          set -euo pipefail
+          git fetch --depth=3 origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp stage/index.html index.html
+          cp stage/desktop.html desktop.html
+          cp stage/bana-web-1246-2026.12.31.1246.zip updates/
+          cp stage/latest.json updates/latest.json
+          git diff --exit-code -- bana-story-write.json bana-word-archive-write.json bana-language-lab-write.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html desktop.html updates/bana-web-1246-2026.12.31.1246.zip updates/latest.json
+          git rm ".github/workflows/bana-release-1246.yml"
+          git commit -m "Publish BANA 1246 verified compact story dictation"
+          git push origin HEAD:main
+          git rev-parse HEAD
