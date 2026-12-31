@@ -13,7 +13,7 @@ async function run(browser,file){
   try{const base=ctx.qa.authoredStory1228({source:scope,scope,day},rows,targets,'D7',null,true,1);assert(base);
    const story=ctx.qa.idolBridge1231(base,targets,{episode:i%5+1,seed:String(i),review:true});
    const q=ctx.BanaStoryVerb1242.qForStory(story,rows,{vocabulary:[]});
-   assert(q,'no verb');assert(q.before+q.answer+q.after===q.sentence);assert(story.paragraphs.some(x=>x.plain===q.sentence));pass++;
+   assert(q,'no verb');assert(story.paragraphs.some(x=>x.plain===q.sentence));if(q.tenseProof==='STORY_MARKED_TARGET_VETTED_STANDARD_FORM'){assert(rows.some(r=>r.ko===q.base));assert.equal(q.before,'');assert.equal(q.after,'');}else assert(q.before+q.answer+q.after===q.sentence);pass++;
    if(daily||topik)cases.push({scope,story,targets:rows,q});
   }catch(e){fail.push({i,words,error:e.message});}
  }
@@ -43,5 +43,7 @@ async function run(browser,file){
  q=ctx.BanaStoryVerb1242.qForStory(userExample,[{ko:'준비하다',zh:'準備'}],null);assert.equal(q.answer,'준비했어요');
  q=ctx.BanaStoryVerb1242.qForStory(userExample,[{ko:'가다',zh:'去'}],null);assert.equal(q.answer,'가기 전에');
  assert.equal(ctx.BanaStoryVerb1242.qForStory(extra,[{ko:'연락하다',zh:'跳舞'}],null),null);
+ const marked={paragraphs:[{kr:'내일 공연장에 {{0|가겠습니다}}.',zh:'明天我要去演出場地。'}]};q=ctx.BanaStoryVerb1242.qForStory(marked,[{ko:'가다',zh:'去'}],null);assert.equal(q.answer,'가요');assert.equal(q.tenseProof,'STORY_MARKED_TARGET_VETTED_STANDARD_FORM');assert.equal(q.before,'');assert.equal(q.after,'');
+ assert.equal(ctx.BanaStoryVerb1242.diagnostic([{ko:'삐다',zh:'扭傷'}]),'STORY_TARGET_VERB_FORM_UNSUPPORTED');
 }
 (async()=>{const b=await chromium.launch({headless:true,args:['--no-sandbox']});try{for(const f of process.argv.slice(2))await run(b,f);}finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1)});
