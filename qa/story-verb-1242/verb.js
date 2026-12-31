@@ -40,7 +40,7 @@ function exact(s,f){
 const entries=rows.map(([base,gloss,present,past,future])=>({base,gloss:gloss.split(';'),forms:endings(base,present,past,future)}));
 function targetRows(targets,base){return all(targets).filter(v=>term(v)===base);}
 function qForStory(story,targets,snapshot){
- let ps=all(story?.paragraphs),candidates=[];
+ let ps=all(story?.paragraphs),candidates=[],standalone=[];
  // Productive 하다 compounds: exact given target/source base and meaning, no
  // guessed lexical entry; derive the standard suffixes of 하다 only.
  const additions=[];
@@ -60,6 +60,15 @@ function qForStory(story,targets,snapshot){
    // If not an explicit target, require the aligned Chinese clause and a same-account
    // snapshot (the caller checks account ownership); skip vague lexical homographs.
    if(!exactTarget&&(!snapshot||!matches(zh,entry.gloss)))continue;
+   // Exact target marker is produced by the validated story source. For an
+   // independently vetted lemma/meaning whose actual inflection is outside
+   // this surface list, ask its standard present form (not a fabricated cloze).
+   if(exactTarget){
+    const present=entry.forms.find(v=>v.code==='present-polite');
+    const marked=[...raw.matchAll(/\{\{(\d+)\|([^{}\n]+)\}\}/gu)].find(m=>term(all(targets)[Number(m[1])])===entry.base);
+    const bare=exact(plain,entry.base).length===1;
+    if(present&&(marked||bare))standalone.push({sentence:plain,zh,prompt:'＿＿',before:'',after:'',base:entry.base,meaning:meaning(tr[0]),tense:'現在禮貌式（基本詞形練習，不是原句填空）',tenseCode:'present-polite',answer:present.form,why:'原故事使用「'+(marked?marked[2]:entry.base)+'」；此題只練習其已核實原形 '+entry.base+' 的現在禮貌式 '+present.form+'。',source:{book:'原故事＋常用韓語詞形',sourceBook:'原故事',paragraph:pi,lesson:null,vocabulary:[]},tenseProof:'STORY_MARKED_TARGET_VETTED_STANDARD_FORM'});
+   }
    for(const f of entry.forms){
     const spans=exact(plain,f.form);if(spans.length!==1)continue;
     const [span]=spans;
@@ -74,8 +83,8 @@ function qForStory(story,targets,snapshot){
  }
  // Prioritize target verbs, then clear inflection rather than arbitrary stem matching.
  candidates.sort((a,b)=>b.rank-a.rank);
- return candidates[0]?.q||null;
+ return candidates.find(c=>c.rank>=100)?.q||standalone[0]||candidates[0]?.q||null;
 }
-root.BanaStoryVerb1242=Object.freeze({qForStory,entries});
+root.BanaStoryVerb1242=Object.freeze({qForStory,entries,diagnostic:(targets)=>all(targets).some(t=>/다$/u.test(term(t)))?'STORY_TARGET_VERB_FORM_UNSUPPORTED':'STORY_SENTENCE_VERB_NOT_VERIFIED'});
 if(typeof module!=='undefined'&&module.exports)module.exports=root.BanaStoryVerb1242;
 })(globalThis);
