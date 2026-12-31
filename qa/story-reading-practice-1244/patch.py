@@ -65,6 +65,7 @@ def revise(s):
     once("root.BanaStoryPractice1240=Object.freeze({mount,submitted,correction,mountHistoricalVerb1243,verifiedModel1243,verbLabel1243});",
          """function mountReadingPractice1244(body,{story,targets,snapshot=null,guard=()=>true,stop=()=>{}}={}){
   if(!story||!guard())return null;
+  try{story=root.BanaSourceSpellingFix?.story?.(story,targets)??story;}catch{}
   let model;try{model=verifiedModel1243(story,targets,snapshot);}catch{model={reasons:{block:'STORY_SOURCE_UNAVAILABLE',particle:'STORY_SOURCE_UNAVAILABLE',verb:'STORY_SOURCE_UNAVAILABLE'}};}
   let initializing=true,section;
   const live=()=>guard()&&(initializing||section?.isConnected);
