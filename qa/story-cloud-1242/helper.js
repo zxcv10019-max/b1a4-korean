@@ -1,0 +1,143 @@
+
+// BANA_HISTORICAL_CLOUD_1242: same-account source stories and deterministic missing-only supplemental readings.
+function historicalTargets1242(item,rows=item.rows){
+ return rows.map(x=>item.scope==='daily'||item.scope==='bubble'?reviewCanonical(x):({term:displayKo(x),definition:x.zh}));
+}
+function historicalPair1242(a,b){
+ return a.term===b.term&&allSenseMatch1222(a.term,a.definition,[b.definition])&&allSenseMatch1222(b.term,b.definition,[a.definition]);
+}
+function historicalExact1242(a,b,scope){
+ const av=historicalTargets1242({scope,rows:a}),bv=historicalTargets1242({scope,rows:b});
+ return av.length===bv.length&&av.every(x=>bv.some(y=>historicalPair1242(x,y)));
+}
+function historicalCloudRows1242(id,source){
+ if(!libraryOwner(id)||libraryCache?.id!==id)return [];
+ return Object.entries(libraryCache.archive?.stories||{}).map(([key,r])=>({...r,cloudKey:key}))
+  .filter(r=>(source==='topik'?r.scope==='topik':['daily','bubble'].includes(r.scope))&&r.phase==='D1'||(source==='topik'?r.scope==='topik':['daily','bubble'].includes(r.scope))&&r.phase==='D7')
+  .filter(r=>r.story?.paragraphs?.length>=3&&r.story.paragraphs.length<=5&&!storyTemplate1227(r.story)&&!String(r.story.title||'').startsWith('短考・'))
+  .sort((a,b)=>a.day-b.day||a.cloudKey.localeCompare(b.cloudKey));
+}
+function historicalCloudContext1242(id,item,rows){
+ const targets=historicalTargets1242(item,rows),entries=historicalCloudRows1242(id,item.source).filter(r=>r.scope===item.scope);
+ for(const row of entries){
+  const old=historicalTargets1242(row),map=old.map(o=>targets.findIndex(w=>historicalPair1242(o,w)));
+  if(!targets.every((_,i)=>map.includes(i)))continue;
+  try{
+   const forms=new Map();
+   const paragraphs=row.story.paragraphs.map(p=>{
+    const plain=p.plain;
+    if(typeof plain!=='string'||!p.zh)throw Error('unverified paragraph');
+    let at=0,kr='';
+    for(const m of [...(p.marks||[])].sort((a,b)=>a.start-b.start)){
+     if(m.start<at||plain.slice(m.start,m.end)!==m.form)throw Error('unverified marker');
+     const ix=map[m.id];kr+=plain.slice(at,m.start);
+     if(ix>=0){kr+='{{'+ix+'|'+m.form+'}}';if(!forms.has(ix))forms.set(ix,new Set());forms.get(ix).add(m.form);}
+     else kr+=m.form;
+     at=m.end;
+    }
+    return {kr:kr+plain.slice(at),zh:p.zh};
+   });
+   const c=row.story.questions.find(q=>q.kind==='comprehension'&&q.choices.length===4);
+   if(!c)continue;
+   const questions=[{...c}];
+   for(const [i,w] of targets.entries()){
+    const q=row.story.questions.find(q=>q.kind==='context'&&map[q.id]===i&&q.choices.length===4);
+    const line=paragraphs.find(p=>p.kr.includes('{{'+i+'|'));
+    if(!q||!line||!historicalPair1242(old[q.id],w)||!allSenseMatch1222(w.term,q.choices[q.answer],[w.definition]))throw Error('unverified context');
+    const choices=q.choices.map((x,j)=>j===q.answer?w.definition:x);
+    const good=reviewMeaningParts(w.definition);
+    if(choices.some((x,j)=>j!==q.answer&&(allSenseMatch1222(w.term,x,[w.definition])||reviewMeaningParts(x).some(a=>good.some(b=>a===b||a.includes(b)||b.includes(a))))))throw Error('ambiguous choice');
+    questions.push({kind:'context',id:i,prompt:line.kr.replace(/\{\{\d+\|([^}]+)\}\}/gu,'$1')+'「'+w.term+'」的中文意思是什麼？',choices,answer:q.answer,explanation:w.term+'＝'+w.definition});
+   }
+   return G.validate({title:row.story.title.replace(/^(?:生活故事・|偶像短劇・|單字故事・)+/u,''),scene:row.story.scene||'생활 이야기',paragraphs,questions},{targets,phase:'D7',reviewFormCheck:(form,term)=>G.formOK(form,term)||targets.some((w,i)=>w.term===term&&forms.get(i)?.has(form))});
+  }catch{/* Other cloud source or curated exact source. Never guess a word meaning. */}
+ }
+ return null;
+}
+function historicalStable1242(story,key){
+ let seed=Array.from(key).reduce((a,c)=>(Math.imul(a,31)+c.codePointAt(0))>>>0,0)||1;
+ const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const normalized={...story,questions:story.questions.map(q=>{
+  const right=q.choices[q.answer],choices=q.choices.slice().sort((a,b)=>a<b?-1:a>b?1:0);
+  return {...q,choices,answer:choices.indexOf(right)};
+ })};
+ return G.shuffleChoices(normalized,rng);
+}
+function historicalSource1242(id,item,rows=item.rows){
+ const targets=historicalTargets1242(item,rows),key=reviewKey(item.scope,item.day,rows);let story=null;
+ // Prefer a same-account, cloud-verified story context. Saved originals and receipts remain untouched.
+ try{story=historicalCloudContext1242(id,item,rows);}catch{}
+ if(!story)try{story=authoredStory1228(item,rows,targets,'D7',null,true,1);}catch{}
+ if(!story)try{story=dailyReviewFallback(item,rows,targets,'D7',null,true,1);}catch{}
+ if(!story||storyTemplate1227(story)||/^小狐狸本機短篇・(?:出門辦事的一天|週末和家人出遊|忙碌的上午|充實的一天|去看醫生|陪家人看診|健康檢查|回想就醫經過)$/u.test(story.title))return null;
+ if(!idolIs1231(story))try{story=idolBridge1231(story,targets,{episode:item.episode||1,seed:key,review:true});}catch{/* Keep complete natural source when a concert bridge would break its coherence. */}
+ story=grammarQuestion1230(story);
+ return historicalStable1242(story,key);
+}
+function historicalPartition1242(id,item){
+ const all=item.rows,whole=historicalSource1242(id,item,all);
+ if(whole)return [{...item,prepared1242:whole}];
+ // A restored historical group may span different original six-word scenes. Select the fewest coherent
+ // source readings covering the exact original words: no manufactured clauses or added words.
+ // Only supplemental story jobs are partitioned; the saved date list and original groups/answers are not changed.
+ const n=all.length,full=(1<<n)-1,memo=new Map(),cache=new Map();
+ const storyFor=mask=>{
+  if(!cache.has(mask)){const rows=all.filter((_,i)=>mask&(1<<i));cache.set(mask,historicalSource1242(id,item,rows));}
+  return cache.get(mask);
+ };
+ const solve=mask=>{
+  if(!mask)return [];
+  if(memo.has(mask))return memo.get(mask);
+  const first=mask&-mask;let best=null;
+  for(let part=mask;part;part=(part-1)&mask){
+   if(!(part&first)||!storyFor(part))continue;
+   const next=solve(mask^part);if(next&&(!best||next.length+1<best.length))best=[part,...next];
+  }
+  memo.set(mask,best);return best;
+ };
+ const chosen=solve(full);
+ if(!chosen)return [{...item}];
+ return chosen.map((mask,i)=>{
+  const rows=all.filter((_,j)=>mask&(1<<j));
+  return {...item,rows,key:reviewKey(item.scope,item.day,rows),prepared1242:storyFor(mask),originalRows1242:all,part1242:i+1,parts1242:chosen.length};
+ });
+}
+async function historicalReadLibrary1242(id){
+ if(!libraryOwner(id))return;
+ let timer;
+ try{
+  const packet=await Promise.race([root.banaStoryLibraryAccount.read(id),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('STORY_HISTORICAL_LIBRARY_TIMEOUT')),10000);})]);
+  if(!historicalOwner1241(id))throw Error('STORY_HISTORICAL_OWNER');
+  libraryCache={id,archive:packet};
+ }finally{clearTimeout(timer);}
+}
+async function historicalSaved1242(id,item){
+ const old=reviewLoad(id).find(x=>x.key===item.key&&x.story);
+ if(old)return {attempt:old};
+ const rows=historyEntries(id,item.source).filter(x=>x.scope===item.scope&&x.day===item.day&&x.story&&!String(x.story.title||'').startsWith('短考・')&&historicalExact1242(x.rows,item.rows,item.scope));
+ if(rows.length)return {row:rows.find(r=>r.cloudVerified)||rows[0]};
+ return null;
+}
+async function historicalGenerate1242(id,item){
+ await historicalReadLibrary1242(id);
+ let saved=await historicalSaved1242(id,item);if(saved)return saved;
+ let story=historicalSource1242(id,item);
+ if(!story&&typeof getOpenAiKey==='function'&&getOpenAiKey()){
+  const targets=historicalTargets1242(item);
+  story=await G.generate({targets,phase:'D7',request:provider,timeoutMs:12000,choiceCount:4});
+  if(storyTemplate1227(story))throw Object.assign(Error('缺少自然情境'),{code:'STORY_HISTORICAL_NATURAL_CONTEXT'});
+  try{story=idolBridge1231(story,targets,{episode:item.episode||1,seed:item.key,review:true});}catch{}
+  story=historicalStable1242(grammarQuestion1230(story),item.key);
+ }
+ if(!story)throw Object.assign(Error('這組尚無可核對的雲端來源或自然情境'),{code:'STORY_HISTORICAL_CONTEXT_UNAVAILABLE'});
+ await historicalReadLibrary1242(id);
+ saved=await historicalSaved1242(id,item);if(saved)return saved;
+ if(!historicalOwner1241(id))throw Error('STORY_HISTORICAL_OWNER');
+ const identity=root.BanaStoryLibrary.canonical([item.scope,item.day,item.rows,story]);
+ const hash=Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',new TextEncoder().encode(identity))),b=>b.toString(16).padStart(2,'0')).join('');
+ if(!historicalOwner1241(id))throw Error('STORY_HISTORICAL_OWNER');
+ const attempt={key:item.key,scope:item.scope,day:item.day,rows:structuredClone(item.rows),id:'historical-1242:'+hash,story,answers:null,bulk:true};
+ const prior=reviewLoad(id);
+ if(!reviewSave(id,[...prior,attempt]))throw Object.assign(Error('新故事未存入，原作答保留'),{code:'STORY_REVIEW_STORAGE'});
+ return {attempt};
+}
