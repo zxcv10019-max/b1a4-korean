@@ -110,8 +110,8 @@ async function historicalSaved1242(id,item){
  if(rows.length)return {row:rows.find(r=>r.cloudVerified)||rows[0]};
  return null;
 }
-async function historicalGenerate1242(id,item){
- await historicalReadLibrary1242(id);
+async function historicalGenerate1242(id,item,{bulk=false}={}){
+ if(!bulk||!libraryCache||libraryCache.id!==id)await historicalReadLibrary1242(id);
  let saved=await historicalSaved1242(id,item);if(saved)return saved;
  let story=historicalSource1242(id,item);
  if(!story&&typeof getOpenAiKey==='function'&&getOpenAiKey()){
@@ -138,4 +138,33 @@ async function historicalGenerate1242(id,item){
  const prior=reviewLoad(id);
  if(!reviewSave(id,[...prior,attempt]))throw Object.assign(Error('新故事未存入，原作答保留'),{code:'STORY_REVIEW_STORAGE'});
  return {attempt};
+}
+
+async function historicalBulkRecords1242(id,records,errors){
+ const incoming=records.slice(),archive=root.banaWordArchiveAccount1238;
+ if(id!=='device'&&archive?.active(id)&&typeof archive.readHistorical==='function'){
+  try{const rows=await archive.readHistorical(id,Math.min(today(),Date.UTC(2027,0,1)/86400000));if(Array.isArray(rows))incoming.push(...rows);}
+  catch{errors.push({kind:'record',scope:'daily',day:today(),rows:[],code:'STORY_HISTORICAL_ARCHIVE_READ'});}
+ }
+ if(!historicalOwner1241(id))throw Error('STORY_HISTORICAL_OWNER');
+ const old=incoming.filter(r=>historicalDate1241(r.day)&&['daily','topik','bubble'].includes(r.scope));
+ const current=incoming.filter(r=>!historicalDate1241(r.day)||!['daily','topik','bubble'].includes(r.scope));
+ if(old.length&&libraryOwner(id))try{await historicalReadLibrary1242(id);}catch{/* Individual dated jobs will report verified read errors. */}
+ for(const day of [...new Set(old.map(r=>r.day))].sort((a,b)=>a-b))for(const source of ['daily','topik']){
+  const result=historicalResolve1241(old,source,day);
+  current.push(...result.accepted);
+  for(const scope of result.conflicts)errors.push({kind:'record',scope,day,rows:[],code:'STORY_HISTORICAL_DECK_CONFLICT'});
+ }
+ return current;
+}
+async function historicalBulkGenerate1242(id,item){
+ if(item.kind==='original'){
+  const batch=find(load(item.id),item.batchId);
+  if(!batch)throw Object.assign(Error('原故事組已不存在'),{code:'STORY_BULK_GROUP_MISSING'});
+  if(batch.stories?.[item.phase])return {skipped:true};
+  if(batchHasAnswer(batch,item.phase))throw Object.assign(Error('已作答但未保存原篇'),{code:'STORY_ANSWER_WITHOUT_ORIGINAL'});
+ }
+ const next={...item,source:item.scope==='topik'?'topik':'daily',kind:'supplement',episode:item.index||1,key:reviewKey(item.scope,item.day,item.rows)};
+ const result=await historicalGenerate1242(id,next,{bulk:true});
+ return result.row?{skipped:true}:{story:result.attempt.story,attempt:result.attempt};
 }
