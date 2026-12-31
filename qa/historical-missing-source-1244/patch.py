@@ -16,6 +16,19 @@ for f in map(Path,sys.argv[1:]):
  // legacy snapshot for dated scopes not yet archived, never assign or write.
  const legacyScope1244=r=>JSON.stringify([r.day,r.source,r.scope]);
  const legacyDate1244=d=>d<now()&&d<Date.UTC(2027,0,1)/MS;
+ function legacyEvidence1244(x){
+  try{return clean(x,now());}catch{}
+  // Do not silently prefer an apparently complete alternative over an
+  // incomplete, different legacy deck. The existing historical resolver
+  // may accept identical ordered Korean rows with absent meanings only.
+  if(!plain(x)||!dayOK(x.day)||!legacyDate1244(x.day)||!['daily','topik'].includes(x.source)||
+   !(x.source==='daily'&&['daily','bubble'].includes(x.scope)||x.source==='topik'&&x.scope==='topik')||
+   !Array.isArray(x.rows)||!x.rows.length||x.rows.length>150)return null;
+  const safe=(v,n)=>typeof v==='string'&&v.length<=n?v.normalize('NFC').trim():'';
+  return {day:x.day,source:x.source,scope:x.scope,rows:x.rows.map(w=>({
+   ko:safe(Array.isArray(w)?w[0]:w?.ko,200),zh:safe(Array.isArray(w)?w[1]:w?.zh,500)
+  }))};
+ }
  async function legacyMissing1244(id,doc,records,accept){
   guard(id);
   const occupied=new Set(records.map(legacyScope1244)),seen=new Set(),out=[];
@@ -25,8 +38,8 @@ for f in map(Path,sys.argv[1:]):
   // Keep independently saved variants distinct for the conflict resolver.
   for(const x of Array.isArray(raw)?raw:[]){
    try{
-    const r=clean(x,now());
-    if(!legacyDate1244(r.day)||r.scope==='review'||!accept(r)||occupied.has(legacyScope1244(r)))continue;
+    const r=legacyEvidence1244(x);
+    if(!r||!legacyDate1244(r.day)||r.scope==='review'||!accept(r)||occupied.has(legacyScope1244(r)))continue;
     const key=stable(r);if(!seen.has(key)){seen.add(key);out.push(r);}
    }catch{}
   }
