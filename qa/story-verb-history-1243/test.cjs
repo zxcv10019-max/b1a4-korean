@@ -53,6 +53,13 @@ const vocab=[{id:'verb-1',bankId:'sample',term:'먹다',definition:'吃',sourceL
 const target=[{ko:'연락하다',zh:'聯絡'}];
 let model=API.verifiedModel1243(example,target,snap);
 assert.equal(model.verb.base,'연락하다');assert.equal(model.verb.answer,'연락하고');assert.equal(API.verbLabel1243(model.verb),'本組目標動詞');
+// Legacy records can have Korean text without a Chinese paragraph. A known
+// target and its original exact gloss can independently verify a real form;
+// a narrative verb without contextual meaning must still be skipped.
+const legacy={title:'Legacy Korean-only',paragraphs:[{kr:'친구는 사과를 {{0|먹었어요}}.',plain:'친구는 사과를 먹었어요.'}],questions:[]};
+assert.equal(API.verifiedModel1243(legacy,[{ko:'먹다',zh:'吃'}],null).verb.answer,'먹었어요');
+assert.equal(API.verifiedModel1243(legacy,[{ko:'사과',zh:'蘋果'}],null).verb,null);
+assert.equal(API.verifiedModel1243(legacy,[{ko:'먹다',zh:'喝'}],null).verb,null);
 // A stored story with no validated verb stays no-question; the button opens a
 // diagnostic instead and leaves the original paper visible.
 const noVerb={title:'No verifiable verb',paragraphs:[{kr:'손수건.',zh:'手帕。'}],questions:[]};
