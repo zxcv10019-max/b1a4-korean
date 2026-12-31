@@ -1,0 +1,52 @@
+name: BANA 1246 compact dictation regression
+on:
+  push:
+    branches: ['codex/1246-compact-dictation']
+    paths: ['.github/workflows/bana-1246-compact-dictation.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Exact 1245 baseline and presentation-only change
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 227b96e4e85916d319608c6d1c2942a3710c1e0f
+          test "$(git diff --name-only FETCH_HEAD HEAD | sort)" = "$(printf '%s\n' .github/workflows/bana-1246-compact-dictation.yml qa/story-compact-dictation-1246/patch.py qa/story-compact-dictation-1246/test_ui.cjs | sort)"
+          echo '0bdfcb239ca925a25696daa857342b681d1aa31159f4a432d87d72c33bbf9e89  updates/bana-web-1245-2026.12.31.1245.zip' | sha256sum -c -
+          mkdir -p stage before
+          cp index.html desktop.html before/
+          unzip -p updates/bana-web-1245-2026.12.31.1245.zip index.html > before/android.html
+          cp before/*.html stage/
+          python qa/story-compact-dictation-1246/patch.py stage/*.html
+          python - <<'PY'
+          from pathlib import Path
+          import re,json
+          for f in Path('stage').glob('*.html'):
+           a=Path('before',f.name).read_text();b=f.read_text()
+           c=re.sub(r'\n/\* BANA_STORY_COMPACT_DICTATION_1246 \*/.*?(?=</style>)','',b,flags=re.S)
+           assert a==c, f
+           assert re.findall(r'<script\b[^>]*>.*?</script>',a,re.S)==re.findall(r'<script\b[^>]*>.*?</script>',b,re.S)
+           print(f,'only scoped CSS changed; all scripts and data unchanged')
+          assert json.loads(Path('updates/latest.json').read_text())['versionCode']==1245
+          assert json.loads(Path('bana-story-write.json').read_text())=={'schema':1,'storyProgressWrite':False,'storyMainFlow':False,'storyDailyGate':False,'storyLibraryWrite':True}
+          assert json.loads(Path('bana-word-archive-write.json').read_text())=={'schema':1,'wordArchiveWrite':True}
+          assert json.loads(Path('bana-language-lab-write.json').read_text())=={'schema':1,'languageLabWrite':False}
+          PY
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+      - name: Three surfaces, every story reader and small desktop viewport
+        run: |
+          mkdir -p screenshots
+          STORY_SCREENSHOTS=screenshots node qa/story-compact-dictation-1246/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dictation-1246-screens
+          path: screenshots/
