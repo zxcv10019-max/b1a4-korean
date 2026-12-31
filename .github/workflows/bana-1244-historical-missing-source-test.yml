@@ -1,0 +1,45 @@
+name: BANA historic missing source candidate regression
+on:
+  push:
+    branches: ['codex/1244-historical-missing-source']
+    paths: ['.github/workflows/bana-1244-historical-missing-source-test.yml']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify exact 1243 and prepare candidate only
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 952ae3ef6d594031be48499ee9e3e9fbe8dd723d
+          test "$(git rev-parse FETCH_HEAD)" = "952ae3ef6d594031be48499ee9e3e9fbe8dd723d"
+          test "$(git diff --name-only FETCH_HEAD HEAD | sort)" = "$(printf '%s\n' .github/workflows/bana-1244-historical-missing-source-test.yml qa/historical-missing-source-1244/patch.py qa/historical-missing-source-1244/test_ui.cjs | sort)"
+          echo 'abd36be1c0e54c4d98c183c3ad11c5fc8a017c02cd00be78a1498f1254f663a8  updates/bana-web-1243-2026.12.31.1243.zip' | sha256sum -c -
+          mkdir -p stage
+          cp index.html stage/baseline.html
+          cp index.html desktop.html stage/
+          unzip -p updates/bana-web-1243-2026.12.31.1243.zip index.html > stage/android.html
+          python qa/historical-missing-source-1244/patch.py stage/index.html stage/desktop.html stage/android.html
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+      - name: Reproduce baseline and test exact actual menu on each platform
+        run: |
+          node qa/historical-missing-source-1244/test_ui.cjs --baseline stage/baseline.html
+          node qa/historical-missing-source-1244/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
+      - name: Existing archive and historical recovery regression
+        run: |
+          set -euo pipefail
+          mkdir -p qa/word-archive-1238 qa/historical-recovery-1243
+          git fetch --no-tags --depth=1 origin 9a65ba08fa79f3820498c197995794bb960ec940
+          git show FETCH_HEAD:qa/word-archive-1238/test.cjs > qa/word-archive-1238/test.cjs
+          node qa/word-archive-1238/test.cjs stage/index.html stage/desktop.html stage/android.html
+          git fetch --no-tags --depth=1 origin b22ed0b591cef1510e7500f79d586196f2d989de
+          git show FETCH_HEAD:qa/historical-recovery-1243/test.cjs > qa/historical-recovery-1243/test.cjs
+          node qa/historical-recovery-1243/test.cjs stage/index.html stage/desktop.html stage/android.html
+          git diff --exit-code -- index.html desktop.html updates/latest.json updates/bana-web-1243-2026.12.31.1243.zip bana-story-write.json bana-word-archive-write.json bana-language-lab-write.json
