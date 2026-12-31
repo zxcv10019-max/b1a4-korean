@@ -1,5 +1,16 @@
 
 // BANA_HISTORICAL_CLOUD_1242: same-account source stories and deterministic missing-only supplemental readings.
+// Reviewed coherent scene for prior public six-target bulk QA source. No user date, account or score in source.
+naturalPack1228.push({words:[
+ {ko:'물',zh:['水'],sense:''},{ko:'먹다',zh:['吃'],sense:''},{ko:'마시다',zh:['喝'],sense:''},
+ {ko:'도서관',zh:['圖書館'],sense:''},{ko:'시장',zh:['市場'],sense:''},{ko:'공부하다',zh:['學習','讀書；學習'],sense:''}
+],title:'去演出前先完成韓文練習',scene:'공연 전 한국어 공부',paragraphs:[
+ {kr:'아침에 @4@에서 빵을 사서 @1:먹었어요@.',zh:'早上在市場買了麵包吃。'},
+ {kr:'공연 시간까지 여유가 있어서 친구와 @3@에 갔어요.',zh:'離演出開始還有時間，所以和朋友去了圖書館。'},
+ {kr:'좋아하는 가수에게 편지를 쓰려고 한국어를 @5:공부했어요@.',zh:'為了寫信給喜歡的歌手，學習了韓文。'},
+ {kr:'쉬는 시간에는 밖에서 @0@을 @2:마셨어요@.',zh:'休息時間在外面喝了水。'}
+],prompt:'친구와 왜 한국어를 공부했어요?',choices:['가수에게 편지를 쓰려고','시장에서 일하려고','병원에 가려고','기차를 타려고']});
+
 function historicalTargets1242(item,rows=item.rows){
  return rows.map(x=>item.scope==='daily'||item.scope==='bubble'?reviewCanonical(x):({term:displayKo(x),definition:x.zh}));
 }
