@@ -28,7 +28,7 @@ jobs:
           python qa/historical-missing-source-1244/patch.py stage/index.html stage/desktop.html stage/android.html
           npm install --no-package-lock --no-save playwright
           npx playwright install chromium --with-deps
-      - name: Reproduce baseline and test exact actual menu on each platform
+      - name: Reproduce baseline and test actual menu using secure local archive fixture on each platform
         run: |
           node qa/historical-missing-source-1244/test_ui.cjs --baseline stage/baseline.html
           node qa/historical-missing-source-1244/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
