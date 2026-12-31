@@ -127,7 +127,7 @@ async function historicalGenerate1242(id,item,{bulk=false}={}){
  if(!bulk||!libraryCache||libraryCache.id!==id)await historicalReadLibrary1242(id);
  let saved=await historicalSaved1242(id,item);if(saved)return saved;
  let story=historicalSource1242(id,item);
- if(!story&&typeof getOpenAiKey==='function'&&getOpenAiKey()){
+ if(!bulk&&!story&&typeof getOpenAiKey==='function'&&getOpenAiKey()){
   const targets=historicalTargets1242(item);
   story=await G.generate({targets,phase:'D7',request:provider,timeoutMs:12000,choiceCount:4});
   if(storyTemplate1227(story))throw Object.assign(Error('缺少自然情境'),{code:'STORY_HISTORICAL_NATURAL_CONTEXT'});
