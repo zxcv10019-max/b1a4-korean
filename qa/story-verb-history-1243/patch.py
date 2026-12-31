@@ -5,6 +5,11 @@ def revise(s):
   nonlocal s
   assert s.count(old)==1, (old[:100],s.count(old))
   s=s.replace(old,new,1)
+ # A legacy saved story can omit its Chinese paragraph. Exact marked or
+ # attested target with its original assigned gloss remains independently
+ # verifiable; non-target verbs still require the paragraph's Chinese context.
+ once("if(!plain||!zh||raw&&strip(raw)!==plain||/\\{\\{|\\}\\}/u.test(plain))continue;",
+      "if(!plain||raw&&strip(raw)!==plain||/\\{\\{|\\}\\}/u.test(plain))continue;")
  old="const makeKey=(story,phase)=>JSON.stringify([phase,story?.title,story?.paragraphs?.map(p=>[p.plain,p.kr,p.zh]),story?.questions?.length]);"
  once(old,"""const targetKey1243=target=>[String(target?.ko||target?.term||''),String(target?.zh||target?.definition||'')];
 const makeKey=(story,phase,targets)=>JSON.stringify([phase,story?.title,story?.paragraphs?.map(p=>[p.plain,p.kr,p.zh]),story?.questions?.length,(Array.isArray(targets)?targets:[]).map(targetKey1243)]);
