@@ -7173,7 +7173,7 @@ min-width:0!important;max-width:100%!important;white-space:pre-wrap!important;ov
 }
 </style>
 <!-- BANA_V2_CONTENT_HEAD_START -->
-<meta name="bana-content-version" content="1242">
+<meta name="bana-content-version" content="1243">
 <style id="bana-idol-episodes-1231">
  #banaStoryFlowDialog .idol-frame-1231{position:relative;display:flex;flex-direction:column;align-items:stretch;width:100%;margin:8px 0 14px}
  #banaStoryFlowDialog .idol-perch-1231{display:block;position:relative;z-index:1;object-fit:contain;width:min(100%,540px);height:auto;margin:0 auto -30px;pointer-events:none}
@@ -41299,6 +41299,7 @@ async function warm(source,d){
  }catch{}
 }
 async function open(source,trigger,preferred=null,calendarDate=null){
+ if(historicalDate1241(calendarDate))return historicalMakeup1241(source,trigger,calendarDate);
  const id=owner();const pending={source,trigger,id,stage:'loading',modeActions:{},busy:true,...(Number.isInteger(calendarDate)?{calendarOwner:id,calendarDay:calendarDate}:{})};view=pending;
  frame('單字故事','正在確認這個帳號的故事進度。');
  try{
@@ -41765,6 +41766,7 @@ function prepareMakeup(source,d,rows,scope){
  return {id,rows,jobs:M.due(s,today(),source)};
 }
 async function openMakeup(source,trigger,d,rows,scope,calendarReturn=false){
+ if(historicalDate1241(d))return historicalMakeup1241(source,trigger,d);
  const id=makeupId(scope,d),pending={source,trigger,id,makeup:{date:d,rows,scope},stage:'loading',modeActions:{},busy:true,...(calendarReturn?{calendarOwner:owner(),calendarDay:d}:{})};view=pending;
  frame('補做單字故事','正在讀取這一天保存的字表，與今日進度分開。');
  try{
@@ -42723,18 +42725,29 @@ function bulkAssertLocal(id){
   }catch{throw Object.assign(Error('本機故事資料未能讀取，已保留原檔'),{code:'STORY_BULK_LOCAL_INVALID'});}
  }
 }
-function bulkCollect(id,records,d){
+function bulkCollect(id,records,d,sourceErrors=[]){
  const skipped=[],jobs=[],errors=[],coverage=new Map(),groups=new Set(),counted=new Set();
  const recordKey=(scope,day)=>scope+'|'+day;
+ const historicalBlocked=new Set(sourceErrors.filter(x=>x.code==='STORY_HISTORICAL_DECK_CONFLICT'&&historicalDate1241(x.day)).map(x=>recordKey(x.scope,x.day)));
  const mark=(scope,day,rows)=>{const k=recordKey(scope,day),set=coverage.get(k)||new Set();for(const w of rows||[])set.add(pairKey(w));coverage.set(k,set);};
  const history=[...historyEntries(id,'daily'),...historyEntries(id,'topik')];
  const histKeys=new Set(history.filter(x=>x.kind==='原始故事'||x.kind==='補做原篇').map(x=>JSON.stringify([x.scope,x.day,x.phase,makeupSignature(x.rows||[])])));
- for(const r of history) mark(r.scope,r.day,r.rows);
+ for(const r of history)if(!historicalDate1241(r.day)||!String(r.story?.title||'').startsWith('短考・'))mark(r.scope,r.day,r.rows);
  const loadScope=(sid,scopeInfo)=>{
   const state=load(sid),ids=new Map();
   for(const slot of Object.values(state.batches||{}))for(const src of ['daily','topik']){
    if(!Array.isArray(slot?.[src]))continue;
    for(const b of slot[src])if(typeof b?.id==='string')ids.set(b.id,(ids.get(b.id)||0)+1);
+  }
+  const historicalDeferred=new Set();
+  const hasOldStory=(scope,day,batch)=>batch.stories?.D1||histKeys.has(JSON.stringify([scope,day,'D1',makeupSignature(batch.targets)]))||history.some(x=>x.day===day&&x.scope===scope&&x.story&&!String(x.story.title||'').startsWith('短考・')&&historicalExact1242(x.rows,batch.targets,scope));
+  const recoverable=(batch,scope,day)=>historicalDate1241(day)&&typeof batch?.id==='string'&&ids.get(batch.id)===1&&batch.stories&&batch.complete&&batch.answered&&Number.isInteger(batch.first)&&Array.isArray(batch.targets)&&batch.targets.length>=1&&batch.targets.length<=6&&!batchHasAnswer(batch,'D1')&&!hasOldStory(scope,day,batch)&&historicalAuthoritative1243({scope,day,rows:batch.targets},records);
+  for(const slot of Object.values(state.batches||{}))for(const [src,batches] of Object.entries(slot||{})){
+   if(!['daily','topik'].includes(src)||!Array.isArray(batches)||scopeInfo&&src!==(scopeInfo.scope==='topik'?'topik':'daily'))continue;
+   for(const b of batches){
+    const day=scopeInfo?.day??b?.first,scope=scopeInfo?.scope??src;
+    if(!historicalDeferred.has(recordKey(scope,day))&&recoverable(b,scope,day)&&!historicalSource1242(id,{scope,source:scope==='topik'?'topik':'daily',day,rows:historicalClean1241(b.targets),episode:1}))historicalDeferred.add(recordKey(scope,day));
+   }
   }
   for(const [slotDay,slot] of Object.entries(state.batches||{}))for(const [src,rows] of Object.entries(slot||{})){
    if(!['daily','topik'].includes(src)||!Array.isArray(rows))continue;
@@ -42742,7 +42755,11 @@ function bulkCollect(id,records,d){
    for(const batch of rows){
     if(!batch||typeof batch!=='object')continue;
     const day=scopeInfo?.day??batch.first,scope=scopeInfo?.scope??src;
-    if(!Number.isInteger(day)||day>d||!Array.isArray(batch.targets)||!batch.targets.length)continue;
+    if(!Number.isInteger(day)||day>d||!Array.isArray(batch.targets)||!batch.targets.length||historicalBlocked.has(recordKey(scope,day)))continue;
+    // A failed six-word layout in older local makeup storage must not mask
+    // the whole verified date archive. Reconstruct a separate supplement
+    // from the saved date order; keep the original batch byte-for-byte.
+    if(historicalDeferred.has(recordKey(scope,day))&&recoverable(batch,scope,day))continue;
     mark(scope,day,batch.targets);
     const group=JSON.stringify([sid,batch.id]);
     if(groups.has(group))continue;groups.add(group);
@@ -42779,6 +42796,7 @@ function bulkCollect(id,records,d){
  for(const r of records){
   if(!Number.isInteger(r.day)||r.day>d||!['daily','bubble','topik'].includes(r.scope)||!Array.isArray(r.rows))continue;
   const scope=r.scope,day=r.day;
+  if(historicalBlocked.has(recordKey(scope,day)))continue;
   if(r.error){errors.push({scope,day,kind:'record',key:recordKey(scope,day)+'|error',code:r.error,rows:[]});continue;}
   const raw=r.rows.map(w=>({ko:String(w?.ko||'').normalize('NFC').trim(),zh:String(w?.zh||'').normalize('NFC').trim()}));
   if(raw.some(w=>!validAssigned(w)))errors.push({scope,day,kind:'record',key:recordKey(scope,day)+'|invalid',code:'STORY_ASSIGNED_WORD_UNAVAILABLE',rows:raw.filter(w=>!validAssigned(w))});
@@ -42789,11 +42807,19 @@ function bulkCollect(id,records,d){
   chunks.forEach((chunk,index)=>{
    const covered=coverage.get(recordKey(scope,day))||new Set();
    const left=chunk.filter(w=>!covered.has(pairKey(w)));
-   const item={scope,day,kind:'supplement',index:index+1,rows:left,source:scope==='topik'?'topik':'daily',key:reviewKey(scope,day,left)};
+   const old=historicalDate1241(day);
+   // pairKey is the historic raw pair index; source aliases are used only for
+   // context matching, not for mutating or merging saved words.
    if(!left.length)return;
-   const existing=reviewLoad(id).some(x=>x.key===item.key&&x.story);
-   if(existing){skipped.push(item);mark(scope,day,left);return;}
-   jobs.push(item);mark(scope,day,left);
+   const record={scope,day,source:scope==='topik'?'topik':'daily'};
+   const existingCovered=new Set(chunk.filter(w=>covered.has(pairKey(w))).map(w=>historicalKey1241(w,scope)));
+   const pieces=old?(historicalRecoveryGroups1243(id,record,chunk,existingCovered)||[left]):[left];
+   for(const [n,part] of pieces.entries()){
+    const item={...record,kind:'supplement',index:index+1,rows:part,key:reviewKey(scope,day,part)};
+    if(pieces.length>1)item.subgroup=n+1;
+    if(reviewLoad(id).some(x=>x.key===item.key&&x.story)){skipped.push(item);mark(scope,day,part);continue;}
+    jobs.push(item);mark(scope,day,part);
+   }
   });
  }
  return {jobs,skipped,errors};
@@ -42867,7 +42893,7 @@ function openBulk(trigger){
     const saved=sources.records.some(x=>x.scope===source&&x.day===d&&x.rows?.length&&!x.error&&!x.reviewOnly);
     if(saved&&!token.cancel&&owner()===id)try{prepare(source,d);}catch(e){report.errors.push({scope:source,day:d,kind:'record',rows:[],code:storyCode(e,'STORY_TODAY_GROUP_UNAVAILABLE')});}
    }
-   const plan=bulkCollect(id,sources.records,d);report.skipped.push(...plan.skipped);report.errors.push(...sources.errors,...plan.errors);
+   const plan=bulkCollect(id,sources.records,d,sources.errors);report.skipped.push(...plan.skipped);report.errors.push(...sources.errors,...plan.errors);
    report.remaining=plan.jobs.length;showResults(report);
    for(const item of plan.jobs){
     if(token.cancel||view!==v||owner()!==id)break;
@@ -42953,6 +42979,13 @@ function drawStoryHistory(v,row){
     details.append(part);
    }b.append(details);
  }
+ // 1243: historical same-story verb practice is independent of the original attempt.
+ try{
+  const guard=()=>view===v&&v.stage==='history-reading'&&storyContextOwner1240(v);
+  let snapshot=null;try{if(guard()&&root.banaDailyMustCloud?.uid?.())snapshot=root.banaCourseP0?.snapshot?.()||null;}catch{}
+  const verbPractice=root.BanaStoryPractice1240?.mountHistoricalVerb1243?.(b,{story:row.story,targets,snapshot,guard});
+  if(verbPractice)b.append(verbPractice);
+ }catch{}
  b.append(button('重新產生故事',()=>{const g=(row.rows||[]).map(w=>({ko:w.ko||w.term,zh:w.zh||w.definition}));const r={scope:row.scope,source:row.scope==='topik'?'topik':'daily',day:row.day,rows:g};void launchReview(v,r,g,row.story);},'bws-btn'),button('返回歷史故事',()=>openStoryHistory(v.source,v.trigger,row.day,false,v.calendarOwner===v.id),'bws-btn primary'));
 }
 
@@ -43214,9 +43247,12 @@ function historicalPlan1241(id,source,d,data){
  // Build from exact saved date order; only the uncovered part of each original group.
  for(const r of data.accepted){
   for(const [i,g] of historicalArchiveGroups1242(id,r).entries()){
-   const rows=g.filter(w=>!covered.get(r.scope).has(historicalKey1241(w,r.scope)));
-   if(!rows.length)continue;
-   jobs.push({kind:'supplement',scope:r.scope,day:d,source,index:i+1,episode:i+1,rows,key:reviewKey(r.scope,d,rows),previous:null});mark(r.scope,rows);
+   const left=g.filter(w=>!covered.get(r.scope).has(historicalKey1241(w,r.scope)));
+   if(!left.length)continue;
+   const pieces=historicalRecoveryGroups1243(id,r,g,covered.get(r.scope))||[left];
+   for(const [n,rows] of pieces.entries()){
+    jobs.push({kind:'supplement',scope:r.scope,day:d,source,index:i+1,episode:i+1,rows,key:reviewKey(r.scope,d,rows),previous:null,...(pieces.length>1?{subgroup:n+1}:{})});mark(r.scope,rows);
+   }
   }
  }
  return {jobs,errors,history,conflicts:data.conflicts,warnings:data.warnings};
@@ -43329,6 +43365,38 @@ function historicalArchiveGroups1242(id,record){
  // fragment collage, silently replace a learned term, or create another new-word assignment.
  return best[0]||bulkGroups(record.rows);
 }
+
+// BANA_HISTORICAL_RECOVERY_1243 — supplemental readings only, preserving old batches and receipts.
+function historicalAuthoritative1243(item,records){
+ const source=item.scope==='topik'?'topik':'daily';
+ const resolved=historicalResolve1241(records,source,item.day);
+ if(resolved.conflicts.includes(item.scope))return false;
+ const r=resolved.accepted.find(r=>r.scope===item.scope);
+ if(!r||!item.rows?.length)return false;
+ const exact=new Set(r.rows.map(w=>historicalKey1241(w,item.scope)));
+ return item.rows.every(w=>validAssigned(w)&&exact.has(historicalKey1241(w,item.scope)));
+}
+function historicalRecoveryGroups1243(id,item,rows,covered){
+ const includes=w=>covered.has(historicalKey1241(w,item.scope));
+ const missing=rows.filter(w=>!includes(w));
+ if(!missing.length)return [];
+ const supported=rs=>!!historicalSource1242(id,{...item,rows:rs},rs);
+ // Do not fragment a validated original merely because a previous reading
+ // happened to include one target. Preserve its full context if that is needed.
+ if(supported(missing))return [missing];
+ if(missing.length!==rows.length&&supported(rows))return [rows];
+ const partition=rs=>{
+  const best=Array(rs.length+1).fill(null);best[rs.length]=[];
+  for(let i=rs.length-1;i>=0;i--)for(let j=Math.min(rs.length,i+6);j>i;j--){
+   const part=rs.slice(i,j);
+   if(!best[j]||new Set(part.map(w=>M.key(historicalTargets1242(item,[w])[0].term))).size!==part.length||!supported(part))continue;
+   const candidate=[part,...best[j]];if(!best[i]||candidate.length<best[i].length)best[i]=candidate;
+  }
+  return best[0];
+ };
+ return partition(missing)||(missing.length!==rows.length?partition(rows)?.filter(g=>g.some(w=>!includes(w))):null)||null;
+}
+
 async function historicalReadLibrary1242(id){
  if(!libraryOwner(id))return;
  let timer;
@@ -43356,7 +43424,7 @@ async function historicalGenerate1242(id,item,{bulk=false}={}){
   try{story=idolBridge1231(story,targets,{episode:item.episode||1,seed:item.key,review:true});}catch{}
   story=historicalStable1242(grammarQuestion1230(story),item.key);
  }
- if(!story)throw Object.assign(Error('這組尚無可核對的雲端來源或自然情境'),{code:'STORY_HISTORICAL_CONTEXT_UNAVAILABLE'});
+ if(!story){const targetIndex=item.rows.findIndex(w=>!historicalSource1242(id,{...item,rows:[w]},[w]));throw Object.assign(Error('這組尚無可核對的雲端來源或自然情境'),{code:'STORY_HISTORICAL_CONTEXT_UNAVAILABLE',diagnostic:{targetIndex:targetIndex<0?null:targetIndex,reason:targetIndex<0?'GROUP_CONTEXT':'TARGET_CONTEXT'}});}
  await historicalReadLibrary1242(id);
  saved=await historicalSaved1242(id,item);if(saved)return saved;
  if(!historicalOwner1241(id))throw Error('STORY_HISTORICAL_OWNER');
@@ -43419,7 +43487,7 @@ async function historicalLaunch1241(v,item){
  }catch(e){
   if(view===v&&historicalOwner1241(v.id)){
    const b=frame(iso(item.day)+'・這組故事尚未產生',e.message+'・錯誤代碼：'+storyCode(e,'STORY_HISTORICAL_GENERATE'));
-   b.append(tag('p',item.rows.map(w=>w.ko).join('、')),button('返回這天的補做故事',()=>void historicalMakeup1241(v.source,v.trigger,item.day),'bws-btn primary'));
+   b.append(tag('p',item.rows.map(w=>w.ko+'＝'+w.zh).join('、')),button('返回這天的補做故事',()=>void historicalMakeup1241(v.source,v.trigger,item.day),'bws-btn primary'));
   }
  }finally{v.generating=false;}
 }
@@ -43454,7 +43522,7 @@ async function historicalMakeup1241(source,trigger,d){
   if(!plan.jobs.length)b.append(tag('p',plan.history.length?'可核對的歷史組別已有故事。':'找不到同一天可核對的原題組・STORY_HISTORICAL_SOURCE_UNAVAILABLE。原紀錄保留。'));
   for(const [i,item] of plan.jobs.entries()){
    const card=tag('section','','bsf-paper');card.dataset.banaHistoricalGroup=String(i+1);
-   card.append(tag('h3',historyScopeName(item.scope)+'・補做第 '+(item.index||i+1)+' 組（'+item.rows.length+' 字）'),tag('p',item.rows.map(w=>w.ko).join('、'),'bws-kr'),
+   card.append(tag('h3',historyScopeName(item.scope)+'・補做第 '+(item.index||i+1)+' 組'+(item.subgroup?'・'+item.subgroup:'')+'（'+item.rows.length+' 字）'),tag('p',item.rows.map(w=>w.ko).join('、'),'bws-kr'),
     button('產生這組故事',()=>void historicalLaunch1241(v,item),'bws-btn primary'));
    b.append(card);
   }
@@ -44882,7 +44950,7 @@ function qForStory(story,targets,snapshot){
  const expanded=[...entries,...additions];
  for(const [pi,p] of ps.entries()){
   const raw=nfc(p?.kr),plain=p?.plain==null?strip(raw):nfc(p.plain),zh=nfc(p?.zh);
-  if(!plain||!zh||raw&&strip(raw)!==plain||/\{\{|\}\}/u.test(plain))continue;
+  if(!plain||raw&&strip(raw)!==plain||/\{\{|\}\}/u.test(plain))continue;
   for(const entry of expanded){
    const tr=targetRows(targets,entry.base),exactTarget=tr.length>0&&tr.every(x=>matches(meaning(x),entry.gloss));
    if(tr.length&&!exactTarget)continue;
@@ -45090,18 +45158,25 @@ const names={block:'積木造句',particle:'助詞練習',verb:'動詞變化'};
 const explain=(item)=>String(item?.why||item?.explanation||'依照這篇故事的原句。');
 const lessonOf=(item)=>{const g=item?.source?.sourceGrammar||item?.source?.grammar;const v=item?.source?.vocabulary;const note=Array.isArray(g)?g[0]:g;const word=Array.isArray(v)?v[0]:v;const lesson=item?.source?.lesson||note?.lesson||note?.sourceLesson||word?.sourceLesson||word?.lesson;return lesson?'大家的韓國語・第 '+lesson+' 課原題庫：'+(note?.title||word?.term||'來源已核實'):'依本篇故事原句';};
 const blankState=(key,model)=>({key,model,block:[],particle:null,verb:'',submitted:false,hide:false});
-const makeKey=(story,phase)=>JSON.stringify([phase,story?.title,story?.paragraphs?.map(p=>[p.plain,p.kr,p.zh]),story?.questions?.length]);
+const targetKey1243=target=>[String(target?.ko||target?.term||''),String(target?.zh||target?.definition||'')];
+const makeKey=(story,phase,targets)=>JSON.stringify([phase,story?.title,story?.paragraphs?.map(p=>[p.plain,p.kr,p.zh]),story?.questions?.length,(Array.isArray(targets)?targets:[]).map(targetKey1243)]);
+const targetProof1243=q=>['VETTED_EXACT_FORM_IN_STORY','STORY_TARGET_EXACT_ATTESTED_FORM','STORY_MARKED_TARGET_VETTED_STANDARD_FORM'].includes(q?.tenseProof);
+const verbLabel1243=q=>targetProof1243(q)?'本組目標動詞':'故事原句中的動詞（不是本組單字）';
+function verifiedModel1243(story,targets,snapshot){
+ const model=M.build(story,snapshot,{targets,templates:root.BanaLanguageLabData1239});
+ const fallback=root.BanaStoryVerb1242?.qForStory?.(story,targets,snapshot);
+ if(fallback&&(!model.verb||targetProof1243(fallback)&&!targetProof1243(model.verb))){model.verb=fallback;model.reasons.verb=null;}
+ else if(!model.verb&&root.BanaStoryVerb1242)model.reasons.verb=root.BanaStoryVerb1242.diagnostic(targets);
+ return model;
+}
+
 function mount(body,view,{story,targets,phase='D1',snapshot=null,guard=()=>true}={}){
  if(phase!=='D1'||!story||!guard())return null;
  let state;
  try{
-  const key=makeKey(story,phase);
+  const key=makeKey(story,phase,targets);
   if(view.contextPractice1240?.key!==key){
-   const model=M.build(story,snapshot,{targets,templates:root.BanaLanguageLabData1239});
-   if(!model.verb){
-    const fallback=root.BanaStoryVerb1242?.qForStory?.(story,targets,snapshot);
-    if(fallback){model.verb=fallback;model.reasons.verb=null;}else if(root.BanaStoryVerb1242){model.reasons.verb=root.BanaStoryVerb1242.diagnostic(targets);}
-   }
+   const model=verifiedModel1243(story,targets,snapshot);
    view.contextPractice1240=blankState(key,model);
   }
   state=view.contextPractice1240;state.submitted=false;
@@ -45153,7 +45228,7 @@ function mount(body,view,{story,targets,phase='D1',snapshot=null,guard=()=>true}
     const b=btn(c,()=>{if(!begin())return;state.particle=i;for(const o of opts.children)o.setAttribute('aria-pressed',String(o===b));},'bsc1240-option');b.lang='ko';b.dataset.choice=String(i);b.setAttribute('aria-pressed',String(state.particle===i));opts.append(b);
    }card.append(opts);section.append(card);
   }else{
-   const card=$('section','bsc1240-card');card.dataset.contextType='verb';card.append($('h4','','③ 動詞變化・自己寫'),$('small','bsc1240-note',lessonOf(item)),$('p','bsc1240-prompt','「'+item.base+'」（'+item.meaning+'）請寫出 '+item.tense));
+   const card=$('section','bsc1240-card');card.dataset.contextType='verb';card.append($('h4','','③ 動詞變化・自己寫'),$('small','bsc1240-note',verbLabel1243(item)+'・'+lessonOf(item)),$('p','bsc1240-prompt','「'+item.base+'」（'+item.meaning+'）請寫出 '+item.tense));
    const line=$('p','bsc1240-ko');line.lang='ko';line.append(document.createTextNode(item.before||''),$('span','bsc1240-blank','＿＿'),document.createTextNode(item.after||''));card.append(line);
    const input=$('input','bsc1240-input');input.type='text';input.lang='ko';input.autocomplete='off';input.spellcheck=false;input.maxLength=100;input.placeholder='輸入韓文變化';input.setAttribute('aria-label','故事動詞默寫');input.value=state.verb;
    input.addEventListener('focus',begin);input.addEventListener('input',()=>{if(begin())state.verb=input.value;});card.append(input,$('p','bsc1240-note','交卷後才顯示正解。'));section.append(card);
@@ -45178,7 +45253,34 @@ function correction(view,guard=()=>true){
  }
  return panel;
 }
-root.BanaStoryPractice1240=Object.freeze({mount,submitted,correction});
+// Historical practice is opt-in and only for the same saved passage. It has
+// its own temporary input and never calls submitted(), reviewSave() or remember().
+function mountHistoricalVerb1243(body,{story,targets,snapshot=null,guard=()=>true}={}){
+ if(!story||!guard())return null;
+ let model;try{model=verifiedModel1243(story,targets,snapshot);}catch{return null;}
+ const q=model.verb,wrap=$('section','');wrap.dataset.banaHistoryVerb1243='';
+ const card=$('section','bsc1240-shell');card.hidden=true;card.style.display='none';
+ let previous=[];
+ const toggle=btn('練習這篇動詞（不計分）',()=>{
+  if(!guard())return;
+  card.hidden=!card.hidden;card.style.display=card.hidden?'none':'';toggle.textContent=card.hidden?'練習這篇動詞（不計分）':'收起動詞練習';
+  if(card.hidden){for(const [p,h,d] of previous){p.hidden=h;p.style.display=d;}previous=[];return;}
+  if(q){previous=[...body.querySelectorAll('.bws-story')].map(p=>[p,p.hidden,p.style.display]);for(const [p] of previous){p.hidden=true;p.style.display='none';}}
+ },'bws-btn');toggle.setAttribute('aria-expanded','false');
+ toggle.addEventListener('click',()=>toggle.setAttribute('aria-expanded',String(!card.hidden)));
+ card.append($('h3','','原故事・動詞默寫'),$('p','bsc1240-note','只練這篇已保存的原句；不更新原分數、掌握進度或每日任務。'));
+ if(!q){const miss=$('p','bsc1240-skip','本篇沒有可安全核實的動詞題（'+String(model.reasons?.verb||'STORY_SENTENCE_VERB_NOT_VERIFIED')+'）');miss.dataset.reason=String(model.reasons?.verb||'STORY_SENTENCE_VERB_NOT_VERIFIED');card.append(miss);}
+ else{
+  card.append($('small','bsc1240-note',verbLabel1243(q)+'・'+lessonOf(q)),$('p','bsc1240-prompt','「'+q.base+'」（'+q.meaning+'）請寫出 '+q.tense));
+  const line=$('p','bsc1240-ko');line.lang='ko';line.append(document.createTextNode(q.before||''),$('span','bsc1240-blank','＿＿'),document.createTextNode(q.after||''));card.append(line);
+  const input=$('input','bsc1240-input');input.type='text';input.lang='ko';input.autocomplete='off';input.spellcheck=false;input.maxLength=100;input.placeholder='輸入韓文變化';input.setAttribute('aria-label','故事動詞默寫');
+  const result=$('div','bsc1240-note');result.setAttribute('role','status');
+  const check=()=>{if(!guard())return;result.replaceChildren();const typed=input.value;delete result.dataset.correct;if(!typed.trim()){result.append($('p','','請先填答。'));return;}const correct=M.checkVerb(q,typed);result.dataset.correct=String(correct);result.append($('p','',correct?'✓ 正確':'再練習一次'),$('p','bsc1240-ko','原句：'+q.sentence),$('p','','正解：'+q.answer),$('p','',explain(q)));};
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();check();}});
+  card.append(input,btn('核對答案',check),result);
+ }wrap.append(toggle,card);return wrap;
+}
+root.BanaStoryPractice1240=Object.freeze({mount,submitted,correction,mountHistoricalVerb1243,verifiedModel1243,verbLabel1243});
 })(globalThis);
 
 </script>
