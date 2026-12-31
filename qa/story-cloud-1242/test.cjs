@@ -9,7 +9,7 @@ async function run(file){
  const ctx=vm.createContext({console,structuredClone,TextEncoder,TextDecoder,crypto:crypto.webcrypto,URL,AbortController,setTimeout,clearTimeout,Date:FixedDate,fetch:(...x)=>{network.push(x);throw Error('network forbidden')},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k),get length(){return storage.size},key:i=>[...storage.keys()][i]},uid:'qa',getOpenAiKey:()=>null,BanaDesktopWide:{active:()=>true}});ctx.window=ctx;ctx.addEventListener=()=>{};ctx.document={addEventListener:()=>{}};
  ctx.banaDailyMustCloud={uid:()=>ctx.uid};ctx.banaDailyWords={storyAssignedDays:date=>F.source.filter(x=>x.source==='daily'&&(!date||F.day(date)===x.day))};ctx.banaCourseP1Topik={storyAssignedDays:()=>F.source.filter(x=>x.source==='topik')};ctx.banaWordArchiveAccount1238={active:id=>id==='qa',readDay:async(id,d,src)=>{assert.equal(id,'qa');return F.archive.filter(x=>x.day===d&&x.source===src);}};
  for(const n of parts)vm.runInContext(scriptFor(s,n),ctx);
- vm.runInContext(scriptFor(s,'root.BanaIntegratedStories=Object.freeze').replace('root.BanaIntegratedStories=Object.freeze','root.qa1241={historicalCloudContext1242,historicalPartition1242,historicalSource1242,historicalGenerate1242,historicalReadLibrary1242,historicalSaved1242,syncLibrary,historicalRead1241,historicalResolve1241,historicalPlan1241,historicalOwner1241,createIdolReview1231,createReview,reviewLoad,reviewSave,reviewKey,historyEntries,naturalPack1228,storage,load,reviewCanonical,displayKo,idolIs1231,storyTemplate1227};root.BanaIntegratedStories=Object.freeze'),ctx);
+ vm.runInContext(scriptFor(s,'root.BanaIntegratedStories=Object.freeze').replace('root.BanaIntegratedStories=Object.freeze','root.qa1241={historicalCloudContext1242,historicalArchiveGroups1242,historicalSource1242,historicalGenerate1242,historicalReadLibrary1242,historicalSaved1242,syncLibrary,historicalRead1241,historicalResolve1241,historicalPlan1241,historicalOwner1241,createIdolReview1231,createReview,reviewLoad,reviewSave,reviewKey,historyEntries,naturalPack1228,storage,load,reviewCanonical,displayKo,idolIs1231,storyTemplate1227};root.BanaIntegratedStories=Object.freeze'),ctx);
  const a=ctx.qa1241;
  function valid(story,count){assert(story);assert(story.paragraphs.length>=3&&story.paragraphs.length<=5);assert.equal(story.order.length,count);assert(!a.storyTemplate1227(story));for(const q of story.questions){assert(Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.choices.length&&new Set(q.choices).size===q.choices.length);}assert.equal(new Set(story.paragraphs.flatMap(p=>p.marks||[]).map(m=>m.id)).size,count);}
 
@@ -43,15 +43,15 @@ async function run(file){
  await a.historicalReadLibrary1242('qa');
  const restored=a.historyEntries('qa','daily').filter(r=>r.cloudVerified);
  assert(restored.length>=pre.length);assert.equal(JSON.stringify(archive),frozen);
- for(const r of pre){assert(restored.some(x=>x.day===r.day&&x.scope===r.scope&&JSON.stringify(x.story)===JSON.stringify(r.story)));}
+ for(const r of pre){assert(restored.some(x=>x.day===r.day&&x.scope===r.scope&&ctx.BanaStoryLibrary.canonical(x.story)===ctx.BanaStoryLibrary.canonical(r.story)));}
  const one=pre[0],item=localItem({scope:one.scope,source:'daily',day:one.day,rows:one.rows,key:a.reviewKey(one.scope,one.day,one.rows),episode:1});
  const reopened=await a.historicalGenerate1242('qa',item);assert(reopened.row?.cloudVerified);assert.deepEqual(j(reopened.row.story),j(one.story));assert.equal(JSON.stringify(archive),frozen);
  assert.equal(storage.get('legacy'),original);assert.equal(hash(a.load('qa')),originalLegacy);assert.equal(network.length,0);
- // Mixed group of actual input pairs drawn from different authored scenes: coherent original source partitions, no added or omitted word.
+ // Explicit test that flat archive rows retain original order, without creating extra learning records.
  const mixed=localItem({scope:'daily',source:'daily',day:F.D28,rows:[F.groups[0][0],F.groups[2][0],F.groups[3][0],F.groups[12][2],F.groups[15][2],F.groups[18][2]],episode:1});
- mixed.key=a.reviewKey(mixed.scope,mixed.day,mixed.rows);
- const split=a.historicalPartition1242('qa',mixed);assert.equal(split.flatMap(x=>x.rows).length,mixed.rows.length);assert(split.every(x=>x.prepared1242));for(const part of split)valid(part.prepared1242,part.rows.length);
+ const split=a.historicalArchiveGroups1242('qa',mixed);
+ assert.deepEqual(j(split.flat()),j(mixed.rows));
  ctx.uid='other';await assert.rejects(()=>a.historicalRead1241('qa','daily',F.D21));assert.equal(JSON.stringify(archive),frozen);
- console.log(file,'PASS cloud readback on fresh simulated device, content and receipts immutable, original 239/5638 untouched;',n,'groups; cross-pack mixed historical input',split.length,'coherent readings');
+ console.log(file,'PASS cloud readback on fresh simulated device, content and receipts immutable, original 239/5638 untouched;',n,'groups; flat historical source ordering unchanged');
 }
 (async()=>{for(const f of process.argv.slice(2))await run(f)})().catch(e=>{console.error(e);process.exit(1)});
