@@ -79,8 +79,8 @@ jobs:
           git fetch --no-tags --depth=1 origin 0cd835f6456136812133b1ac4727f37b19700c5c
           test "$(git rev-parse FETCH_HEAD)" = "0cd835f6456136812133b1ac4727f37b19700c5c"
           for f in fixture.cjs test.cjs test_ui.cjs; do git show "FETCH_HEAD:qa/historical-makeup-1241/$f" > "qa/historical-makeup-1241/$f"; done
-          git fetch --no-tags --depth=1 origin 852bcd84f4e02b5449289d6b0212f59ddcb6bc81
-          test "$(git rev-parse FETCH_HEAD)" = "852bcd84f4e02b5449289d6b0212f59ddcb6bc81"
+          git fetch --no-tags --depth=1 origin 4ec05298bd393e12e291ceb8e1b7b80fe79793c0
+          test "$(git rev-parse FETCH_HEAD)" = "4ec05298bd393e12e291ceb8e1b7b80fe79793c0"
           for f in verb.js patch.py test.cjs; do git show "FETCH_HEAD:qa/story-verb-1242/$f" > "qa/story-verb-1242/$f"; done
           python qa/story-cloud-1242/patch.py stage/index.html stage/desktop.html stage/android.html
           python qa/story-verb-1242/patch.py stage/index.html stage/desktop.html stage/android.html
@@ -134,6 +134,17 @@ jobs:
           mkdir -p story-context-screens
           node qa/historical-makeup-1241/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
           node qa/story-verb-1242/test.cjs stage/index.html stage/desktop.html stage/android.html
+          node qa/story-cloud-1242/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
+          # The 1242 correction intentionally enables verified exact story verbs even when a textbook snapshot is absent.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('qa/story-context-1240/test_ui.cjs')
+          s=p.read_text()
+          old="assert.equal(await addon.locator('[data-context-type]').count(),0);assert.equal(await addon.locator('[data-reason]').count(),3);"
+          new="assert.equal(await addon.locator('[data-context-type=verb]').count(),1);assert.equal(await addon.locator('[data-reason]').count(),2);"
+          assert s.count(old)==1
+          p.write_text(s.replace(old,new))
+          PY
           STORY_SCREENSHOTS=story-context-screens node qa/story-context-1240/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
       - uses: actions/upload-artifact@v4
         if: success()
