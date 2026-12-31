@@ -1,0 +1,25 @@
+name: BANA 1242 story verb regression
+on:
+  push:
+    branches: ['candidate/bana-1242-verb']
+permissions:
+  contents: read
+jobs:
+  verb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          set -euo pipefail
+          echo '09b18cac9c67171a11ec72f7c376e4f7cccd5e39a9b193b78f42dc3b532315dc  updates/bana-web-1241-2026.12.30.1241.zip' | sha256sum -c -
+          mkdir -p stage
+          cp index.html desktop.html stage
+          unzip -p updates/bana-web-1241-2026.12.30.1241.zip index.html > stage/android.html
+          python qa/story-verb-1242/patch.py stage/index.html stage/desktop.html stage/android.html
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          NODE_PATH="$PWD/node_modules" node qa/story-verb-1242/test.cjs stage/index.html stage/desktop.html stage/android.html
