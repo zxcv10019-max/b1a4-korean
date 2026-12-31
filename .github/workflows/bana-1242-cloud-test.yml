@@ -1,0 +1,30 @@
+name: BANA 1242 cloud historical source candidate
+on:
+  push:
+    branches: ['candidate/bana-1242-cloud']
+permissions:
+  contents: read
+jobs:
+  cloud-history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test exact published artifacts and cloud historical recovery
+        run: |
+          set -euo pipefail
+          echo '09b18cac9c67171a11ec72f7c376e4f7cccd5e39a9b193b78f42dc3b532315dc  updates/bana-web-1241-2026.12.30.1241.zip' | sha256sum -c -
+          mkdir -p stage qa/historical-makeup-1241
+          cp index.html desktop.html stage/
+          unzip -p updates/bana-web-1241-2026.12.30.1241.zip index.html > stage/android.html
+          git fetch --no-tags --depth=1 origin 0cd835f6456136812133b1ac4727f37b19700c5c
+          for f in fixture.cjs test.cjs test_ui.cjs; do git show FETCH_HEAD:qa/historical-makeup-1241/$f > qa/historical-makeup-1241/$f; done
+          python qa/story-cloud-1242/patch.py stage/index.html stage/desktop.html stage/android.html
+          node qa/story-cloud-1242/test.cjs stage/index.html stage/desktop.html stage/android.html
+          node qa/historical-makeup-1241/test.cjs stage/index.html stage/desktop.html stage/android.html
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+          node qa/historical-makeup-1241/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
