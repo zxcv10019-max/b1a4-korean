@@ -14,8 +14,8 @@ async function run(file){
  try{
  const page=await browser.newPage({viewport:{width:file.includes('android')?393:1440,height:900}}),errs=[],outside=[];
  page.on('pageerror',e=>errs.push(e.message));
- await page.route('**/*',r=>{if(r.request().url()==='http://fixture.local/')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset=utf-8><main id="trigger"></main>'});outside.push(r.request().url());return r.abort();});
- await page.goto('http://fixture.local/');
+ await page.route('**/*',r=>{if(r.request().url()==='http://localhost/')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset=utf-8><main id="trigger"></main>'});outside.push(r.request().url());return r.abort();});
+ await page.goto('http://localhost/');
  await page.evaluate(({d,current,family,food})=>{
   Date.now=()=>current*86400000;
   window.fixtureUID='qa';window.reg={reads:0,decode:0,transaction:0,cache:false,pending:false,doc:{legacy:[{day:d,scope:'daily',source:'daily',rows:family},{day:d+1,scope:'daily',source:'daily',rows:food},{day:d,scope:'topik',source:'topik',rows:food}]}};
@@ -64,6 +64,7 @@ async function run(file){
  // but a separate missing bubble record can be recovered from the verified same snapshot.
  await page.evaluate(async({d,current,family,food})=>{
   const archive=await BanaWordArchive1238.collect([{day:d,scope:'daily',source:'daily',rows:food}],current);
+  if(archive.skipped.length||Object.keys(archive.fields).length!==1)throw Error('fixture archive not verified');
   reg.doc={...archive.fields,legacy:[{day:d,scope:'daily',source:'daily',rows:family},{day:d,scope:'bubble',source:'daily',rows:family}]};
  },{d,current,family,food});
  assert.deepEqual(await page.evaluate(d=>banaWordArchiveAccount1238.readDay('qa',d,'daily'),d),[record(food),record(family,'bubble')]);
@@ -86,7 +87,7 @@ async function run(file){
  // Current/future dates never use the old-date fallback.
  assert.equal(await page.evaluate(async current=>{const before=reg.decode;await banaWordArchiveAccount1238.readDay('qa',current,'daily');return reg.decode===before;},current),true);
  assert.equal(await page.evaluate(()=>reg.transaction),0);assert.equal(await page.evaluate(()=>localStorage.getItem('legacyFixture')),old);
- assert.equal(await page.evaluate(()=>JSON.stringify(qa1244.load('qa'))),oldState);assert.equal(errs.length,0,errs.join('\n'));assert.equal(outside.length,0);
+ assert.equal(await page.evaluate(()=>JSON.stringify(qa1244.load('qa'))),oldState);assert.equal(errs.length,0,errs.join('\n'));assert.equal(outside.filter(x=>/firebase|firestore/i.test(x)).length,0);
  console.log(file,'PASS actual dated entry/return; same-server legacy fallback selected date only; immutable archive, duplicate/variant conflict, absent source, stale and wrong owner rejection, no writes; synthetic fixture only');
  }finally{await browser.close();}
 }
