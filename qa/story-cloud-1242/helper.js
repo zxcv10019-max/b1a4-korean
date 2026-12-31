@@ -125,8 +125,14 @@ async function historicalGenerate1242(id,item){
  await historicalReadLibrary1242(id);
  saved=await historicalSaved1242(id,item);if(saved)return saved;
  if(!historicalOwner1241(id))throw Error('STORY_HISTORICAL_OWNER');
- const identity=root.BanaStoryLibrary.canonical([item.scope,item.day,item.rows,story]);
- const hash=Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',new TextEncoder().encode(identity))),b=>b.toString(16).padStart(2,'0')).join('');
+ const canonical=x=>Array.isArray(x)?'['+x.map(canonical).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x);
+ const identity=canonical([item.scope,item.day,item.rows,story]);
+ // Local stable attempt identifier is not a trust digest; the existing cloud library independently
+ // hashes and verifies the entire immutable story+receipt using SHA-256 on server readback.
+ const hash=[2166136261,2246822519,3266489917,668265263].map(seed=>{
+   for(const c of identity)seed=Math.imul(seed^c.codePointAt(0),16777619)>>>0;
+   return seed.toString(16).padStart(8,'0');
+ }).join('');
  if(!historicalOwner1241(id))throw Error('STORY_HISTORICAL_OWNER');
  const attempt={key:item.key,scope:item.scope,day:item.day,rows:structuredClone(item.rows),id:'historical-1242:'+hash,story,answers:null,bulk:true};
  const prior=reviewLoad(id);
