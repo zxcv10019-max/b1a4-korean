@@ -45,6 +45,7 @@ async function run(file){
  assert(restored.length>=pre.length);assert.equal(JSON.stringify(archive),frozen);
  for(const r of pre){assert(restored.some(x=>x.day===r.day&&x.scope===r.scope&&ctx.BanaStoryLibrary.canonical(x.story)===ctx.BanaStoryLibrary.canonical(r.story)));}
  const one=pre[0],item=localItem({scope:one.scope,source:'daily',day:one.day,rows:one.rows,key:a.reviewKey(one.scope,one.day,one.rows),episode:1});
+ const cloudCopy=a.historicalCloudContext1242('qa',item,item.rows);assert(cloudCopy,'Cloud verified source paragraphs should be reusable for same exact target pairs');valid(cloudCopy,item.rows.length);
  const reopened=await a.historicalGenerate1242('qa',item);assert(reopened.row?.cloudVerified);assert.deepEqual(j(reopened.row.story),j(one.story));assert.equal(JSON.stringify(archive),frozen);
  assert.equal(storage.get('legacy'),original);assert.equal(hash(a.load('qa')),originalLegacy);assert.equal(network.length,0);
  // Explicit test that flat archive rows retain original order, without creating extra learning records.
