@@ -1,0 +1,33 @@
+name: BANA 1249 reading comprehension and learning feedback
+on:
+  push:
+    branches: ['codex/1249-reading-comprehension']
+    paths: ['.github/workflows/bana-1249-reading.yml', 'qa/reading-comprehension-1249/**']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage exact 1248 and apply scoped reading and teaching changes
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 9554f8a7a5f4889f9354415a1d6cecac1d19bd73
+          test "$(git diff --name-only FETCH_HEAD HEAD | sort)" = "$(printf '%s\n' .github/workflows/bana-1249-reading.yml qa/reading-comprehension-1249/patch.py qa/reading-comprehension-1249/reading.js qa/reading-comprehension-1249/test.cjs qa/reading-comprehension-1249/test_ui.cjs | sort)"
+          echo '76d08a4d22ff0da5bd37fc64f1a24cf7ff0e1a05f30ec312dc8ffcc02bf137fe  updates/bana-web-1248-2027.01.01.1248.zip' | sha256sum -c -
+          mkdir -p stage
+          cp index.html desktop.html stage/
+          unzip -p updates/bana-web-1248-2027.01.01.1248.zip index.html > stage/android.html
+          python qa/reading-comprehension-1249/patch.py stage/*.html
+          for f in stage/*.html; do node qa/reading-comprehension-1249/test.cjs "$f"; done
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+      - name: Actual story reading and next-day recall
+        run: |
+          for f in stage/*.html; do node qa/reading-comprehension-1249/test_ui.cjs "$f"; done
+          git diff --exit-code -- index.html desktop.html updates/latest.json bana-story-write.json bana-word-archive-write.json bana-language-lab-write.json
