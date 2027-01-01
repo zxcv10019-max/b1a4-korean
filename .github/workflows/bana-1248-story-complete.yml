@@ -2,7 +2,7 @@ name: BANA 1248 automatic story completion
 on:
   push:
     branches: ['codex/1248-story-complete']
-    paths: ['.github/workflows/bana-1248-story-complete.yml']
+    paths: ['.github/workflows/bana-1248-story-complete.yml', 'qa/story-complete-1248/**']
 permissions:
   contents: read
 jobs:
