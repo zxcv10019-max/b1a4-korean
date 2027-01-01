@@ -1,0 +1,50 @@
+name: BANA 1247 new year exact story recovery
+on:
+  push:
+    branches: ['codex/1247-jan1-story-context']
+    paths: ['.github/workflows/bana-1247-jan1-story-context.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage exact public 1246 and apply only first-day source-specific story context
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 33560f465bee7cff2d5f9ee095339642ff3c5d10
+          test "$(git diff --name-only FETCH_HEAD HEAD | sort)" = "$(printf '%s\n' .github/workflows/bana-1247-jan1-story-context.yml qa/jan1-story-context-1247/patch.py qa/jan1-story-context-1247/test.cjs | sort)"
+          echo '11416f949d8d7e47bea8d1c0ccb326e0d4e41c841b488803725e30e514ab7f4c  updates/bana-web-1246-2026.12.31.1246.zip' | sha256sum -c -
+          mkdir -p stage before qa/story-compact-dictation-1246
+          cp index.html desktop.html before/
+          unzip -p updates/bana-web-1246-2026.12.31.1246.zip index.html > before/android.html
+          cp before/*.html stage/
+          python qa/jan1-story-context-1247/patch.py stage/*.html
+          python - <<'PY'
+          from pathlib import Path
+          import re,json
+          for f in Path('stage').glob('*.html'):
+           old=Path('before',f.name).read_text()
+           new=f.read_text()
+           restored=re.sub(r'// BANA_NEW_YEAR_CONTEXT_1247[^\n]*\n.*?(?=function ensureStory\()', '',new, flags=re.S).replace('    if(!story)story=jan1Story1247(batch,targets,phase,previous);\n','')
+           assert restored==old,f
+           print(f,'only first-day reviewed story context and fallback call changed')
+          assert json.loads(Path('updates/latest.json').read_text())['versionCode']==1246
+          assert json.loads(Path('bana-story-write.json').read_text())=={'schema':1,'storyProgressWrite':False,'storyMainFlow':False,'storyDailyGate':False,'storyLibraryWrite':True}
+          assert json.loads(Path('bana-word-archive-write.json').read_text())=={'schema':1,'wordArchiveWrite':True}
+          assert json.loads(Path('bana-language-lab-write.json').read_text())=={'schema':1,'languageLabWrite':False}
+          PY
+          for f in stage/*.html; do node qa/jan1-story-context-1247/test.cjs "$f"; done
+          git fetch --no-tags --depth=1 origin ef937757d3dae625f7ae9134277d2f81f0bc10a3
+          git show FETCH_HEAD:qa/story-compact-dictation-1246/test_ui.cjs > qa/story-compact-dictation-1246/test_ui.cjs
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+      - name: Verify all existing story practice entry points and compact dictation
+        run: |
+          node qa/story-compact-dictation-1246/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
+          git diff --exit-code -- index.html desktop.html updates/latest.json bana-story-write.json bana-word-archive-write.json bana-language-lab-write.json
