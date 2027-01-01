@@ -41,12 +41,28 @@ const readingQuestionsJan1249=[
  ['공부를 하면서 우리는 무엇을 했어요?',['의사가 하는 일을 공책에 정리했어요','가족의 사진을 공책에 붙였어요','신발을 정리하고 방을 청소했어요','친구와 병원에 갔어요'],'學習醫師工作內容並整理在筆記本裡。']
  ]
 ];
-function readingOnly1249(story){
+function knownStoryGrammar1249(id){
+ const known=new Set();
+ if(owner()!==id||!storyContextOwner1240({id}))return known;
+ const add=(story,responses)=>{for(const [i,q] of (story?.questions||[]).entries()){
+  const label=q?.choices?.[q.answer];if(String(q?.prompt||'').startsWith('主要文法｜')&&responses?.[i]===q.answer&&/^第 \d+ 課｜.+/u.test(label||''))known.add(label);
+ }};
+ for(const slot of Object.values(load(id).batches||{}))for(const groups of Object.values(slot||{}))for(const b of groups||[]){
+  const a=b.answered?.D1;if(a?.submitted)add(b.stories?.D1,a.responses);
+ }
+ for(const r of reviewLoad(id))if(Array.isArray(r.answers))add(r.story,r.answers);
+ if(libraryCache?.id===id){const lib=libraryCache.archive;for(const r of Object.values(lib?.receipts||{}))add(lib.stories?.[r.storyId]?.story,r.responses);}
+ return known;
+}
+function readingOnly1249(story,known=new Set()){
  if(!story||!Array.isArray(story.questions)||!Array.isArray(story.paragraphs))return story;
- if(story.questions.length&&story.questions.every(q=>q.kind==='comprehension'))return story;
+ const alreadyKnown=q=>String(q.prompt||'').startsWith('主要文法｜')&&known.has(q.choices?.[q.answer]);
+ if(story.questions.length&&story.questions.every(q=>q.kind==='comprehension')){
+  const kept=story.questions.filter(q=>!alreadyKnown(q));return kept.length&&kept.length!==story.questions.length?{...story,questions:kept}:story;
+ }
  const grammar=q=>String(q.prompt||'').startsWith('主要文法｜');
  const usable=q=>q?.kind==='comprehension'&&!/(?:中文意思|中文釋義|翻成中文|어떤 뜻|무슨 뜻)/u.test(q.prompt||'')&&Array.isArray(q.choices)&&q.choices.length>=2&&q.choices.length<=4&&new Set(q.choices).size===q.choices.length&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.choices.length;
- let reading=story.questions.filter(q=>usable(q)&&!grammar(q));const g=story.questions.filter(q=>usable(q)&&grammar(q));
+ let reading=story.questions.filter(q=>usable(q)&&!grammar(q));const g=story.questions.filter(q=>usable(q)&&grammar(q)&&!alreadyKnown(q));
  const lines=story.paragraphs.map(p=>String(p.plain||p.kr||'').replace(/\{\{\d+\|([^}]+)\}\}/gu,'$1').normalize('NFC').trim());
  const n=jan1Contexts1247.findIndex(r=>r.scenes[0][2].every(([kr])=>lines.includes(kr.replace(/@(\d+)@/gu,(_,i)=>r.words[+i][0]).normalize('NFC').trim())));
  if(n===2){
@@ -80,10 +96,55 @@ function upgradeReading1249(v,story){
  if(!b||b.complete?.D1||Object.keys(b.answered?.D1||{}).length||hasCloudStoryReceipt1249(owner(),b.id,'D1'))return story;
  const original=b.stories?.D1;
  if(!original||JSON.stringify(original)!==JSON.stringify(story))return story;
- const next=readingOnly1249(original);
+ const next=readingOnly1249(original,knownStoryGrammar1249(owner()));
  if(next===original||JSON.stringify(next)===JSON.stringify(original))return story;
  if(!archiveOriginalStory(v.id,b,'D1',original))return story;
  b.stories.D1=next;
  if(!write(v.id,state))return story;
  v.job.batch=b;return next;
+}
+// Mistakes from unscored story word and verb recall. Keep them as real error
+// evidence in the existing story receipt, not as correct answers or mastery.
+const missPrefix1249='story-miss1249:';
+function missKey1249(miss){
+ if(!miss||!['zh','ko'].includes(miss.mode)||!miss.prompt||!miss.answer)return null;
+ const key=missPrefix1249+JSON.stringify([miss.mode,miss.prompt,miss.answer]);return key.length<=260?key:null;
+}
+function recordStoryMiss1249(v,miss){
+ const key=missKey1249(miss);if(!key||!storyContextOwner1240(v)||view!==v||v.demo)return false;
+ if(v.job?.phase==='D1'&&v.stage==='study'){
+  const errors={...(v.errors||{}),[key]:miss.mode};
+  if(Object.keys(errors).length>32||!remember(v,'errors',errors))return false;
+  v.errors=errors;return true;
+ }
+ // Old story reading remains free practice. Do not alter its old score.
+ return false;
+}
+function storyMissTodo1249(v){
+ const phase=v.job.phase,prior={D2:'D1',D3:'D2',D7:'D3'}[phase];
+ if(!prior||v.demo)return [];
+ const row=find(load(v.id),v.job.batch.id),errors=row?.answered?.[prior]?.errors||{};
+ return Object.keys(errors).filter(k=>k.startsWith(missPrefix1249)&&!v.modeActions['seen:'+k]).flatMap(key=>{
+  try{const [mode,prompt,answer]=JSON.parse(key.slice(missPrefix1249.length));return missKey1249({mode,prompt,answer})===key&&errors[key]===mode?[{key,mode,prompt,answer}]:[];}catch{return [];}
+ });
+}
+function drawStoryMiss1249(b,v){
+ const items=storyMissTodo1249(v);if(!items.length)return false;
+ const item=items[0],section=tag('section','','bsf-paper'),guard=()=>view===v&&v.stage==='practice'&&storyContextOwner1240(v)&&section.isConnected;
+ section.append(tag('h3','故事錯題回訪・剩 '+items.length+' 題'),tag('p',item.prompt,'bsf-prompt'));
+ const form=tag('form'),field=tag('input'),status=tag('p'),submit=tag('button','核對答案');field.type='text';field.required=true;field.maxLength=120;field.lang=item.mode==='ko'?'ko':'zh-Hant';field.autocomplete='off';field.setAttribute('aria-label','故事錯題默寫');status.setAttribute('role','status');submit.type='submit';form.append(field,submit);section.append(form,status);
+ let checked=false,ok=false;
+ form.onsubmit=e=>{
+  e.preventDefault();if(!guard())return;
+  if(!checked){const x=field.value.trim();if(!x)return;
+   ok=item.mode==='ko'?M.key(x)===M.key(item.answer):(root.banaChineseMeaning?.compare?.(x,item.answer)??[item.answer,...item.answer.split(/[；、;／/]/u)].map(M.key).includes(M.key(x)));
+   checked=true;field.readOnly=true;status.textContent=ok?'✓ 正確':'正解：'+item.answer+'（下次到期再複習）';submit.textContent='下一步';return;
+  }
+  const errors={...(v.errors||{})};if(!ok)errors[item.key]=item.mode;
+  const actions={...v.modeActions,['seen:'+item.key]:true};
+  if(Object.keys(errors).length>32||!remember(v,'errors',errors)||!remember(v,'practice',actions)){status.textContent='錯題尚未儲存，正解：'+item.answer+'；再按一次儲存。';submit.textContent='儲存後繼續';return;}
+  v.errors=errors;v.modeActions=actions;show(v);
+ };
+ for(const n of b.querySelectorAll('details,.bws-story'))n.hidden=true;
+ b.append(section);field.focus({preventScroll:true});return true;
 }
