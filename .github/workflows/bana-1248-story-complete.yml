@@ -1,0 +1,35 @@
+name: BANA 1248 automatic story completion
+on:
+  push:
+    branches: ['codex/1248-story-complete']
+    paths: ['.github/workflows/bana-1248-story-complete.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Apply scoped patch to exact public base
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin dbb50b0055be9cf3045969146169c99bdaeb710d
+          test "$(git diff --name-only FETCH_HEAD HEAD | sort)" = "$(printf '%s\n' .github/workflows/bana-1248-story-complete.yml qa/story-complete-1248/patch.py qa/story-complete-1248/test.cjs | sort)"
+          echo '1634c2d3563f83d55489dd90c4fa795208765a9d10e0fa1fa0e7714864361074  updates/bana-web-1247-2027.01.01.1247.zip' | sha256sum -c -
+          mkdir -p stage
+          cp index.html desktop.html stage/
+          unzip -p updates/bana-web-1247-2027.01.01.1247.zip index.html > stage/android.html
+          python qa/story-complete-1248/patch.py stage/*.html
+          git fetch --no-tags --depth=1 origin 0b010347b5bc8d105c3d1e24637054d525250aa3
+          git show FETCH_HEAD:qa/jan1-story-context-1247/test.cjs > qa/story-complete-1248/jan1.cjs
+          for f in stage/*.html; do node qa/story-complete-1248/jan1.cjs "$f"; done
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+      - name: Actual story completion DOM and saved progress
+        run: |
+          for f in stage/*.html; do node qa/story-complete-1248/test.cjs "$f"; done
+          git diff --exit-code -- index.html desktop.html updates/latest.json bana-story-write.json bana-word-archive-write.json bana-language-lab-write.json
