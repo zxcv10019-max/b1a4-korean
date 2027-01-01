@@ -1,0 +1,33 @@
+name: BANA 1250 story dictation credit verification
+on:
+  push:
+    branches: ['codex/1250-story-dictation-credit']
+    paths: ['.github/workflows/bana-1250-story-credit.yml','qa/story-dictation-credit-1250/**']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage exact approved 1249; no changes to formal branch
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin acf2030640af0934231c27bef7c435324eda1851
+          test "$(git diff --name-only FETCH_HEAD HEAD | sort)" = "$(printf '%s\n' .github/workflows/bana-1250-story-credit.yml qa/story-dictation-credit-1250/patch.py qa/story-dictation-credit-1250/test_native.cjs qa/story-dictation-credit-1250/test_ui.cjs | sort)"
+          echo 'd30fa2c992fc37ca163e5ddffb10825e2c2aca6ed2b3f203c585cdc8c1ebcf1a  updates/bana-web-1249-2027.01.01.1249.zip' | sha256sum -c -
+          mkdir -p stage
+          cp index.html desktop.html stage/
+          unzip -p updates/bana-web-1249-2027.01.01.1249.zip index.html > stage/android.html
+          python qa/story-dictation-credit-1250/patch.py stage/*.html
+          for f in stage/*.html; do node qa/story-dictation-credit-1250/test_native.cjs "$f"; done
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+      - name: Verify correct actual story word answers and existing reading regression
+        run: |
+          for f in stage/*.html; do node qa/story-dictation-credit-1250/test_ui.cjs "$f"; done
+          git diff --exit-code -- index.html desktop.html updates/latest.json bana-story-write.json bana-word-archive-write.json bana-language-lab-write.json
