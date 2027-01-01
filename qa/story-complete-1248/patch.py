@@ -54,6 +54,10 @@ async function finish(v){
   if(zh||reveal){const line=tag('p',p.zh,'bws-zh');if(reveal){line.hidden=true;line.style.display='none';translations.push(line);}sheet.append(line);}
  }
  idolPerch1231(body,sheet);""")
+    # Both directions for every original target; no new words, no change to scored receipts.
+    s=replace(s," const items=[...vocabulary,...['block','particle','verb'].filter(k=>model[k]).map(k=>({kind:k,q:model[k]}))];"," const items=[...vocabulary.map(w=>({...w,mode:'zh'})),...vocabulary.map(w=>({...w,mode:'ko'})),...['block','particle','verb'].filter(k=>model[k]).map(k=>({kind:k,q:model[k]}))];")
+    s=replace(s,"const type=item.kind==='word'?'單字默寫':item.kind==='verb'?'動詞默寫':names[item.kind];","const type=item.kind==='word'?(item.mode==='zh'?'默寫中文':'默寫韓文'):item.kind==='verb'?'動詞默寫':names[item.kind];")
+    s=replace(s,"card.dataset.practiceType1245=item.kind;section.append(card);","card.dataset.practiceType1245=item.kind;if(item.kind==='word')card.dataset.wordDirection1248=item.mode;section.append(card);")
     # Status line and per-word indicators are projections of the same verified D1 receipt.
     # The separate word dictation / review grade arrays are untouched.
     marker="function storyStats1230(source,d=today()){"
