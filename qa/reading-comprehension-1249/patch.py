@@ -45,6 +45,18 @@ def patch(s):
     status.textContent='正解：'+answer+(saved?'（加入下次故事短考複習）':'');
     action.textContent=index===items.length-1&&typeof onFinish!=='function'?'完成練習':'下一步';action.disabled=false;};""")
     s=once(s,"  if(view===v&&storyContextOwner1240(v)&&getDialog().open){void finish(v);return;}","  if(short&&drawStoryMiss1249(b,v))return;\n  if(view===v&&storyContextOwner1240(v)&&getDialog().open){void finish(v);return;}")
+    # Latest user direction: verb changes are teaching cards, never dictation.
+    s=once(s,"item.kind==='verb'?'動詞默寫':names[item.kind];","item.kind==='verb'?'動詞變化教學':names[item.kind];")
+    s=once(s,"if(!alive()||done||!(current?.correct||current?.acceptedWrong))return;","if(!alive()||done||!(current?.correct||current?.acceptedWrong||current?.infoRead))return;")
+    s=once(s,"if(st.correct||st.acceptedWrong)next();else if(st.retry)reset();else st.check?.();","if(st.correct||st.acceptedWrong||st.infoRead)next();else if(st.retry)reset();else st.check?.();")
+    s=once(s,"  if(item.kind==='word'||item.kind==='verb'){","""  if(item.kind==='verb'){
+   card.append($('h3','','動詞變化教學'),$('p','bsc1240-note',q.meaning+'｜'+q.tense));
+   const form=$('p','bana-step-prompt-1245',q.base+' → '+q.answer);form.lang='ko';card.append(form);
+   if(/하다$/u.test(q.base)&&q.tenseCode==='past-polite')card.append($('p','bsc1240-note','하다 的過去禮貌式變成 했어요。'));
+   else if(/하다$/u.test(q.base)&&q.tenseCode==='present-polite')card.append($('p','bsc1240-note','하다 的現在禮貌式變成 해요。'));
+   else if(q.why)card.append($('p','bsc1240-note',q.why));
+   status.textContent='看懂變化即可，不計分、不需要默寫。';st.infoRead=true;action.textContent=index===items.length-1&&typeof onFinish!=='function'?'完成練習':'下一步';action.disabled=false;
+  }else if(item.kind==='word'){""")
     # Keep legacy scoring, quiz sequence and future D2/D3/D7 unchanged.
     return s
 for p in sys.argv[1:]:
