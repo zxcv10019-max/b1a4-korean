@@ -37,6 +37,23 @@ async function finish(v){
    items.forEach(({q,i},position)=>review.append(tag('p',(position+1)+'. '+q.choices[q.answer]+'。'+q.explanation)));
    b.append(review);
  }""")
+    # Reveal full translation only if the learner requests it on first reading;
+    # the sheet (including toggle) is hidden when practice begins.
+    s=replace(s," const sheet=tag('section','','bws-story bsf-paper'),grammarSeen=new Set();\n for(const p of v.story.paragraphs){\n  const kr=renderReadableParagraph(p,v,v.job.batch.targets,marked,grammarSeen);\n  sheet.append(kr);if(zh)sheet.append(tag('p',p.zh,'bws-zh'));\n }\n idolPerch1231(body,sheet);",""" const sheet=tag('section','','bws-story bsf-paper'),grammarSeen=new Set();
+ const reveal=marked&&!zh&&v.stage==='study'&&v.job?.phase==='D1',translations=[];
+ if(reveal){
+   let shown=false;
+   const toggle=button('顯示中文',()=>{if(view!==v||v.stage!=='study'||!storyContextOwner1240(v))return;shown=!shown;
+     toggle.textContent=shown?'隱藏中文':'顯示中文';toggle.setAttribute('aria-pressed',String(shown));
+     for(const line of translations){line.hidden=!shown;line.style.display=shown?'':'none';}},'bws-btn');
+   toggle.dataset.storyTranslation1248='1';toggle.setAttribute('aria-pressed','false');sheet.append(toggle);
+ }
+ for(const p of v.story.paragraphs){
+  const kr=renderReadableParagraph(p,v,v.job.batch.targets,marked,grammarSeen);
+  sheet.append(kr);
+  if(zh||reveal){const line=tag('p',p.zh,'bws-zh');if(reveal){line.hidden=true;line.style.display='none';translations.push(line);}sheet.append(line);}
+ }
+ idolPerch1231(body,sheet);""")
     # Status line and per-word indicators are projections of the same verified D1 receipt.
     # The separate word dictation / review grade arrays are untouched.
     marker="function storyStats1230(source,d=today()){"
@@ -48,7 +65,7 @@ async function finish(v){
 function refreshStoryWord1248(row,cache){
  const [source,d,ko,zh]=JSON.parse(row.dataset.storyWord1248),key=source+'|'+d;
  if(!cache.has(key))cache.set(key,passedStoryWords1248(source,d));
- const passed=cache.get(key).has(M.lockedKey(ko,zh)),old=row.querySelector(':scope > [data-story-word-pass-1248]');
+ const passed=cache.get(key).has(M.lockedKey(ko,zh)),old=row.querySelector(':scope > [data-story-word-pass1248]');
  if(passed&&!old){const label=tag('span','故事已通過','bwp-redo');label.dataset.storyWordPass1248='1';row.append(label);}
  else if(!passed&&old)old.remove();
 }
@@ -58,8 +75,8 @@ function watchStoryWord1248(row,source,date,ko,zh){
 }
 function refreshStoryProgress1248(){
  const cache=new Map();
- for(const row of document.querySelectorAll('[data-story-word-1248]'))try{refreshStoryWord1248(row,cache);}catch{}
- for(const line of document.querySelectorAll('[data-story-season-1248]')){
+ for(const row of document.querySelectorAll('[data-story-word1248]'))try{refreshStoryWord1248(row,cache);}catch{}
+ for(const line of document.querySelectorAll('[data-story-season1248]')){
   const [source,d,total]=JSON.parse(line.dataset.storySeason1248),x=storyStats1230(source,d);
   line.textContent='故事已學過 '+x.learned+'/'+total+' 字｜待短考 '+x.short+' 組｜新學期已背起來 '+x.mastered+' 字';
  }
@@ -87,7 +104,7 @@ root.addEventListener('bana-story-calendar-refresh',refreshStoryProgress1248);
     # Keep badge in its own row for TOPIK grids; do not change previous fonts/sizing.
     end='</head>'
     assert s.count(end)==1
-    s=s.replace(end,'<style id="bana-story-pass-1248">#tpFoxRows [data-story-word-pass-1248],#banaMiniFoxRows [data-story-word-pass-1248]{grid-column:1/-1;justify-self:start}</style>\n'+end)
+    s=s.replace(end,'<style id="bana-story-pass-1248">#tpFoxRows [data-story-word-pass1248],#banaMiniFoxRows [data-story-word-pass1248]{grid-column:1/-1;justify-self:start}</style>\n'+end)
     return s
 for p in sys.argv[1:]:
     path=Path(p);s=path.read_text();path.write_text(patch(s))
