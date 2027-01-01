@@ -26,7 +26,7 @@ const begin=async(source,n=0,phase='D1',initial=false)=>page.evaluate(async({sou
  const D=Bana2027Season.START,batch=qa.load('qa').batches[D][source][n],story=await qa.ensureStory('qa',{batch,phase},{onlyMissing:true,localOnly:true});
  const state=qa.load('qa'),b=state.batches[D][source][n],old=b.answered[phase];
  // 1247's real offline January 1 fixture has seven questions; add an eighth only in the synthetic TOPIK test to cover the reported 8/8 UI.
- if(source==='topik'&&phase==='D1'&&story.questions.length===7){
+ if(source==='topik'&&n===0&&phase==='D1'&&story.questions.length===7){
    story.questions.push({...structuredClone(story.questions[0]),prompt:'隔離測試附加題：'+story.questions[0].prompt});
    b.stories[phase]=story;qa.write('qa',state);
  }
@@ -65,6 +65,37 @@ let fs1=page.locator('.bsf-questions > fieldset:visible');await fs1.locator('inp
 for(let i=0;i<t.length;i++){await page.locator('.bsf-questions > fieldset:visible input').nth(t[i]).check();await page.locator('.bana-step-action-1245').click();}
 await page.waitForFunction(()=>qa.getView().stage==='done');a=await stats();assert.equal(a.daily.learned,6);assert.equal(a.topik.learned,6);assert.equal(a.topikBadges,6);assert.equal(a.daily.mastered,0);assert.equal(a.topik.mastered,0);
 console.log('PASS real DOM optional complete Chinese translation hidden when answering, 7/7 and 8/8 auto completion, wrong retry, duplicate open, independent 6/30 counters and badges, no mastery or old record change');
+// Real 1245 sequential reading practice module, with all 6 original
+// words tested in both directions, regardless of the core/recognition split.
+for(const id of ['bana-language-lab-1239-data','bana-story-context-1240-source','bana-story-context-1240-ui']){
+ const marker='<script id="'+id+'">',pos=s.indexOf(marker);assert(pos>=0,id);
+ await page.addScriptTag({content:s.slice(pos+marker.length,s.indexOf('</script>',pos))});
+}
+for(const source of ['daily','topik']){
+ await begin(source,1,'D1',true);
+ const words=await page.evaluate(()=>qa.getView().job.batch.targets.map(w=>({ko:w.ko,zh:w.zh})));
+ assert.equal(words.length,6);
+ const saved=await page.evaluate(()=>JSON.stringify(qa.load('qa')));
+ await page.getByRole('button',{name:'顯示中文',exact:true}).click();
+ await page.locator('[data-bana-practice-start1245]').click();
+ assert.equal(await page.locator('.bws-zh:visible').count(),0);
+ assert.equal(await page.getByRole('button',{name:'隱藏中文',exact:true}).isVisible(),false);
+ const scope=page.locator('[data-bana-story-steps1245]');
+ for(let index=0;index<12;index++){
+  const word=words[index%6],direction=index<6?'zh':'ko',card=scope.locator('[data-practice-type1245="word"]');
+  assert.equal(await card.getAttribute('data-word-direction1248'),direction);
+  assert.equal(await card.locator('.bana-step-prompt-1245').textContent(),direction==='zh'?word.ko:word.zh);
+  const input=card.getByLabel('故事單字默寫');
+  assert.equal(await input.getAttribute('lang'),direction==='zh'?'zh-Hant':'ko');
+  const action=scope.locator('.bana-step-action-1245');
+  if(index===0){await input.fill('錯誤xyz');await action.click();assert.equal(await scope.locator('.bana-step-feedback-1245').textContent(),'再試一次');await action.click();}
+  await input.fill(direction==='zh'?word.zh:word.ko);await action.click();assert.equal(await scope.locator('.bana-step-feedback-1245').textContent(),'✓ 正確');
+  assert.equal(await page.locator('.bws-zh:visible').count(),0);await action.click();
+ }
+ assert.equal(await scope.locator('[data-practice-type1245="word"]').count(),0);
+ assert.equal(await page.evaluate(()=>JSON.stringify(qa.load('qa'))),saved);
+ console.log('PASS',source,'all six words × two dictation directions, translations hidden, no extra scoring');
+}
 await page.evaluate(()=>{window.setQAOwner('other');qa.refreshStoryProgress1248();});
 a=await stats();assert.equal(a.dailyBadges,0);assert.equal(a.topikBadges,0);
 console.log('PASS account switch hides prior indicators');
