@@ -3,7 +3,7 @@ const s=fs.readFileSync(process.argv[2],'utf8');
 function scriptFor(s,n){const p=s.indexOf(n);assert(p>=0,n);const i=s.lastIndexOf('<script',p);return s.slice(s.indexOf('>',i)+1,s.indexOf('</script>',p))}
 const storage=new Map(),ctx=vm.createContext({console,structuredClone,URL,AbortController,setTimeout:()=>0,clearTimeout:()=>{},TextEncoder,crypto:require('node:crypto').webcrypto,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k),get length(){return storage.size},key:i=>[...storage.keys()][i]},banaDailyMustCloud:{uid:()=> 'qa'},getOpenAiKey:()=>null,BanaDesktopWide:{active:()=>true}});ctx.window=ctx;ctx.addEventListener=()=>{};ctx.document={addEventListener:()=>{}};
 for(const m of ['root.BANAStoryModel=Object.freeze','root.BanaOfflineLockedStory=Object.freeze','root.Bana2027Season=Object.freeze','root.BanaStoryLibrary=Object.freeze'])vm.runInContext(scriptFor(s,m),ctx);
-vm.runInContext(scriptFor(s,'root.BanaIntegratedStories=Object.freeze').replace('root.BanaIntegratedStories=Object.freeze','root.qa={storyTemplate1227,naturalPack1228,reviewCanonical,authoredStory1228,idolBridge1231,ensureStory,jan1Story1247,storyTargets,load,write,allSenseMatch1222,reviewedContext1221,reviewedContext1223,reviewedDailyLexicon,sourceCatalog1221,stockAliasContext1222,stockContext1221,reviewCategory,readingOnly1249,upgradeReading1249,historyEntries,restoreLibrary1230,calendarPass1234,setView:v=>view=v,setLibraryCache:c=>libraryCache=c};root.BanaIntegratedStories=Object.freeze'),ctx);
+vm.runInContext(scriptFor(s,'root.BanaIntegratedStories=Object.freeze').replace('root.BanaIntegratedStories=Object.freeze','root.qa={storyTemplate1227,naturalPack1228,reviewCanonical,authoredStory1228,idolBridge1231,ensureStory,jan1Story1247,storyTargets,load,write,allSenseMatch1222,reviewedContext1221,reviewedContext1223,reviewedDailyLexicon,sourceCatalog1221,stockAliasContext1222,stockContext1221,reviewCategory,readingOnly1249,knownStoryGrammar1249,upgradeReading1249,historyEntries,restoreLibrary1230,calendarPass1234,setView:v=>view=v,setLibraryCache:c=>libraryCache=c};root.BanaIntegratedStories=Object.freeze'),ctx);
 const M=ctx.Bana2027Season;
 const parse=x=>x.split('|').map(z=>z.split('/'));
 const daily=parse('오/五|오이/小黃瓜|아이/孩子|우유/牛奶|여우/狐狸|나무/樹|누나/男生叫的姐姐|나라/國家|라디오/收音機|오리/鴨子|우리/我們|어머니/母親|오후/下午|하루/一天|바나나/香蕉|나비/蝴蝶|두부/豆腐|야구/棒球|고기/肉|구두/皮鞋|모자/帽子|씨앗/種子|가수/歌手|주스/果汁|사자/獅子|꼬마/小孩、小鬼|꼬리/尾巴|카드/卡片|코끼리/大象|머리띠/髮箍|토마토/番茄|오토바이/摩托車');
@@ -64,5 +64,12 @@ const plan=M.schedule({start:M.START,daily,topik},'2027-01-01')[M.START];assert.
  assert(conflict.conflicts>0);assert.equal(JSON.stringify(ctx.qa.load('qa')),frozen);
  
  assert.equal(storage.get('legacy-score-239-5638'),preserved);assert.equal(JSON.stringify(ctx.qa.load('qa').answers),JSON.stringify(state.answers));
+ const gram={kind:'comprehension',id:null,prompt:'主要文法｜課本練習',choices:['第 3 課｜은/는','第 5 課｜에','第 6 課｜을/를','第 7 課｜에서'],answer:0,explanation:'原課本說明'};
+ const gstory={...firstReading,questions:[...firstReading.questions,gram]};
+ const gs=ctx.qa.load('qa'),gb=gs.batches[D].daily[0];gb.stories.D1=gstory;gb.answered.D1={submitted:true,responses:{[gstory.questions.length-1]:0}};ctx.qa.write('qa',gs);
+ const known=ctx.qa.knownStoryGrammar1249('qa');assert(known.has('第 3 課｜은/는'));assert(!known.has('第 5 課｜에'));
+ const only=ctx.qa.readingOnly1249(gstory,known);assert.equal(only.questions.length,3);assert.equal(JSON.stringify(only.paragraphs),JSON.stringify(gstory.paragraphs));
+ assert.equal(ctx.qa.load('qa').batches[D].daily[0].stories.D1.questions.length,4);
+ console.log('PASS exact passed grammar question skipped in untouched new set only, original scored question and paragraph markers unchanged');
  console.log('PASS immutable old 7/7 receipt, exact 3/3 reading receipt, cloud readback of unique question-only variant, other track and 239/5638 fixture untouched');
 })().catch(e=>{console.error(e);process.exitCode=1})
