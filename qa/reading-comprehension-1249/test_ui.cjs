@@ -103,16 +103,17 @@ for(const source of ['daily','topik']){
   await scope.locator('[data-choice="'+m.particle.answer+'"]').click();await action.click();await action.click();
  }
  if(await scope.locator('[data-practice-type1245="verb"]').count()){
-  const input=scope.getByLabel('故事動詞默寫');await input.fill('틀렸어요xyz');await action.click();
-  assert((await scope.locator('.bana-step-feedback-1245').textContent()).includes('正解：'+m.verb.answer));await action.click();
+  const card=scope.locator('[data-practice-type1245="verb"]');assert.equal(await card.locator('input').count(),0);
+  const shown=await card.textContent();assert(shown.includes(m.verb.answer)&&shown.includes(m.verb.base)&&shown.includes(m.verb.tense)&&shown.includes('動詞變化教學'));
+  assert.equal(await action.textContent(),'下一步');await action.click();
  }else throw Error('fixture expected an original story verb');
  assert.equal((await page.evaluate(()=>qa.getView().stage)),'quiz');
  const questions=await page.evaluate(()=>qa.getView().story.questions);assert.equal(questions.length,3);assert(questions.every(q=>q.kind==='comprehension'));
  for(let i=0;i<answers.length;i++){await page.locator('.bsf-questions > fieldset:visible input').nth(answers[i]).check();await page.locator('.bana-step-action-1245').click();}
  await page.waitForFunction(()=>qa.getView().stage==='done');
  const actual=await page.evaluate(source=>qa.load('qa').batches[Bana2027Season.START][source][1].answered.D1,source);
- assert.equal(Object.keys(actual.responses).length,3);assert.equal(Object.keys(actual.errors).filter(k=>k.startsWith('story-miss1249:')).length,3);
- console.log('PASS',source,'all six words both ways; wrong word and verb reveal exact answer and continue; 3 reading questions auto finish and persist 3 misses');
+ assert.equal(Object.keys(actual.responses).length,3);assert.equal(Object.keys(actual.errors).filter(k=>k.startsWith('story-miss1249:')).length,2);
+ console.log('PASS',source,'all six words both ways; wrong words reveal exact answer and continue; verb is teaching only; 3 reading questions auto finish and persist 2 misses');
 }
 // The next scheduled short quiz consumes the exact miss entries, not an extra daily task.
 await page.evaluate(()=>{Date.now=()=>Date.UTC(2027,0,4,5);});
@@ -123,7 +124,7 @@ await page.evaluate(async()=>{
 const shortAnswers=await page.evaluate(()=>qa.getView().story.questions.map(q=>q.answer));
 for(let i=0;i<shortAnswers.length;i++)await page.locator('.bsf-questions > fieldset').nth(i).locator('input').nth(shortAnswers[i]).check();
 await page.getByRole('button',{name:'交卷看訂正',exact:true}).click();
-const misses=await page.evaluate(()=>qa.storyMissTodo1249(qa.getView()));assert.equal(misses.length,3);
+const misses=await page.evaluate(()=>qa.storyMissTodo1249(qa.getView()));assert.equal(misses.length,2);
 for(let i=0;i<misses.length;i++){
  const field=page.getByLabel('故事錯題默寫'),parent=page.locator('form').filter({has:field});
  await field.fill(i===0?'錯xyz':misses[i].answer);await parent.getByRole('button',{name:'核對答案'}).click();
@@ -134,7 +135,7 @@ await page.evaluate(()=>{
  const D=Bana2027Season.START,b=qa.load('qa').batches[D].daily[1];if(Object.keys(b.answered.D2.errors).filter(x=>x.startsWith('story-miss1249:')).length!==1)throw Error('D2 wrong recall was not saved');
  const v={id:'qa',source:'daily',job:{batch:b,phase:'D3'},modeActions:{},demo:false};if(qa.storyMissTodo1249(v).length!==1)throw Error('Only repeated miss should carry into D3');
 });
-console.log('PASS next scheduled short quiz reviews 3 previous misses; only repeated miss deferred; untouched TOPIK and actual reading score kept');
+console.log('PASS next scheduled short quiz reviews 2 previous word misses; only repeated miss deferred; untouched TOPIK and actual reading score kept');
 await page.evaluate(()=>{window.setQAOwner('other');qa.refreshStoryProgress1248();});
 a=await stats();assert.equal(a.dailyBadges,0);assert.equal(a.topikBadges,0);
 console.log('PASS account switch hides prior indicators');
