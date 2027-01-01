@@ -1,0 +1,100 @@
+name: Publish approved BANA 1247 new year story recovery
+on:
+  push:
+    branches: ['main']
+    paths: ['.github/workflows/bana-release-1247.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage exact public 1246 and apply only first-day source-specific story context
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 33560f465bee7cff2d5f9ee095339642ff3c5d10
+          test "$(git diff --name-only FETCH_HEAD HEAD | sort)" = ".github/workflows/bana-release-1247.yml"
+          git fetch --depth=3 origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git fetch --no-tags --depth=1 origin 0b010347b5bc8d105c3d1e24637054d525250aa3
+          test "$(git rev-parse FETCH_HEAD)" = "0b010347b5bc8d105c3d1e24637054d525250aa3"
+          mkdir -p qa/jan1-story-context-1247
+          for f in patch.py test.cjs; do git show "FETCH_HEAD:qa/jan1-story-context-1247/$f" > "qa/jan1-story-context-1247/$f"; done
+          echo '11416f949d8d7e47bea8d1c0ccb326e0d4e41c841b488803725e30e514ab7f4c  updates/bana-web-1246-2026.12.31.1246.zip' | sha256sum -c -
+          mkdir -p stage before qa/story-compact-dictation-1246
+          cp index.html desktop.html before/
+          unzip -p updates/bana-web-1246-2026.12.31.1246.zip index.html > before/android.html
+          cp before/*.html stage/
+          python qa/jan1-story-context-1247/patch.py stage/*.html
+          python - <<'PY'
+          from pathlib import Path
+          import re,json
+          for f in Path('stage').glob('*.html'):
+           old=Path('before',f.name).read_text()
+           new=f.read_text()
+           restored=re.sub(r'// BANA_NEW_YEAR_CONTEXT_1247[^\n]*\n.*?(?=function ensureStory\()', '',new, flags=re.S).replace('    if(!story)story=jan1Story1247(batch,targets,phase,previous);\n','')
+           assert restored==old,f
+           print(f,'only first-day reviewed story context and fallback call changed')
+          assert json.loads(Path('updates/latest.json').read_text())['versionCode']==1246
+          assert json.loads(Path('bana-story-write.json').read_text())=={'schema':1,'storyProgressWrite':False,'storyMainFlow':False,'storyDailyGate':False,'storyLibraryWrite':True}
+          assert json.loads(Path('bana-word-archive-write.json').read_text())=={'schema':1,'wordArchiveWrite':True}
+          assert json.loads(Path('bana-language-lab-write.json').read_text())=={'schema':1,'languageLabWrite':False}
+          PY
+          for f in stage/*.html; do node qa/jan1-story-context-1247/test.cjs "$f"; done
+          git fetch --no-tags --depth=1 origin ef937757d3dae625f7ae9134277d2f81f0bc10a3
+          git show FETCH_HEAD:qa/story-compact-dictation-1246/test_ui.cjs > qa/story-compact-dictation-1246/test_ui.cjs
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+      - name: Verify all existing story practice entry points and compact dictation
+        run: |
+          node qa/story-compact-dictation-1246/test_ui.cjs stage/index.html stage/desktop.html stage/android.html
+          git diff --exit-code -- index.html desktop.html updates/latest.json bana-story-write.json bana-word-archive-write.json bana-language-lab-write.json
+      - name: Repackage exact approved content
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import json, hashlib
+          for p in Path('stage').glob('*.html'):
+           s=p.read_text(); old='<meta name="bana-content-version" content="1246">'
+           assert s.count(old)==1,p
+           p.write_text(s.replace(old,'<meta name="bana-content-version" content="1247">'))
+          source=Path('updates/bana-web-1246-2026.12.31.1246.zip')
+          out=Path('stage/bana-web-1247-2027.01.01.1247.zip')
+          with ZipFile(source) as a, ZipFile(out,'w') as b:
+           for i in a.infolist():
+            b.writestr(i,Path('stage/android.html').read_bytes() if i.filename=='index.html' else a.read(i.filename))
+          with ZipFile(source) as a, ZipFile(out) as b:
+           assert a.namelist()==b.namelist()
+           assert b.testzip() is None
+           assert b.read('index.html')==Path('stage/android.html').read_bytes()
+           assert all(a.getinfo(x).CRC==b.getinfo(x).CRC for x in a.namelist() if x!='index.html')
+          m=json.loads(Path('updates/latest.json').read_text())
+          assert m['versionCode']==1246 and m['minShellVersion']==58
+          m.update(versionCode=1247,version='2027.01.01.1247',bundleUrl=out.name,bytes=out.stat().st_size,sha256=hashlib.sha256(out.read_bytes()).hexdigest(),notes='補足元旦兩軌各五組經核對的新分組故事及後續短考情境，保留現有清單、作答、同步、字體、娃娃及排程。')
+          Path('stage/latest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
+          print(json.dumps(m,ensure_ascii=False))
+          PY
+      - name: Publish the approved files only
+        run: |
+          set -euo pipefail
+          git fetch --depth=3 origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp stage/index.html index.html
+          cp stage/desktop.html desktop.html
+          cp stage/bana-web-1247-2027.01.01.1247.zip updates/
+          cp stage/latest.json updates/latest.json
+          git diff --exit-code -- bana-story-write.json bana-word-archive-write.json bana-language-lab-write.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html desktop.html updates/bana-web-1247-2027.01.01.1247.zip updates/latest.json
+          git rm ".github/workflows/bana-release-1247.yml"
+          git commit -m "Publish BANA 1247 verified first-day story contexts"
+          git push origin HEAD:main
+          git rev-parse HEAD
