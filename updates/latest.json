@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "versionCode": 1249,
-  "version": "2027.01.01.1249",
+  "versionCode": 1250,
+  "version": "2027.01.01.1250",
   "minShellVersion": 58,
-  "bundleUrl": "bana-web-1249-2027.01.01.1249.zip",
-  "bytes": 54879166,
-  "sha256": "d30fa2c992fc37ca163e5ddffb10825e2c2aca6ed2b3f203c585cdc8c1ebcf1a",
-  "notes": "故事閱讀理解；單字答錯顯示正解後繼續，錯字排入後續短考；動詞變化改教學，已練對文法不重複出題，粉紅標記保留。既有成績、清單、同步及排程不變。"
+  "bundleUrl": "bana-web-1250-2027.01.01.1250.zip",
+  "bytes": 54880350,
+  "sha256": "ee3913f3aabcdaeeaf363ff8134fd731b355d692b06cfd68d8fb836df6fba72a",
+  "notes": "故事中實際答對的中文、韓文默寫，計入同日同軌原單字進度；答錯不算答對，舊故事成績保留，不補造逐字結果。其他功能與同步規則不變。"
 }
