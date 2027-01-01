@@ -22,7 +22,7 @@ await page.evaluate(({daily,topik})=>{
   state.answers={legacy:{[D-1]:{ko:true,zh:true}}};qa.write('qa',state);
   localStorage.setItem('legacy-unrelated','keep');qa.refreshStoryProgress1248();
 },{daily,topik});
-const begin=async(source,n=0,phase='D1')=>page.evaluate(async({source,n,phase})=>{
+const begin=async(source,n=0,phase='D1',initial=false)=>page.evaluate(async({source,n,phase,initial})=>{
  const D=Bana2027Season.START,batch=qa.load('qa').batches[D][source][n],story=await qa.ensureStory('qa',{batch,phase},{onlyMissing:true,localOnly:true});
  const state=qa.load('qa'),b=state.batches[D][source][n],old=b.answered[phase];
  // 1247's real offline January 1 fixture has seven questions; add an eighth only in the synthetic TOPIK test to cover the reported 8/8 UI.
@@ -30,11 +30,24 @@ const begin=async(source,n=0,phase='D1')=>page.evaluate(async({source,n,phase})=
    story.questions.push({...structuredClone(story.questions[0]),prompt:'隔離測試附加題：'+story.questions[0].prompt});
    b.stories[phase]=story;qa.write('qa',state);
  }
- const v={id:'qa',source,job:{batch:b,phase},stage:old?.submitted?'practice':'quiz',story,responses:{...(old?.responses||{})},errors:{},modeActions:{...(old?.practice||{})}};
+ const v={id:'qa',source,job:{batch:b,phase},stage:old?.submitted?'practice':initial?'study':'quiz',story,responses:{...(old?.responses||{})},errors:{},modeActions:{...(old?.practice||{})}};
  qa.setView(v);qa.show(v);return story.questions.map(q=>q.answer);
-},{source,n,phase});
-const stats=()=>page.evaluate(()=>{const D=Bana2027Season.START;return {daily:qa.storyStats1230('daily',D),topik:qa.storyStats1230('topik',D),dailyBadges:[...document.querySelectorAll('[data-story-word-1248]')].filter(n=>JSON.parse(n.dataset.storyWord1248)[0]==='daily'&&n.querySelector('[data-story-word-pass-1248]')).length,topikBadges:[...document.querySelectorAll('[data-story-word-1248]')].filter(n=>JSON.parse(n.dataset.storyWord1248)[0]==='topik'&&n.querySelector('[data-story-word-pass-1248]')).length,stage:qa.getView()?.stage,legacy:localStorage.getItem('legacy-unrelated')};});
-const answers=await begin('daily');
+},{source,n,phase,initial});
+const stats=()=>page.evaluate(()=>{const D=Bana2027Season.START;return {daily:qa.storyStats1230('daily',D),topik:qa.storyStats1230('topik',D),dailyBadges:[...document.querySelectorAll('[data-story-word1248]')].filter(n=>JSON.parse(n.dataset.storyWord1248)[0]==='daily'&&n.querySelector('[data-story-word-pass1248]')).length,topikBadges:[...document.querySelectorAll('[data-story-word1248]')].filter(n=>JSON.parse(n.dataset.storyWord1248)[0]==='topik'&&n.querySelector('[data-story-word-pass1248]')).length,stage:qa.getView()?.stage,legacy:localStorage.getItem('legacy-unrelated')};});
+const readThenQuiz=async(source)=>{
+ const answers=await begin(source,0,'D1',true);
+ assert.equal(await page.locator('.bws-zh:visible').count(),0);
+ await page.getByRole('button',{name:'顯示中文',exact:true}).click();
+ assert((await page.locator('.bws-zh:visible').count())>=3);
+ await page.getByRole('button',{name:'隱藏中文',exact:true}).click();
+ assert.equal(await page.locator('.bws-zh:visible').count(),0);
+ await page.getByRole('button',{name:'顯示中文',exact:true}).click();
+ await page.getByRole('button',{name:'下一步',exact:true}).click();
+ assert.equal(await page.locator('.bws-zh:visible').count(),0);
+ assert.equal(await page.getByRole('button',{name:'隱藏中文',exact:true}).count(),0);
+ return answers;
+};
+const answers=await readThenQuiz('daily');
 assert.equal(answers.length,7);
 assert.equal((await stats()).daily.learned,0);
 for(let i=0;i<answers.length;i++){
@@ -43,15 +56,15 @@ for(let i=0;i<answers.length;i++){
  await page.locator('.bana-step-action-1245').click();
 }
 await page.waitForFunction(()=>qa.getView().stage==='done');
-let a=await stats();assert.equal(a.daily.learned,6);assert.equal(a.dailyBadges,6);assert.equal(a.topik.learned,0);assert.equal(a.topikBadges,0);assert.equal(a.legacy,'keep');
+let a=await stats();assert.equal(a.daily.learned,6);assert.equal(a.dailyBadges,6);assert((await page.locator('[data-story-season1248]').first().textContent()).includes('6/30'));assert.equal(a.topik.learned,0);assert.equal(a.topikBadges,0);assert.equal(a.legacy,'keep');
 assert(await page.getByText('查看訂正・7/7 題正確',{exact:true}).count());assert.equal(await page.getByRole('button',{name:'完成這個階段'}).count(),0);
 const frozen=await page.evaluate(()=>JSON.stringify(qa.load('qa').batches[Bana2027Season.START].daily[0]));
 await begin('daily');assert.equal((await stats()).daily.learned,6);assert.equal(await page.evaluate(()=>JSON.stringify(qa.load('qa').batches[Bana2027Season.START].daily[0])),frozen);
-const t=await begin('topik');assert.equal(t.length,8);
+const t=await readThenQuiz('topik');assert.equal(t.length,8);
 let fs1=page.locator('.bsf-questions > fieldset:visible');await fs1.locator('input').nth((t[0]+1)%4).check();assert.equal((await stats()).topik.learned,0);await page.locator('.bana-step-action-1245').click(); 
 for(let i=0;i<t.length;i++){await page.locator('.bsf-questions > fieldset:visible input').nth(t[i]).check();await page.locator('.bana-step-action-1245').click();}
 await page.waitForFunction(()=>qa.getView().stage==='done');a=await stats();assert.equal(a.daily.learned,6);assert.equal(a.topik.learned,6);assert.equal(a.topikBadges,6);assert.equal(a.daily.mastered,0);assert.equal(a.topik.mastered,0);
-console.log('PASS real DOM 7/7 and 8/8 auto completion, wrong retry, duplicate open, independent 6/30 counters and badges, no mastery or old record change');
+console.log('PASS real DOM optional complete Chinese translation hidden when answering, 7/7 and 8/8 auto completion, wrong retry, duplicate open, independent 6/30 counters and badges, no mastery or old record change');
 await page.evaluate(()=>{window.setQAOwner('other');qa.refreshStoryProgress1248();});
 a=await stats();assert.equal(a.dailyBadges,0);assert.equal(a.topikBadges,0);
 console.log('PASS account switch hides prior indicators');
