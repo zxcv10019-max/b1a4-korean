@@ -1,0 +1,82 @@
+name: Publish approved BANA 1250 story dictation credit
+on:
+  push:
+    branches: ['main']
+    paths: ['.github/workflows/bana-release-1250.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage exact public 1249 and apply only approved story UX
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin acf2030640af0934231c27bef7c435324eda1851
+          test "$(git diff --name-only FETCH_HEAD HEAD | sort)" = ".github/workflows/bana-release-1250.yml"
+          git fetch --depth=3 origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          git fetch --no-tags --depth=1 origin 71abb140b1b52e6a300de5924ac546bff0f89db7
+          test "$(git rev-parse FETCH_HEAD)" = "71abb140b1b52e6a300de5924ac546bff0f89db7"
+          mkdir -p qa/story-dictation-credit-1250 stage
+          for f in patch.py test_native.cjs test_ui.cjs; do git show "FETCH_HEAD:qa/story-dictation-credit-1250/$f" > "qa/story-dictation-credit-1250/$f"; done
+          echo 'd30fa2c992fc37ca163e5ddffb10825e2c2aca6ed2b3f203c585cdc8c1ebcf1a  updates/bana-web-1249-2027.01.01.1249.zip' | sha256sum -c -
+          cp index.html desktop.html stage/
+          unzip -p updates/bana-web-1249-2027.01.01.1249.zip index.html > stage/android.html
+          python qa/story-dictation-credit-1250/patch.py stage/*.html
+          for f in stage/*.html; do node qa/story-dictation-credit-1250/test_native.cjs "$f"; done
+          npm install --no-package-lock --no-save playwright
+          npx playwright install chromium --with-deps
+      - name: Verify original story learning and independent correct dictation credit
+        run: |
+          for f in stage/*.html; do node qa/story-dictation-credit-1250/test_ui.cjs "$f"; done
+          git diff --exit-code -- index.html desktop.html updates/latest.json bana-story-write.json bana-word-archive-write.json bana-language-lab-write.json
+      - name: Repackage exact approved content
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import json, hashlib
+          for p in Path('stage').glob('*.html'):
+           s=p.read_text(); old='<meta name="bana-content-version" content="1249">'
+           assert s.count(old)==1,p
+           p.write_text(s.replace(old,'<meta name="bana-content-version" content="1250">'))
+          source=Path('updates/bana-web-1249-2027.01.01.1249.zip')
+          out=Path('stage/bana-web-1250-2027.01.01.1250.zip')
+          with ZipFile(source) as a, ZipFile(out,'w') as b:
+           for i in a.infolist():
+            b.writestr(i,Path('stage/android.html').read_bytes() if i.filename=='index.html' else a.read(i.filename))
+          with ZipFile(source) as a, ZipFile(out) as b:
+           assert a.namelist()==b.namelist()
+           assert b.testzip() is None
+           assert b.read('index.html')==Path('stage/android.html').read_bytes()
+           assert all(a.getinfo(x).CRC==b.getinfo(x).CRC for x in a.namelist() if x!='index.html')
+          m=json.loads(Path('updates/latest.json').read_text())
+          assert m['versionCode']==1249 and m['minShellVersion']==58
+          m.update(versionCode=1250,version='2027.01.01.1250',bundleUrl=out.name,bytes=out.stat().st_size,sha256=hashlib.sha256(out.read_bytes()).hexdigest(),notes='故事中實際答對的中文、韓文默寫，計入同日同軌原單字進度；答錯不算答對，舊故事成績保留，不補造逐字結果。其他功能與同步規則不變。')
+          Path('stage/latest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
+          print(json.dumps(m,ensure_ascii=False))
+          PY
+      - name: Publish the approved files only
+        run: |
+          set -euo pipefail
+          git fetch --depth=3 origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp stage/index.html index.html
+          cp stage/desktop.html desktop.html
+          cp stage/bana-web-1250-2027.01.01.1250.zip updates/
+          cp stage/latest.json updates/latest.json
+          git diff --exit-code -- bana-story-write.json bana-word-archive-write.json bana-language-lab-write.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html desktop.html updates/bana-web-1250-2027.01.01.1250.zip updates/latest.json
+          git rm ".github/workflows/bana-release-1250.yml"
+          git commit -m "Publish BANA 1250 verified independent story dictation credit"
+          git push origin HEAD:main
+          git rev-parse HEAD
